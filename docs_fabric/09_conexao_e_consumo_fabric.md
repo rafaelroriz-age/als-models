@@ -11,6 +11,7 @@ Resposta do Caio ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D13): desen
 - **Saída persistente:** arquivos em `Files/als_oilmodel/saida/` (parquet), baixados por `scripts/fabric_run.py`. É o que o dashboard (a) e o semântico (b, modo Import) consomem.
 - **Guard:** liberar `CREATE TEMP VIEW`/`createOrReplaceTempView` e fechar `CREATE TABLE/VIEW` permanentes é a T27. `als_dev_*` Delta só com `ALS_FABRIC_DEV=1` e depois da resposta do Caio (T26).
 - **Publicação:** o único workspace acessível é `O&L Global - Prod - DA`; cada publicação exige confirmação explícita do usuário (AGENTS.md). Estado em 28/10: 10 notebooks e nenhum `als_*` no workspace; `Files/als_oilmodel/` não existe.
+  - **T31 (03/11/2026):** tentativa 1 falhou com 503 transitório ao subir o wheel ao OneLake. Tentativa 2: o wheel subiu para `Files/als_oilmodel/wheels/`, mas `POST /workspaces/{id}/notebooks` devolveu **403 Forbidden**: a identidade em cache não tem permissão para criar notebooks em `O&L Global - Prod - DA` (role de Viewer/Contributor insuficiente ou tenant setting). Nenhum notebook `als_*` foi criado; T31 segue `blocked` até o Caio/TI liberar a role de Contributor (ou outra identidade).
 
 ## 1. Topologia (isolamento da Gold do agente atual; alvo de produção, não da Fase 5b)
 
