@@ -25,7 +25,7 @@ Visão geral e ordem automática: `python scripts/backlog.py list` e `python scr
 
 ## Fechamento de lote (Organizador)
 
-Rodar depois que um lote terminar, antes do próximo:
+Automático: `python scripts/run_backlog.py fechar` (ou o `auto`, que o roda sozinho). Manual, depois que um lote terminar, antes do próximo:
 
 ```text
 Atue como @organizador (AGENTS.md). Rode `git status` e `git log` para ver o que o último lote mudou. Para cada tarefa concluída: marque o item correspondente em docs_fabric/06_plano_execucao.md, atualize o status em docs_fabric/12_plano_trabalho_esboco.md, mova decisões, hipóteses e descobertas novas para docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md (§1 a §3, e tire do §5 o que foi respondido), e inclua docs novos no docs_fabric/LEIA-ME.md. Confira se BACKLOG.md reflete os status reais (`python scripts/backlog.py list`). Não altere código.

@@ -67,6 +67,13 @@ python scripts/run_backlog.py run          # dispara um lote
 python scripts/run_backlog.py colher       # depois que terminarem
 ```
 
+**Modo automático completo (`auto`):** a cada ciclo ele colhe o que terminou, roda o **Fechamento de lote** (`fechar`: sessão headless `@organizador` que atualiza docs 06/12/13/LEIA-ME e commita só a documentação) e dispara o próximo. Os lotes são *rolantes*: toda vaga liberada é preenchida na hora, até `--max` sessões simultâneas (padrão 8; sobe ou desce conforme a RAM), respeitando conflitos de `Toca` também com as tarefas já em andamento. O fechamento roda a cada `--fechar-cada` tarefas done (padrão 8) e ao esvaziar a fila; `--sem-fechar` desliga. Tarefa que termina sem commit vira `blocked` (use `restart`); o loop para sozinho se sobrar `doing` sem sessão (ex.: conflito de merge). Os ids já fechados ficam em `.claude/logs/fechados.json` (na primeira execução, o que já estava done conta como fechado).
+
+```powershell
+python scripts/run_backlog.py auto --max 10 --fechar-cada 10
+python scripts/run_backlog.py fechar --dry   # fechamento avulso
+```
+
 `--ambiente offline|fabric|humano` filtra por ambiente. Sem o filtro, o `auto` dispara todos. Uma tarefa `humano` só prepara material e rascunho.
 
 ## 5. Como saber se está rodando

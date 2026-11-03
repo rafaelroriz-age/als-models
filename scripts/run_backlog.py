@@ -226,6 +226,10 @@ def _fechados():
 
 def pendentes_de_fechamento():
     _, tarefas = ler()
+    if not FECHADOS.exists():
+        # Primeira vez: o que já está done foi fechado à mão nos lotes anteriores; só o que vier depois conta.
+        LOGS.mkdir(parents=True, exist_ok=True)
+        FECHADOS.write_text(json.dumps(sorted(i for i, t in tarefas.items() if t["status"] == "done")), encoding="utf-8")
     fechados = _fechados()
     return [i for i, t in tarefas.items() if t["status"] == "done" and i not in fechados]
 
