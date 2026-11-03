@@ -3,7 +3,9 @@
 Uso:
     python scripts/run_backlog.py run    [--ambiente offline|fabric|humano] [--model X] [--dry]
     python scripts/run_backlog.py colher [--dry]     # commita, faz merge na main e marca done o que terminou
-    python scripts/run_backlog.py auto   [--ambiente X] [--intervalo 120]   # colher + run em loop
+    python scripts/run_backlog.py fechar [--dry]     # Fechamento de lote (docs) das tarefas done ainda não fechadas
+    python scripts/run_backlog.py auto   [--ambiente X] [--intervalo 120] [--max 8] [--fechar-cada 8] [--sem-fechar]
+                                          # colher + fechar + próximo lote, em loop, até acabar
     python scripts/run_backlog.py restart [T01 T02 ...] [--dry] [--auto]   # recomeça tarefas doing/blocked
     python scripts/run_backlog.py status             # imprime e regenera PROGRESSO.md
 O modelo, o esforço e o teto de gasto vêm do campo `Dificuldade` de cada tarefa (tabela ROTA).
@@ -103,9 +105,10 @@ def cmd_run(args):
         sys.exit("CLI `claude` não encontrado no PATH nem na extensão do VS Code.")
     linhas, tarefas = ler()
     em_andamento = [t for t in tarefas.values() if t["status"] == "doing"]
-    vagas = getattr(args, "max", MAX_PARALELO) - len(em_andamento)
+    teto = getattr(args, "max", None) or MAX_PARALELO
+    vagas = teto - len(em_andamento)
     if vagas <= 0:
-        print(f"Sem vaga: {len(em_andamento)} em andamento (teto de {args.max} em paralelo).")
+        print(f"Sem vaga: {len(em_andamento)} em andamento (teto de {teto} em paralelo).")
         return 0
     paralelo = lote(prontas(tarefas, args.ambiente), limite=vagas, ocupadas=em_andamento)
     if not paralelo:
@@ -174,24 +177,32 @@ def cmd_colher(args):
     doing = [t for t in tarefas.values() if t["status"] == "doing"]
     if not doing:
         print("Nada em andamento.")
-        return 0
+        return 0, 0, 0
     if not args.dry:
         if salvar_pendentes():
             print("  main: mudanças pendentes commitadas automaticamente.")
         if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
             sys.exit("A main continua com mudanças que não puderam ser commitadas (merge em andamento ou hook recusou); verifique `git status`.")
-    feitas = 0
+    feitas = ativas = travadas = 0
     for t in doing:
         s = sessoes.get(f"backlog-{t['id']}")
         estado = s.get("status") if s else "encerrada"
         if estado == "busy":
             print(f"  {t['id']}  trabalhando")
+            ativas += 1
             continue
         if estado == "waiting":
             print(f"  {t['id']}  esperando {s.get('waitingFor', '?')}: `claude attach {s.get('id')}`")
+            ativas += 1
             continue
         ok, msg = integrar(t["id"], args.dry)
         print(f"  {t['id']}  {msg}")
+        if not ok:
+            travadas += 1
+            if msg.startswith("terminou sem") and not args.dry:
+                # Sem commit não há o que integrar: bloqueia para o `auto` não esperar para sempre (use `restart`).
+                gravar_status(linhas, tarefas, t["id"], "blocked")
+                commitar_controle(f"backlog: {t['id']} blocked (sem mudanças)")
         if ok and not args.dry:
             gravar_status(linhas, tarefas, t["id"], "done")
             commitar_controle(f"backlog: {t['id']} done")
@@ -201,9 +212,53 @@ def cmd_colher(args):
             git("worktree", "prune")
             git("branch", "-d", f"worktree-backlog-{t['id']}")
             feitas += 1
-    if feitas:
-        print("\nLote concluído? Rode o 'Fechamento de lote' do BACKLOG.md antes do próximo.")
-    return feitas
+    if feitas and not getattr(args, "silencioso", False):
+        print("\nLote concluído? Rode `python scripts/run_backlog.py fechar` (Fechamento de lote) antes do próximo.")
+    return feitas, ativas, travadas
+
+
+def _fechados():
+    try:
+        return set(json.loads(FECHADOS.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return set()
+
+
+def pendentes_de_fechamento():
+    _, tarefas = ler()
+    fechados = _fechados()
+    return [i for i, t in tarefas.items() if t["status"] == "done" and i not in fechados]
+
+
+def cmd_fechar(args):
+    """Roda o 'Fechamento de lote' (papel @organizador) numa sessão headless e commita só a documentação."""
+    ids = pendentes_de_fechamento()
+    if not ids:
+        print("Nenhuma tarefa done sem fechamento.")
+        return False
+    print(f"{'(simulação) ' if args.dry else ''}Fechamento de lote: {', '.join(ids)}")
+    exe = achar_claude()
+    if args.dry:
+        return True
+    if not exe:
+        sys.exit("CLI `claude` não encontrado no PATH nem na extensão do VS Code.")
+    salvar_pendentes()
+    prompt = (prompt_fechamento() + f"\n\nTarefas concluídas neste lote (ainda sem fechamento): {', '.join(ids)}. "
+              "Faça só a consolidação documental e não altere BACKLOG.md nem PROGRESSO.md.")
+    r = subprocess.run([exe, "-p", "--model", "sonnet", "--effort", "medium", "--max-budget-usd", "3",
+                        "--permission-mode", "bypassPermissions", "--", prompt],
+                       capture_output=True, text=True, encoding="utf-8", cwd=RAIZ, timeout=3600)
+    if r.returncode:
+        print(f"  Fechamento FALHOU (código {r.returncode}): {(r.stdout + r.stderr).strip()[:300]}")
+        return False
+    git("add", "-u")
+    git("add", "docs_fabric")
+    if git("diff", "--cached", "--quiet").returncode:
+        git("commit", "-m", f"docs: fechamento de lote ({', '.join(ids)})")
+    LOGS.mkdir(parents=True, exist_ok=True)
+    FECHADOS.write_text(json.dumps(sorted(_fechados() | set(ids))), encoding="utf-8")
+    print("  Fechamento concluído e commitado.")
+    return True
 
 
 def cmd_restart(args):
@@ -247,16 +302,32 @@ def cmd_restart(args):
         if not args.dry:
             commitar_controle("backlog: reinicia " + ", ".join(alvo))
     if args.auto and not args.dry:
-        cmd_auto(argparse.Namespace(ambiente=args.ambiente, intervalo=args.intervalo))
+        cmd_auto(argparse.Namespace(ambiente=args.ambiente, intervalo=args.intervalo, max=MAX_PARALELO,
+                                    fechar_cada=FECHAR_CADA, sem_fechar=False))
 
 
 def cmd_auto(args):
+    """Ciclo completo sem intervenção: colhe → fecha o lote (docs) → dispara o próximo, até acabar o backlog.
+
+    Os lotes são "rolantes": cada vaga liberada (até --max) é preenchida na hora, sem esperar o lote inteiro.
+    O fechamento roda quando há --fechar-cada tarefas done sem fechamento ou quando nada mais está em andamento.
+    """
     while True:
-        cmd_colher(argparse.Namespace(dry=False))
-        disparadas = cmd_run(argparse.Namespace(ambiente=args.ambiente, model=None, dry=False))
+        feitas, ativas, travadas = cmd_colher(argparse.Namespace(dry=False, silencioso=True))
+        if not args.sem_fechar:
+            pend = pendentes_de_fechamento()
+            if pend and (len(pend) >= args.fechar_cada or not ativas):
+                cmd_fechar(argparse.Namespace(dry=False))
+        disparadas = cmd_run(argparse.Namespace(ambiente=args.ambiente, model=None, dry=False, max=args.max))
         _, tarefas = ler()
-        if not disparadas and not any(t["status"] == "doing" for t in tarefas.values()):
-            print("Nada em andamento nem liberado. Fim.")
+        doing = [t for t in tarefas.values() if t["status"] == "doing"]
+        if not disparadas and not ativas and not feitas:
+            if doing:
+                print(f"Parado: {', '.join(t['id'] for t in doing)} sem sessão ativa e sem integrar "
+                      "(conflito de merge?). Resolva à mão ou use `restart`.")
+            else:
+                bloq = [t["id"] for t in tarefas.values() if t["status"] == "blocked"]
+                print("Nada em andamento nem liberado. Fim." + (f" Bloqueadas: {', '.join(bloq)}." if bloq else ""))
             return
         time.sleep(args.intervalo)
 
@@ -308,10 +379,15 @@ def main():
     p.add_argument("--ambiente", choices=("offline", "fabric", "humano"))
     p.add_argument("--model", help="força um modelo para todo o lote (ignora a Dificuldade)")
     p.add_argument("--dry", action="store_true", help="mostra o que seria disparado, sem disparar nem gravar nada")
+    p.add_argument("--max", type=int, default=MAX_PARALELO, help="teto de sessões simultâneas, contando as em andamento")
     sub.add_parser("colher").add_argument("--dry", action="store_true")
-    p = sub.add_parser("auto")
+    sub.add_parser("fechar", help="Fechamento de lote (docs 06/12/13/LEIA-ME) das tarefas done ainda não fechadas").add_argument("--dry", action="store_true")
+    p = sub.add_parser("auto", help="modo totalmente automático: colher + fechar + próximo lote, em loop")
     p.add_argument("--ambiente", choices=("offline", "fabric", "humano"), help="sem o filtro, dispara todos")
     p.add_argument("--intervalo", type=int, default=120, help="segundos entre verificações")
+    p.add_argument("--max", type=int, default=MAX_PARALELO, help="teto de sessões simultâneas")
+    p.add_argument("--fechar-cada", type=int, default=FECHAR_CADA, help="fecha o lote a cada N tarefas done (e ao esvaziar)")
+    p.add_argument("--sem-fechar", action="store_true", help="não roda o Fechamento de lote")
     p = sub.add_parser("restart", help="recomeça tarefas travadas (doing/blocked); sem ids, todas elas")
     p.add_argument("ids", nargs="*")
     p.add_argument("--dry", action="store_true")
@@ -323,7 +399,7 @@ def main():
     args = ap.parse_args()
     if sys.platform.startswith("win"):
         sys.stdout.reconfigure(encoding="utf-8")
-    {"run": cmd_run, "colher": cmd_colher, "auto": cmd_auto, "restart": cmd_restart, "status": cmd_status}[args.cmd](args)
+    {"run": cmd_run, "colher": cmd_colher, "fechar": cmd_fechar, "auto": cmd_auto, "restart": cmd_restart, "status": cmd_status}[args.cmd](args)
 
 
 if __name__ == "__main__":

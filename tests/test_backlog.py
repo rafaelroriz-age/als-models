@@ -49,3 +49,18 @@ def test_tarefas_que_publicam_exigem_confirmacao_explicita(tarefas):
     # T31 e T35 publicam em produção: o prompt deve mandar pedir confirmação explícita.
     for tid in ("T31", "T35"):
         assert "confirmação explícita" in tarefas[tid]["prompt"]
+
+
+def test_lote_respeita_limite_e_tarefas_em_andamento():
+    from scripts.backlog import lote
+
+    a, b, c = ({"toca": "src/a.py"}, {"toca": "src/b.py"}, {"toca": "src/c.py"})
+    assert lote([a, b, c], limite=2) == [a, b]
+    assert lote([a, b, c], ocupadas=[{"toca": "src"}]) == []
+    assert lote([a, b], ocupadas=[{"toca": "src/a.py"}]) == [b]
+
+
+def test_prompt_fechamento_existe_no_backlog():
+    from scripts.backlog import prompt_fechamento
+
+    assert prompt_fechamento().startswith("Atue como @organizador")
