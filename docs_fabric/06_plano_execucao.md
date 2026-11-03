@@ -42,7 +42,7 @@ Zoho CRM ──────────┘    (Delta)              (bruto)   (li
 - [x] Mapear schemas/tabelas ([08 discovery](08_dicionario_de_dados_discovery.md)).
 - [x] Validar chaves (CNPJ, ERP ID, ID equipamento, setor/segmento): medidas em 27/10 (T03) em [14](14_fase0_engenharia_reversa_e_base_de_codigo.md) §2. Protheus ↔ S360 casa 50,5% com a regra de grupo (pendente de confirmação pelo time de dados, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §5); cadeia amostra → equipamento 97,7%.
 - [x] Revisar as 3 planilhas + dicionário de dados; regras extraídas em [14](14_fase0_engenharia_reversa_e_base_de_codigo.md) §1.
-- [ ] Relatório de qualidade (missingness, outliers, sanidade de horímetro/timestamps): código pronto (`notebooks/00_validacao/01_perfil_qualidade.py`), bloqueado pela porta 1433.
+- [x] Relatório de qualidade (missingness, outliers, sanidade de horímetro/timestamps): **T02 (27/10)** executado contra o SQL endpoint (`notebooks/00_validacao/01_perfil_qualidade.py`); resultado em [04](04_notas_dados.md) e [08 discovery](08_dicionario_de_dados_discovery.md). A **T25** deu o executor por API (`scripts/fabric_run.py`, [09](09_conexao_e_consumo_fabric.md) §4), sem depender da porta 1433.
 - [x] Base de código inicial (`src/`, baselines, harness de backtest, gates, 24 testes).
 - **Saída:** mapa de dados + perguntas resolvidas.
 

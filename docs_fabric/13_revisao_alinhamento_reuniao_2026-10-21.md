@@ -141,6 +141,18 @@ Composição dos inativos em 27/10/2026: 40.800 com flag 0, 463.941 com flag 1 e
 2. **1005786** (família 4751, flag 1): 6 coletas com intervalo médio de 4,7 meses, a última em 07/02/2025 (20,6 meses). Passou de 12 meses, e equipamentos parados entre 18 e 24 meses voltam só em 6% dos casos. **Inativo.**
 3. **1247857** (família 1938, flag 0): 1 coleta em 20/08/2026 (2,2 meses). A flag 0 prevalece, porque só 1,8% dos equipamentos com flag 0 voltam a coletar. **Inativo.** Há 431 casos assim no cadastro, a revisar com o negócio.
 
+### T28–T34 (28/10 a 03/11/2026): saídas reais do KPI 1 e entrega (Fase 5b)
+
+Detalhes em [16](16_decisao_modelos.md) §6, [09](09_conexao_e_consumo_fabric.md) e [07](07_integracao_mcp.md).
+
+- **Contrato (T28):** saídas como pré-consultas `v_als_*` e parquet em `Files/als_oilmodel/saida/`; a divergência `fct_*` × `als_*` sumiu (ver §4).
+- **Potencial (T29, dados locais da T14):** 1.996 clientes com frota ativa e 166.600 equipamentos. Realizado 12m = 907.016 amostras; potencial anual 1.080.580 (p10 839.215, p90 1.316.082). % Achieved por cliente: mediana 0,578, p25 0,486, p75 1,000; 22,6% acima de 100%.
+- **Limitação:** a tabela-base não tem família nem flag `ativo`, então "similar" vira segmento × porte. O grupo `sem_segmento` tem 908 clientes (45%) e mediana exatamente 0,500. Churn (RN-06) saiu por proxy de calendário, não por horímetro; precisa de leitura no Fabric.
+- **Dado sujo:** `Consumer products.` (1.661 linhas) e `--` (1.076) eram segmentos espúrios; normalizados em `rotular_segmento`.
+- **Teste G3:** o teste pré-existente falhava porque `metricas` contava cobertura 0 para modelo sem intervalo; corrigido. Suíte: 265 passed, 2 skipped.
+- **Entrega:** dashboard (a) com dados reais e pré-consultas SQL (T32); modelo semântico (b) em TMDL, Import sobre `saida/` (T34, D14); notebooks de dev parametrizados por lakehouse (T30); guard contra tabela permanente (T27).
+- **Aberto:** T31 `blocked` (publicar em produção exige confirmação); T33 e T35 dependem dela; T26 aguarda o Caio.
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |
