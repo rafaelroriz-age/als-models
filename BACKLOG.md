@@ -483,7 +483,7 @@ Tarefa T30 do BACKLOG.md. Leia AGENTS.md, scripts/fabric_deploy.py (NOTEBOOKS fi
 ```
 
 ### T31 · Publicar e rodar os notebooks de dev no Fabric
-- **Status:** doing
+- **Status:** blocked
 - **Papel:** @engenheiro-software
 - **Depende:** T29, T30
 - **Ambiente:** fabric
