@@ -85,14 +85,14 @@ Zoho CRM ──────────┘    (Delta)              (bruto)   (li
 Entrega escolhida: **(a) dashboard HTML + SQL e (b) modelo semântico**. Método (resposta do Caio, 28/10): desenvolver em notebook, escolhendo o lakehouse; usar os lakehouses existentes; criar só tabelas temporárias ou pré-consultas ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D13). Não há lakehouse novo (a proposta `lh_forecast` do [09](09_conexao_e_consumo_fabric.md) não é pré-requisito). O que persiste são arquivos em `Files/als_oilmodel/saida/`; o semântico lê esses arquivos em modo Import, e DirectLake só com tabelas `als_dev_*` autorizadas (T26, D14). Cada publicação no workspace de produção exige confirmação explícita do usuário. Tarefas no [BACKLOG](../BACKLOG.md), Bloco F.
 
 - [ ] **T26** Pergunta residual ao Caio sobre `als_dev_*` para DirectLake (`blocked` até haver resposta).
-- [ ] **T27** Guard liberando temp views e fechando `CREATE TABLE/VIEW` permanentes.
-- [ ] **T28** Contrato das saídas (`v_als_*` e arquivos em `saida/`; resolve `fct_*` × `als_*`).
-- [ ] **T29** Saídas reais de forecast Real/Potencial, %Achieved e alertas (hoje inexistentes em `data/`); corrigir o teste G3 pré-existente.
-- [ ] **T30** Notebooks de dev com lakehouse parametrizado; generalizar `fabric_deploy.py` e `fabric_run.py`.
+- [x] **T27** Guard liberando temp views e fechando `CREATE TABLE/VIEW` permanentes.
+- [x] **T28** Contrato das saídas (`v_als_*` e arquivos em `saida/`; resolve `fct_*` × `als_*`).
+- [x] **T29** Saídas reais de forecast Real/Potencial, %Achieved e alertas (hoje inexistentes em `data/`); corrigir o teste G3 pré-existente.
+- [x] **T30** Notebooks de dev com lakehouse parametrizado; generalizar `fabric_deploy.py` e `fabric_run.py`.
 - [ ] **T31** Publicar e rodar no Fabric, baixar `saida/` e conferir contra o local.
-- [ ] **T32** Dashboard (a) com dado real e SQL como pré-consultas.
+- [x] **T32** Dashboard (a) com dado real e SQL como pré-consultas.
 - [ ] **T33** Validar pré-consultas e medir tempo e CU.
-- [ ] **T34** Definição do modelo semântico (b) em TMDL.
+- [x] **T34** Definição do modelo semântico (b) em TMDL.
 - [ ] **T35** Publicar o semântico e medir refresh e latência.
 - [ ] **T36** Fechamento da fase e plano de operacionalização na F8.
 

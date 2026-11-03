@@ -22,7 +22,7 @@ from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from backlog import gravar_status, ler, lote, prontas  # noqa: E402
+from backlog import gravar_status, ler, lote, prontas, prompt_fechamento  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 PROGRESSO = RAIZ / "PROGRESSO.md"
@@ -35,6 +35,9 @@ ROTA = {
     "alta": {"model": "opus", "effort": "high", "budget": "8"},
 }
 SO_CONTROLE = {"BACKLOG.md", "PROGRESSO.md"}
+MAX_PARALELO = 8  # sessões simultâneas (teto; a máquina tem 16 GB)
+FECHAR_CADA = 8  # no `auto`, fecha o lote quando houver tantas tarefas done ainda sem fechamento
+FECHADOS = LOGS / "fechados.json"
 
 PREAMBULO = (
     "Você roda em background num worktree isolado, sem ninguém para aprovar prompts. "
@@ -99,7 +102,12 @@ def cmd_run(args):
     if not exe and not args.dry:
         sys.exit("CLI `claude` não encontrado no PATH nem na extensão do VS Code.")
     linhas, tarefas = ler()
-    paralelo = lote(prontas(tarefas, args.ambiente))
+    em_andamento = [t for t in tarefas.values() if t["status"] == "doing"]
+    vagas = getattr(args, "max", MAX_PARALELO) - len(em_andamento)
+    if vagas <= 0:
+        print(f"Sem vaga: {len(em_andamento)} em andamento (teto de {args.max} em paralelo).")
+        return 0
+    paralelo = lote(prontas(tarefas, args.ambiente), limite=vagas, ocupadas=em_andamento)
     if not paralelo:
         print("Nenhuma tarefa liberada.")
         return 0

@@ -72,12 +72,32 @@ def conflita(a, b):
     return False
 
 
-def lote(candidatas):
+def lote(candidatas, limite=None, ocupadas=()):
+    """Escolhe tarefas sem `Toca` em comum entre si nem com as `ocupadas` (já em andamento), até `limite`."""
     escolhidas = []
     for t in candidatas:
-        if not any(conflita(t, e) for e in escolhidas):
+        if limite is not None and len(escolhidas) >= limite:
+            break
+        if not any(conflita(t, e) for e in (*escolhidas, *ocupadas)):
             escolhidas.append(t)
     return escolhidas
+
+
+def prompt_fechamento():
+    """Prompt do 'Fechamento de lote' (primeiro bloco de código da seção, no BACKLOG.md)."""
+    linhas, em_secao, em_bloco, saida = BACKLOG.read_text(encoding="utf-8").splitlines(), False, False, []
+    for linha in linhas:
+        if linha.startswith("## "):
+            em_secao = linha.startswith("## Fechamento de lote")
+        elif em_secao and linha.startswith("```"):
+            if em_bloco:
+                break
+            em_bloco = True
+        elif em_secao and em_bloco:
+            saida.append(linha)
+    if not saida:
+        sys.exit("Prompt do 'Fechamento de lote' não encontrado no BACKLOG.md.")
+    return "\n".join(saida).strip()
 
 
 def cmd_list(tarefas, args):
