@@ -2,7 +2,7 @@
 
 > Gerado por `python scripts/run_backlog.py status` a partir do [BACKLOG.md](BACKLOG.md). Não edite à mão.
 
-Atualizado em 28/10/2026 14:15 · **31/36 concluídas** · 1 em andamento · 3 a fazer · 1 bloqueadas
+Atualizado em 03/11/2026 18:09 · **31/36 concluídas** · 1 em andamento · 3 a fazer · 1 bloqueadas
 
 ## Próximo lote (pode rodar em paralelo)
 
@@ -11,6 +11,7 @@ Atualizado em 28/10/2026 14:15 · **31/36 concluídas** · 1 em andamento · 3 a
 ## Sessões em background agora
 
 - backlog-T31: ?
+- backlog-D04: busy
 
 ## Bloco A — Acesso e Fase 0 (dados reais) (6/6)
 
