@@ -352,3 +352,18 @@ def test_main_run_usa_env_parametros_e_pasta_por_convencao(tmp_path, monkeypatch
     assert fim.value.code == 0
     assert chamadas == {"localizar": ("W", "LhEnv", "als_50_pre_consultas"),
                         "parametros": {"lakehouse": "LakehouseOel"}, "baixar": "saida"}
+
+
+def test_bundle_autocontido_sem_wheel():
+    import json
+    import sys as _s
+    from pathlib import Path as _P
+    _s.path.insert(0, str(_P(__file__).resolve().parents[1] / "scripts"))
+    import fabric_bundle
+
+    nb = fabric_bundle.construir()
+    codigo = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    assert "pip install" not in codigo and "wheels/" not in codigo
+    assert "src/pipeline/dev.py" in codigo and "src/serving/contrato.py" in codigo
+    assert sum(1 for c in nb["cells"] if c["metadata"].get("tags") == ["parameters"]) == 2
+    json.dumps(nb)
