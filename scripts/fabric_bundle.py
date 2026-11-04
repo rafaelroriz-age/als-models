@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import argparse
 import ast
+import base64
 import json
-import re
+import os
 import sys
 from pathlib import Path
 
@@ -93,11 +94,49 @@ def construir() -> dict:
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
 
 
+def publicar(nb: dict, workspace: str | None, lakehouse: str, pasta: str) -> None:
+    """Cria `als_kpi_completo` na pasta indicada (ou atualiza se já existir), com o lakehouse anexado. Sem wheel."""
+    from fabric_deploy import Cliente
+    if not workspace:
+        sys.exit("--workspace (ou ALS_WORKSPACE) é obrigatório com --publicar")
+    cli = Cliente()
+    ws = [w for w in cli.api("GET", "/workspaces")["value"] if w["displayName"] == workspace]
+    if not ws:
+        sys.exit(f"workspace não encontrado: {workspace}")
+    ws_id = ws[0]["id"]
+    lhs = [x for x in cli.api("GET", f"/workspaces/{ws_id}/lakehouses")["value"] if x["displayName"].lower() == lakehouse.lower()]
+    if not lhs:
+        sys.exit(f"lakehouse não encontrado: {lakehouse}")
+    pastas = [f for f in cli.api("GET", f"/workspaces/{ws_id}/folders")["value"] if f["displayName"] == pasta]
+    if not pastas:
+        sys.exit(f"pasta não encontrada no workspace: {pasta}")
+    nb["metadata"]["dependencies"] = {"lakehouse": {"default_lakehouse": lhs[0]["id"],
+                                                    "default_lakehouse_name": lhs[0]["displayName"],
+                                                    "default_lakehouse_workspace_id": ws_id}}
+    b64 = base64.b64encode(json.dumps(nb, ensure_ascii=False).encode("utf-8")).decode()
+    definicao = {"format": "ipynb", "parts": [{"path": "notebook-content.ipynb", "payload": b64, "payloadType": "InlineBase64"}]}
+    nome = "als_kpi_completo"
+    existentes = {n["displayName"]: n["id"] for n in cli.api("GET", f"/workspaces/{ws_id}/notebooks")["value"]}
+    if nome in existentes:
+        cli.api("POST", f"/workspaces/{ws_id}/notebooks/{existentes[nome]}/updateDefinition", json={"definition": definicao})
+        print(f"atualizado: {nome}")
+    else:
+        cli.api("POST", f"/workspaces/{ws_id}/notebooks",
+                json={"displayName": nome, "folderId": pastas[0]["id"], "definition": definicao})
+        print(f"criado: {nome} na pasta {pasta}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--saida", default=str(RAIZ / "dist/fabric/als_kpi_completo.ipynb"))
+    ap.add_argument("--publicar", action="store_true", help="cria/atualiza só este notebook via API (produção: só com confirmação)")
+    ap.add_argument("--workspace", default=os.environ.get("ALS_WORKSPACE"))
+    ap.add_argument("--lakehouse", default=os.environ.get("ALS_LAKEHOUSE", "LakehouseOel"))
+    ap.add_argument("--pasta", default="Rafael Roriz", help="pasta do workspace onde o notebook é criado")
     a = ap.parse_args()
     nb = construir()
+    if a.publicar:
+        publicar(nb, a.workspace, a.lakehouse, a.pasta)
     s = Path(a.saida)
     s.parent.mkdir(parents=True, exist_ok=True)
     s.write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
