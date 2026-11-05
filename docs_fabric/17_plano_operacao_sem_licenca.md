@@ -112,7 +112,7 @@ Ordem: **T38 → T39 → T40 → T33 → T35 → T36** (T38 e o rascunho do T39 
 |---|---|---|
 | O `als_kpi_completo` **nunca rodou no Fabric** (a T31 não passou da criação) | pode falhar na 1ª execução: tag `parameters`, `` `LakehouseOel`.bronze_s360.amostra `` resolvendo no Spark com schemas, bibliotecas | o `als_49_diagnostico` testa leitura das 5 tabelas, bibliotecas e escrita **antes**; falha aqui custa segundos. Qualquer erro volta ao repositório como correção + novo pacote |
 | Cada ajuste vira uma nova colagem | iteração lenta | pacote regenerável em segundos; cenário A elimina a colagem manual (VFS salva direto) |
-| Colagem manual de 26 células com erro | código diferente do testado | `MANIFESTO.md` com ordem e tamanho; a célula de fontes imprime cada arquivo gravado; preferir **importar o `.ipynb`** quando houver permissão de criar item |
+| Colagem manual de 10 células com erro | código diferente do testado | `MANIFESTO.md` com ordem e tamanho; a célula de fontes imprime cada arquivo gravado; preferir **importar o `.ipynb`** quando houver permissão de criar item |
 | Sem licença, o Rafael perde o acesso no meio | trabalho parado | tudo que importa fica local: saída baixada em `data/saida/`, dashboard (a) gerado local, TMDL no repositório |
 | Repositório é público | vazamento | notebooks baixados pela extensão vão para uma pasta **fora do repositório** (passo 0.4 do [18](18_passo_a_passo_rafael.md)); `data/`, `dist/` e `.xlsx` já estão no `.gitignore`; o pacote de colagem só tem código |
 | CU só com o Caio | T33 sem métrica de capacidade | proxy: tempo de parede por célula × 2 vCores (mesmo método da T22, [06](06_plano_execucao.md) Fase 5) |

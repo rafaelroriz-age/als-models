@@ -24,16 +24,15 @@ def test_cada_celula_de_codigo_compila_e_passa_na_barreira():
 def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
     nb = fabric_bundle.construir(dividir=True)
     base = tmp_path / "als_bundle"
-    for c in nb["cells"]:
-        txt = "".join(c["source"])
-        if txt.startswith("_gravar("):
-            ns = {"_gravar": lambda rel, t: (base / rel).parent.mkdir(parents=True, exist_ok=True)
-                  or (base / rel).write_text(t, encoding="utf-8", newline="")}
-            exec(txt, ns)  # noqa: S102 - código gerado por nós, testado aqui
+    cel = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and "_gravar(" in "".join(c["source"])]
+    assert 2 <= len(cel) <= 8 and all(len(c) < 25_000 for c in cel)
+    ns = {}
+    for txt in cel:  # as células rodam em sequência, na mesma sessão; só trocamos o destino e o chdir
+        exec(txt.replace("/tmp/als_bundle", base.as_posix()).replace("os.chdir(str(_B))", "pass"), ns)  # noqa: S102
     gravados = {p.relative_to(base).as_posix() for p in base.rglob("*.py")}
     assert {"src/pipeline/dev.py", "src/serving/contrato.py", "src/__init__.py"} <= gravados
     for rel in gravados:
-        assert (base / rel).read_text(encoding="utf-8") == (RAIZ / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
+        assert (base / rel).read_text(encoding="utf-8") == (RAIZ / rel).read_text(encoding="utf-8").replace(chr(13) + chr(10), chr(10))
 
 
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
@@ -46,8 +45,8 @@ def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
         assert arqs == sorted(a for a, *_ in linhas)
         assert arqs == sorted(arqs)  # ordem de colagem = ordem alfabética
         nb = json.loads((tmp_path / f"{nome}.ipynb").read_text(encoding="utf-8"))
-        assert len(nb["cells"]) == len(linhas)
-        assert all(b < 20 * 1024 for _, _, b, _ in linhas)  # nenhuma célula gigante para colar
+        assert sum(c["cell_type"] == "code" for c in nb["cells"]) == len(linhas)
+        assert all(b < 25 * 1024 for _, _, b, _ in linhas)  # nenhuma célula gigante para colar
     assert not any(c["cell_type"] == "code" and "".join(c["source"]).lstrip().startswith(('"""', "'''"))
                    for c in json.loads((tmp_path / "als_kpi_completo.ipynb").read_text(encoding="utf-8"))["cells"])
 

@@ -62,13 +62,17 @@ def limpar(nb: dict) -> dict:
 
 
 def _titulo(c: dict, i: int) -> str:
-    if c["cell_type"] == "markdown":
-        return "markdown (opcional: título do notebook)"
     if c["metadata"].get("tags") == ["parameters"]:
         return "PARÂMETROS: edite os valores se precisar (marcar como 'Parameter cell' é opcional)"
     primeira = next((ln.strip() for ln in _texto(c).splitlines() if ln.strip()), "")
-    if primeira.startswith("_gravar("):
-        return "grava " + primeira.split("'")[1]
+    if "_gravar(" in _texto(c):
+        n = _texto(c).count("_gravar(") - (1 if "def _gravar" in _texto(c) else 0)
+        return f"grava {n} arquivos de src/" + (" e prepara /tmp/als_bundle (rodar primeiro)" if "def _gravar" in _texto(c) else "")
+    dicas = {"import sys": "Etapa 1: cria spark, LH, DESDE, CORTE (lê o lakehouse)", "# pré-consultas": "Etapa 1: lê as tabelas (toPandas) e cria `amostras`",
+             "serie = dev": "Etapa 1: gera forecast/potencial/alertas e GRAVA a saída", "import json": "Etapa 2: recarrega a saída e revalida G4"}
+    for ini, dica in dicas.items():
+        if primeira.startswith(ini):
+            return dica
     return primeira[:70]
 
 
@@ -80,15 +84,15 @@ def escrever(nome: str, nb: dict, destino: Path) -> list[tuple[str, int, int, st
         shutil.rmtree(pasta)
     pasta.mkdir(parents=True)
     linhas = []
-    for i, c in enumerate(nb["cells"], 1):
+    codigo = [c for c in nb["cells"] if c["cell_type"] == "code"]   # texto (markdown) não é colado: só no .ipynb
+    for i, c in enumerate(codigo, 1):
         txt = _texto(c)
-        tipo = "md" if c["cell_type"] == "markdown" else "py"
-        arq = f"{i:02d}_{'param' if c['metadata'].get('tags') == ['parameters'] else c['cell_type']}.{tipo}"
+        arq = f"{i:02d}_{'parametros' if c['metadata'].get('tags') == ['parameters'] else 'codigo'}.py"
         (pasta / arq).write_text(txt if txt.endswith("\n") else txt + "\n", encoding="utf-8", newline="\n")
         linhas.append((arq, txt.count("\n") + 1, len(txt.encode("utf-8")), _titulo(c, i)))
     (destino / f"{nome}.ipynb").write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
     manifesto = [f"# Manifesto: {nome}", "",
-                 "Cole as células **nesta ordem** (uma por arquivo). Se preferir, importe o `.ipynb` irmão desta pasta.", "",
+                 "Crie **uma célula de código por arquivo** e cole **nesta ordem** (todas as células são de código; o texto de título não é necessário). Se preferir, importe o `.ipynb` irmão desta pasta.", "",
                  "| # | Arquivo | Linhas | KB | O que faz |", "|---|---|---|---|---|"]
     manifesto += [f"| {i} | `{a}` | {n} | {b / 1024:.1f} | {t} |" for i, (a, n, b, t) in enumerate(linhas, 1)]
     manifesto += ["", f"Total: {len(linhas)} células, {sum(b for _, _, b, _ in linhas) / 1024:.0f} KB. "

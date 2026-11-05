@@ -52,9 +52,9 @@ python scripts/fabric_colar.py
 Gera `dist/colar/` (fora do git):
 
 ```text
-dist/colar/als_49_diagnostico/        8 células + MANIFESTO.md     ← rodar primeiro (3 KB)
+dist/colar/als_49_diagnostico/        7 células + MANIFESTO.md     ← rodar primeiro (3 KB)
 dist/colar/als_49_diagnostico.ipynb
-dist/colar/als_kpi_completo/          26 células + MANIFESTO.md    ← o pipeline (85 KB, maior célula 17 KB)
+dist/colar/als_kpi_completo/          10 células + MANIFESTO.md    ← o pipeline (87 KB, maior célula 21 KB)
 dist/colar/als_kpi_completo.ipynb
 ```
 
@@ -71,7 +71,7 @@ Objetivo: descobrir, em segundos e sem custo, se o ambiente lê as tabelas, tem 
 | Opção | Quando | Como |
 |---|---|---|
 | **Importar o `.ipynb`** | você pode criar item no workspace | Workspace → importar notebook (do computador) → `dist/colar/als_49_diagnostico.ipynb`; abrir; **anexar `LakehouseOel`** como padrão (painel *Explorer/Lakehouses* → *Add*) |
-| **Colar célula a célula (portal)** | o notebook vazio é do Caio | abrir o notebook; para cada arquivo `NN_*.py` do `MANIFESTO.md`, na ordem: **+ Code**, colar o conteúdo inteiro (`Ctrl+A`, `Ctrl+C` no arquivo; `Ctrl+V` na célula). Os `.md` são opcionais |
+| **Colar célula a célula (portal)** | o notebook vazio é do Caio | abrir o notebook; para cada arquivo `NN_*.py` do `MANIFESTO.md`, na ordem: **+ Code**, colar o conteúdo inteiro (`Ctrl+A`, `Ctrl+C` no arquivo; `Ctrl+V` na célula). Não há célula de texto para colar |
 | **VS Code (cenário A)** | você tem edição + execução | extensão → *Notebooks* → *Open Notebook Folder* (VFS); colar as células no editor do VS Code; **salvar grava no Fabric** |
 
 **Executar:** cenário A: kernel *Microsoft Fabric Runtime* → *Run All*. Cenário B/C: peça ao Caio "Executar tudo" no `als_49_diagnostico`.
@@ -91,13 +91,24 @@ Se algo falhar, cole o texto do `RESUMO` na conversa com o Claude: a correção 
 
 ## Passo 5 · Rodar o pipeline (`als_kpi_completo`) (30–60 min no 1º dia)
 
-- [ ] **5.1 Colocar o código** igual ao passo 4, agora com `dist/colar/als_kpi_completo/` (26 células, ordem do `MANIFESTO.md`) ou o `.ipynb`.
-- [ ] **5.2 Primeiro as células 1 a 4** (título, 2 de parâmetros e a que cria `/tmp/als_bundle`) e depois as de gravação de fonte (5 a 20): cada uma imprime o caminho gravado, 16 no total. Isso confirma a ordem antes de gastar Spark.
-- [ ] **5.3 Rodar as células 22 a 24** (etapa 1: pré-consultas e saídas). Anote **o tempo de cada célula** (o Fabric mostra embaixo da célula). Resultado esperado: `lakehouse=LakehouseOel corte=2026-11-01 ...`, `amostras_mes: N linhas` e o resumo com `gravadas` e `reprovadas: []`.
-- [ ] **5.4 Rodar a célula 26** (etapa 2: recarrega e revalida G4/G5). Esperado: `G4 aprovado (todas as saídas): ...`. Atenção: as saídas `forecast_vendas` e `backtest_metricas` **não existem nesta versão** (D13, [09](09_conexao_e_consumo_fabric.md) §6), então o `als_51` acusa `saida_presente` para elas; isso é esperado e o conferidor local ignora só essas duas.
-- [ ] **5.5 Se uma célula falhar:** copie o traceback inteiro (não o resumo) e envie ao Claude. Não edite o código no Fabric sem registrar a mudança aqui, senão o notebook diverge do repositório.
+**Recolar do zero (versão de 05/11, 10 células, todas de código):** apague as células antigas do notebook, regere o pacote (`python scripts/fabric_colar.py`) e crie uma célula de código por arquivo de `dist/colar/als_kpi_completo/`, na ordem `01` a `10` (o `MANIFESTO.md` diz o que cada uma faz). Não existe mais célula de texto para colar.
 
-**Cenário B/C:** peça ao Caio para "Executar tudo" e para te passar o tempo total e o status. Peça também que ele **não** salve com saída das células visível se houver dado de cliente (o notebook imprime só contagens, mas confira).
+| # | Arquivo | O que faz | Saída esperada |
+|---|---|---|---|
+| 1 | `01_parametros.py` | `lakehouse`, `data_corte`, `horizonte`, `pasta`... | nada |
+| 2 | `02_codigo.py` | prepara `/tmp/als_bundle` e grava as primeiras fontes de `src/` | nomes dos arquivos gravados |
+| 3–6 | `03` a `06_codigo.py` | gravam o restante de `src/` (16 arquivos no total) | nomes dos arquivos gravados |
+| 7 | `07_codigo.py` | cria `spark`, `LH`, `DESDE`, `CORTE`; **já define o rebase de datas antigas** | `lakehouse=LakehouseOel corte=... h=12` |
+| 8 | `08_codigo.py` | lê as tabelas e faz os `toPandas()` (a parte pesada) | `amostras_mes: N linhas, M amostras` |
+| 9 | `09_codigo.py` | gera forecast/alertas, **grava os parquet** e só depois cria as views | `{... 'gravadas': [...], 'reprovadas': []}` |
+| 10 | `10_codigo.py` | recarrega a saída e revalida G4/G5 | `G4 aprovado ...` |
+
+- [ ] **5.1 Rodar as células 1 a 7 em ordem** (ou "Executar tudo" até a 7). Confira a saída da 7.
+- [ ] **5.2 Rodar a 8.** Anote o tempo da célula. É a parte mais demorada.
+- [ ] **5.3 Rodar a 9 e a 10.** Anote o tempo de cada uma. A 10 reclamar de `forecast_vendas` e `backtest_metricas` ausentes é esperado nesta versão ([09](09_conexao_e_consumo_fabric.md) §6); o conferidor local ignora só essas duas.
+- [ ] **5.4 Se uma célula falhar:** copie o final do traceback (a partir de `Caused by:` quando houver) e envie ao Claude. Não edite o código no Fabric sem registrar a mudança, senão o notebook diverge do repositório.
+
+**Se a sessão reiniciar**, rode de novo as células 2 a 7 (as fontes em `/tmp` somem). **Cenário B/C:** peça ao Caio para "Executar tudo" e passar o tempo total e o status.
 
 ---
 
@@ -141,7 +152,7 @@ Gera `data/saida/dashboard.html` (um arquivo, sem backend). Abra no navegador. *
 
 ## Passo 9 · Medir tempo e CU (T33)
 
-- **Tempo (você):** anote o tempo de parede de cada etapa do passo 5 (células 22–24 e 26) e a duração total. No cenário A, `View Recent Runs` (menu de contexto do `.ipynb` no VS Code) mostra a duração do job e permite baixar os logs.
+- **Tempo (você):** anote o tempo de parede de cada etapa do passo 5 (células 8, 9 e 10) e a duração total. No cenário A, `View Recent Runs` (menu de contexto do `.ipynb` no VS Code) mostra a duração do job e permite baixar os logs.
 - **CU (o Caio):** peça o consumo da execução no Capacity Metrics (a janela e o horário que você rodou). Se ele não puder, registre o **proxy** declarado: tempo de parede × vCores do pool (método da T22, [06](06_plano_execucao.md) Fase 5), dizendo que não é a métrica da capacidade.
 - Com isso atualize a janela estimada da F8 ([06](06_plano_execucao.md)); o Claude escreve o texto se você enviar os números.
 
@@ -189,9 +200,9 @@ Depois: `python scripts/backlog.py set T38 done` (e T39, T40 conforme avançar).
 | *Publish* dá conflito (`C` vermelho) | alguém editou o notebook no portal | *Update Notebook*, resolver no diff, *Merge* |
 | Kernel *Fabric Runtime* não conecta | sem execução/capacidade, ou sessão Spark ainda subindo | aguardar 1–2 min; se persistir, cenário B |
 | `FeatureNotAvailable` / 403 ao criar notebook | recurso do tenant para criação por API | irrelevante agora: não criamos por API; criar pela interface ou pedir ao Caio |
-| `ModuleNotFoundError: src` na célula 22 ou 23 | célula 4 (que cria `/tmp/als_bundle`) não rodou, ou o kernel reiniciou | rodar as células 4 a 20 de novo, na ordem |
+| `ModuleNotFoundError: src` nas células 7 a 9 | célula 4 (que cria `/tmp/als_bundle`) não rodou, ou o kernel reiniciou | rodar as células 2 a 7 de novo, na ordem |
 | `quantidade de colunas` / `G4 reprovado` | contrato mudou ou dado novo quebrou uma regra | enviar o `relatorio_dev.json` ao Claude |
-| `READ_ANCIENT_DATETIME` / `SparkUpgradeException` no `toPandas()` (célula 23) | datas antigas (ex.: 0001-01-01) em `data_coleta` no Parquet; Spark 3 recusa ler sem definir o calendário | **corrigido em 05/11**: a célula 22 agora define `spark.sql.parquet.datetimeRebaseModeInRead` e `int96RebaseModeInRead` = `CORRECTED`. Regerar o pacote (`python scripts/fabric_colar.py`), recolar a célula 22 (ou reimportar) e rodar de novo da 22 em diante; as linhas com data implausível são descartadas pela regra da T14 |
+| `READ_ANCIENT_DATETIME` / `SparkUpgradeException` no `toPandas()` (célula 8) | datas antigas (ex.: 0001-01-01) em `data_coleta` no Parquet; Spark 3 recusa ler sem definir o calendário | **corrigido em 05/11**: a célula 7 agora define `spark.sql.parquet.datetimeRebaseModeInRead` e `int96RebaseModeInRead` = `CORRECTED`. Regerar o pacote (`python scripts/fabric_colar.py`), recolar o pacote inteiro (passo 5) e rodar de novo; as linhas com data implausível são descartadas pela regra da T14 |
 | Download vem como pasta | escrita em partes pelo Spark | baixar todos os arquivos da pasta para uma pasta com o mesmo nome |
 | Notebook baixado apareceu no repositório | pasta local da extensão dentro do repo | mover para fora e `git status`; nunca `git add` (repo público) |
 
@@ -203,7 +214,7 @@ Depois: `python scripts/backlog.py set T38 done` (e T39, T40 conforme avançar).
 2  mandar o pedido ao Caio (17 §7)
 3  python scripts/fabric_colar.py
 4  colar/importar als_49_diagnostico -> rodar -> ler RESUMO
-5  colar/importar als_kpi_completo -> rodar (células 1-4, depois 5-20, 22-24, 26)
+5  colar/importar als_kpi_completo -> rodar (10 células, na ordem; a 8 é a pesada)
 6  baixar Files/als_oilmodel/saida/ -> data\saida\ (extensão)
 7  python scripts/conferir_saida.py
 8  python -m src.serving.dashboard --pasta data/saida

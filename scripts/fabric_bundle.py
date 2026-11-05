@@ -69,16 +69,27 @@ def _literal(txt: str) -> str:
     return json.dumps(txt, ensure_ascii=False)
 
 
+LIMITE_CELULA = 22_000  # caracteres por célula de fontes: poucas células para colar, nenhuma gigante
+
+
 def celulas_fontes(fontes: dict[str, str]) -> list[dict]:
-    """Uma célula por arquivo de src/ (cada uma pequena e legível), em vez de um dicionário único de 100 KB."""
+    """Fontes de src/ agrupadas em poucas células (até ~22 KB cada); a primeira também define `_gravar` e o sys.path."""
     cab = "\n".join([
-        f"# código de src/ embutido (sem wheel): {len(fontes)} arquivos, uma célula cada (rodar nesta ordem)",
+        f"# código de src/ embutido (sem wheel): {len(fontes)} arquivos em poucas células (rodar todas, nesta ordem)",
         "import os", "import sys", "from pathlib import Path", f"_B = Path('{PASTA}')", "",
         "", "def _gravar(rel, txt):", "    p = _B / rel", "    p.parent.mkdir(parents=True, exist_ok=True)",
         "    p.write_text(txt, encoding='utf-8')", "", "", "sys.path.insert(0, str(_B))",
-        "os.chdir(str(_B))  # RAIZ = cwd nas células dos notebooks"])
-    return [_celula("code", cab), *[_celula("code", f"_gravar({rel!r}, {_literal(txt)})\nprint({rel!r})")
-                                    for rel, txt in sorted(fontes.items())]]
+        "os.chdir(str(_B))  # RAIZ = cwd nas células dos notebooks", ""])
+    grupos, atual, tam = [], [cab], len(cab)
+    for rel, txt in sorted(fontes.items()):
+        bloco = f"_gravar({rel!r}, {_literal(txt)})\nprint({rel!r})\n"
+        if tam + len(bloco) > LIMITE_CELULA and len(atual) > 1:
+            grupos.append(atual)
+            atual, tam = [], 0
+        atual.append(bloco)
+        tam += len(bloco)
+    grupos.append(atual)
+    return [_celula("code", "\n".join(g).rstrip("\n") + "\n") for g in grupos]
 
 
 def construir(dividir: bool = False) -> dict:
@@ -108,6 +119,9 @@ def construir(dividir: bool = False) -> dict:
            "*Executar tudo*. Nenhuma tabela permanente.")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
+    if dividir and param50 and param51:   # uma só célula de parâmetros (as duas definem variáveis independentes)
+        juntos = "".join("".join(c["source"]) for c in (param50[0], param51[0]))
+        param50, param51 = [_celula("code", juntos, ["parameters"])], []
     cels = [_celula("markdown", doc), *param50, *param51,
             *(celulas_fontes(fontes) if dividir else [_celula("code", escrita)]),
             _celula("markdown", "## Etapa 1: pré-consultas e saídas (ex-als_50)"), *corpo50,
