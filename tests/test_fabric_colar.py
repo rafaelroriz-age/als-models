@@ -55,3 +55,12 @@ def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
 def test_bundle_antigo_continua_igual():
     um = fabric_bundle.construir()
     assert sum("_FONTES" in "".join(c["source"]) for c in um["cells"]) == 1
+
+
+def test_pipeline_le_datas_antigas_do_parquet():
+    """Fabric real (05/11): data 0001-01-01 em data_coleta abortava o toPandas por READ_ANCIENT_DATETIME."""
+    nb = fabric_bundle.construir(dividir=True)
+    codigo = "
+".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    assert "datetimeRebaseModeInRead" in codigo and "int96RebaseModeInRead" in codigo
+    assert codigo.index("datetimeRebaseModeInRead") < codigo.index("createOrReplaceTempView(nome)")

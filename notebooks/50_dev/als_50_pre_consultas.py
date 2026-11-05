@@ -34,6 +34,11 @@ from src.serving.contrato import CONTRATOS  # noqa: E402
 
 PASTA_FABRIC = "saida"  # subpasta de Files/als_oilmodel/ que scripts/fabric_run.py baixa
 spark = SparkSession.builder.getOrCreate()
+# Datas antigas (ex.: 0001-01-01 em data_coleta) fazem o Spark 3 abortar a leitura do Parquet por ambiguidade de calendário
+# (INCONSISTENT_BEHAVIOR_CROSS_VERSION.READ_ANCIENT_DATETIME). CORRECTED lê o valor como está; a janela de datas
+# plausíveis da T14 (data_min) descarta essas linhas depois.
+for _k in ("spark.sql.parquet.datetimeRebaseModeInRead", "spark.sql.parquet.int96RebaseModeInRead"):
+    spark.conf.set(_k, "CORRECTED")
 LH = dev.resolver_lakehouse(lakehouse)
 H = int(horizonte)  # parâmetro injetado pelo job chega como texto
 DESDE, CORTE = dev.janela(data_corte or None, int(meses_historico))

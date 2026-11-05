@@ -191,6 +191,7 @@ Depois: `python scripts/backlog.py set T38 done` (e T39, T40 conforme avançar).
 | `FeatureNotAvailable` / 403 ao criar notebook | recurso do tenant para criação por API | irrelevante agora: não criamos por API; criar pela interface ou pedir ao Caio |
 | `ModuleNotFoundError: src` na célula 22 ou 23 | célula 4 (que cria `/tmp/als_bundle`) não rodou, ou o kernel reiniciou | rodar as células 4 a 20 de novo, na ordem |
 | `quantidade de colunas` / `G4 reprovado` | contrato mudou ou dado novo quebrou uma regra | enviar o `relatorio_dev.json` ao Claude |
+| `READ_ANCIENT_DATETIME` / `SparkUpgradeException` no `toPandas()` (célula 23) | datas antigas (ex.: 0001-01-01) em `data_coleta` no Parquet; Spark 3 recusa ler sem definir o calendário | **corrigido em 05/11**: a célula 22 agora define `spark.sql.parquet.datetimeRebaseModeInRead` e `int96RebaseModeInRead` = `CORRECTED`. Regerar o pacote (`python scripts/fabric_colar.py`), recolar a célula 22 (ou reimportar) e rodar de novo da 22 em diante; as linhas com data implausível são descartadas pela regra da T14 |
 | Download vem como pasta | escrita em partes pelo Spark | baixar todos os arquivos da pasta para uma pasta com o mesmo nome |
 | Notebook baixado apareceu no repositório | pasta local da extensão dentro do repo | mover para fora e `git status`; nunca `git add` (repo público) |
 

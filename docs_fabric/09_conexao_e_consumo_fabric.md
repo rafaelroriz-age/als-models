@@ -15,6 +15,8 @@ Resposta do Caio ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D13): desen
 
 > **05/11/2026 (D15):** a execução por API acima deixa de ser o caminho. O Rafael não terá licença nem ambiente próprio; o Caio cria os notebooks e o Rafael cola o código gerado por `python scripts/fabric_colar.py` (pacote em `dist/colar/`), baixa a `saida/` com a extensão Fabric Data Engineering e confere com `python scripts/conferir_saida.py`. Plano em [17](17_plano_operacao_sem_licenca.md), roteiro em [18](18_passo_a_passo_rafael.md). Os scripts de API continuam no repositório como opcionais.
 
+> **05/11/2026, 1ª execução real (T40):** `als_kpi_completo` falhou na célula 23 (`toPandas` de `v_als_amostras_mes`) com `SparkUpgradeException INCONSISTENT_BEHAVIOR_CROSS_VERSION.READ_ANCIENT_DATETIME`: o Parquet da S360 tem datas anteriores a 1582 (a T05 já achou `0001-01-01` em `data_coleta`). Correção: `spark.sql.parquet.datetimeRebaseModeInRead` e `int96RebaseModeInRead` = `CORRECTED` no `als_50` (teste em `tests/test_fabric_colar.py`). O restante do pipeline ainda não foi observado no Fabric.
+
 ## 1. Topologia (isolamento da Gold do agente atual; alvo de produção, não da Fase 5b)
 
 - Novo lakehouse **`lh_forecast`** (idealmente em workspace próprio, mesma capacidade F8).
