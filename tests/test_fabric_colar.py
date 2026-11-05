@@ -62,4 +62,4 @@ def test_pipeline_le_datas_antigas_do_parquet():
     nb = fabric_bundle.construir(dividir=True)
     codigo = chr(10).join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert "datetimeRebaseModeInRead" in codigo and "int96RebaseModeInRead" in codigo
-    assert codigo.index("datetimeRebaseModeInRead") < codigo.index("createOrReplaceTempView(nome)")
+    assert codigo.index("datetimeRebaseModeInRead") < codigo.index("for nome, sql in dev.sql_fontes")

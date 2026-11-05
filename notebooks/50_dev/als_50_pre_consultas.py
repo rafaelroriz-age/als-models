@@ -58,11 +58,13 @@ print(f"amostras_mes: {len(amostras)} linhas, {int(amostras['amostras'].sum())} 
 # %%
 serie = dev.series_mensais(amostras, clientes, accounts, DESDE, CORTE)
 saidas = dev.gerar(serie, CORTE, H, base_alerta)
+rel = dev.gravar(saidas, pasta_dados(RAIZ) / PASTA_FABRIC)   # grava primeiro: a view é só conveniência
 for nome, df in saidas.items():
     if len(df):
-        spark.createDataFrame(df).createOrReplaceTempView(CONTRATOS[nome].pre_consulta)
-
-rel = dev.gravar(saidas, pasta_dados(RAIZ) / PASTA_FABRIC)
+        try:
+            dev.criar_view(spark, df, CONTRATOS[nome].pre_consulta)
+        except Exception as e:  # noqa: BLE001 - não perder a saída gravada por causa da view
+            print(f"aviso: view {CONTRATOS[nome].pre_consulta} não criada: {type(e).__name__}: {str(e)[:200]}")
 rel_resumo = {"lakehouse": LH, "data_corte": str(CORTE.date()), "gravadas": rel["gravadas"],
               "reprovadas": rel["reprovadas"],
               "falhas_g4": [g for g in rel["gates"] if not g["ok"]]}

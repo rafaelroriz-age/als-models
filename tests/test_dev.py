@@ -129,3 +129,10 @@ def test_gravar_so_aprovadas(serie, tmp_path):
     lido = pd.read_parquet(tmp_path / "forecast_consumo.parquet")
     assert aprovado(validar("forecast_consumo", lido))
     assert json.loads((tmp_path / "relatorio_dev.json").read_text(encoding="utf-8"))["reprovadas"] == ["alertas"]
+
+
+def test_tipos_spark_coluna_toda_nula_vira_string():
+    df = pd.DataFrame({"porte": [None, None], "x": [1.0, float("nan")], "n": [1, 2],
+                       "d": pd.to_datetime(["2026-01-01", "2026-02-01"]), "s": ["a", "b"]})
+    assert dev.tipos_spark(df) == {"porte": "StringType", "x": "DoubleType", "n": "LongType",
+                                   "d": "TimestampType", "s": "StringType"}

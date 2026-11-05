@@ -19,6 +19,7 @@ sys.path.insert(0, str(RAIZ))
 import pandas as pd  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
 
+from src.pipeline import dev  # noqa: E402
 from src.pipeline.fabric import pasta_dados  # noqa: E402
 from src.serving.contrato import CONTRATOS, aprovado, validar_todas  # noqa: E402
 
@@ -31,7 +32,10 @@ for k in CONTRATOS.values():
     arq = SAIDA / k.arquivo
     if arq.exists():
         saidas[k.nome] = pd.read_parquet(arq)
-        spark.createDataFrame(saidas[k.nome]).createOrReplaceTempView(k.pre_consulta)
+        try:
+            dev.criar_view(spark, saidas[k.nome], k.pre_consulta)
+        except Exception as e:  # noqa: BLE001
+            print(f"aviso: view {k.pre_consulta} não criada: {type(e).__name__}: {str(e)[:200]}")
         print(f"{k.pre_consulta}: {len(saidas[k.nome])} linhas")
 
 res = validar_todas(saidas)
