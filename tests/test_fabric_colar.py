@@ -60,7 +60,6 @@ def test_bundle_antigo_continua_igual():
 def test_pipeline_le_datas_antigas_do_parquet():
     """Fabric real (05/11): data 0001-01-01 em data_coleta abortava o toPandas por READ_ANCIENT_DATETIME."""
     nb = fabric_bundle.construir(dividir=True)
-    codigo = "
-".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    codigo = chr(10).join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert "datetimeRebaseModeInRead" in codigo and "int96RebaseModeInRead" in codigo
     assert codigo.index("datetimeRebaseModeInRead") < codigo.index("createOrReplaceTempView(nome)")
