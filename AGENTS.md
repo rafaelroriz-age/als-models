@@ -31,3 +31,5 @@ Toda descoberta ou implementação só está concluída depois de:
 Não reintroduzir TAT nem perguntas já resolvidas. Não publicar no workspace de produção do Fabric sem confirmação explícita.
 
 Desenvolvimento no Fabric (Fase 5b, [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md) D13): por notebook, em lakehouses existentes, só com tabelas temporárias ou pré-consultas; o que persiste fica em `Files/als_oilmodel/saida/`. Nenhuma tabela permanente sem nova autorização do Caio.
+
+Operação por colagem (Fase 5c, [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md) D15–D18, desde 05/11/2026): o Rafael não tem licença nem ambiente próprio no Fabric; o Caio cria notebooks e modelo semântico e o Rafael cola o código. Agentes **não publicam nem executam no Fabric por API**; geram o pacote com `python scripts/fabric_colar.py`, conferem a saída baixada com `python scripts/conferir_saida.py` e seguem [17](docs_fabric/17_plano_operacao_sem_licenca.md) e [18](docs_fabric/18_passo_a_passo_rafael.md).

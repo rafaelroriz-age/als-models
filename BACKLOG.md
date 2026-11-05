@@ -409,6 +409,7 @@ Fase aberta em 28/10/2026, depois do backlog T01–T25. Decisões que valem para
 
 - **Entrega** = (a) dashboard HTML + SQL **e** (b) modelo semântico.
 - **Método (resposta do Caio, 28/10):** desenvolver em **notebook**, escolhendo no notebook o lakehouse; pode-se usar os **lakehouses já existentes**; criar **só tabelas temporárias ou pré-consultas**. Não há lakehouse novo nem tabela permanente.
+- **Fase 5c (05/11/2026, D15–D18):** o Rafael não terá licença nem ambiente próprio no Fabric; o Caio cria os itens e o Rafael cola o código. T31 (API) foi substituída por T37–T40; T33 e T35 passam a `humano` e dependem da T40. Plano em `docs_fabric/17`, roteiro em `docs_fabric/18`.
 - **O que persiste** são arquivos em `Files/als_oilmodel/saida/` (parquet/CSV). O semântico (b) usa modo **Import** sobre esses arquivos; DirectLake só se o Caio autorizar tabelas `als_dev_*` (T26).
 - **Publicar** notebooks `als_*` no workspace `O&L Global - Prod - DA` exige confirmação explícita do usuário na hora, a cada publicação.
 
@@ -493,7 +494,7 @@ Tarefa T30 do BACKLOG.md. Leia AGENTS.md, scripts/fabric_deploy.py (NOTEBOOKS fi
 - **Pronto:** notebooks publicados com confirmação explícita, executados pela API, `saida/` baixada para `data/` e conferida contra a saída local da T29 (contagens e gates G4/G5), com tempo de execução registrado.
 - **Prompt:**
 ```text
-Tarefa T31 do BACKLOG.md. Leia AGENTS.md, docs_fabric/09 e scripts/fabric_run.py. ATENÇÃO: o único workspace acessível é o de produção (O&L Global - Prod - DA). Antes de publicar qualquer coisa, peça confirmação explícita ao usuário, listando os notebooks als_* que serão criados e a pasta Files/als_oilmodel/saida/ que será escrita. Só depois de confirmado: publique com scripts/fabric_run.py --publicar, execute os notebooks de notebooks/50_dev, baixe a saída para data/ e compare com a saída local da T29 (contagem de linhas por tabela, soma do realizado, p10<=p50<=p90, gates G4/G5). Registre tempos, falhas e correções em docs_fabric/09. Sem confirmação, pare e deixe a tarefa como blocked. Siga a "Regra de pronto" do BACKLOG.md.
+SUBSTITUÍDA em 05/11/2026 por T37–T40 (D15: o Rafael não terá licença/ambiente; o Caio cria os itens e o Rafael cola o código; criação por API dá 403 FeatureNotAvailable). Não retomar por API. Texto original: Tarefa T31 do BACKLOG.md. Leia AGENTS.md, docs_fabric/09 e scripts/fabric_run.py. ATENÇÃO: o único workspace acessível é o de produção (O&L Global - Prod - DA). Antes de publicar qualquer coisa, peça confirmação explícita ao usuário, listando os notebooks als_* que serão criados e a pasta Files/als_oilmodel/saida/ que será escrita. Só depois de confirmado: publique com scripts/fabric_run.py --publicar, execute os notebooks de notebooks/50_dev, baixe a saída para data/ e compare com a saída local da T29 (contagem de linhas por tabela, soma do realizado, p10<=p50<=p90, gates G4/G5). Registre tempos, falhas e correções em docs_fabric/09. Sem confirmação, pare e deixe a tarefa como blocked. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T32 · Dashboard com dados reais e SQL como pré-consultas
@@ -513,15 +514,15 @@ Tarefa T32 do BACKLOG.md. Leia AGENTS.md, src/serving/dashboard.py, src/serving/
 ### T33 · Validar as pré-consultas e medir tempo e CU
 - **Status:** todo
 - **Papel:** @engenheiro-software
-- **Depende:** T31, T32
-- **Ambiente:** fabric
+- **Depende:** T32, T40
+- **Ambiente:** humano
 - **Dificuldade:** media
 - **Toca:** docs_fabric/06_plano_execucao.md
 - **Doc:** docs_fabric/06_plano_execucao.md (Fase 5 e 5b)
 - **Pronto:** pré-consultas executadas no Fabric com resultado igual ao local, tempo por consulta e CU (métrica de capacidade ou proxy declarado), com a janela estimada para a F8.
 - **Prompt:**
 ```text
-Tarefa T33 do BACKLOG.md. Leia AGENTS.md, a Fase 5 de docs_fabric/06 (item aberto de CU e latência de consulta) e as pré-consultas da T32. Execute as pré-consultas nos notebooks já publicados (T31, sem nova publicação em produção sem confirmação explícita), compare os resultados com a execução local e meça tempo por consulta e CU usando o Capacity Metrics se houver acesso, ou tempo × núcleos como proxy dizendo qual. Atualize a estimativa da janela de CU na F8 e marque o item de CU/latência da Fase 5 em docs_fabric/06. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T33 do BACKLOG.md (D15: execução por colagem; os tempos vêm do Rafael e o CU do Caio, docs_fabric/18 passo 9). Leia AGENTS.md, a Fase 5 de docs_fabric/06 (item aberto de CU e latência de consulta) e as pré-consultas da T32. Execute as pré-consultas nos notebooks já publicados (T31, sem nova publicação em produção sem confirmação explícita), compare os resultados com a execução local e meça tempo por consulta e CU usando o Capacity Metrics se houver acesso, ou tempo × núcleos como proxy dizendo qual. Atualize a estimativa da janela de CU na F8 e marque o item de CU/latência da Fase 5 em docs_fabric/06. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T34 · Definição do modelo semântico
@@ -541,15 +542,15 @@ Tarefa T34 do BACKLOG.md. Leia AGENTS.md, docs_fabric/07, docs_fabric/13 (D13, D
 ### T35 · Publicar o modelo semântico e medir
 - **Status:** todo
 - **Papel:** @engenheiro-ia
-- **Depende:** T31, T34
-- **Ambiente:** fabric
+- **Depende:** T34, T40
+- **Ambiente:** humano
 - **Dificuldade:** media
 - **Toca:** docs_fabric/07_integracao_mcp.md
 - **Doc:** docs_fabric/07_integracao_mcp.md
 - **Pronto:** modelo semântico publicado com confirmação explícita, medidas validadas contra as pré-consultas e tempo de refresh e de consulta medidos.
 - **Prompt:**
 ```text
-Tarefa T35 do BACKLOG.md. Leia AGENTS.md, docs_fabric/07, a definição da T34 e os resultados da T31. ATENÇÃO: publicar no workspace de produção exige confirmação explícita do usuário antes; liste o que será criado e espere. Depois de confirmado, publique o modelo semântico por API, faça o refresh sobre Files/als_oilmodel/saida/, compare as medidas (consumo, potencial, %Achieved, alertas) com as pré-consultas da T32 e meça tempo de refresh e de consulta e o CU. Registre números e falhas em docs_fabric/07. Sem confirmação, pare e deixe a tarefa como blocked. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T35 do BACKLOG.md (D15: quem publica o semântico é o Caio, a partir da pasta TMDL; roteiro em docs_fabric/18 passo 10; o Claude não publica por API). Leia AGENTS.md, docs_fabric/07, a definição da T34 e os resultados da T31. ATENÇÃO: publicar no workspace de produção exige confirmação explícita do usuário antes; liste o que será criado e espere. Depois de confirmado, publique o modelo semântico por API, faça o refresh sobre Files/als_oilmodel/saida/, compare as medidas (consumo, potencial, %Achieved, alertas) com as pré-consultas da T32 e meça tempo de refresh e de consulta e o CU. Registre números e falhas em docs_fabric/07. Sem confirmação, pare e deixe a tarefa como blocked. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T36 · Fechamento da fase de desenvolvimento
@@ -564,4 +565,61 @@ Tarefa T35 do BACKLOG.md. Leia AGENTS.md, docs_fabric/07, a definição da T34 e
 - **Prompt:**
 ```text
 Tarefa T36 do BACKLOG.md. Leia AGENTS.md, os resultados das tarefas T29 a T35 em docs_fabric/06, 07, 09 e 13. Escreva o fechamento da Fase 5b em docs_fabric/13: o que foi medido (tempo de execução, CU, latência de consulta, refresh do semântico), o que divergiu do plano, riscos restantes e os passos para operacionalizar (agendamento na F8, o que depende do Caio, o que precisa de tabelas persistentes). Confirme ou ajuste a decisão (a)+(b) e a recomendação Import × DirectLake com base nos números. Só afirme o que os resultados sustentam. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+
+### T37 · Pacote de colagem, diagnóstico e conferência local
+- **Status:** done
+- **Papel:** @engenheiro-software
+- **Depende:** T30
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** scripts/fabric_colar.py, scripts/fabric_bundle.py, scripts/conferir_saida.py, notebooks/50_dev/als_49_diagnostico.py, tests/test_fabric_colar.py, tests/test_conferir_saida.py
+- **Doc:** docs_fabric/17_plano_operacao_sem_licenca.md, docs_fabric/18_passo_a_passo_rafael.md, docs_fabric/14_fase0_engenharia_reversa_e_base_de_codigo.md §3
+- **Pronto:** `python scripts/fabric_colar.py` gera `dist/colar/` (uma célula por arquivo, MANIFESTO e .ipynb) para `als_49_diagnostico` e `als_kpi_completo`; `scripts/conferir_saida.py` valida a saída baixada (G4) e compara com `data/serving`; testes verdes (318).
+- **Prompt:**
+```text
+Concluída em 05/11/2026 (D15). Para regerar o pacote: `python scripts/fabric_colar.py`; para conferir a saída baixada: `python scripts/conferir_saida.py`. Se o código de src/ ou de notebooks/50_dev mudar, rode `python -m pytest tests/test_fabric_colar.py tests/test_conferir_saida.py` e regere o pacote.
+```
+
+### T38 · Extensão VS Code, diagnóstico de acesso e cenário A/B/C
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/09_conexao_e_consumo_fabric.md
+- **Doc:** docs_fabric/18_passo_a_passo_rafael.md (passos 0 e 1), docs_fabric/17_plano_operacao_sem_licenca.md §4
+- **Pronto:** extensão instalada e logada, pasta local fora do repositório, as 6 checagens respondidas e o cenário (A, B ou C) registrado em docs_fabric/09 §0.
+- **Prompt:**
+```text
+Tarefa T38 do BACKLOG.md. É do Rafael; o Claude só ajuda a interpretar. Siga docs_fabric/18 (passos 0 e 1) e traga as respostas sim/não das 6 checagens e o que apareceu na lista de workspaces. Com isso, defina o cenário (A edita e executa, B edita e não executa, C só baixa) conforme docs_fabric/17 §4, registre em docs_fabric/09 §0 e ajuste o pedido ao Caio (T39) se o cenário não for o A. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T39 · Pedido ao Caio: notebooks, permissões, semântico, CU e `als_dev_*`
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/15_pauta_decisoes_time.md
+- **Doc:** docs_fabric/17_plano_operacao_sem_licenca.md §7
+- **Pronto:** mensagem enviada ao Caio e respostas registradas: nome do workspace e da pasta, papel do Rafael, quem publica o semântico, licença dos leitores na F8, janela de CU e resposta sobre `als_dev_*` (fecha ou mantém a T26).
+- **Prompt:**
+```text
+Tarefa T39 do BACKLOG.md. É do Rafael enviar; o Claude registra. A mensagem pronta está em docs_fabric/17 §7. Ajuste-a ao cenário da T38 (se for B ou C, peça também que o Caio execute os notebooks). Quando o Caio responder, registre as respostas em docs_fabric/13 (§1 se virar decisão, §5 tirando o que foi respondido) e, se ele responder sobre `als_dev_*`, atualize a T26 e D14. Não envie mensagem; só rascunho e registro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T40 · Executar por colagem: diagnóstico, pipeline, download e conferência
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T37, T38, T39
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** docs_fabric/09_conexao_e_consumo_fabric.md
+- **Doc:** docs_fabric/09_conexao_e_consumo_fabric.md §0, docs_fabric/18_passo_a_passo_rafael.md (passos 3 a 8 e 11)
+- **Pronto:** `als_49_diagnostico` sem falhas; `als_kpi_completo` executado no Fabric com tempo por etapa; `saida/` baixada para `data/saida/`; `conferir_saida.py` com G4 aprovado e diferenças explicadas; dashboard (a) gerado com a saída do Fabric; resultados na tabela do passo 11 registrados em docs_fabric/09.
+- **Prompt:**
+```text
+Tarefa T40 do BACKLOG.md (substitui a execução da T31). O Rafael executa os passos 3 a 8 de docs_fabric/18 e traz: o RESUMO do als_49, o traceback de qualquer falha, os tempos por célula e a saída de `python scripts/conferir_saida.py`. Para cada falha, corrija no repositório (src/ ou notebooks/50_dev), rode os testes, regere o pacote (`python scripts/fabric_colar.py`) e diga exatamente quais células mudaram no MANIFESTO. Quando a saída conferir, registre em docs_fabric/09 §0 os números (linhas por tabela, Σ realizado, G4, tempos, diferenças REVISAR e a causa de cada uma) e marque o item de execução real na T31 de docs_fabric/06. Não publique nada por API. Siga a "Regra de pronto" do BACKLOG.md.
 ```

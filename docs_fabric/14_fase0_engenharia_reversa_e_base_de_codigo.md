@@ -75,7 +75,9 @@ Medição somente leitura por `notebooks/00_validacao/02_validar_chaves.py` (sa�
 | `notebooks/00_validacao/02_validar_chaves.py` + `src/pipeline/chaves.py` | Taxa de casamento das chaves S360 ↔ Protheus ↔ Zoho (T03, §2); `chave_erp`, `chave_grupo`, `raiz_cnpj`, `taxa_casamento` |
 | `notebooks/00_validacao/02_engenharia_reversa_planilhas.py` | Gera os números desta página |
 | `notebooks/40_backtest/01_backtest_baselines.py` | Backtest dos baselines nos KPIs 1 e 2 (total e por cliente) |
-| `scripts/fabric_deploy.py` | Wheel + notebooks `.ipynb`; com `--aplicar`, publica no workspace |
+| `scripts/fabric_deploy.py` | Wheel + notebooks `.ipynb`; com `--aplicar`, publica no workspace (caminho opcional desde a D15) |
+| `scripts/fabric_colar.py` + `notebooks/50_dev/als_49_diagnostico.py` | **Pacote para colar na interface do Fabric** (D15, T37): uma célula por arquivo em `dist/colar/<nb>/`, `MANIFESTO.md` e `.ipynb`; `als_49_diagnostico` testa leitura, bibliotecas e escrita antes do pipeline. `tests/test_fabric_colar.py` |
+| `scripts/conferir_saida.py` | Valida a `saida/` baixada do Fabric (contrato G4) e compara com `data/serving` (linhas, Σ realizado, Σ p50; tolerância 5%). `tests/test_conferir_saida.py` |
 | `tests/` | 24 testes, incluindo os casos de borda de 6 meses e 90 dias e as réplicas das planilhas |
 
 Execução local: `python -m pytest`, depois `python notebooks/00_validacao/02_engenharia_reversa_planilhas.py`. O perfil exige a porta 1433 liberada. Extrações de dados vão para `data/`, que fica fora do git.

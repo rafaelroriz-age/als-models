@@ -96,6 +96,15 @@ Entrega escolhida: **(a) dashboard HTML + SQL e (b) modelo semântico**. Método
 - [ ] **T35** Publicar o semântico e medir refresh e latência.
 - [ ] **T36** Fechamento da fase e plano de operacionalização na F8.
 
+#### Fase 5c — Operação por colagem (aberta em 05/11/2026)
+
+O Rafael perde licença e ambiente próprio no Fabric; o Caio cria os itens e o Rafael cola o código (D15–D18, [17](17_plano_operacao_sem_licenca.md); passo a passo em [18](18_passo_a_passo_rafael.md)). A T31 por API deixa de ser o caminho e é substituída por T37–T40; T33 passa a depender da T40; T35 passa a ser feita pelo Caio.
+
+- [x] **T37** Pacote de colagem (`scripts/fabric_colar.py`), notebook de diagnóstico (`als_49_diagnostico`) e conferência local (`scripts/conferir_saida.py`), com testes.
+- [ ] **T38** Rafael: instalar a extensão, entrar, diagnosticar o acesso e definir o cenário A/B/C.
+- [ ] **T39** Rafael: enviar o pedido ao Caio (notebooks, permissões, semântico, CU, `als_dev_*`).
+- [ ] **T40** Executar por colagem (`als_49` → `als_kpi_completo`), baixar a `saida/` e conferir.
+
 #### FinOps: custo × acurácia por modelo (T22, 27/10/2026)
 
 **Método.** `scripts/finops_modelos.py` lê só `base/base_cliente_mes.parquet` (T14, local, sem tocar o Fabric) e roda o KPI 1 no nível cliente: 1.996 clientes com consumo nos últimos 12 meses, série mensal de 2015-01 a 2026-08, h = 3, 3 origens móveis. Cada modelo roda em 400 séries (recorte determinístico por hash do id) com 1 núcleo; o custo é extrapolado linearmente para as 1.996 séries. O `ml_global` foi medido também com 800 séries: 0,0485 vs 0,0468 s por série-origem, então a escala é linear. Resultado bruto em `<dados>/finops/custos.json`.

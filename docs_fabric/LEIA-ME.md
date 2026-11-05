@@ -27,7 +27,9 @@ Engajamento de ciência de dados. Índice da documentação (novo escopo, ecossi
 | [15_matriz_cobertura.md](15_matriz_cobertura.md) | Matriz insumo × fonte da Etapa 1 (✅/⚠️/❌) com tabela real, granularidade e plano para cada lacuna (T04) |
 | [16_decisao_modelos.md](16_decisao_modelos.md) | Modelo × critério, candidatos provisórios por problema, protocolo de avaliação e experimentos priorizados (T19) |
 | [15_pauta_decisoes_time.md](15_pauta_decisoes_time.md) | Pauta para o time: 7 decisões pendentes, com opções, recomendação e quem decide (T23) |
-| [../BACKLOG.md](../BACKLOG.md) | Backlog executável: 36 tarefas (T01–T36; Bloco F = Fase 5b, desenvolvimento no Fabric via notebooks) com prompt copiável, dependências e ordem automática; gerador de lotes paralelos (`scripts/backlog.py`) |
+| [17_plano_operacao_sem_licenca.md](17_plano_operacao_sem_licenca.md) | Fase 5c: sem licença própria no Fabric, o Caio cria os itens e o Rafael cola; extensão VS Code, cenários A/B/C, tarefas T37–T40, pedido ao Caio (05/11) |
+| [18_passo_a_passo_rafael.md](18_passo_a_passo_rafael.md) | Roteiro executável: extensão, diagnóstico de acesso, colar, rodar, baixar, conferir, dashboard, semântico com o Caio |
+| [../BACKLOG.md](../BACKLOG.md) | Backlog executável: 40 tarefas (T01–T40; Bloco F = Fases 5b/5c, desenvolvimento no Fabric via notebooks, depois por colagem) com prompt copiável, dependências e ordem automática; gerador de lotes paralelos (`scripts/backlog.py`) |
 | [../PROGRESSO.md](../PROGRESSO.md) | Status do backlog por bloco e próximo lote; gerado por `scripts/run_backlog.py status` |
 | [../CELULAR.md](../CELULAR.md) | Guia curto para rodar pelo celular: comandos prontos e prompt de fechamento de lote |
 | [../AUTOMATIZACAO.md](../AUTOMATIZACAO.md) | Manual do backlog automatizado: como iniciar, acompanhar, parar e consertar; regras e barreira de escrita no Fabric |

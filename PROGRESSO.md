@@ -2,16 +2,16 @@
 
 > Gerado por `python scripts/run_backlog.py status` a partir do [BACKLOG.md](BACKLOG.md). Não edite à mão.
 
-Atualizado em 03/11/2026 18:09 · **31/36 concluídas** · 1 em andamento · 3 a fazer · 1 bloqueadas
+Atualizado em 05/11/2026 08:00 · **32/40 concluídas** · 0 em andamento · 6 a fazer · 2 bloqueadas
 
 ## Próximo lote (pode rodar em paralelo)
 
-- nenhum liberado
+- **T38** [humano, baixa → haiku] Extensão VS Code, diagnóstico de acesso e cenário A/B/C
+- **T39** [humano, baixa → haiku] Pedido ao Caio: notebooks, permissões, semântico, CU e `als_dev_*`
 
 ## Sessões em background agora
 
-- backlog-T31: ?
-- backlog-D04: busy
+- nenhuma
 
 ## Bloco A — Acesso e Fase 0 (dados reais) (6/6)
 
@@ -63,7 +63,7 @@ Atualizado em 03/11/2026 18:09 · **31/36 concluídas** · 1 em andamento · 3 a
 | ✅ | **T23** Pauta de decisões para o time | @gestor-projetos | humano | baixa | — |
 | ✅ | **T24** Regerar a apresentação executiva com o escopo atual | @organizador | offline | baixa | T23 |
 
-## Bloco F — Desenvolvimento no Fabric via notebooks (Fase 5b) (6/11)
+## Bloco F — Desenvolvimento no Fabric via notebooks (Fase 5b) (7/15)
 
 | | Tarefa | Papel | Ambiente | Dificuldade | Depende |
 |---|---|---|---|---|---|
@@ -72,9 +72,13 @@ Atualizado em 03/11/2026 18:09 · **31/36 concluídas** · 1 em andamento · 3 a
 | ✅ | **T28** Contrato das saídas (pré-consultas e arquivos em `saida/`) | @especialista-dados | offline | media | — |
 | ✅ | **T29** Gerar as saídas reais de forecast, potencial e alertas | @cientista-dados | offline | alta | T28 |
 | ✅ | **T30** Notebooks de desenvolvimento com lakehouse parametrizado | @engenheiro-software | offline | alta | T27, T28 |
-| 🔄 | **T31** Publicar e rodar os notebooks de dev no Fabric | @engenheiro-software | fabric | media | T29, T30 |
+| ⛔ | **T31** Publicar e rodar os notebooks de dev no Fabric | @engenheiro-software | fabric | media | T29, T30 |
 | ✅ | **T32** Dashboard com dados reais e SQL como pré-consultas | @engenheiro-ia | offline | media | T28, T29 |
-| ⬜ | **T33** Validar as pré-consultas e medir tempo e CU | @engenheiro-software | fabric | media | T31, T32 |
+| ⬜ | **T33** Validar as pré-consultas e medir tempo e CU | @engenheiro-software | humano | media | T32, T40 |
 | ✅ | **T34** Definição do modelo semântico | @engenheiro-ia | offline | alta | T28 |
-| ⬜ | **T35** Publicar o modelo semântico e medir | @engenheiro-ia | fabric | media | T31, T34 |
+| ⬜ | **T35** Publicar o modelo semântico e medir | @engenheiro-ia | humano | media | T34, T40 |
 | ⬜ | **T36** Fechamento da fase de desenvolvimento | @gestor-projetos | offline | baixa | T33, T35 |
+| ✅ | **T37** Pacote de colagem, diagnóstico e conferência local | @engenheiro-software | offline | media | T30 |
+| ⬜ | **T38** Extensão VS Code, diagnóstico de acesso e cenário A/B/C | @engenheiro-software | humano | baixa | — |
+| ⬜ | **T39** Pedido ao Caio: notebooks, permissões, semântico, CU e `als_dev_*` | @gestor-projetos | humano | baixa | — |
+| ⬜ | **T40** Executar por colagem: diagnóstico, pipeline, download e conferência | @engenheiro-software | humano | media | T37, T38, T39 |

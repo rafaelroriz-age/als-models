@@ -1,0 +1,57 @@
+"""Pacote de colagem (docs_fabric/17 e 18): uma célula por arquivo, ordem estável, código idêntico ao de src/."""
+import ast
+import json
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "scripts"))
+
+import fabric_bundle  # noqa: E402
+import fabric_colar  # noqa: E402
+from fabric_guard import violacoes  # noqa: E402
+
+
+def test_cada_celula_de_codigo_compila_e_passa_na_barreira():
+    for nb in (fabric_colar._nb_diagnostico(), fabric_bundle.construir(dividir=True)):
+        for c in nb["cells"]:
+            if c["cell_type"] == "code":
+                txt = "".join(c["source"])
+                ast.parse(txt)
+                assert not violacoes(txt), txt[:80]
+
+
+def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
+    nb = fabric_bundle.construir(dividir=True)
+    base = tmp_path / "als_bundle"
+    for c in nb["cells"]:
+        txt = "".join(c["source"])
+        if txt.startswith("_gravar("):
+            ns = {"_gravar": lambda rel, t: (base / rel).parent.mkdir(parents=True, exist_ok=True)
+                  or (base / rel).write_text(t, encoding="utf-8", newline="")}
+            exec(txt, ns)  # noqa: S102 - código gerado por nós, testado aqui
+    gravados = {p.relative_to(base).as_posix() for p in base.rglob("*.py")}
+    assert {"src/pipeline/dev.py", "src/serving/contrato.py", "src/__init__.py"} <= gravados
+    for rel in gravados:
+        assert (base / rel).read_text(encoding="utf-8") == (RAIZ / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
+    res = fabric_colar.main(["--saida", str(tmp_path)])
+    assert set(res) == {"als_49_diagnostico", "als_kpi_completo"}
+    for nome, linhas in res.items():
+        pasta = tmp_path / nome
+        assert (pasta / "MANIFESTO.md").exists()
+        arqs = sorted(p.name for p in pasta.iterdir() if p.name != "MANIFESTO.md")
+        assert arqs == sorted(a for a, *_ in linhas)
+        assert arqs == sorted(arqs)  # ordem de colagem = ordem alfabética
+        nb = json.loads((tmp_path / f"{nome}.ipynb").read_text(encoding="utf-8"))
+        assert len(nb["cells"]) == len(linhas)
+        assert all(b < 20 * 1024 for _, _, b, _ in linhas)  # nenhuma célula gigante para colar
+    assert not any(c["cell_type"] == "code" and "".join(c["source"]).lstrip().startswith(('"""', "'''"))
+                   for c in json.loads((tmp_path / "als_kpi_completo.ipynb").read_text(encoding="utf-8"))["cells"])
+
+
+def test_bundle_antigo_continua_igual():
+    um = fabric_bundle.construir()
+    assert sum("_FONTES" in "".join(c["source"]) for c in um["cells"]) == 1

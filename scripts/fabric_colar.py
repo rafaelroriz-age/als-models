@@ -1,0 +1,114 @@
+"""Gera o pacote para COLAR nos notebooks do Fabric pela interface (sem API, sem licença do dev).
+
+Cenário (docs_fabric/17): quem cria os itens no Fabric é o Caio; o Rafael cola o código. Este script transforma os
+notebooks de `notebooks/50_dev` em arquivos pequenos, um por célula, na ordem de colagem, e também em `.ipynb`
+para importar de uma vez. Não chama nenhuma API, não precisa de login e passa pela mesma barreira de escrita.
+
+Uso: python scripts/fabric_colar.py [--saida dist/colar]
+Saída:
+  dist/colar/<notebook>/NN_<tipo>.py   uma célula por arquivo (cole na ordem do nome)
+  dist/colar/<notebook>/MANIFESTO.md   ordem, tamanho e o que cada célula faz
+  dist/colar/<notebook>.ipynb          o mesmo notebook para Importar de uma vez
+Passo a passo: docs_fabric/18_passo_a_passo_rafael.md
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fabric_bundle  # noqa: E402
+from fabric_deploy import celulas_codigo  # noqa: E402
+from fabric_guard import violacoes  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parents[1]
+DIAG = RAIZ / "notebooks/50_dev/als_49_diagnostico.py"
+
+
+def _nb_diagnostico() -> dict:
+    achados = violacoes(DIAG.read_text(encoding="utf-8"))
+    if achados:
+        sys.exit(f"{DIAG.name} bloqueado pela barreira do Fabric ({', '.join(achados)})")
+    doc = ("# als_49_diagnostico\n\nRodar PRIMEIRO. Lê 5 tabelas de origem (LIMIT 5), confere bibliotecas e lakehouse "
+           "anexado e grava um arquivo pequeno em `Files/als_oilmodel/saida/`. Não cria tabela.")
+    meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
+            "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
+    cels = [fabric_bundle._celula("markdown", doc), *celulas_codigo(DIAG.read_text(encoding="utf-8"))]
+    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
+
+
+def _texto(c: dict) -> str:
+    return "".join(c["source"]) if isinstance(c["source"], list) else c["source"]
+
+
+def _so_docstring(c: dict) -> bool:
+    """Célula de código que é só a docstring do .py (o trecho antes do primeiro `# %%`): não serve para colar."""
+    if c["cell_type"] != "code":
+        return False
+    try:
+        corpo = ast.parse(_texto(c)).body
+    except SyntaxError:
+        return False
+    return len(corpo) == 1 and isinstance(corpo[0], ast.Expr) and isinstance(getattr(corpo[0], "value", None), ast.Constant)
+
+
+def limpar(nb: dict) -> dict:
+    """Cópia do notebook sem as células que são só docstring."""
+    return {**nb, "cells": [c for c in nb["cells"] if not _so_docstring(c)]}
+
+
+def _titulo(c: dict, i: int) -> str:
+    if c["cell_type"] == "markdown":
+        return "markdown (opcional: título do notebook)"
+    if c["metadata"].get("tags") == ["parameters"]:
+        return "PARÂMETROS: edite os valores se precisar (marcar como 'Parameter cell' é opcional)"
+    primeira = next((ln.strip() for ln in _texto(c).splitlines() if ln.strip()), "")
+    if primeira.startswith("_gravar("):
+        return "grava " + primeira.split("'")[1]
+    return primeira[:70]
+
+
+def escrever(nome: str, nb: dict, destino: Path) -> list[tuple[str, int, int, str]]:
+    """Grava as células em `destino/nome/` e o .ipynb em `destino/`. Devolve (arquivo, linhas, bytes, o que faz)."""
+    nb = limpar(nb)
+    pasta = destino / nome
+    if pasta.exists():
+        shutil.rmtree(pasta)
+    pasta.mkdir(parents=True)
+    linhas = []
+    for i, c in enumerate(nb["cells"], 1):
+        txt = _texto(c)
+        tipo = "md" if c["cell_type"] == "markdown" else "py"
+        arq = f"{i:02d}_{'param' if c['metadata'].get('tags') == ['parameters'] else c['cell_type']}.{tipo}"
+        (pasta / arq).write_text(txt if txt.endswith("\n") else txt + "\n", encoding="utf-8", newline="\n")
+        linhas.append((arq, txt.count("\n") + 1, len(txt.encode("utf-8")), _titulo(c, i)))
+    (destino / f"{nome}.ipynb").write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
+    manifesto = [f"# Manifesto: {nome}", "",
+                 "Cole as células **nesta ordem** (uma por arquivo). Se preferir, importe o `.ipynb` irmão desta pasta.", "",
+                 "| # | Arquivo | Linhas | KB | O que faz |", "|---|---|---|---|---|"]
+    manifesto += [f"| {i} | `{a}` | {n} | {b / 1024:.1f} | {t} |" for i, (a, n, b, t) in enumerate(linhas, 1)]
+    manifesto += ["", f"Total: {len(linhas)} células, {sum(b for _, _, b, _ in linhas) / 1024:.0f} KB. "
+                      "Lakehouse padrão do notebook: `LakehouseOel` (anexar antes de executar)."]
+    (pasta / "MANIFESTO.md").write_text("\n".join(manifesto) + "\n", encoding="utf-8")
+    return linhas
+
+
+def main(argv: list[str] | None = None) -> dict[str, list]:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--saida", default=str(RAIZ / "dist/colar"))
+    a = ap.parse_args(argv)
+    destino = Path(a.saida)
+    pacotes = {"als_49_diagnostico": _nb_diagnostico(), "als_kpi_completo": fabric_bundle.construir(dividir=True)}
+    res = {}
+    for nome, nb in pacotes.items():
+        res[nome] = escrever(nome, nb, destino)
+        print(f"{nome}: {len(res[nome])} células -> {destino / nome}")
+    return res
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,211 @@
+# 18 · Passo a passo do Rafael (interface do Fabric + extensão VS Code)
+
+> Roteiro executável do plano [17](17_plano_operacao_sem_licenca.md). Marque cada passo. Os rótulos de botões do portal mudam entre versões; onde está entre aspas é o texto da documentação da Microsoft, o resto é descrição. **Resultados de cada passo vão para a tabela do passo 11.**
+
+Comandos abaixo rodam na raiz do repositório (terminal do VS Code).
+
+---
+
+## Passo 0 · Preparar a máquina (15 min, uma vez)
+
+- [ ] **0.1 Extensões.** `Ctrl+Shift+X` → instalar **Jupyter** (Microsoft) e **Fabric Data Engineering VS Code** (publicador `SynapseVSCode`, id `SynapseVSCode.synapse`). Reiniciar o VS Code se pedir.
+- [ ] **0.2 Entrar.** `Ctrl+Shift+P` → `Fabric Data Engineering: Sign In` → escolher a **conta de trabalho** no navegador. O nome da conta aparece na barra de status (clique nele para ver/trocar o tenant).
+- [ ] **0.3 Workspace.** Ícone da extensão na barra lateral → **Select Workspace** (ícone de setas = *Switch Workspace*). Anote **quais workspaces aparecem**.
+- [ ] **0.4 Pasta local dos notebooks.** `Ctrl+Shift+P` → `Fabric Data Engineering: Set Local Work Folder` → escolha uma pasta **fora do repositório e fora do OneDrive** (ex.: `C:\fabric_local`). O repositório é público: notebook baixado do Fabric não pode cair dentro dele.
+
+**Se travar:** nenhum workspace na lista = a conta ainda não tem acesso; vá direto ao passo 2 e peça ao Caio (o diagnóstico do passo 1 ficará todo "não").
+
+---
+
+## Passo 1 · Diagnosticar o acesso e definir o cenário (10 min)
+
+Faça as 6 checagens na ordem e anote **sim/não**. Se o Caio ainda não criou os itens, faça só as 1 a 3 e repita o resto depois.
+
+| # | Como checar | Sim significa |
+|---|---|---|
+| 1 | O workspace do Caio aparece em *Select Workspace*? | tem acesso ao workspace |
+| 2 | Na barra lateral, os nós **Notebooks** e **Lakehouses** listam itens (aparece `LakehouseOel`)? | enxerga os itens |
+| 3 | `LakehouseOel` → **Files** → existe a pasta `als_oilmodel`? Passe o mouse sobre um arquivo: aparece **Download**? | pode baixar a saída (necessário em todos os cenários) |
+| 4 | O notebook `als_49_diagnostico` mostra **Download**; baixe, abra e, depois de editar uma vírgula, **Publish** funciona? (desfaça a edição) | pode editar |
+| 5 | Abrir o notebook (VFS: *Open Notebook Folder*), escolher o kernel **Microsoft Fabric Runtime** e rodar uma célula `print(1)`. Conectou? | pode executar |
+| 6 | No portal do Fabric: abrir o mesmo notebook; o botão de executar está ativo? | confirma o 5 pela interface |
+
+**Cenário:** 1–5 sim → **A**. 4 sim e 5 não → **B**. Só 1–3 sim, ou menos → **C**. Anote o cenário; ele decide quem executa nos passos 5 e 6 ([17](17_plano_operacao_sem_licenca.md) §4).
+
+---
+
+## Passo 2 · Enviar o pedido ao Caio (5 min)
+
+- [ ] Copie a mensagem de [17](17_plano_operacao_sem_licenca.md) §7 e envie. Ela pede: dois notebooks vazios com `LakehouseOel` anexado, seu acesso, leitura de `Files/`, o modelo semântico, CU e a pergunta do `als_dev_*`.
+- [ ] Anote **nome do workspace**, **pasta** e **data** em que ele respondeu (passo 11).
+
+Enquanto espera, siga para o passo 3, que é todo local.
+
+---
+
+## Passo 3 · Gerar o pacote para colar (2 min, local)
+
+```powershell
+python scripts/fabric_colar.py
+```
+
+Gera `dist/colar/` (fora do git):
+
+```text
+dist/colar/als_49_diagnostico/        8 células + MANIFESTO.md     ← rodar primeiro (3 KB)
+dist/colar/als_49_diagnostico.ipynb
+dist/colar/als_kpi_completo/          26 células + MANIFESTO.md    ← o pipeline (85 KB, maior célula 17 KB)
+dist/colar/als_kpi_completo.ipynb
+```
+
+Regerar sempre que o código mudar; o `MANIFESTO.md` mostra a ordem e o tamanho de cada célula.
+
+---
+
+## Passo 4 · Rodar o diagnóstico no Fabric (10 min)
+
+Objetivo: descobrir, em segundos e sem custo, se o ambiente lê as tabelas, tem as bibliotecas e deixa gravar em `Files/`. **Não rode o pipeline completo antes disso.**
+
+**Como colocar o código no notebook `als_49_diagnostico` do Caio (escolha uma):**
+
+| Opção | Quando | Como |
+|---|---|---|
+| **Importar o `.ipynb`** | você pode criar item no workspace | Workspace → importar notebook (do computador) → `dist/colar/als_49_diagnostico.ipynb`; abrir; **anexar `LakehouseOel`** como padrão (painel *Explorer/Lakehouses* → *Add*) |
+| **Colar célula a célula (portal)** | o notebook vazio é do Caio | abrir o notebook; para cada arquivo `NN_*.py` do `MANIFESTO.md`, na ordem: **+ Code**, colar o conteúdo inteiro (`Ctrl+A`, `Ctrl+C` no arquivo; `Ctrl+V` na célula). Os `.md` são opcionais |
+| **VS Code (cenário A)** | você tem edição + execução | extensão → *Notebooks* → *Open Notebook Folder* (VFS); colar as células no editor do VS Code; **salvar grava no Fabric** |
+
+**Executar:** cenário A: kernel *Microsoft Fabric Runtime* → *Run All*. Cenário B/C: peça ao Caio "Executar tudo" no `als_49_diagnostico`.
+
+**Ler o resultado:** a última célula imprime `RESUMO: n OK, m FALHA` e cada falha. Tudo foi gravado também em `Files/als_oilmodel/saida/_diagnostico.json` (baixável, passo 6).
+
+| Falha | Causa provável | O que fazer |
+|---|---|---|
+| `lakehouse padrão anexado` | notebook sem lakehouse padrão | anexar `LakehouseOel` e marcar como **padrão** |
+| `leitura bronze_s360.*` / `silver_zoho.accounts` | nome do lakehouse/schema, permissão de leitura | conferir o parâmetro `lakehouse` (célula 2); se é permissão, vai ao Caio com a mensagem de erro; **me envie o texto do erro** |
+| `lib:lightgbm` / `lib:statsmodels` | biblioteca ausente no ambiente | o `als_kpi_completo` (baseline sazonal) **não usa** lightgbm; só importa se a falha for `pandas`, `numpy` ou `pyarrow` |
+| `escrita em Files/...` | sem permissão de escrita | pedir ao Caio escrita só em `Files/als_oilmodel/` |
+
+Se algo falhar, cole o texto do `RESUMO` na conversa com o Claude: a correção entra no repositório e o pacote é regerado.
+
+---
+
+## Passo 5 · Rodar o pipeline (`als_kpi_completo`) (30–60 min no 1º dia)
+
+- [ ] **5.1 Colocar o código** igual ao passo 4, agora com `dist/colar/als_kpi_completo/` (26 células, ordem do `MANIFESTO.md`) ou o `.ipynb`.
+- [ ] **5.2 Primeiro as células 1 a 4** (título, 2 de parâmetros e a que cria `/tmp/als_bundle`) e depois as de gravação de fonte (5 a 20): cada uma imprime o caminho gravado, 16 no total. Isso confirma a ordem antes de gastar Spark.
+- [ ] **5.3 Rodar as células 22 a 24** (etapa 1: pré-consultas e saídas). Anote **o tempo de cada célula** (o Fabric mostra embaixo da célula). Resultado esperado: `lakehouse=LakehouseOel corte=2026-11-01 ...`, `amostras_mes: N linhas` e o resumo com `gravadas` e `reprovadas: []`.
+- [ ] **5.4 Rodar a célula 26** (etapa 2: recarrega e revalida G4/G5). Esperado: `G4 aprovado (todas as saídas): ...`. Atenção: as saídas `forecast_vendas` e `backtest_metricas` **não existem nesta versão** (D13, [09](09_conexao_e_consumo_fabric.md) §6), então o `als_51` acusa `saida_presente` para elas; isso é esperado e o conferidor local ignora só essas duas.
+- [ ] **5.5 Se uma célula falhar:** copie o traceback inteiro (não o resumo) e envie ao Claude. Não edite o código no Fabric sem registrar a mudança aqui, senão o notebook diverge do repositório.
+
+**Cenário B/C:** peça ao Caio para "Executar tudo" e para te passar o tempo total e o status. Peça também que ele **não** salve com saída das células visível se houver dado de cliente (o notebook imprime só contagens, mas confira).
+
+---
+
+## Passo 6 · Trazer a saída para o seu computador (5 min)
+
+Esperado em `Files/als_oilmodel/saida/`: `forecast_consumo.parquet`, `pct_achieved.parquet`, `alertas.parquet`, `relatorio_dev.json`, `relatorio_views.json` (e `_diagnostico.json` do passo 4).
+
+**Pela extensão (cenários A, B e quando o download funcionar):** barra lateral → **Lakehouses** → `LakehouseOel` → **Files** → `als_oilmodel` → `saida` → botão **Download** ao lado de cada arquivo → salvar em `data\saida\` do repositório (crie a pasta; `data/` é ignorado pelo git).
+
+**Pelo portal:** abrir o lakehouse → *Files* → `als_oilmodel/saida` → menu ⋯ do arquivo → baixar.
+
+**Cenário C:** o Caio baixa e envia a pasta (Teams/OneDrive); coloque em `data\saida\`.
+
+Nota: o Spark pode gravar o parquet como **pasta de partes** em vez de arquivo único; o notebook escreve com pandas (`dev.gravar`), então deve ser arquivo único. Se vier pasta, baixe todos os arquivos dela para uma pasta de mesmo nome.
+
+---
+
+## Passo 7 · Conferir contra o local (2 min, sem login)
+
+```powershell
+python scripts/conferir_saida.py
+```
+
+Faz duas coisas: valida o contrato G4 (colunas, tipos, chaves únicas, p10 ≤ p50 ≤ p90) e compara com `data/serving/` (a mesma lógica rodada localmente sobre a tabela-base da T14): linhas por tabela e por nível, Σ realizado e Σ prev_p50.
+
+- **Sai 0 e "G4 APROVADO"**: a saída é válida.
+- **Diferença até 5%** marcada `ok`; acima, `REVISAR`. Diferença pequena é esperada: o Fabric lê o dado de hoje, a referência é de uma extração anterior (data de corte do Fabric = 1º dia do mês corrente). Diferença grande em `linhas[cliente]` ou `soma realizado` é o sinal a investigar (chave S360 → Zoho, regras de data); envie a tabela ao Claude.
+- Relatório em `data/saida/conferencia.json`.
+
+---
+
+## Passo 8 · Dashboard (a) com o dado real (5 min, sem Fabric)
+
+```powershell
+python -m src.serving.dashboard --pasta data/saida
+```
+
+Gera `data/saida/dashboard.html` (um arquivo, sem backend). Abra no navegador. **Fica em `data/`, fora do git:** tem dado de cliente e o repositório é público. A partir daqui o dashboard não depende mais do Fabric ou de licença ([17](17_plano_operacao_sem_licenca.md) D18).
+
+---
+
+## Passo 9 · Medir tempo e CU (T33)
+
+- **Tempo (você):** anote o tempo de parede de cada etapa do passo 5 (células 22–24 e 26) e a duração total. No cenário A, `View Recent Runs` (menu de contexto do `.ipynb` no VS Code) mostra a duração do job e permite baixar os logs.
+- **CU (o Caio):** peça o consumo da execução no Capacity Metrics (a janela e o horário que você rodou). Se ele não puder, registre o **proxy** declarado: tempo de parede × vCores do pool (método da T22, [06](06_plano_execucao.md) Fase 5), dizendo que não é a métrica da capacidade.
+- Com isso atualize a janela estimada da F8 ([06](06_plano_execucao.md)); o Claude escreve o texto se você enviar os números.
+
+---
+
+## Passo 10 · Modelo semântico (b) com o Caio (T35)
+
+O modelo (TMDL em modo Import, sem dados nem credencial) está em `src/serving/semantico/als_oilmodel.SemanticModel/` (descrição em [src/serving/semantico/README.md](../src/serving/semantico/README.md)).
+
+1. **Você:** compacte a pasta `als_oilmodel.SemanticModel` e envie ao Caio (pode ir por Teams; não tem segredo nem endpoint).
+2. **Caio:** abrir no Power BI Desktop (projeto PBIP com TMDL habilitado) ou Tabular Editor; preencher os parâmetros **Workspace** e **Lakehouse** (valores `<...>` no git, o do `LakehouseOel` e o workspace dele); publicar no workspace.
+3. **Caio, no serviço:** *Configurações do modelo → Credenciais da fonte de dados*: conta organizacional (OAuth) para o Data Lake; **atualizar agora**.
+4. **Você (ou o Caio):** conferir no relatório as medidas **Consumo realizado**, **Consumo previsto p50**, **% Achieved** e **Alertas abertos** contra `data/saida` (o `conferir_saida.py` imprime os mesmos totais); anotar tempo do refresh e da primeira consulta.
+5. **Pergunta T26** (no pedido do passo 2): se o Caio autorizar `als_dev_*`, a troca para DirectLake está descrita no README do semântico; sem isso, fica em Import.
+
+Quem lê o relatório precisa de licença Power BI conforme a capacidade (F8, abaixo de F64: a confirmar com o Caio); é decisão dele, não bloqueia o dashboard (a).
+
+---
+
+## Passo 11 · Registrar (obrigatório, regra de pronto do AGENTS.md)
+
+Preencha e me envie (ou cole em [09](09_conexao_e_consumo_fabric.md) §0). O Claude passa para 09, 13 e BACKLOG.
+
+| Item | Valor |
+|---|---|
+| Data do diagnóstico de acesso / cenário (A, B ou C) | |
+| Workspace e pasta dos notebooks | |
+| `RESUMO` do `als_49` (n OK, m FALHA, falhas) | |
+| Tempo de cada etapa do `als_kpi_completo` / total / status | |
+| Linhas por tabela (`conferir_saida.py`), G4 | |
+| Diferenças `REVISAR` | |
+| CU informado pelo Caio (ou proxy) | |
+| Semântico: publicado? tempo de refresh / consulta | |
+| Resposta do Caio sobre `als_dev_*` | |
+
+Depois: `python scripts/backlog.py set T38 done` (e T39, T40 conforme avançar).
+
+---
+
+## Problemas comuns
+
+| Sintoma | Provável causa | Ação |
+|---|---|---|
+| Extensão não lista workspace | conta sem acesso, ou tenant errado | barra de status → trocar tenant; senão passo 2 |
+| *Publish* dá conflito (`C` vermelho) | alguém editou o notebook no portal | *Update Notebook*, resolver no diff, *Merge* |
+| Kernel *Fabric Runtime* não conecta | sem execução/capacidade, ou sessão Spark ainda subindo | aguardar 1–2 min; se persistir, cenário B |
+| `FeatureNotAvailable` / 403 ao criar notebook | recurso do tenant para criação por API | irrelevante agora: não criamos por API; criar pela interface ou pedir ao Caio |
+| `ModuleNotFoundError: src` na célula 22 ou 23 | célula 4 (que cria `/tmp/als_bundle`) não rodou, ou o kernel reiniciou | rodar as células 4 a 20 de novo, na ordem |
+| `quantidade de colunas` / `G4 reprovado` | contrato mudou ou dado novo quebrou uma regra | enviar o `relatorio_dev.json` ao Claude |
+| Download vem como pasta | escrita em partes pelo Spark | baixar todos os arquivos da pasta para uma pasta com o mesmo nome |
+| Notebook baixado apareceu no repositório | pasta local da extensão dentro do repo | mover para fora e `git status`; nunca `git add` (repo público) |
+
+## Resumo em 10 linhas
+
+```text
+0  extensões + Sign In + pasta local FORA do repo
+1  checklist de acesso -> cenário A/B/C
+2  mandar o pedido ao Caio (17 §7)
+3  python scripts/fabric_colar.py
+4  colar/importar als_49_diagnostico -> rodar -> ler RESUMO
+5  colar/importar als_kpi_completo -> rodar (células 1-4, depois 5-20, 22-24, 26)
+6  baixar Files/als_oilmodel/saida/ -> data\saida\ (extensão)
+7  python scripts/conferir_saida.py
+8  python -m src.serving.dashboard --pasta data/saida
+9  tempo (você) + CU (Caio)
+10 TMDL para o Caio publicar; 11 registrar resultados
+```

@@ -61,7 +61,27 @@ def _codigo(py: Path) -> list[dict]:
     return cels
 
 
-def construir() -> dict:
+def _literal(txt: str) -> str:
+    """Literal Python do texto: string crua legível quando seguro (cola melhor no editor), JSON caso contrário."""
+    aspas = "'" * 3
+    if aspas not in txt and not txt.endswith("\\") and "\r" not in txt:
+        return "r" + aspas + txt + aspas
+    return json.dumps(txt, ensure_ascii=False)
+
+
+def celulas_fontes(fontes: dict[str, str]) -> list[dict]:
+    """Uma célula por arquivo de src/ (cada uma pequena e legível), em vez de um dicionário único de 100 KB."""
+    cab = "\n".join([
+        f"# código de src/ embutido (sem wheel): {len(fontes)} arquivos, uma célula cada (rodar nesta ordem)",
+        "import os", "import sys", "from pathlib import Path", f"_B = Path('{PASTA}')", "",
+        "", "def _gravar(rel, txt):", "    p = _B / rel", "    p.parent.mkdir(parents=True, exist_ok=True)",
+        "    p.write_text(txt, encoding='utf-8')", "", "", "sys.path.insert(0, str(_B))",
+        "os.chdir(str(_B))  # RAIZ = cwd nas células dos notebooks"])
+    return [_celula("code", cab), *[_celula("code", f"_gravar({rel!r}, {_literal(txt)})\nprint({rel!r})")
+                                    for rel, txt in sorted(fontes.items())]]
+
+
+def construir(dividir: bool = False) -> dict:
     fontes = {**fecho(["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato"])}
     for caminho, txt in fontes.items():
         achados = violacoes(txt)
@@ -71,7 +91,7 @@ def construir() -> dict:
         achados = violacoes(py.read_text(encoding="utf-8"))
         if achados:
             sys.exit(f"{py.name} bloqueado pela barreira do Fabric ({', '.join(achados)})")
-    escrita = (f"# código de src/ embutido (sem wheel): {len(fontes)} arquivos\nimport sys\nfrom pathlib import Path\n"
+    escrita = None if dividir else (f"# código de src/ embutido (sem wheel): {len(fontes)} arquivos\nimport sys\nfrom pathlib import Path\n"
                f"_B = Path('{PASTA}')\n_FONTES = {json.dumps(fontes, ensure_ascii=False)}\n"
                "for _rel, _txt in _FONTES.items():\n    _p = _B / _rel\n    _p.parent.mkdir(parents=True, exist_ok=True)\n"
                "    _p.write_text(_txt, encoding='utf-8')\nsys.path.insert(0, str(_B))\n"
@@ -88,7 +108,8 @@ def construir() -> dict:
            "*Executar tudo*. Nenhuma tabela permanente.")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
-    cels = [_celula("markdown", doc), *param50, *param51, _celula("code", escrita),
+    cels = [_celula("markdown", doc), *param50, *param51,
+            *(celulas_fontes(fontes) if dividir else [_celula("code", escrita)]),
             _celula("markdown", "## Etapa 1: pré-consultas e saídas (ex-als_50)"), *corpo50,
             _celula("markdown", "## Etapa 2: recarrega as saídas e revalida G4/G5 (ex-als_51)"), *corpo51]
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}

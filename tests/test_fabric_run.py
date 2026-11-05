@@ -239,7 +239,8 @@ def test_notebooks_registrados_passam_no_guard_e_nao_usam_tables(monkeypatch):
         assert fr.violacoes(texto) == [], nome
         if "50_dev" in py.parts:
             assert "saveAs" + "Table" not in texto and "/Tables/" not in texto
-            assert "createOrReplaceTempView" in texto
+            if nome != "als_49_diagnostico":  # o diagnóstico só lê e não cria view
+                assert "createOrReplaceTempView" in texto
 
 
 def test_gerar_simulacao_escreve_ipynb_e_recusa_barreira(tmp_path, monkeypatch):
