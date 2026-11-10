@@ -24,6 +24,7 @@
 | D16 | **A extensão Fabric Data Engineering** é a ponte: garantido navegar e baixar `Files/als_oilmodel/saida/`; com permissão de edição e execução, abre o notebook em modo VFS e roda no kernel *Fabric Runtime*. Cenários A/B/C por nível de acesso ([17](17_plano_operacao_sem_licenca.md) §4) | Usuário (05/11) + documentação da Microsoft |
 | D17 | **O Caio é dono dos itens do Fabric** (notebooks, semântico, permissões) e do CU (Capacity Metrics); o Rafael, do código e da conferência | Usuário (05/11); a confirmar com o Caio |
 | D18 | **Dashboard (a) independe do Fabric** depois da primeira execução: gerado local sobre a `saida/` baixada. Só o semântico (b) e o CU dependem do Caio | Consequência de D15 (05/11) |
+| D19 | **Relatório das saídas lido no próprio notebook** (célula Etapa 3, `src/serving/relatorio.py`): tabelas na tela + Markdown para copiar ao Teams/e-mail; download do OneLake deixa de ser obrigatório para conferir e reportar | 10/11/2026: OneLake sem sincronizar e portal sem download para o Rafael |
 
 ## 2. Hipóteses a testar por protótipo
 

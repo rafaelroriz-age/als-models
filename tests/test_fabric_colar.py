@@ -62,3 +62,19 @@ def test_pipeline_le_datas_antigas_do_parquet():
     codigo = chr(10).join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert "datetimeRebaseModeInRead" in codigo and "int96RebaseModeInRead" in codigo
     assert codigo.index("datetimeRebaseModeInRead") < codigo.index("for nome, sql in dev.sql_fontes")
+
+
+def test_relatorio_no_notebook_resume_saidas_e_vai_no_pacote():
+    import pandas as pd
+    sys.path.insert(0, str(RAIZ))
+    from src.serving import relatorio
+    from src.serving.dashboard import gerar_sintetico
+    fc, al = gerar_sintetico()
+    s = {"forecast_consumo": fc, "alertas": al}
+    md = relatorio.markdown(s)
+    assert "Contrato G4" in md and "Total mensal" in md and "nan" not in md.lower()
+    assert "<table" in relatorio.html(s)
+    nb = fabric_bundle.construir(dividir=True)
+    codigo = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    assert "src/serving/relatorio.py" in codigo and "relatorio.markdown(" in codigo
+    assert isinstance(relatorio.resumo(s)["tabelas"], pd.DataFrame)

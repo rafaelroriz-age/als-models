@@ -104,6 +104,7 @@ O Rafael perde licença e ambiente próprio no Fabric; o Caio cria os itens e o 
 - [ ] **T38** Rafael: instalar a extensão, entrar, diagnosticar o acesso e definir o cenário A/B/C.
 - [ ] **T39** Rafael: enviar o pedido ao Caio (notebooks, permissões, semântico, CU, `als_dev_*`).
 - [ ] **T40** Executar por colagem (`als_49` → `als_kpi_completo`), baixar a `saida/` e conferir.
+  - [x] Relatório na tela (Etapa 3, D19): conferir e reportar sem baixar (10/11/2026).
 
 #### FinOps: custo × acurácia por modelo (T22, 27/10/2026)
 

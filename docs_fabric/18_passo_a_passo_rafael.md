@@ -126,6 +126,18 @@ Nota: o Spark pode gravar o parquet como **pasta de partes** em vez de arquivo �
 
 ---
 
+## Passo 6b · Sem download: relatório na própria tela (célula 12)
+
+Se o OneLake não sincroniza ("O arquivo não está em sincronia com a nuvem") e o portal não deixa baixar, **não precisa baixar**. A última célula do `als_kpi_completo` (Etapa 3, `12_codigo.py`) lê a `saida/` no próprio Fabric e:
+
+- mostra o resumo em tabelas (`displayHTML`): G4 aprovado/reprovado, linhas e datas por tabela, total mensal (6 meses de histórico + 6 de previsão p10/p50/p90), previsão por segmento, % Achieved, top 10 potencial não capturado, alertas por tipo e top 10 quedas;
+- imprime abaixo da linha `COPIE DAQUI PARA O TEAMS/E-MAIL` o mesmo conteúdo em Markdown, para selecionar, copiar e colar para o Caio e o time (ou um print da tabela);
+- grava `relatorio.md` e `relatorio.html` em `Files/als_oilmodel/saida/` (quem tiver acesso abre lá).
+
+A célula roda sozinha numa sessão nova (relê os parquet), sem precisar rodar a Etapa 1 de novo. Com o texto copiado, mande ao Claude no lugar do `conferir_saida.py` (Passo 7). O código fica em `src/serving/relatorio.py`.
+
+---
+
 ## Passo 7 · Conferir contra o local (2 min, sem login)
 
 ```powershell

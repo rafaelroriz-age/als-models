@@ -70,6 +70,8 @@ def _titulo(c: dict, i: int) -> str:
         return f"grava {n} arquivos de src/" + (" e prepara /tmp/als_bundle (rodar primeiro)" if "def _gravar" in _texto(c) else "")
     dicas = {"import sys": "Etapa 1: cria spark, LH, DESDE, CORTE (lê o lakehouse)", "# pré-consultas": "Etapa 1: lê as tabelas (toPandas) e cria `amostras`",
              "serie = dev": "Etapa 1: gera forecast/potencial/alertas e GRAVA a saída", "import json": "Etapa 2: recarrega a saída e revalida G4"}
+    if "relatorio.markdown(" in _texto(c):
+        return "Etapa 3: RELATÓRIO na tela (tabelas + texto para copiar no Teams/e-mail)"
     for ini, dica in dicas.items():
         if primeira.startswith(ini):
             return dica
