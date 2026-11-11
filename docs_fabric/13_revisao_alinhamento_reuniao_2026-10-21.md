@@ -158,6 +158,8 @@ Detalhes em [16](16_decisao_modelos.md) §6, [09](09_conexao_e_consumo_fabric.md
 - **Entrega:** dashboard (a) com dados reais e pré-consultas SQL (T32); modelo semântico (b) em TMDL, Import sobre `saida/` (T34, D14); notebooks de dev parametrizados por lakehouse (T30); guard contra tabela permanente (T27).
 - **Aberto:** T31 `blocked` (publicar em produção exige confirmação); T33 e T35 dependem dela; T26 aguarda o Caio.
 
+- **1ª execução completa no Fabric (T40, 11/11/2026):** o pipeline dev roda inteiro por colagem e reproduz o local (p50 por mês < 0,1% de diferença; realizado até +2,2% em set/26 por lançamentos tardios); G4 104/104. Achados: (a) o Spark do Fabric não lê Parquet com `TIMESTAMP(NANOS)` gravado pelo pandas, por isso as saídas gravam datas em µs; (b) a versão dev sai **sem potencial** (`potencial` e `pct_achieved` vazios, no Fabric e no `data/serving` local), ao contrário da T29 (potencial 1.080.580/ano a partir da T14): falta ligar o potencial à versão dev; (c) `sem_segmento` é o maior bloco do forecast e dos alertas (86 de 280). Números em [09](09_conexao_e_consumo_fabric.md) §0.
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |

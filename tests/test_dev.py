@@ -131,6 +131,14 @@ def test_gravar_so_aprovadas(serie, tmp_path):
     assert json.loads((tmp_path / "relatorio_dev.json").read_text(encoding="utf-8"))["reprovadas"] == ["alertas"]
 
 
+def test_gravar_timestamps_em_microssegundos(serie, tmp_path):
+    """Spark não lê TIMESTAMP(NANOS) (Illegal Parquet type INT64) — as datas saem em µs."""
+    import pyarrow.parquet as pq
+    dev.gravar(dev.gerar(serie, CORTE, h=3), tmp_path)
+    tipos = {str(f.type) for a in tmp_path.glob("*.parquet") for f in pq.read_schema(a) if "timestamp" in str(f.type)}
+    assert tipos == {"timestamp[us]"}
+
+
 def test_tipos_spark_coluna_toda_nula_vira_string():
     df = pd.DataFrame({"porte": [None, None], "x": [1.0, float("nan")], "n": [1, 2],
                        "d": pd.to_datetime(["2026-01-01", "2026-02-01"]), "s": ["a", "b"]})

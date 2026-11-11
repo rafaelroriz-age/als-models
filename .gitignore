@@ -20,3 +20,6 @@ docs_fabric/Forecast 27.md
 docs_fabric/Calculadora de amostras*
 docs_fabric/fabric_probe_results.json
 .claude/logs/
+
+# Export de notebook do Fabric (nomes de clientes)
+Notebook_*.html

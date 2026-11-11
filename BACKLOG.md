@@ -611,7 +611,7 @@ Tarefa T39 do BACKLOG.md. É do Rafael enviar; o Claude registra. A mensagem pro
 ```
 
 ### T40 · Executar por colagem: diagnóstico, pipeline, download e conferência
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T37, T38, T39
 - **Ambiente:** humano

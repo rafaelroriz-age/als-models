@@ -221,7 +221,9 @@ def gravar(saidas: dict[str, pd.DataFrame], pasta: Path) -> dict:
         res = validar(nome, df)
         rel["gates"].extend(res)
         if aprovado(res):
-            df.to_parquet(pasta / CONTRATOS[nome].arquivo, index=False)
+            # Spark não lê TIMESTAMP(NANOS) (padrão do pandas 2+/pyarrow): grava em microssegundos
+            df.to_parquet(pasta / CONTRATOS[nome].arquivo, index=False, coerce_timestamps="us",
+                          allow_truncated_timestamps=True)
             rel["gravadas"].append({"saida": nome, "arquivo": CONTRATOS[nome].arquivo, "linhas": len(df)})
         else:
             rel["reprovadas"].append(nome)

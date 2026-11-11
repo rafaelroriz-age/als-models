@@ -103,8 +103,10 @@ O Rafael perde licença e ambiente próprio no Fabric; o Caio cria os itens e o 
 - [x] **T37** Pacote de colagem (`scripts/fabric_colar.py`), notebook de diagnóstico (`als_49_diagnostico`) e conferência local (`scripts/conferir_saida.py`), com testes.
 - [ ] **T38** Rafael: instalar a extensão, entrar, diagnosticar o acesso e definir o cenário A/B/C.
 - [ ] **T39** Rafael: enviar o pedido ao Caio (notebooks, permissões, semântico, CU, `als_dev_*`).
-- [ ] **T40** Executar por colagem (`als_49` → `als_kpi_completo`), baixar a `saida/` e conferir.
+- [x] **T40** Executar por colagem (`als_49` → `als_kpi_completo`), baixar a `saida/` e conferir.
   - [x] Relatório na tela (Etapa 3, D19): conferir e reportar sem baixar (10/11/2026).
+  - [x] 1ª execução completa em 11/11/2026: G4 104/104, p50 igual ao local (< 0,1%); números em [09](09_conexao_e_consumo_fabric.md) §0. Abertos: potencial na versão dev, tempos (T33).
+  - [ ] Ligar o potencial da T16 ao `pct_achieved`/`potencial` da versão dev (hoje vazio no Fabric e no local).
 
 #### FinOps: custo × acurácia por modelo (T22, 27/10/2026)
 
