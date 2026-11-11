@@ -554,7 +554,7 @@ Tarefa T35 do BACKLOG.md (D15: quem publica o semântico é o Caio, a partir da 
 ```
 
 ### T36 · Fechamento da fase de desenvolvimento
-- **Status:** todo
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** T33, T35
 - **Ambiente:** offline

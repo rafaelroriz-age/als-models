@@ -28,6 +28,7 @@ Engajamento de ciência de dados. Índice da documentação (novo escopo, ecossi
 | [16_decisao_modelos.md](16_decisao_modelos.md) | Modelo × critério, candidatos provisórios por problema, protocolo de avaliação e experimentos priorizados (T19) |
 | [15_pauta_decisoes_time.md](15_pauta_decisoes_time.md) | Pauta para o time: 7 decisões pendentes, com opções, recomendação e quem decide (T23) |
 | [17_plano_operacao_sem_licenca.md](17_plano_operacao_sem_licenca.md) | Fase 5c: sem licença própria no Fabric, o Caio cria os itens e o Rafael cola; extensão VS Code, cenários A/B/C, tarefas T37–T40, pedido ao Caio (05/11) |
+| [19_leitura_dos_resultados_e_melhorias.md](19_leitura_dos_resultados_e_melhorias.md) | Leitura da 1ª execução no Fabric (11/11), plano de melhoria priorizado e como o relatório do notebook conta a história |
 | [18_passo_a_passo_rafael.md](18_passo_a_passo_rafael.md) | Roteiro executável: extensão, diagnóstico de acesso, colar, rodar, baixar, conferir, dashboard, semântico com o Caio |
 | [../BACKLOG.md](../BACKLOG.md) | Backlog executável: 40 tarefas (T01–T40; Bloco F = Fases 5b/5c, desenvolvimento no Fabric via notebooks, depois por colagem) com prompt copiável, dependências e ordem automática; gerador de lotes paralelos (`scripts/backlog.py`) |
 | [../PROGRESSO.md](../PROGRESSO.md) | Status do backlog por bloco e próximo lote; gerado por `scripts/run_backlog.py status` |

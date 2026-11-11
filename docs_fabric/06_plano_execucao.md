@@ -94,7 +94,7 @@ Entrega escolhida: **(a) dashboard HTML + SQL e (b) modelo semântico**. Método
 - [ ] **T33** Validar pré-consultas e medir tempo e CU.
 - [x] **T34** Definição do modelo semântico (b) em TMDL.
 - [ ] **T35** Publicar o semântico e medir refresh e latência.
-- [ ] **T36** Fechamento da fase e plano de operacionalização na F8.
+- [x] **T36** Fechamento da fase e plano de operacionalização na F8 (11/11/2026, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §6; tempo/CU e semântico entram quando T33/T35 trouxerem números).
 
 #### Fase 5c — Operação por colagem (aberta em 05/11/2026)
 
@@ -106,7 +106,16 @@ O Rafael perde licença e ambiente próprio no Fabric; o Caio cria os itens e o 
 - [x] **T40** Executar por colagem (`als_49` → `als_kpi_completo`), baixar a `saida/` e conferir.
   - [x] Relatório na tela (Etapa 3, D19): conferir e reportar sem baixar (10/11/2026).
   - [x] 1ª execução completa em 11/11/2026: G4 104/104, p50 igual ao local (< 0,1%); números em [09](09_conexao_e_consumo_fabric.md) §0. Abertos: potencial na versão dev, tempos (T33).
-  - [ ] Ligar o potencial da T16 ao `pct_achieved`/`potencial` da versão dev (hoje vazio no Fabric e no local).
+  - [x] Ligar o potencial da T16 ao `pct_achieved`/`potencial` da versão dev (11/11, `dev.potencial`; reproduz a T29 no local).
+  - [x] Relatório da Etapa 3 com storytelling (cartões, resumo, gráfico, cuidados; D20) e pacote de 14 células.
+  - [ ] Rodar de novo no Fabric com o pacote de 14 células e registrar potencial e tempos.
+- Melhorias a partir da 1ª execução ([19](19_leitura_dos_resultados_e_melhorias.md) §2):
+  - [ ] Backtest real (T15) e troca do ingênuo sazonal pelo modelo que passar o G3 (tendência −6,2%/ano ignorada).
+  - [ ] Último mês fechado: medir defasagem de lançamento e marcar o mês como parcial.
+  - [ ] Nível equipamento só com equipamento ativo e 13 meses de histórico (10,7 → ~4 mi linhas) antes da T35.
+  - [ ] Reduzir `sem_segmento` (18% da previsão): lista para cadastro no Zoho ou herança de segmento.
+  - [ ] Família de equipamento no potencial (tipo do S360) e validação do critério com o Bahia.
+  - [ ] Alertas: separar "sem envio no mês" de queda e exigir base mínima.
 
 #### FinOps: custo × acurácia por modelo (T22, 27/10/2026)
 

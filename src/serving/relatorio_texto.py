@@ -1,0 +1,188 @@
+"""Texto do relatório das saídas (src/serving/relatorio.py): formatação pt-BR e a narrativa em linguagem de negócio
+(Em resumo, Como chegamos aqui, Cuidados de leitura), a partir dos `fatos` calculados em `relatorio.resumo`."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+MESES_PREV = 6
+TOP = 10
+_MES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+
+
+# ---------------------------------------------------------------- formatação pt-BR
+def _vazio(v) -> bool:
+    try:
+        return v is None or bool(pd.isna(v))
+    except (TypeError, ValueError):
+        return False
+
+
+def _n(v, casas: int = 0) -> str:
+    """Número pt-BR: 12.345 / 1,5."""
+    if _vazio(v):
+        return "—"
+    s = f"{float(v):,.{casas}f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _mil(v) -> str:
+    """Quantidade grande em 'mil' ou 'mi' (texto corrido)."""
+    if _vazio(v):
+        return "—"
+    v = float(v)
+    if abs(v) >= 1e6:
+        return f"{_n(v / 1e6, 2)} mi"
+    if abs(v) >= 1e4:
+        return f"{_n(v / 1e3, 1)} mil"
+    return _n(v)
+
+
+def _pct(v, casas: int = 0, sinal: bool = False) -> str:
+    if _vazio(v):
+        return "—"
+    s = _n(100 * float(v), casas) + "%"
+    return ("+" + s) if sinal and float(v) > 0 else s
+
+
+def _mes(d) -> str:
+    d = pd.Timestamp(d)
+    return f"{_MES[d.month - 1]}/{d.year % 100:02d}"
+
+
+def _fmt(v) -> str:
+    if _vazio(v):
+        return "—"
+    if isinstance(v, (float, np.floating)):
+        return _n(v) if abs(v) >= 100 or float(v).is_integer() else _n(v, 1)
+    if isinstance(v, pd.Timestamp):
+        return _mes(v)
+    return str(v)
+
+
+def _md(df: pd.DataFrame) -> str:
+    """Tabela Markdown sem depender de `tabulate` (pode não existir no Fabric)."""
+    if df is None or df.empty:
+        return "_(vazio)_"
+    cab = "| " + " | ".join(map(str, df.columns)) + " |"
+    sep = "|" + "---|" * len(df.columns)
+    lin = ["| " + " | ".join(_fmt(v) for v in r) + " |" for r in df.itertuples(index=False)]
+    return "\n".join([cab, sep, *lin])
+
+
+# ---------------------------------------------------------------- narrativa
+def _ingenuo(f: dict) -> bool:
+    """Modelo da versão dev: a previsão é o mesmo mês do ano anterior (comparar com ele não informa nada)."""
+    return str(f.get("modelo", "")).startswith("ingenuo")
+
+
+def _tendencia(f: dict) -> float:
+    """Variação dos últimos 12 meses realizados contra os 12 anteriores (NaN sem 24 meses de histórico)."""
+    a, b = f.get("real_12m"), f.get("real_12m_ant")
+    return np.nan if _vazio(a) or _vazio(b) or not b else a / b - 1
+
+
+def _faixa(a, b) -> str:
+    return f"{_mil(a)} a {_mil(b)}"
+
+
+def frases_resumo(f: dict) -> list[str]:
+    """As frases do 'Em resumo' (Markdown simples, sem tabela)."""
+    s = []
+    if f.get("n_3m"):
+        txt = (f"**Próximos {f['n_3m']} meses ({_mes(f['ini_3m'])} a {_mes(f['fim_3m'])}): cerca de "
+               f"{_mil(f['prev_3m'])} amostras** (cenário central), numa faixa provável de "
+               f"{_faixa(f['prev_3m_p10'], f['prev_3m_p90'])}.")
+        if _ingenuo(f):
+            txt += " É o mesmo volume do mesmo período do ano anterior: o modelo desta versão repete o ano anterior."
+            tend = _tendencia(f)
+            if not _vazio(tend) and abs(tend) >= 0.03:
+                txt += (f" Como os últimos 12 meses ficaram {_pct(tend, 1, True)} contra os 12 anteriores, a previsão "
+                        f"tende a estar {'otimista' if tend < 0 else 'conservadora'}.")
+        elif not _vazio(f.get("aa_3m")) and f["aa_3m"]:
+            txt += f" No mesmo período do ano anterior foram {_mil(f['aa_3m'])} ({_pct(f['prev_3m'] / f['aa_3m'] - 1, 1, True)})."
+        s.append(txt)
+    if not _vazio(f.get("real_12m")):
+        txt = f"**Últimos 12 meses: {_mil(f['real_12m'])} amostras realizadas**"
+        if not _vazio(f.get("real_12m_ant")) and f["real_12m_ant"]:
+            txt += f", {_pct(f['real_12m'] / f['real_12m_ant'] - 1, 1, True)} contra os 12 meses anteriores"
+        txt += f"; o último mês fechado ({_mes(f['ultimo_mes'])}) teve {_mil(f['ultimo_real'])}, contra média de " \
+               f"{_mil(f['media_6m'])} nos últimos 6 meses."
+        s.append(txt)
+    if not _vazio(f.get("pot_12m_pa")) and f.get("pot_12m_pa"):
+        pa = f["real_12m_pa"] / f["pot_12m_pa"]
+        txt = (f"**Potencial: a frota ativa comportaria {_mil(f['pot_12m_pa'])} amostras/ano; o realizado é "
+               f"{_pct(pa)} disso (% Achieved)**, ou seja, cerca de {_mil(f.get('gap_total'))} amostras/ano não "
+               f"capturadas nos clientes abaixo do benchmark.")
+        if f.get("gap_segmentos_top3"):
+            txt += " O espaço se concentra em " + ", ".join(f"{k} ({_pct(v)})" for k, v in f["gap_segmentos_top3"]) + "."
+        s.append(txt)
+    elif f.get("clientes_pa") is not None:
+        s.append("**Potencial ainda não calculado nesta execução** (% Achieved vazio).")
+    if f.get("alertas"):
+        segs = ", ".join(f"{k} ({v})" for k, v in f.get("alerta_seg_top", {}).items())
+        s.append(f"**{f['alertas']} clientes caíram mais de 20%** em {_mes(f['alerta_mes'])} contra o mesmo mês do ano "
+                 f"anterior, somando {_mil(f['alerta_perda'])} amostras a menos; mais frequentes em {segs}.")
+    elif f.get("alertas") == 0:
+        s.append("Nenhum cliente com queda acima de 20% no último mês fechado.")
+    s.append(f"Validação do contrato das saídas (G4): **{'aprovada' if f['g4_ok'] else 'REPROVADA'}** "
+             f"({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens).")
+    return s
+
+
+def como_chegamos(f: dict) -> list[str]:
+    e = f.get("entidades", {})
+    out = []
+    if f.get("hist_ini") is not None:
+        out.append(f"**Dados:** {_mil(f['amostras_hist'])} amostras de {_mes(f['hist_ini'])} a {_mes(f['hist_fim'])}, "
+                   f"de {_n(e.get('cliente'))} clientes e {_n(e.get('equipamento'))} equipamentos em "
+                   f"{_n(e.get('segmento'))} segmentos. Fonte: S360 (amostras, equipamentos) e Zoho (cliente e "
+                   "segmento), lidos sem alterar nada no lakehouse. Ficam de fora amostras excluídas, avulsas (sem "
+                   "equipamento cadastrado) e datas implausíveis.")
+    out.append("**Cliente:** clientes do S360 com o mesmo CNPJ raiz no Zoho viram um cliente só; o segmento vem do "
+               "Zoho. Cliente sem segmento no Zoho aparece como `sem_segmento`.")
+    out.append(f"**Previsão (modelo `{f.get('modelo', '—')}`):** para cada cliente, equipamento e segmento, o "
+               "cenário central de cada mês é o realizado do mesmo mês do ano anterior; a faixa provável (p10 a p90) "
+               "vem de quanto essa entidade variou de um ano para o outro no histórico. É a régua mínima: o modelo "
+               "escolhido no backtest (T15) entra depois e precisa bater essa régua.")
+    out.append("**Potencial (KPI 1 Potencial):** quantas amostras a frota ativa (equipamentos com coleta nos últimos "
+               "12 meses) faria se cada cliente amostrasse como os 25% melhores clientes parecidos (mesmo segmento e "
+               "porte de frota). A faixa vem da reamostragem desses clientes parecidos. **% Achieved** = realizado "
+               "dos últimos 12 meses ÷ potencial anual (decisão D6).")
+    out.append("**Alerta de queda:** cliente com queda acima de 20% no último mês fechado contra o mesmo mês do ano "
+               "anterior (RN-05); mês sem coleta não gera alerta.")
+    return out
+
+
+def cuidados(f: dict) -> list[str]:
+    """Limitações que o leitor precisa ter em mente, calculadas a partir das saídas."""
+    c = []
+    if f.get("share_sem_segmento", 0) >= 0.10:
+        c.append(f"**{_pct(f['share_sem_segmento'])} da previsão está em `sem_segmento`** (clientes sem segmento no "
+                 "Zoho). Os números por segmento subestimam os segmentos reais; completar o cadastro no Zoho melhora "
+                 "a leitura e o benchmark de potencial.")
+    tend = _tendencia(f)
+    if _ingenuo(f) and not _vazio(tend) and abs(tend) >= 0.03:
+        c.append(f"**A previsão não acompanha a tendência:** o realizado dos últimos 12 meses ficou {_pct(tend, 1, True)} "
+                 "contra os 12 anteriores, mas o modelo desta versão repete o ano anterior. O modelo do backtest (T15) "
+                 "precisa capturar essa tendência para ser adotado.")
+    if not _vazio(f.get("faixa_media")):
+        c.append(f"**A faixa provável é larga (±{_pct(f['faixa_media'])} do cenário central, em média)**: o modelo atual "
+                 "só repete o ano anterior. Use o cenário central para planejar e a faixa como alerta de risco.")
+    if f.get("ultimo_real") and not _vazio(f.get("media_6m")) and f["ultimo_real"] < 0.92 * f["media_6m"]:
+        c.append(f"**O último mês fechado ({_mes(f['ultimo_mes'])}) está {_pct(1 - f['ultimo_real'] / f['media_6m'])} "
+                 "abaixo da média dos 6 meses anteriores.** Parte pode ser lançamento tardio de amostras (entre duas "
+                 "execuções, set/26 subiu ~2%); confirme antes de tratar como queda real.")
+    if f.get("clientes_com_pot") is not None:
+        if f["clientes_com_pot"] == 0:
+            c.append("**Potencial vazio:** esta execução não calculou o potencial; % Achieved e não capturado ficam em branco.")
+        else:
+            c.append("**Potencial é referência, não meta:** é o ritmo dos 25% melhores clientes parecidos. Cliente "
+                     "acima de 100% já amostra mais que o benchmark. Sem o tipo de equipamento, \"parecido\" = mesmo "
+                     "segmento e porte de frota.")
+    if f.get("alerta_zero"):
+        c.append(f"**{f['alerta_zero']} alertas têm mês atual com 0–1 amostra**: pode ser atraso de envio ou troca de "
+                 "cadastro, não necessariamente perda do cliente.")
+    c.append("**Fora desta versão:** previsão de vendas/faturamento (KPI 2), métricas de backtest e churn de "
+             "compartimento (depende de horímetro).")
+    return c

@@ -91,24 +91,25 @@ Se algo falhar, cole o texto do `RESUMO` na conversa com o Claude: a correção 
 
 ## Passo 5 · Rodar o pipeline (`als_kpi_completo`) (30–60 min no 1º dia)
 
-**Recolar do zero (versão de 05/11, 10 células, todas de código):** apague as células antigas do notebook, regere o pacote (`python scripts/fabric_colar.py`) e crie uma célula de código por arquivo de `dist/colar/als_kpi_completo/`, na ordem `01` a `10` (o `MANIFESTO.md` diz o que cada uma faz). Não existe mais célula de texto para colar.
+**Recolar do zero (versão de 11/11, 14 células, todas de código):** apague as células antigas do notebook, regere o pacote (`python scripts/fabric_colar.py`) e crie uma célula de código por arquivo de `dist/colar/als_kpi_completo/`, na ordem `01` a `14` (o `MANIFESTO.md` diz o que cada uma faz). A versão de 11/11 traz o potencial (T16) e o relatório com storytelling ([19](19_leitura_dos_resultados_e_melhorias.md)); as células 2 a 9 mudaram todas.
 
 | # | Arquivo | O que faz | Saída esperada |
 |---|---|---|---|
 | 1 | `01_parametros.py` | `lakehouse`, `data_corte`, `horizonte`, `pasta`... | nada |
 | 2 | `02_codigo.py` | prepara `/tmp/als_bundle` e grava as primeiras fontes de `src/` | nomes dos arquivos gravados |
-| 3–6 | `03` a `06_codigo.py` | gravam o restante de `src/` (16 arquivos no total) | nomes dos arquivos gravados |
-| 7 | `07_codigo.py` | cria `spark`, `LH`, `DESDE`, `CORTE`; **já define o rebase de datas antigas** | `lakehouse=LakehouseOel corte=... h=12` |
-| 8 | `08_codigo.py` | lê as tabelas e faz os `toPandas()` (a parte pesada) | `amostras_mes: N linhas, M amostras` |
-| 9 | `09_codigo.py` | gera forecast/alertas, **grava os parquet** e só depois cria as views | `{... 'gravadas': [...], 'reprovadas': []}` |
-| 10 | `10_codigo.py` | recarrega a saída e revalida G4/G5 | `G4 aprovado ...` |
+| 3–9 | `03` a `09_codigo.py` | gravam o restante de `src/` (21 arquivos no total) | nomes dos arquivos gravados |
+| 10 | `10_codigo.py` | cria `spark`, `LH`, `DESDE`, `CORTE`; **já define o rebase de datas antigas** | `lakehouse=LakehouseOel corte=... h=12` |
+| 11 | `11_codigo.py` | lê as tabelas e faz os `toPandas()` (a parte pesada) | `amostras_mes: N linhas, M amostras` |
+| 12 | `12_codigo.py` | gera forecast, **potencial**, % Achieved e alertas, **grava os parquet** e só depois cria as views | `{... 'gravadas': [...], 'reprovadas': []}` |
+| 13 | `13_codigo.py` | recarrega a saída e revalida G4/G5 | `G4 aprovado ...` |
+| 14 | `14_codigo.py` | **relatório na tela** (Passo 6b) | cartões, gráfico, tabelas e o texto para copiar |
 
-- [ ] **5.1 Rodar as células 1 a 7 em ordem** (ou "Executar tudo" até a 7). Confira a saída da 7.
-- [ ] **5.2 Rodar a 8.** Anote o tempo da célula. É a parte mais demorada.
-- [ ] **5.3 Rodar a 9 e a 10.** Anote o tempo de cada uma. A 10 reclamar de `forecast_vendas` e `backtest_metricas` ausentes é esperado nesta versão ([09](09_conexao_e_consumo_fabric.md) §6); o conferidor local ignora só essas duas.
+- [ ] **5.1 Rodar as células 1 a 10 em ordem** (ou "Executar tudo" até a 10). Confira a saída da 10.
+- [ ] **5.2 Rodar a 11.** Anote o tempo da célula. É a parte mais demorada.
+- [ ] **5.3 Rodar a 12, a 13 e a 14.** Anote o tempo de cada uma (a 12 ficou ~30–60 s mais lenta por causa do potencial). A 13 dizer `G4 aprovado: False; falhas: 2` é esperado: são só `forecast_vendas` e `backtest_metricas`, ausentes nesta versão ([09](09_conexao_e_consumo_fabric.md) §6); a 14 desconta as duas e mostra 104/104.
 - [ ] **5.4 Se uma célula falhar:** copie o final do traceback (a partir de `Caused by:` quando houver) e envie ao Claude. Não edite o código no Fabric sem registrar a mudança, senão o notebook diverge do repositório.
 
-**Se a sessão reiniciar**, rode de novo as células 2 a 7 (as fontes em `/tmp` somem). **Cenário B/C:** peça ao Caio para "Executar tudo" e passar o tempo total e o status.
+**Se a sessão reiniciar**, rode de novo as células 2 a 10 (as fontes em `/tmp` somem). **Cenário B/C:** peça ao Caio para "Executar tudo" e passar o tempo total e o status.
 
 ---
 
@@ -126,15 +127,18 @@ Nota: o Spark pode gravar o parquet como **pasta de partes** em vez de arquivo �
 
 ---
 
-## Passo 6b · Sem download: relatório na própria tela (célula 12)
+## Passo 6b · Sem download: relatório na própria tela (célula 14)
 
-Se o OneLake não sincroniza ("O arquivo não está em sincronia com a nuvem") e o portal não deixa baixar, **não precisa baixar**. A última célula do `als_kpi_completo` (Etapa 3, `12_codigo.py`) lê a `saida/` no próprio Fabric e:
+Se o OneLake não sincroniza ("O arquivo não está em sincronia com a nuvem") e o portal não deixa baixar, **não precisa baixar**. A última célula do `als_kpi_completo` (Etapa 3, `14_codigo.py`) lê a `saida/` no próprio Fabric e conta o resultado em 8 partes ([19](19_leitura_dos_resultados_e_melhorias.md) §4):
 
-- mostra o resumo em tabelas (`displayHTML`): G4 aprovado/reprovado, linhas e datas por tabela, total mensal (6 meses de histórico + 6 de previsão p10/p50/p90), previsão por segmento, % Achieved, top 10 potencial não capturado, alertas por tipo e top 10 quedas;
-- imprime abaixo da linha `COPIE DAQUI PARA O TEAMS/E-MAIL` o mesmo conteúdo em Markdown, para selecionar, copiar e colar para o Caio e o time (ou um print da tabela);
-- grava `relatorio.md` e `relatorio.html` em `Files/als_oilmodel/saida/` (quem tiver acesso abre lá).
+- **cartões** com os 4 números do mês (previsão 3 meses, realizado 12 meses, % Achieved, alertas) e **1. Em resumo** em frases;
+- **2. Como chegamos aqui** (dados, modelo, potencial, alerta em linguagem de negócio);
+- **3. Total mensal** com gráfico (24 meses de realizado + previsão com faixa) e tabela contra o mesmo mês do ano anterior;
+- **4. Segmentos**, **5. Clientes** (% Achieved e não capturado), **6. Alertas**, **7. Cuidados de leitura** (gerados dos dados) e **8. Apêndice técnico** (G4, linhas, níveis);
+- imprime abaixo da linha `COPIE DAQUI PARA O TEAMS/E-MAIL` o mesmo conteúdo em Markdown, para copiar e colar para o Caio e o time;
+- grava `relatorio.md` e `relatorio.html` em `Files/als_oilmodel/saida/`.
 
-A célula roda sozinha numa sessão nova (relê os parquet), sem precisar rodar a Etapa 1 de novo. Com o texto copiado, mande ao Claude no lugar do `conferir_saida.py` (Passo 7). O código fica em `src/serving/relatorio.py`.
+A célula roda sozinha numa sessão nova (relê os parquet), sem precisar rodar a Etapa 1 de novo. Com o texto copiado, mande ao Claude no lugar do `conferir_saida.py` (Passo 7). O código fica em `src/serving/relatorio.py` (+ `relatorio_texto.py` e `relatorio_html.py`).
 
 ---
 
@@ -212,7 +216,7 @@ Depois: `python scripts/backlog.py set T38 done` (e T39, T40 conforme avançar).
 | *Publish* dá conflito (`C` vermelho) | alguém editou o notebook no portal | *Update Notebook*, resolver no diff, *Merge* |
 | Kernel *Fabric Runtime* não conecta | sem execução/capacidade, ou sessão Spark ainda subindo | aguardar 1–2 min; se persistir, cenário B |
 | `FeatureNotAvailable` / 403 ao criar notebook | recurso do tenant para criação por API | irrelevante agora: não criamos por API; criar pela interface ou pedir ao Caio |
-| `ModuleNotFoundError: src` nas células 7 a 9 | célula 4 (que cria `/tmp/als_bundle`) não rodou, ou o kernel reiniciou | rodar as células 2 a 7 de novo, na ordem |
+| `ModuleNotFoundError: src` nas células 10 a 14 | célula 2 (que cria `/tmp/als_bundle`) não rodou, ou o kernel reiniciou | rodar as células 2 a 10 de novo, na ordem |
 | `quantidade de colunas` / `G4 reprovado` | contrato mudou ou dado novo quebrou uma regra | enviar o `relatorio_dev.json` ao Claude |
 | `READ_ANCIENT_DATETIME` / `SparkUpgradeException` no `toPandas()` (célula 8) | datas antigas (ex.: 0001-01-01) em `data_coleta` no Parquet; Spark 3 recusa ler sem definir o calendário | **corrigido em 05/11**: a célula 7 agora define `spark.sql.parquet.datetimeRebaseModeInRead` e `int96RebaseModeInRead` = `CORRECTED`. Regerar o pacote (`python scripts/fabric_colar.py`), recolar o pacote inteiro (passo 5) e rodar de novo; as linhas com data implausível são descartadas pela regra da T14 |
 | Download vem como pasta | escrita em partes pelo Spark | baixar todos os arquivos da pasta para uma pasta com o mesmo nome |

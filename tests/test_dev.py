@@ -115,6 +115,26 @@ def test_pct_achieved_sem_e_com_potencial(serie):
     assert aprovado(validar("pct_achieved", com))
 
 
+def test_potencial_por_nivel_soma_e_vai_para_as_saidas(serie):
+    """T16 na versão dev: cliente = Σ equipamentos, segmento = Σ clientes; forecast leva potencial anual ÷ 12."""
+    pot = dev.potencial(serie, CORTE, n_boot=20)
+    assert set(pot["nivel"]) == {"segmento", "cliente", "equipamento"}
+    assert (pot["potencial_p10"] <= pot["potencial_12m"] + 1e-9).all()
+    assert (pot["potencial_12m"] <= pot["potencial_p90"] + 1e-9).all()
+    por = pot.groupby("nivel")["potencial_12m"].sum()
+    assert np.isclose(por["cliente"], por["equipamento"]) and np.isclose(por["cliente"], por["segmento"])
+    assert pot.loc[pot["nivel"] == "cliente", "porte"].notna().all()
+    saidas = dev.gerar(serie, CORTE, h=3, n_boot=20)
+    pa = saidas["pct_achieved"]
+    assert pa.loc[pa["nivel"] == "cliente", "pct_achieved"].notna().all()
+    fc = saidas["forecast_consumo"]
+    c = pot[pot["nivel"] == "cliente"].iloc[0]
+    linhas = fc[(fc["nivel"] == "cliente") & (fc["entidade_id"] == c["entidade_id"])]
+    assert np.allclose(linhas["potencial"], c["potencial_12m"] / 12)
+    for nome, df in saidas.items():
+        assert aprovado(validar(nome, df)), nome
+
+
 def test_alerta_de_queda_no_ultimo_mes(serie):
     al = dev.alertas(serie, CORTE)
     assert list(al["entidade_id"]) == ["11111111"]

@@ -5,8 +5,10 @@ como temp views `v_als_src_*` / `v_als_amostras_mes` e as saídas do contrato da
 `Files/als_oilmodel/saida/`). Nada de tabela permanente nem escrita em /Tables/.
 
 O forecast aqui é o baseline ingênuo sazonal com intervalo pelos resíduos sazonais da própria série: serve para
-exercitar o fluxo ponta a ponta no Fabric e o contrato; o modelo escolhido entra na T15. Potencial, churn e
-vendas ficam de fora (T16, RN-06 com horímetro e KPI 2): as colunas anuláveis saem vazias.
+exercitar o fluxo ponta a ponta no Fabric e o contrato; o modelo escolhido entra na T15. Potencial = benchmark de
+similares da T16 (`src.models.potencial`) sobre a frota ativa (equipamento com coleta nos 12 meses até o corte),
+família única `todas` (similar = segmento × porte, como na T29). Churn e vendas ficam de fora (RN-06 com horímetro
+e KPI 2): as colunas anuláveis saem vazias.
 Pandas puro (sem Spark) para rodar igual local e no Fabric e ser testado sem acesso aos dados.
 """
 from __future__ import annotations
@@ -24,6 +26,7 @@ from src.backtest.snapshot import versao_dados
 from src.features.alertas import alertar_queda
 from src.features.base import ParametrosBase, mapa_zoho, mapear_s360
 from src.features.regras import inicio_mes
+from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
 from src.serving.contrato import CONTRATOS, aprovado, validar
 
 LAKEHOUSE_PADRAO = "LakehouseOel"
@@ -31,6 +34,8 @@ LAKEHOUSE_PADRAO = "LakehouseOel"
 SCHEMAS_PADRAO = {"s360": "bronze_s360", "zoho": "silver_zoho"}
 MODELO = "ingenuo_sazonal_dev"
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+N_BOOT = 200          # reamostras do benchmark para potencial_p10/p90 (mesmo valor da T29)
+JANELA_POTENCIAL = 12  # meses: frota ativa e realizado (T05, D6)
 
 # Temp views de entrada: só projeção das colunas usadas, sem filtro (o lakehouse de origem não é tocado).
 FONTES = {
@@ -144,9 +149,11 @@ _CHAVE = ["nivel", "entidade_id"]
 _DIM = ["nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento"]
 
 
-def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, modelo: str = MODELO) -> pd.DataFrame:
+def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, modelo: str = MODELO,
+                     potencial: pd.DataFrame | None = None) -> pd.DataFrame:
     """Histórico (realizado) + h meses a partir do corte. p50 = y(t−12) (série com < 12 meses repete o último);
-    p10/p90 = p50 + quantis 10/90 dos resíduos sazonais y(t) − y(t−12) da entidade (sem resíduo: p10 = p90 = p50)."""
+    p10/p90 = p50 + quantis 10/90 dos resíduos sazonais y(t) − y(t−12) da entidade (sem resíduo: p10 = p90 = p50).
+    `potencial` (saída de `potencial()`): anual ÷ 12 em todas as linhas da entidade (vigente no corte, como na T29)."""
     if not 1 <= h <= 12:
         raise ValueError("h entre 1 e 12: o ingênuo sazonal só usa meses já observados")
     s = serie.sort_values(_CHAVE + ["periodo"])
@@ -169,8 +176,14 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
 
     hist = s.rename(columns={"y": "realizado"})
     out = pd.concat([hist, f[_DIM + ["periodo", "prev_p10", "prev_p50", "prev_p90"]]], ignore_index=True)
-    out = out.assign(granularidade="mes", potencial=np.nan, potencial_p10=np.nan, potencial_p90=np.nan,
-                     data_corte=corte, versao_modelo=f"{modelo}+{versao_dados(serie[['nivel', 'entidade_id', 'periodo', 'y']])}")
+    out = out.assign(granularidade="mes", potencial=np.nan, potencial_p10=np.nan, potencial_p90=np.nan)
+    if potencial is not None and len(potencial):
+        pot = potencial.set_index(_CHAVE)
+        idx = pd.MultiIndex.from_frame(out[_CHAVE])
+        for c, origem in (("potencial", "potencial_12m"), ("potencial_p10", "potencial_p10"),
+                          ("potencial_p90", "potencial_p90")):
+            out[c] = pot[origem].reindex(idx).to_numpy(dtype=float) / 12
+    out = out.assign(data_corte=corte, versao_modelo=f"{modelo}+{versao_dados(serie[['nivel', 'entidade_id', 'periodo', 'y']])}")
     return out[CONTRATOS["forecast_consumo"].nomes()]
 
 
@@ -188,12 +201,58 @@ def pct_achieved(serie: pd.DataFrame, corte: pd.Timestamp, potencial: pd.DataFra
                                [out["cliente_id"].map(n_cli), out["entidade_id"].map(n_seg)], 1.0)
     out["n_equip"] = out["n_equip"].fillna(0).astype("int64")
     if potencial is not None:
-        out = out.merge(potencial[_CHAVE + ["potencial_12m"]], on=_CHAVE, how="left")
+        cols = _CHAVE + ["potencial_12m"] + (["porte"] if "porte" in potencial else [])
+        out = out.merge(potencial[cols], on=_CHAVE, how="left")
     else:
         out["potencial_12m"] = np.nan
+    if "porte" not in out:
+        out["porte"] = None
+    out["porte"] = out["porte"].astype(object).where(out["porte"].notna(), None)
+    out["potencial_12m"] = pd.to_numeric(out["potencial_12m"], errors="coerce").astype(float)
     out["pct_achieved"] = out["realizado_12m"] / out["potencial_12m"].where(out["potencial_12m"] > 0)
-    out = out.assign(porte=None, data_corte=corte)
+    out = out.assign(data_corte=corte)
     return out[CONTRATOS["pct_achieved"].nomes()]
+
+
+def potencial(serie: pd.DataFrame, corte: pd.Timestamp, n_boot: int = N_BOOT,
+              p: ParametrosPotencial = ParametrosPotencial()) -> pd.DataFrame:
+    """KPI 1 Potencial (T16) por nível: [nivel, entidade_id, potencial_12m, potencial_p10, potencial_p90, porte].
+
+    Frota = equipamentos com coleta nos 12 meses antes do corte; família única `todas` (a dev não lê o tipo do
+    equipamento), então similar = segmento × porte. Cliente: Σ frota × taxa de benchmark (quantil 0,75 dos
+    similares), p10/p90 pelo bootstrap de clientes. Equipamento: a taxa de benchmark do seu cliente. Segmento:
+    Σ dos clientes (p10/p90 somados: faixa conservadora). Cliente sem frota ativa fica sem potencial."""
+    ini = corte - pd.DateOffset(months=JANELA_POTENCIAL)
+    eq = serie[(serie["nivel"] == "equipamento") & (serie["periodo"] >= ini) & (serie["periodo"] < corte)
+               & (serie["y"] > 0) & serie["cliente_id"].notna()]
+    vazio = pd.DataFrame({"nivel": pd.Series(dtype=object), "entidade_id": pd.Series(dtype=object),
+                          "potencial_12m": pd.Series(dtype=float), "potencial_p10": pd.Series(dtype=float),
+                          "potencial_p90": pd.Series(dtype=float), "porte": pd.Series(dtype=object)})
+    if eq.empty:
+        return vazio
+    ativos = eq.groupby("entidade_id", as_index=False).agg(entidade=("cliente_id", "first"), amostras_12m=("y", "sum"))
+    ativos["familia"] = "todas"
+    frota = ativos.groupby(["entidade", "familia"], as_index=False).agg(n_equip=("entidade_id", "nunique"))
+    real = ativos.groupby(["entidade", "familia"], as_index=False)["amostras_12m"].sum()
+    seg = serie[serie["nivel"] == "cliente"].drop_duplicates("entidade_id")[["entidade_id", "segmento"]]
+    taxas = taxas_cliente(frota, real, seg.rename(columns={"entidade_id": "entidade"}), p)
+    cli, linhas = potencial_intervalo(taxas, p, n_boot=n_boot)
+    cli = cli.merge(linhas.drop_duplicates("entidade")[["entidade", "porte"]], on="entidade", how="left")
+    cli = cli.rename(columns={"entidade": "entidade_id", "potencial": "potencial_12m"}).assign(nivel="cliente")
+
+    taxa = linhas.set_index(["entidade", "familia"])
+    k = pd.MultiIndex.from_frame(ativos[["entidade", "familia"]])
+    peq = pd.DataFrame({"nivel": "equipamento", "entidade_id": ativos["entidade_id"].to_numpy(),
+                        "potencial_12m": taxa["taxa_bench"].reindex(k).to_numpy(),
+                        "potencial_p10": taxa["taxa_bench_p10"].reindex(k).to_numpy(),
+                        "potencial_p90": taxa["taxa_bench_p90"].reindex(k).to_numpy(), "porte": None})
+
+    sseg = cli.merge(seg, on="entidade_id", how="left").groupby("segmento", as_index=False)[
+        ["potencial_12m", "potencial_p10", "potencial_p90"]].sum(min_count=1)
+    sseg = sseg.rename(columns={"segmento": "entidade_id"}).assign(nivel="segmento", porte=None)
+    out = pd.concat([sseg, cli, peq], ignore_index=True)[vazio.columns]
+    out["entidade_id"] = out["entidade_id"].astype(str)
+    return out
 
 
 def alertas(serie: pd.DataFrame, corte: pd.Timestamp, base: str = "ano_anterior") -> pd.DataFrame:
@@ -208,9 +267,11 @@ def alertas(serie: pd.DataFrame, corte: pd.Timestamp, base: str = "ano_anterior"
     return out[CONTRATOS["alertas"].nomes()].reset_index(drop=True)
 
 
-def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: str = "ano_anterior") -> dict:
-    return {"forecast_consumo": forecast_consumo(serie, corte, h), "pct_achieved": pct_achieved(serie, corte),
-            "alertas": alertas(serie, corte, base_alerta)}
+def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: str = "ano_anterior",
+          n_boot: int = N_BOOT) -> dict:
+    pot = potencial(serie, corte, n_boot)
+    return {"forecast_consumo": forecast_consumo(serie, corte, h, potencial=pot),
+            "pct_achieved": pct_achieved(serie, corte, pot), "alertas": alertas(serie, corte, base_alerta)}
 
 
 def gravar(saidas: dict[str, pd.DataFrame], pasta: Path) -> dict:

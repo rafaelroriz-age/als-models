@@ -25,6 +25,7 @@
 | D17 | **O Caio é dono dos itens do Fabric** (notebooks, semântico, permissões) e do CU (Capacity Metrics); o Rafael, do código e da conferência | Usuário (05/11); a confirmar com o Caio |
 | D18 | **Dashboard (a) independe do Fabric** depois da primeira execução: gerado local sobre a `saida/` baixada. Só o semântico (b) e o CU dependem do Caio | Consequência de D15 (05/11) |
 | D19 | **Relatório das saídas lido no próprio notebook** (célula Etapa 3, `src/serving/relatorio.py`): tabelas na tela + Markdown para copiar ao Teams/e-mail; download do OneLake deixa de ser obrigatório para conferir e reportar | 10/11/2026: OneLake sem sincronizar e portal sem download para o Rafael |
+| D20 | **O relatório do notebook conta a história antes da técnica** (11/11): cartões, resumo em frases, como chegamos, mês a mês com gráfico, segmentos, clientes, alertas, cuidados de leitura gerados dos dados e apêndice técnico ([19](19_leitura_dos_resultados_e_melhorias.md) §4). Com o modelo ingênuo, o texto diz que a previsão repete o ano anterior e para que lado tende a errar | Pedido do usuário (11/11/2026) |
 
 ## 2. Hipóteses a testar por protótipo
 
@@ -159,6 +160,7 @@ Detalhes em [16](16_decisao_modelos.md) §6, [09](09_conexao_e_consumo_fabric.md
 - **Aberto:** T31 `blocked` (publicar em produção exige confirmação); T33 e T35 dependem dela; T26 aguarda o Caio.
 
 - **1ª execução completa no Fabric (T40, 11/11/2026):** o pipeline dev roda inteiro por colagem e reproduz o local (p50 por mês < 0,1% de diferença; realizado até +2,2% em set/26 por lançamentos tardios); G4 104/104. Achados: (a) o Spark do Fabric não lê Parquet com `TIMESTAMP(NANOS)` gravado pelo pandas, por isso as saídas gravam datas em µs; (b) a versão dev sai **sem potencial** (`potencial` e `pct_achieved` vazios, no Fabric e no `data/serving` local), ao contrário da T29 (potencial 1.080.580/ano a partir da T14): falta ligar o potencial à versão dev; (c) `sem_segmento` é o maior bloco do forecast e dos alertas (86 de 280). Números em [09](09_conexao_e_consumo_fabric.md) §0.
+- **Potencial ligado à versão dev (11/11/2026):** `dev.potencial` reproduz a T29 na base local (1.080.580 amostras/ano, mediana do % Achieved 0,578, 21 s). Leitura: % Achieved total 84%, 358 mil amostras/ano não capturadas, 42% em Sugar cane e 25% em Mobile; `sem_segmento` (117%) e Lubricants (178%) passam do potencial (frota cadastrada pequena para o volume). Realizado dos últimos 12 meses −6,2% contra os 12 anteriores, tendência que o ingênuo sazonal não captura ([19](19_leitura_dos_resultados_e_melhorias.md)).
 
 ## 4. Correções feitas na documentação
 
@@ -197,3 +199,42 @@ Detalhes em [16](16_decisao_modelos.md) §6, [09](09_conexao_e_consumo_fabric.md
 - Por que 49,5% dos grupos Protheus (55,2% do faturamento) não têm cliente no S360 (R9): venda de peças, intercompany, cliente sem coleta ou código guardado de outro jeito. Não apurado.
 - Por que `id_protheus` do Zoho está 100% nulo e o CNPJ falta em S360 e Protheus (R9). Pedir ao time de dados.
 - Equipamentos com `ativo = 1` e sem coleta (463.941) e com flag 0 mas coleta recente (431 casos, classificados como inativos pela flag): a revisar com o negócio (R3).
+
+## 6. Fechamento da Fase 5b (T36, 11/11/2026)
+
+Escrito depois da primeira execução completa no Fabric (T40) e **antes** da T33 (tempo e CU) e da T35 (semântico pelo Caio). O que depende dessas duas está marcado como pendente e será atualizado quando os números chegarem. Leitura detalhada e melhorias em [19](19_leitura_dos_resultados_e_melhorias.md).
+
+**O que foi medido**
+
+| Item | Resultado | Fonte |
+|---|---|---|
+| Pipeline dev no Fabric por colagem | Rodou de ponta a ponta (11/11) no `LakehouseOel`, só com SELECT, temp views e arquivos em `Files/als_oilmodel/saida/` (D13 respeitada) | [09](09_conexao_e_consumo_fabric.md) §0 |
+| Fidelidade ao local | p50 por mês < 0,1% de diferença; realizado até +2,2% (lançamentos tardios). Contrato G4 104/104 | [09](09_conexao_e_consumo_fabric.md) §0 |
+| Volume de saída | `forecast_consumo` 10,7 mi linhas (99% equipamento), `pct_achieved` 318 mil, `alertas` 280 | idem |
+| Tempo de execução e CU | **Pendente (T33)**: o export não traz o tempo por célula; CU só pelo Capacity Metrics (Caio). Estimativa anterior da T22: 15–20 min de notebook 2 vCores por rodada mensal | T22, [06](06_plano_execucao.md) |
+| Refresh e latência do semântico | **Pendente (T35)**: TMDL pronto (T34), publicação pelo Caio | [07](07_integracao_mcp.md) |
+
+**O que divergiu do plano**
+- A execução por API (T31) foi substituída pela colagem (D15). Foram 3 correções até rodar: rebase de datas antigas, views com esquema explícito e datas em µs.
+- O potencial ficou fora da 1ª execução. Já está ligado no código (11/11, [19](19_leitura_dos_resultados_e_melhorias.md) §3) e precisa de nova rodada.
+- O forecast da dev ainda é o ingênuo sazonal. O backtest real da T15 não foi registrado ([16](16_decisao_modelos.md) §0), então não há modelo "escolhido" em dado real.
+- O nível equipamento domina o volume: metade das linhas é de equipamento sem coleta em 12 meses.
+
+**Riscos restantes**
+1. A previsão repete o ano anterior e ignora a tendência de −6,2% ao ano: risco de previsão otimista se for usada para planejar antes da T15.
+2. 18% da previsão está em `sem_segmento`: a leitura por segmento e o benchmark de potencial ficam distorcidos.
+3. Volume de 10,7 mi linhas no modo Import (D14): o refresh do semântico pode ficar pesado. Reduzir o nível equipamento antes da T35 ([19](19_leitura_dos_resultados_e_melhorias.md) §2, item 4).
+4. O operador depende de colagem manual a cada mudança de código: 14 células, sendo 9 de código-fonte. Erro de colagem é o modo de falha mais provável.
+5. O último mês fechado sai subestimado por lançamentos tardios e vira alerta falso.
+
+**Passos para operacionalizar (F8)**
+1. Rodar de novo com o pacote de 14 células (potencial + relatório novo) e registrar os tempos por célula (T33).
+2. O Caio publica o semântico Import sobre `saida/` e mede refresh, latência e CU (T35). De preferência depois de reduzir o nível equipamento.
+3. Backtest real da T15 e troca do modelo da dev pelo que passar o G3.
+4. Agendamento mensal: o notebook roda com `data_corte` vazio (1º dia do mês corrente). A janela de CU na F8 é do Caio (§5).
+5. Tabelas persistentes: só com nova autorização (D13). Sem elas, o DirectLake segue fora (D14, T26).
+
+**Decisões revisitadas**
+- **(a) dashboard + (b) semântico:** mantida. (a) já funciona com a saída real, e o relatório da Etapa 3 cobre a leitura rápida sem download (D19).
+- **Import × DirectLake:** mantém Import (D14) até haver números de refresh (T35). Se o refresh com o nível equipamento reduzido ficar ruim, reabrir a pergunta das `als_dev_*` (T26).
+
