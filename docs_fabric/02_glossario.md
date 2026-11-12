@@ -33,5 +33,6 @@
 | Medallion | Arquitetura bronze (bruto) → silver (limpo) → gold (agregado). Já existe no `LakehouseOel` para S360, Protheus e Zoho. |
 | Modelo semântico | Camada de modelagem do Power BI/Fabric que expõe métricas (DirectLake sobre Delta). |
 | DirectLake | Modo de conexão do Power BI que lê Delta/Parquet do OneLake sem importar. |
-| MLflow | Ferramenta de rastreamento/registro de experimentos e modelos (nativa no Fabric). |
+| MLflow | Ferramenta de rastreamento/registro de experimentos e modelos (nativa no Fabric). Fora do plano desde 12/11 (D25): sem licença não criamos itens; a versão é o commit do git mais o `versao_dados` do snapshot. |
+| Rodada | Uma ida ao Fabric: colar o pacote de `fabric_colar.py` no notebook do Caio, executar e ler o relatório na tela. Unidade de planejamento desde 12/11 ([06](06_plano_execucao.md) §3, D24). |
 | FinOps | Gestão de custo em nuvem — aqui, usar a capacidade F8 com eficiência. |

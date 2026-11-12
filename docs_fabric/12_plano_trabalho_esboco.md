@@ -1,6 +1,8 @@
 # Plano de Trabalho (esboço): dados → requisitos → modelos → notebooks
 
-> Esboço para enriquecer depois. Sequência: **1 Cobertura de dados → 2 Requisitos → 3 Revisão técnica de modelos → 4 Notebooks de teste**. As etapas 1 e 2 rodam em paralelo; a 3 usa o que elas descobrirem; a 4 só começa com a 1 liberada. Complementa [10](10_estrutura_do_projeto.md) e [06](06_plano_execucao.md).
+> **Histórico desde 12/11/2026 (D24).** O plano vigente é o [06](06_plano_execucao.md) §1–§9, organizado em rodadas no Fabric. Este documento continua valendo como registro das Etapas 1–4 (cobertura, requisitos, revisão de modelos com detalhes da T10/T11 e notebooks de teste) e do status por data. As partes de MLflow, Great Expectations e notebooks `00_`–`40_` como caminho de produção foram substituídas (D25): os notebooks que rodam no Fabric são os `als_*` de `notebooks/50_dev`.
+>
+> Esboço original: Sequência: **1 Cobertura de dados → 2 Requisitos → 3 Revisão técnica de modelos → 4 Notebooks de teste**. As etapas 1 e 2 rodam em paralelo; a 3 usa o que elas descobrirem; a 4 só começa com a 1 liberada. Complementa [10](10_estrutura_do_projeto.md) e [06](06_plano_execucao.md).
 
 ## Estado atual
 
@@ -14,6 +16,9 @@
 - Status em 28/10/2026: **Fase 5b aberta** (Bloco F do [BACKLOG](../BACKLOG.md), T26–T36, [06](06_plano_execucao.md)). Entrega escolhida: (a) dashboard HTML + SQL e (b) modelo semântico. O Caio respondeu que o desenvolvimento é por notebook, em lakehouses existentes, com tabelas só temporárias ou pré-consultas ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D13). Pendências reais que a fase endereça: dashboard com dados sintéticos, sem saídas de forecast/potencial em `data/` (T15/T16 sem tabela de resultados), nada publicado no Fabric (o workspace tem 10 notebooks e nenhum `als_*`), CU e latência de consulta não medidos, teste `test_g3_oraculo_bate_baselines_e_tem_cobertura` falhando (pré-existente).
 - Status em 05/11/2026: **Fase 5c aberta** — o Rafael não terá licença nem ambiente no Fabric; o Caio cria notebooks e modelo semântico e o Rafael cola o código ([17](17_plano_operacao_sem_licenca.md), [18](18_passo_a_passo_rafael.md); D15–D18 em [13](13_revisao_alinhamento_reuniao_2026-10-21.md)). **T37 done** (pacote de colagem, diagnóstico, conferência local; 318 testes passam). Próximas, em ordem: T38 (acesso/extensão), T39 (pedido ao Caio), T40 (executar por colagem), T33, T35 (pelo Caio), T36. T31 por API substituída. 10/11: sem download do OneLake, a Etapa 3 do notebook mostra o relatório na tela para copiar (D19). **11/11: T40 done** — `als_kpi_completo` rodou inteiro no Fabric (G4 104/104; p50 confere com o local); próximas: T33 (tempo/CU), T35 (semântico com o Caio), T36; potencial ainda vazio na versão dev. **11/11 (tarde): T36 done** (fechamento em [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §6, pendentes T33/T35); potencial da T16 ligado à dev e relatório com storytelling (D20); pacote agora com 14 células; leitura e melhorias em [19](19_leitura_dos_resultados_e_melhorias.md).
 - Status em 03/11/2026: **Lote Bloco F concluído** — T27 (guard liberando temp views), T28 (contrato `v_als_*` e arquivos `saida/`), T29 (forecast Real/Potencial, %Achieved, alertas com validação de contrato), T30 (notebooks parametrizados com lakehouse, `fabric_deploy.py` e `fabric_run.py` generalizados), T32 (dashboard com dados reais, SQL pré-consultas) e T34 (modelo semântico TMDL em Import) concluídas. T31 (publicação e execução no Fabric) está `blocked` no [BACKLOG](../BACKLOG.md): o único workspace acessível é o de produção e publicar exige confirmação explícita do usuário. T26 (pergunta ao Caio sobre `als_dev_*`) também `blocked`. Próximas: T33 (validar pré-consultas e medir CU/latência), T35 (publicar semântico e medir), T36 (fechamento Fase 5b).
+
+- Status em 12/11/2026: **Fase 5d aberta** (Bloco H, T48–T57, [20](20_plano_checklist_caio_labs_e_sem_segmento.md)): checklist do Caio (2 notebooks ✅; 2 modelos semânticos, ordem de compra e tabelas no lakehouse a confirmar), laboratórios do Brasil e de fora no modelo (D21) e investigação do `sem_segmento` (17,1% das amostras; D22). Nenhuma tarefa executada ainda; T48, T55 e T57 podem começar sem Fabric.
+- Status em 12/11/2026 (tarde): **plano reformulado** ([06](06_plano_execucao.md) §1–§9, D24/D25). O trabalho passa a ser organizado em rodadas no Fabric. Próxima: rodada 2 (T41 backtest → T47 pipeline → diagnóstico de segmento e laboratório). Bloco I aberto (T58–T62: KPI 2 no Fabric, rotina mensal, colagem reduzida). T38 e T39 marcadas como concluídas (a T40 rodou; os 2 notebooks existem). Este documento passa a ser histórico.
 
 ---
 
@@ -180,8 +185,10 @@ Etapa 1 + 2 ──► Etapa 3 ─────────────┘
 
 ## Pontos em aberto para a próxima rodada
 
+> A lista atualizada fica no [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §5.
+
 - Metas numéricas de acurácia por KPI.
-- Horizontes de previsão e frequência de atualização por KPI.
+- Horizontes de previsão e frequência de atualização por KPI (o plano adota a cadência mensal como padrão, D24).
 - Hierarquia matriz/filial do Zoho utilizável para agrupar clientes.
 - Janela de CU livre na F8.
 - Pode-se criar tabelas Delta `als_dev_*` descartáveis num lakehouse existente (necessárias ao DirectLake)? Sem isso, o semântico fica em Import (T26, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) D14).

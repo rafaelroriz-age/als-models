@@ -91,25 +91,39 @@ Se algo falhar, cole o texto do `RESUMO` na conversa com o Claude: a correção 
 
 ## Passo 5 · Rodar o pipeline (`als_kpi_completo`) (30–60 min no 1º dia)
 
-**Recolar do zero (versão de 11/11, 14 células, todas de código):** apague as células antigas do notebook, regere o pacote (`python scripts/fabric_colar.py`) e crie uma célula de código por arquivo de `dist/colar/als_kpi_completo/`, na ordem `01` a `14` (o `MANIFESTO.md` diz o que cada uma faz). A versão de 11/11 traz o potencial (T16) e o relatório com storytelling ([19](19_leitura_dos_resultados_e_melhorias.md)); as células 2 a 9 mudaram todas.
+**Ordem a partir de 11/11 (Bloco G do BACKLOG):** primeiro o **Passo 5b** (backtest, que escolhe o modelo), depois este passo. Sem o backtest, o pipeline roda com o ingênuo sazonal, como em 11/11.
+
+**Recolar do zero (versão de 11/11 à noite, 18 células, todas de código):** o mais simples é **importar** `dist/colar/als_kpi_completo.ipynb` (Fabric > Importar notebook) e anexar o `LakehouseOel`. Para colar: apague as células antigas, regere o pacote (`python scripts/fabric_colar.py`) e crie uma célula por arquivo de `dist/colar/als_kpi_completo/`, na ordem `01` a `18` (o `MANIFESTO.md` diz o que cada uma faz).
 
 | # | Arquivo | O que faz | Saída esperada |
 |---|---|---|---|
 | 1 | `01_parametros.py` | `lakehouse`, `data_corte`, `horizonte`, `pasta`... | nada |
-| 2 | `02_codigo.py` | prepara `/tmp/als_bundle` e grava as primeiras fontes de `src/` | nomes dos arquivos gravados |
-| 3–9 | `03` a `09_codigo.py` | gravam o restante de `src/` (21 arquivos no total) | nomes dos arquivos gravados |
-| 10 | `10_codigo.py` | cria `spark`, `LH`, `DESDE`, `CORTE`; **já define o rebase de datas antigas** | `lakehouse=LakehouseOel corte=... h=12` |
-| 11 | `11_codigo.py` | lê as tabelas e faz os `toPandas()` (a parte pesada) | `amostras_mes: N linhas, M amostras` |
-| 12 | `12_codigo.py` | gera forecast, **potencial**, % Achieved e alertas, **grava os parquet** e só depois cria as views | `{... 'gravadas': [...], 'reprovadas': []}` |
-| 13 | `13_codigo.py` | recarrega a saída e revalida G4/G5 | `G4 aprovado ...` |
-| 14 | `14_codigo.py` | **relatório na tela** (Passo 6b) | cartões, gráfico, tabelas e o texto para copiar |
+| 2–13 | `02` a `13_codigo.py` | preparam `/tmp/als_bundle` e gravam o código de `src/` (inclui os modelos do backtest) | nomes dos arquivos gravados |
+| 14 | `14_codigo.py` | cria `spark`, `LH`, `DESDE`, `CORTE`; **já define o rebase de datas antigas** | `lakehouse=LakehouseOel corte=... h=12` |
+| 15 | `15_codigo.py` | lê as tabelas, a defasagem de lançamento e faz os `toPandas()` (a parte pesada) | `amostras_mes: N linhas, M amostras` |
+| 16 | `16_codigo.py` | lê o modelo escolhido em `saida/backtest/`, gera forecast, potencial (com família), % Achieved e alertas, **grava os parquet**, o snapshot e o erro das previsões anteriores | `modelos: {...}` e `{... 'gravadas': [...], 'reprovadas': []}` |
+| 17 | `17_codigo.py` | recarrega a saída e revalida G4/G5 | `G4 aprovado ...` |
+| 18 | `18_codigo.py` | **relatório na tela** (Passo 6b) | cartões, gráfico, tabelas e o texto para copiar |
 
-- [ ] **5.1 Rodar as células 1 a 10 em ordem** (ou "Executar tudo" até a 10). Confira a saída da 10.
-- [ ] **5.2 Rodar a 11.** Anote o tempo da célula. É a parte mais demorada.
-- [ ] **5.3 Rodar a 12, a 13 e a 14.** Anote o tempo de cada uma (a 12 ficou ~30–60 s mais lenta por causa do potencial). A 13 dizer `G4 aprovado: False; falhas: 2` é esperado: são só `forecast_vendas` e `backtest_metricas`, ausentes nesta versão ([09](09_conexao_e_consumo_fabric.md) §6); a 14 desconta as duas e mostra 104/104.
+- [ ] **5.1 Rodar as células 1 a 14 em ordem** (ou "Executar tudo" até a 14). Confira a saída da 14.
+- [ ] **5.2 Rodar a 15.** Anote o tempo da célula. É a parte mais demorada.
+- [ ] **5.3 Rodar a 16, a 17 e a 18.** Anote o tempo de cada uma. A 16 imprime `modelos:` com o modelo de cada nível (ou "ingênuo sazonal" se o backtest não rodou). A 17 pode dizer `falhas: 1` ou `2` (`forecast_vendas` e, sem backtest, `backtest_metricas`, ausentes nesta versão); a 18 desconta essas ausências.
 - [ ] **5.4 Se uma célula falhar:** copie o final do traceback (a partir de `Caused by:` quando houver) e envie ao Claude. Não edite o código no Fabric sem registrar a mudança, senão o notebook diverge do repositório.
 
-**Se a sessão reiniciar**, rode de novo as células 2 a 10 (as fontes em `/tmp` somem). **Cenário B/C:** peça ao Caio para "Executar tudo" e passar o tempo total e o status.
+**Se a sessão reiniciar**, rode de novo as células 2 a 14 (as fontes em `/tmp` somem). **Cenário B/C:** peça ao Caio para "Executar tudo" e passar o tempo total e o status.
+
+---
+
+## Passo 5b · Backtest e escolha do modelo (`als_kpi_backtest`) (T41, 1–2 h no 1º dia)
+
+Mede quanto cada modelo teria errado no passado e escolhe o de cada nível (doc 16: só entra quem erra menos que a régua sem aumentar o viés). Precisa de um notebook novo, `als_kpi_backtest`, criado pelo Caio como os outros. **Combine com o Caio uma janela de CU**: é a rodada mais pesada do projeto.
+
+1. Importe `dist/colar/als_kpi_backtest.ipynb` (ou cole as 17 células de `dist/colar/als_kpi_backtest/`, na ordem) e anexe o `LakehouseOel`.
+2. **1ª rodada:** na célula 1, `niveis = "segmento,cliente"`. Rode tudo e anote o tempo de cada célula. A célula 15 (B3) é a pesada e imprime uma linha por nível × modelo, com o tempo.
+3. **2ª rodada:** troque para `niveis = "equipamento"` e rode de novo (a amostra é de 20 mil equipamentos, `amostra_equip`). A B4 junta com os níveis da 1ª rodada.
+4. Copie o texto depois de `COPIE DAQUI` (célula 17, B5) e mande ao Claude: decisão por nível, erro por horizonte, cobertura da faixa, segmentos onde erra mais, falso positivo dos alertas e defasagem de lançamento.
+
+Grava só em `Files/als_oilmodel/saida/backtest/`. Depois rode o **Passo 5** (o pipeline lê `vencedores.json` e `calibracao.parquet` sozinho).
 
 ---
 
@@ -127,9 +141,9 @@ Nota: o Spark pode gravar o parquet como **pasta de partes** em vez de arquivo �
 
 ---
 
-## Passo 6b · Sem download: relatório na própria tela (célula 14)
+## Passo 6b · Sem download: relatório na própria tela (célula 18)
 
-Se o OneLake não sincroniza ("O arquivo não está em sincronia com a nuvem") e o portal não deixa baixar, **não precisa baixar**. A última célula do `als_kpi_completo` (Etapa 3, `14_codigo.py`) lê a `saida/` no próprio Fabric e conta o resultado em 8 partes ([19](19_leitura_dos_resultados_e_melhorias.md) §4):
+Se o OneLake não sincroniza ("O arquivo não está em sincronia com a nuvem") e o portal não deixa baixar, **não precisa baixar**. A última célula do `als_kpi_completo` (Etapa 3, `18_codigo.py`) lê a `saida/` no próprio Fabric e conta o resultado em 8 partes ([19](19_leitura_dos_resultados_e_melhorias.md) §4):
 
 - **cartões** com os 4 números do mês (previsão 3 meses, realizado 12 meses, % Achieved, alertas) e **1. Em resumo** em frases;
 - **2. Como chegamos aqui** (dados, modelo, potencial, alerta em linguagem de negócio);
@@ -216,7 +230,7 @@ Depois: `python scripts/backlog.py set T38 done` (e T39, T40 conforme avançar).
 | *Publish* dá conflito (`C` vermelho) | alguém editou o notebook no portal | *Update Notebook*, resolver no diff, *Merge* |
 | Kernel *Fabric Runtime* não conecta | sem execução/capacidade, ou sessão Spark ainda subindo | aguardar 1–2 min; se persistir, cenário B |
 | `FeatureNotAvailable` / 403 ao criar notebook | recurso do tenant para criação por API | irrelevante agora: não criamos por API; criar pela interface ou pedir ao Caio |
-| `ModuleNotFoundError: src` nas células 10 a 14 | célula 2 (que cria `/tmp/als_bundle`) não rodou, ou o kernel reiniciou | rodar as células 2 a 10 de novo, na ordem |
+| `ModuleNotFoundError: src` nas células de etapa | célula 2 (que cria `/tmp/als_bundle`) não rodou, ou o kernel reiniciou | rodar de novo, na ordem, todas as células de código-fonte (2 até a última "grava N arquivos") |
 | `quantidade de colunas` / `G4 reprovado` | contrato mudou ou dado novo quebrou uma regra | enviar o `relatorio_dev.json` ao Claude |
 | `READ_ANCIENT_DATETIME` / `SparkUpgradeException` no `toPandas()` (célula 8) | datas antigas (ex.: 0001-01-01) em `data_coleta` no Parquet; Spark 3 recusa ler sem definir o calendário | **corrigido em 05/11**: a célula 7 agora define `spark.sql.parquet.datetimeRebaseModeInRead` e `int96RebaseModeInRead` = `CORRECTED`. Regerar o pacote (`python scripts/fabric_colar.py`), recolar o pacote inteiro (passo 5) e rodar de novo; as linhas com data implausível são descartadas pela regra da T14 |
 | Download vem como pasta | escrita em partes pelo Spark | baixar todos os arquivos da pasta para uma pasta com o mesmo nome |

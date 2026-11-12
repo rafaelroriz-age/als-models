@@ -583,7 +583,7 @@ Concluída em 05/11/2026 (D15). Para regerar o pacote: `python scripts/fabric_co
 ```
 
 ### T38 · Extensão VS Code, diagnóstico de acesso e cenário A/B/C
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** humano
@@ -597,7 +597,7 @@ Tarefa T38 do BACKLOG.md. É do Rafael; o Claude só ajuda a interpretar. Siga d
 ```
 
 ### T39 · Pedido ao Caio: notebooks, permissões, semântico, CU e `als_dev_*`
-- **Status:** todo
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
@@ -622,4 +622,330 @@ Tarefa T39 do BACKLOG.md. É do Rafael enviar; o Claude registra. A mensagem pro
 - **Prompt:**
 ```text
 Tarefa T40 do BACKLOG.md (substitui a execução da T31). O Rafael executa os passos 3 a 8 de docs_fabric/18 e traz: o RESUMO do als_49, o traceback de qualquer falha, os tempos por célula e a saída de `python scripts/conferir_saida.py`. Para cada falha, corrija no repositório (src/ ou notebooks/50_dev), rode os testes, regere o pacote (`python scripts/fabric_colar.py`) e diga exatamente quais células mudaram no MANIFESTO. Quando a saída conferir, registre em docs_fabric/09 §0 os números (linhas por tabela, Σ realizado, G4, tempos, diferenças REVISAR e a causa de cada uma) e marque o item de execução real na T31 de docs_fabric/06. Não publique nada por API. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+---
+
+## Bloco G — Resultados mais próximos dos objetivos (KPI 1 primeiro, tudo no Fabric)
+
+Aberto em 11/11/2026 a partir da 1ª execução real (T40) e do plano em [19](docs_fabric/19_leitura_dos_resultados_e_melhorias.md) §5. Metas: acurácia medida por mês/segmento/cliente (doc 05), modelo que passa o G3 sem piorar o viés (doc 16), faixa p10–p90 com cobertura 0,75–0,85, snapshot mensal, potencial com família, alertas com menos ruído e `forecast_consumo` em ~4 mi linhas. O código das tarefas `offline` está pronto e testado; as `humano` são execuções por colagem no Fabric.
+
+### T41 · Rodar o backtest do KPI 1 no Fabric (`als_kpi_backtest`)
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T40
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** docs_fabric/16_decisao_modelos.md, docs_fabric/05_criterios_sucesso.md, docs_fabric/09_conexao_e_consumo_fabric.md
+- **Doc:** docs_fabric/18_passo_a_passo_rafael.md passo 5b, docs_fabric/19_leitura_dos_resultados_e_melhorias.md §5
+- **Pronto:** `als_kpi_backtest` rodado no Fabric com `niveis = "segmento,cliente"` e depois `"equipamento"`; `saida/backtest/` com vencedores.json, calibracao, backtest_metricas; relatório B5 copiado; tabela G3 real em docs_fabric/16 §1; tempos por célula em 09 §0.
+- **Prompt:**
+```text
+Tarefa T41 do BACKLOG.md. O Rafael cola dist/colar/als_kpi_backtest (ou importa o .ipynb), roda com niveis="segmento,cliente" e depois "equipamento" e traz o texto do relatório B5 e os tempos por célula. Registre a tabela G3 e o modelo adotado por nível em docs_fabric/16 §1 (dados reais) e §5, os números de erro por mês/segmento/cliente em docs_fabric/05 e os tempos em docs_fabric/09 §0. Se alguma célula falhar, corrija em src/ (testes primeiro) e regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T42 · Defasagem de lançamento e calibração da faixa p10–p90
+- **Status:** done
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/models/calibracao.py, src/pipeline/acompanhamento.py
+- **Doc:** docs_fabric/19_leitura_dos_resultados_e_melhorias.md §5
+- **Pronto:** `calibracao.fatores/aplicar` (conformal por nível × horizonte, alvo 80%) e `acompanhamento.sql_defasagem/completude/fracao_chegada`, com testes.
+- **Prompt:**
+```text
+Tarefa T42 do BACKLOG.md (concluída em 11/11/2026). Ver src/models/calibracao.py e src/pipeline/acompanhamento.py.
+```
+
+### T43 · Pipeline mensal com o modelo vencedor e nível equipamento enxuto
+- **Status:** done
+- **Papel:** @engenheiro-software
+- **Depende:** T42
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/dev.py, src/pipeline/backtest_fabric.py, notebooks/50_dev/als_50_pre_consultas.py
+- **Doc:** docs_fabric/14_fase0_engenharia_reversa_e_base_de_codigo.md §3
+- **Pronto:** `dev.gerar(modelos=, calibracao=, backtest_metricas=)` lê a escolha de `saida/backtest/`; só equipamento ativo e 13 meses de histórico no nível equipamento; testes.
+- **Prompt:**
+```text
+Tarefa T43 do BACKLOG.md (concluída em 11/11/2026). Ver src/pipeline/dev.py (forecast_consumo, so_equipamento_ativo, gerar).
+```
+
+### T44 · Snapshot mensal e erro das previsões anteriores
+- **Status:** done
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/pipeline/acompanhamento.py, src/serving/relatorio.py
+- **Doc:** docs_fabric/05_criterios_sucesso.md
+- **Pronto:** cada rodada grava `saida/snapshots/corte=…/snapshot.parquet` e `erro_snapshots.parquet`; o relatório mostra "como acertamos".
+- **Prompt:**
+```text
+Tarefa T44 do BACKLOG.md (concluída em 11/11/2026). Ver src/pipeline/acompanhamento.py.
+```
+
+### T45 · Alertas: queda × sem envio, base mínima e taxa de falso positivo
+- **Status:** done
+- **Papel:** @especialista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/pipeline/dev.py, src/pipeline/backtest_fabric.py, src/serving/contrato.py
+- **Doc:** docs_fabric/19_leitura_dos_resultados_e_melhorias.md §5
+- **Pronto:** tipo `sem_envio` no contrato, base mínima de 50 amostras, `falso_positivo_alertas` no backtest; testes.
+- **Prompt:**
+```text
+Tarefa T45 do BACKLOG.md (concluída em 11/11/2026). Ver dev.alertas e backtest_fabric.falso_positivo_alertas.
+```
+
+### T46 · Potencial com família de equipamento e critério validado com o negócio
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T47
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/16_decisao_modelos.md
+- **Doc:** docs_fabric/16_decisao_modelos.md §6 (sensibilidade)
+- **Pronto:** a família (`familia_equipamento_id`, já lida no pipeline) aparece no potencial da rodada no Fabric; tabela de nomes das famílias pedida ao time de dados; quantil do benchmark (q50/q75/q90) decidido com o Bahia e registrado no 13 §1.
+- **Prompt:**
+```text
+Tarefa T46 do BACKLOG.md. Com a saída do Fabric depois da T47, compare o potencial com família contra o da execução de 11/11 (sem família), registre a diferença em docs_fabric/16 §6 e prepare para o Bahia a tabela de sensibilidade ao quantil. Registre a decisão no 13 §1 quando vier. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T47 · Rodar o pipeline mensal com o modelo escolhido e conferir as metas
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T41
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/09_conexao_e_consumo_fabric.md, docs_fabric/19_leitura_dos_resultados_e_melhorias.md
+- **Doc:** docs_fabric/18_passo_a_passo_rafael.md passo 5
+- **Pronto:** `als_kpi_completo` (18 células) rodado depois do backtest; relatório mostra o modelo adotado, confiabilidade e cobertura; metas conferidas (G4 ok, cobertura 0,75–0,85, viés ≤ régua, `forecast_consumo` ~4 mi linhas, potencial com família, alertas separados); números em 09 §0 e 19.
+- **Prompt:**
+```text
+Tarefa T47 do BACKLOG.md. O Rafael cola o als_kpi_completo novo, roda e traz o relatório da Etapa 3. Confira as metas do Bloco G e registre em docs_fabric/09 §0 e 19 (o que melhorou contra 11/11). Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+---
+
+## Bloco H — Checklist do Caio, laboratórios fora do Brasil e `sem_segmento`
+
+Aberto em 12/11/2026. Plano em [20](docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md). Três frentes: (1) checklist do Caio (notebooks, 2 modelos semânticos, ordem de compra, tabelas no lakehouse, linguagem didática); (2) o modelo reconhecer os laboratórios do Brasil e de fora (Chile, México, Tchéquia, Turquia e 4 do Brasil); (3) investigar os clientes `sem_segmento` (17,1% das amostras de 12 meses, 45,5% dos clientes). Laboratório entra só como dimensão; TAT segue fora (D1). Nomes de clientes e listas ficam em `data/` e nas telas do notebook, nunca no git (repositório público).
+
+### T48 · Investigar o `sem_segmento` na base local (funil de causas)
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/segmento.py, tests/test_segmento.py, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md
+- **Doc:** docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md §4, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §3
+- **Pronto:** cada cliente sem segmento classificado em uma causa (C1 sem conta no Zoho, C2 segmento vazio ou traço, C3 texto fora da lista, C4 conflito entre contas, C5 outro campo preenchido), com contagem de clientes e de amostras por causa e por faixa de volume; lista dos maiores só em `data/` (fora do git); funil e conclusões em 13 §3 só com números agregados.
+- **Prompt:**
+```text
+Tarefa T48 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, src/backtest/comparacao.py (rotular_segmento), src/pipeline/dev.py (como o segmento é escolhido), data/base/bruto/zoho.parquet, data/base/mapa_s360.parquet e data/planilhas/customer_status.parquet. Referência já medida: 908 de 1.996 clientes (45,5%) e 154,9 mil de 907,0 mil amostras (17,1%) em 12 meses até set/2026; 33% das contas Zoho com segmento vazio. Crie src/pipeline/segmento.py com a função que classifica cada cliente sem segmento na causa C1–C5, mais testes sintéticos em tests/test_segmento.py (um caso por causa e um cliente com segmento que não deve entrar). Rode na base local: clientes e amostras por causa, por faixa de volume (top 10, 50, 100, 144) e por classe de cliente, e a concordância do segmento do Zoho com o do Customer Status onde os dois existem. Salve a lista dos maiores em data/segmento/ (fora do git). No 13 §3 registre só agregados, sem nomes de clientes. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T49 · Diagnóstico de segmento no Fabric (campos candidatos e cruzamento com laboratório)
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** T48
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** notebooks/50_dev/als_53_diagnostico_segmento_lab.py, scripts/fabric_colar.py, docs_fabric/09_conexao_e_consumo_fabric.md
+- **Doc:** docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md §4, docs_fabric/09_conexao_e_consumo_fabric.md §0
+- **Pronto:** notebook `als_*` só de leitura (SELECT e temp views) que traz, para os clientes sem segmento: preenchimento de `segmentacao_cliente`, `setor`, `classificacao` (Zoho) e de `seguimento_cliente_id`, `setor_cliente_id`, `mercado_cliente_id`, `grupo_clientes_id` (S360); cruzamento com laboratório e país (hipótese S1); resultado agregado impresso na tela e conferido.
+- **Prompt:**
+```text
+Tarefa T49 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, os resultados da T48, src/pipeline/dev.py (FONTES) e notebooks/50_dev/als_49_diagnostico.py. Crie o notebook notebooks/50_dev/als_53_diagnostico_segmento_lab.py, só leitura (SELECT, temp views; escrita só em Files/als_oilmodel/), com as fontes S360 `cliente` e Zoho `accounts` ampliadas e a tabela de nomes dos códigos do S360 se existir (seguimento, setor, mercado). Imprima na tela, em agregados: preenchimento de cada campo candidato entre os clientes sem segmento (clientes e amostras), concordância entre campos quando mais de um existe e o cruzamento com laboratório e país. Inclua no pacote de colagem (`python scripts/fabric_colar.py`), com teste, e diga quais células mudaram no MANIFESTO. O Rafael cola, roda e traz a saída; registre em docs_fabric/09 §0. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T50 · Segmento final com origem (`segmento_origem`) e efeito medido
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T48, T49
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/pipeline/segmento.py, src/pipeline/dev.py, src/serving/contrato.py, src/serving/relatorio.py, tests/test_segmento.py, docs_fabric/16_decisao_modelos.md
+- **Doc:** docs_fabric/16_decisao_modelos.md §6, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §1
+- **Pronto:** `segmento_final` e `segmento_origem` (`zoho`, `outro_campo_zoho`, `planilha`, `s360`, `grupo`, `inferido`, `sem_segmento`) nas séries, no potencial e nos alertas, na ordem de confiança do doc 20 §4; o que é `inferido` aparece marcado e fica fora do potencial até validação; antes e depois medidos (% `sem_segmento` das amostras, WAPE por segmento, % Achieved); contrato (G4) e relatório atualizados; meta proposta ≤ 5% das amostras de 12 meses.
+- **Prompt:**
+```text
+Tarefa T50 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, os resultados de T48 e T49, src/pipeline/dev.py (series_mensais, potencial, alertas), src/serving/contrato.py e src/serving/relatorio.py. Implemente em src/pipeline/segmento.py a regra de segmento final com a ordem de confiança (campo do Zoho, outro campo do Zoho, planilha Customer Status, S360, grupo, inferência pela frota) e a coluna `segmento_origem`; nunca altere dados de origem. Aplique em dev.py e no contrato, acrescente ao relatório "de onde vem o segmento" e mantenha `sem_segmento` visível. Meça antes e depois: % de amostras em `sem_segmento`, WAPE por segmento no backtest local e % Achieved por segmento, e registre em docs_fabric/16 §6. Se a regra de herança precisar de aval do negócio, deixe como parâmetro desligado e registre a pergunta em 13 §5. Testes primeiro; regere o pacote (`python scripts/fabric_colar.py`). Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T51 · Lista dos maiores clientes sem segmento e pauta com o negócio
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** T48
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/15_pauta_decisoes_time.md
+- **Doc:** docs_fabric/15_pauta_decisoes_time.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §5
+- **Pronto:** lista dos 50 a 144 maiores clientes sem segmento (arquivo local, fora do git) pronta para o comercial preencher no Zoho; pauta de uma página com as perguntas (aceitam herança por grupo? aceitam segmento inferido pela frota? quem corrige o Zoho?) e a meta; rascunho, sem envio.
+- **Prompt:**
+```text
+Tarefa T51 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4 e a saída da T48 (data/segmento/, fora do git). Prepare, em linguagem simples, a lista dos maiores clientes sem segmento para o time comercial (colunas: código, nome, amostras em 12 meses, causa provável, sugestão de segmento quando houver campo vizinho) em data/segmento/lista_para_zoho.xlsx, e uma pauta de uma página em docs_fabric/15 com as perguntas ao negócio e a meta de 5%. Nenhum nome de cliente vai para arquivos versionados. Não envie nada; só rascunho. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T52 · Mapear os laboratórios e os países
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** T40
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** notebooks/50_dev/als_53_diagnostico_segmento_lab.py, docs_fabric/08_dicionario_de_dados_discovery.md, docs_fabric/04_notas_dados.md
+- **Doc:** docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md §3, docs_fabric/04_notas_dados.md
+- **Pronto:** tabela dos laboratórios (id, nome, país por fuso e endereço), amostras por laboratório e mês em 36 meses, % de amostras sem laboratório, clientes que só aparecem em laboratório de fora, e os 8 principais confirmados (Chile, México, Tchéquia, Turquia, 4 do Brasil, com os nomes dos 4 do Brasil); moeda por laboratório.
+- **Prompt:**
+```text
+Tarefa T52 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §3 e o dicionário de dados (tabelas `laboratorio`, `amostra.laboratorio_id`, `cliente.operacao_id`, `currency`, `estrangeiro_na_operacao`). Complete o notebook notebooks/50_dev/als_53_diagnostico_segmento_lab.py (T49) com a parte de laboratórios, só leitura: lista de laboratórios com nome, fuso, endereço e país; amostras por laboratório e mês nos últimos 36 meses; % de amostras sem laboratório; quantos clientes aparecem só em laboratório de fora do Brasil e se casam com o Zoho e o Protheus; moeda por laboratório. Não use prazos de laboratório (TAT está fora do escopo, D1). Imprima agregados na tela; o Rafael cola, roda e traz o resultado. Registre em docs_fabric/08 discovery e 04, e no 13 §3 só agregados. Peça ao Caio (T55) a confirmação dos 8 laboratórios principais. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T53 · Campos de laboratório e país nas saídas, no relatório e no semântico
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T52
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/pipeline/dev.py, src/serving/contrato.py, src/serving/relatorio.py, src/serving/dashboard.py, src/serving/semantico, notebooks/50_dev/als_50_pre_consultas.py, tests/test_dev.py, tests/test_serving.py, tests/test_semantico.py
+- **Doc:** docs_fabric/10_estrutura_do_projeto.md §3.2, docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md §3
+- **Pronto:** `laboratorio_id` lido nas fontes; colunas `laboratorio_id`, `laboratorio_nome`, `pais`, `grupo_lab` (8 principais + outros), `lab_principal` e `moeda` no contrato (G4), no relatório (amostras 12m e previsão 3m por laboratório, com "sem laboratório" contado), no dashboard e no TMDL; a soma dos laboratórios fecha com o total; testes com 2 países sintéticos.
+- **Prompt:**
+```text
+Tarefa T53 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §3, os resultados da T52, src/pipeline/dev.py (FONTES e series_mensais), src/serving/contrato.py, src/serving/relatorio.py e src/serving/semantico. Inclua `laboratorio_id` nas fontes da amostra e a tabela de laboratórios (nome, país, grupo_lab, moeda) como fonte somente leitura. Acrescente ao contrato as colunas laboratorio_id, laboratorio_nome, pais, grupo_lab, lab_principal e moeda, com a regra de que a soma por laboratório fecha com o total (amostra sem laboratório vai para "sem laboratório"). Atualize relatório, dashboard e TMDL (tabela de laboratório e filtro). Laboratório é só dimensão: nada de prazos nem TAT (D1). Testes com dados sintéticos de 2 países; regere o pacote com `python scripts/fabric_colar.py` e informe as células alteradas no MANIFESTO. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T54 · Previsão por laboratório e comparação Brasil × exterior
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T53, T41
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** src/pipeline/backtest_fabric.py, src/pipeline/dev.py, docs_fabric/16_decisao_modelos.md, docs_fabric/05_criterios_sucesso.md
+- **Doc:** docs_fabric/16_decisao_modelos.md, docs_fabric/05_criterios_sucesso.md
+- **Pronto:** nível `laboratorio` (soma dos clientes de cada laboratório) no backtest e na previsão, com WAPE, viés e cobertura por laboratório principal; tabela Brasil × exterior; laboratórios com série curta ou irregular identificados; moeda do KPI 2 só depois, em tarefa própria.
+- **Prompt:**
+```text
+Tarefa T54 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, src/pipeline/backtest_fabric.py, src/pipeline/dev.py e os resultados da T41 (backtest real) e da T53. Acrescente o nível `laboratorio` ao backtest e à previsão (soma dos clientes de cada laboratório, coerente com o total), meça WAPE, viés e cobertura por laboratório principal e para Brasil × exterior, e aponte onde o histórico é curto ou irregular. KPI 1 apenas; não trate faturamento em outras moedas (abrir tarefa própria para KPI 2). O Rafael roda no Fabric (pacote regerado). Registre em docs_fabric/16 e 05. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T55 · Fechar o checklist com o Caio (notebooks, 2 semânticos, ordem de compra, tabelas, labs)
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/15_pauta_decisoes_time.md, docs_fabric/17_plano_operacao_sem_licenca.md
+- **Doc:** docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md §1, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §5
+- **Pronto:** mensagem curta ao Caio redigida (rascunho, sem envio) e respostas registradas: (1) quais são os 2 notebooks marcados e se ele cria o `als_kpi_backtest` e o diagnóstico novo; (2) quais são os 2 modelos semânticos; (3) o que é a "ordem de compra"; (4) confirmação por escrito de tabelas persistidas no lakehouse (e quais nomes/lakehouse), o que fecha ou mantém T26 e D14; (5) os 8 laboratórios principais e os nomes dos 4 do Brasil; (6) se dá para subir arquivo em `Files/als_oilmodel/` pelo portal (T62) e agendar o notebook pela interface (T61); (7) se ele cria o notebook `als_kpi_vendas` (T58) e o `als_53_diagnostico_segmento_lab` (T49).
+- **Prompt:**
+```text
+Tarefa T55 do BACKLOG.md. É do Rafael enviar; o Claude redige e registra. Leia AGENTS.md, docs_fabric/20 §1 e docs_fabric/17 §7. Escreva em linguagem simples uma mensagem de até 10 linhas ao Caio com as 5 perguntas do Pronto (notebooks marcados e novos; quais 2 semânticos; o que é a "ordem de compra"; confirmação por escrito das tabelas no lakehouse, que hoje contrariam a D13; os 8 laboratórios e os nomes dos 4 do Brasil). Salve o rascunho em docs_fabric/15_pauta_decisoes_time.md. Quando houver resposta, registre em 13 (§1 se virar decisão, §5 tirando o respondido) e atualize T26/D14 se ele autorizar tabelas. Não envie mensagem. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T56 · Persistência opcional das tabelas no lakehouse (desligada até o Caio confirmar)
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T55
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** notebooks/50_dev/als_50_pre_consultas.py, scripts/fabric_guard.py, tests/test_fabric_guard.py, docs_fabric/09_conexao_e_consumo_fabric.md
+- **Doc:** docs_fabric/09_conexao_e_consumo_fabric.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md D13/D14
+- **Pronto:** parâmetro `persistir_tabelas` (padrão **falso**) que grava as saídas como tabelas Delta com prefixo `als_dev_` no lakehouse indicado pelo Caio, só com `ALS_FABRIC_DEV=1`; o guard continua bloqueando qualquer outra escrita; testes; nada executado no Fabric sem resposta por escrito do Caio.
+- **Prompt:**
+```text
+Tarefa T56 do BACKLOG.md. Só começar depois da resposta do Caio na T55. Leia AGENTS.md, docs_fabric/13 (D13, D14), scripts/fabric_guard.py e notebooks/50_dev/als_50_pre_consultas.py. Acrescente ao notebook o parâmetro `persistir_tabelas` (padrão falso) que grava cada saída do contrato como tabela Delta `als_dev_<nome>` no lakehouse informado, mantendo os arquivos em Files/als_oilmodel/saida/. Ajuste o guard para aceitar apenas esse padrão e só com ALS_FABRIC_DEV=1, e cubra com testes (o código atual do projeto deve continuar passando). Se a persistência for liberada, documente como trocar o semântico de Import para DirectLake (T34) e atualize D14. Não publique nem execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T57 · Guia didático para o time e caixa "Como ler" no relatório
+- **Status:** todo
+- **Papel:** @organizador
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/21_guia_didatico_para_o_time.md, src/serving/relatorio_texto.py, tests/test_serving.py, docs_fabric/LEIA-ME.md
+- **Doc:** docs_fabric/21_guia_didatico_para_o_time.md (novo), docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md §5
+- **Pronto:** guia de uma página (o que o projeto prevê; como ler consumo real, potencial, % Achieved, faixa e alerta; o que não mostra; perguntas frequentes incluindo `sem_segmento` e laboratórios) e caixa "Como ler" de 5 linhas no topo do relatório do notebook, ambos sem nome de função e com comparação junto de cada número.
+- **Prompt:**
+```text
+Tarefa T57 do BACKLOG.md. Leia AGENTS.md, docs_fabric/02_glossario.md, docs_fabric/19 §4 e docs_fabric/20 §5. Escreva docs_fabric/21_guia_didatico_para_o_time.md para quem não é de dados (uma ideia por frase, número sempre comparado, termos fixos de docs/20 §5, cada seção termina em "o que fazer com isso") e inclua uma caixa "Como ler" de 5 linhas no topo do relatório do notebook (src/serving/relatorio_texto.py), com teste em tests/test_serving.py. Atualize o LEIA-ME. Regere o pacote (`python scripts/fabric_colar.py`) e diga quais células mudaram. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+---
+
+## Bloco I — KPI 2 e operação no plano reformulado
+
+Aberto em 12/11/2026 com a reformulação do plano ([06](docs_fabric/06_plano_execucao.md) §1–§9, [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md) D24/D25). Valem todas as regras do Bloco F: sem API, sem tabela permanente, o Caio cria os itens, o Rafael cola o pacote gerado por `scripts/fabric_colar.py` e lê o relatório na tela. O KPI 2 vai para o Fabric porque a máquina local não tem memória para o cross-check (H1). A execução é agrupada por **rodada** (06 §6): cada tarefa `humano` entra na primeira rodada disponível.
+
+### T58 · Notebook `als_kpi_vendas`: receita por componente, consumo → receita e cross-check do Zoho
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/pipeline/vendas.py, notebooks/50_dev/als_54_kpi_vendas.py, scripts/fabric_colar.py, scripts/fabric_bundle.py, tests/test_vendas.py, tests/test_fabric_colar.py
+- **Doc:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §2 (H1, H2), docs_fabric/16_decisao_modelos.md (KPI 2)
+- **Pronto:** pacote `dist/colar/als_kpi_vendas` gerado e testado byte a byte. O notebook só lê (SELECT, temp views), grava em `Files/als_oilmodel/saida/vendas/` e mostra na tela, em agregados: receita mensal por componente (recorrente, não recorrente ativo, churn) desde 2024; kit × análise por CFOP (H2); correlação defasada consumo → receita e R$/amostra por segmento; e as 4 variantes do cross-check do Zoho com WAPE e viés (H1). Testado na base local reduzida.
+- **Prompt:**
+```text
+Tarefa T58 do BACKLOG.md. Leia AGENTS.md, docs_fabric/06 §2–§6, docs_fabric/13 §2 (H1, H2), src/features/receita.py, src/features/crosscheck.py, notebooks/30_kpi2_vendas/32_crosscheck_zoho.py, src/pipeline/dev.py (FONTES, padrão de leitura por temp view) e scripts/fabric_colar.py. Crie src/pipeline/vendas.py, que monta as tabelas do KPI 2 a partir do Protheus (faturamento), do S360 (amostras por cliente e mês) e do Zoho (deals), reaproveitando receita.py e crosscheck.py, e gera um relatório em Markdown só com agregados (sem nomes de clientes). Crie o notebook notebooks/50_dev/als_54_kpi_vendas.py, só de leitura, registre-o no pacote de colagem como `als_kpi_vendas` (células de até 25 KB) e teste em tests/test_vendas.py e tests/test_fabric_colar.py com dados sintéticos. Nada de tabela permanente; escrita só em Files/als_oilmodel/saida/vendas/. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T59 · Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T58
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/16_decisao_modelos.md, docs_fabric/09_conexao_e_consumo_fabric.md
+- **Doc:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §2, docs_fabric/16_decisao_modelos.md
+- **Pronto:** relatório da tela trazido; H1 (oportunidades >80% somam ou só descontam) e H2 (kit × análise) fechadas com número e recomendação; correlação consumo → receita e R$/amostra por segmento registrados; tempo do notebook em 09 §0.
+- **Prompt:**
+```text
+Tarefa T59 do BACKLOG.md. Na próxima rodada (docs_fabric/06 §6), o Rafael cola dist/colar/als_kpi_vendas, executa e traz o Markdown do relatório e o tempo de execução. Registre o resultado de H1 e H2 em docs_fabric/13 §2 (e em §1 se virar decisão), a correlação e o R$/amostra em docs_fabric/16 e o tempo em docs_fabric/09 §0. Se falhar, corrija em src/ (testes primeiro) e regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T60 · Forecast de faturamento mensal por componente (`forecast_vendas`)
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T59
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/pipeline/vendas.py, src/serving/contrato.py, src/serving/relatorio.py, src/serving/semantico, tests/test_vendas.py, tests/test_semantico.py
+- **Doc:** docs_fabric/16_decisao_modelos.md, docs_fabric/05_criterios_sucesso.md, docs_fabric/07_integracao_mcp.md
+- **Pronto:** `forecast_vendas` no contrato (G4), com p10/p50/p90 por componente e segmento, mês a mês; backtest com WAPE e viés contra o Forecast 27 reconstruído; seção de vendas no relatório; TMDL de vendas (2º semântico, se a T55 confirmar); EBIT fora até haver fonte (D2, D25); pacote regerado.
+- **Prompt:**
+```text
+Tarefa T60 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16 (KPI 2), os resultados da T59, src/features/receita.py (componentes_forecast27, decompor_receita), src/serving/contrato.py (forecast_vendas) e src/serving/semantico. Implemente o forecast mensal de faturamento por componente (recorrente, não recorrente ativo e churn; novos e reativados ficam fora, D3), usando o modelo que a T59 indicar e o Forecast 27 como baseline. Faça o backtest por rolling origin, grave a saída no contrato e acrescente uma seção ao relatório. Acrescente a definição TMDL de vendas. EBIT só entra se houver fonte; se não houver, registre a lacuna. Testes primeiro; regere o pacote; a execução no Fabric entra na rodada seguinte. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T61 · Rotina mensal de operação e agendamento com o Caio
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** T47
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/18_passo_a_passo_rafael.md, docs_fabric/17_plano_operacao_sem_licenca.md
+- **Doc:** docs_fabric/18_passo_a_passo_rafael.md (rotina mensal), docs_fabric/06_plano_execucao.md §3
+- **Pronto:** roteiro de uma página para a virada do mês (quem roda, com que `data_corte`, o que conferir na tela, quando é preciso colar de novo); pergunta ao Caio sobre agendar o notebook pela interface; uma virada de mês executada e registrada.
+- **Prompt:**
+```text
+Tarefa T61 do BACKLOG.md. Leia AGENTS.md, docs_fabric/06 §3, docs_fabric/17, docs_fabric/18 e docs_fabric/13 §6 (passos para operacionalizar). Escreva em docs_fabric/18 uma seção "Rotina mensal" de uma página com: quem executa; quando (depois do fechamento do mês); os parâmetros (`data_corte` vazio); o que conferir no relatório (G4, cobertura, alertas, erro dos snapshots anteriores); quando é preciso colar de novo (só se o código mudou; o MANIFESTO diz quais células); e quem avisar. Redija para o Caio a pergunta sobre agendar o notebook pela interface do Fabric (sem API). Registre a primeira virada de mês executada. Não envie nada. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T62 · Reduzir a colagem: código como arquivo em `Files/` (opcional)
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T55
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** scripts/fabric_colar.py, scripts/fabric_bundle.py, tests/test_fabric_colar.py, docs_fabric/18_passo_a_passo_rafael.md
+- **Doc:** docs_fabric/17_plano_operacao_sem_licenca.md, docs_fabric/18_passo_a_passo_rafael.md
+- **Pronto:** feita só se a T55 confirmar que o Rafael ou o Caio consegue subir arquivo em `Files/als_oilmodel/` pelo portal. O `fabric_colar.py` ganha uma opção que gera um único arquivo de código (zip ou wheel) para upload e um notebook de 2–3 células (parâmetros, carregar o código do `Files/`, executar). Um teste garante que o código carregado é idêntico ao de `src/`. O modo atual de colagem continua como padrão.
+- **Prompt:**
+```text
+Tarefa T62 do BACKLOG.md. Só começar se a T55 confirmar upload em Files/ pelo portal. Leia AGENTS.md, scripts/fabric_colar.py, scripts/fabric_bundle.py e docs_fabric/17 §5. Acrescente um modo `--arquivo`, que gera dist/colar/als_oilmodel_src.zip (ou wheel) para subir em Files/als_oilmodel/codigo/ e notebooks curtos (parâmetros, carregar o código do Files via sys.path, executar), mantendo o modo de células como padrão. Teste que o conteúdo do pacote é idêntico a src/. Atualize docs_fabric/18 com o passo de upload. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
 ```

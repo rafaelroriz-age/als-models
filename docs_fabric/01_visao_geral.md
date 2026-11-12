@@ -2,7 +2,7 @@
 
 ## Resumo em uma linha
 
-Construir um modelo de previsão para a área comercial — **consumo de amostras** e **faturamento (vendas) derivado do consumo** — entregue no formato que o cliente escolher após prototipagem (dashboard HTML + SQL, modelo semântico ou API/MCP), treinado e servido no ecossistema Azure (Microsoft Fabric).
+Construir um modelo de previsão para a área comercial, de **consumo de amostras** e de **faturamento (vendas) derivado do consumo**. O código roda em notebooks do Microsoft Fabric criados pelo Caio, com o código colado. As saídas ficam em arquivos e são lidas no relatório do notebook e num modelo semântico do Power BI em modo Import. Plano vigente: [06](06_plano_execucao.md) (reformulado em 12/11/2026).
 
 ## Os dois KPIs (em ordem de dependência)
 
@@ -25,22 +25,23 @@ O projeto não começa do zero: três planilhas já carregam a regra de negócio
 2. **Customer Status 2026** — base de clientes (2.388; 1.479 ativos; 233 recorrentes), cruzando venda × amostra × equipamento × potencial.
 3. **Forecast (Keli/Diego)** — receita mensal estimada por componente (recorrente, não recorrente ativa, churn, variável de mercado). Novos e reativados estão fora do escopo por ora.
 
-## Arquitetura alvo (Azure / Microsoft Fabric)
+## Arquitetura real (Azure / Microsoft Fabric, desde 12/11/2026)
 
 ```
-S360 (LIMS, espelhado) ─┐
-ERP / Protheus (faturamento) ─┼─► Lakehouse (OneLake) ─► Bronze/Silver (existentes) ─► Modelo ─► Protótipos de entrega
-Zoho CRM (oportunidades) ─┘        (medallion, Delta)     (joins/features)   (MLflow)          (consumo no Power BI / agente)
+S360 (LIMS, espelhado) ───────┐
+ERP / Protheus (faturamento) ─┼─► LakehouseOel: bronze_/silver_ ─► notebook als_* ─► Files/als_oilmodel/saida/ ─► relatório na tela
+Zoho CRM (oportunidades) ─────┘   (existentes, só leitura)          (temp views,       (parquet)                   semântico Import (Power BI)
+                                                                     código colado)                                 dashboard HTML local
 ```
 
-- **Ingestão**: já existente. S360, Protheus e Zoho estão em `bronze_*` e `silver_*` no `LakehouseOel`; o projeto não recria ingestão.
-- **Armazenamento/computação**: Lakehouse no OneLake (tabelas Delta). O medallion já existe; novas camadas só se o escopo exigir.
-- **Modelagem**: notebooks Spark para treino/teste; MLflow para rastreamento e registro.
-- **Entrega**: hipóteses a prototipar e comparar: dashboard HTML + acesso SQL às tabelas de saída, modelo semântico (DirectLake) e API/MCP. O cliente escolhe (ver [13](13_revisao_alinhamento_reuniao_2026-10-21.md)).
-- **FinOps**: capacidade F8 compartilhada com o agente — preferir ML clássico, mensurar custo × acurácia.
+- **Ingestão:** já existe. S360, Protheus e Zoho estão em `bronze_*` e `silver_*` no `LakehouseOel`. O projeto só lê.
+- **Ambiente:** só o workspace de **produção**. Nada de tabela permanente nem lakehouse novo (D13). O Rafael não tem licença: o Caio cria notebooks e semântico, e o código é colado a partir de `scripts/fabric_colar.py` (D15–D17).
+- **Modelagem:** desenvolvida e testada localmente (`src/`, pytest), embutida nos notebooks `als_*`. A versão do modelo é o commit do git e a dos dados é o `versao_dados` do snapshot. MLflow está fora do plano (D25).
+- **Entrega (decidida em 28/10, D13):** (a) relatório na tela do notebook mais dashboard HTML local, e (b) modelo semântico em Import, publicado pelo Caio. A API/MCP fica para a fase do agente.
+- **FinOps:** capacidade F8 compartilhada com o agente. Usar ML clássico e medir o tempo por rodada. O CU vem do Caio.
 
 ## Forma do entregável
 
-- **Modelo consumível pelo ambiente** (formato definido por prototipagem) — não um notebook; notebook é só para testes.
-- Pipeline própria com pré e pós-processamento; joins (faturamento × amostras) no pré-processamento (SQL).
+- **Modelo consumível pelo ambiente:** saídas em `Files/als_oilmodel/saida/` no contrato G4, lidas pelo semântico e pelo relatório. O notebook é o meio de execução, não o produto.
+- Pipeline própria com pré e pós-processamento; joins (faturamento × amostras) por SQL em temp views.
 - Transparência sobre ferramentas e metodologia.

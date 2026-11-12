@@ -51,6 +51,8 @@ scripts/      fabric_probe.py (descoberta local)
 
 ## 3. Gateways de validação de dados
 
+> **12/11/2026 (D25):** os gates estão implementados em pandas + pytest (`src/gates/`, `src/serving/contrato.py`) e rodam dentro dos notebooks `als_*`; o resultado aparece no relatório (apêndice técnico), não numa tabela `dq_resultados` (sem tabela permanente, D13). Great Expectations ficou fora.
+
 Cada gate é um conjunto de expectations (Great Expectations) que **bloqueia** a etapa seguinte e grava o resultado em `dq_resultados`. Falha crítica interrompe o pipeline; falha de aviso só registra.
 
 | Gate | Entre | Verifica (exemplos) | Falha =  |

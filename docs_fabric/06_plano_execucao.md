@@ -1,8 +1,158 @@
 # Plano de Execução
 
-> Abordagem proposta, ferramentas e estimativa de esforço para o Forecast de Amostras e Vendas, no ecossistema Azure (Microsoft Fabric).
+> **Plano vigente, reformulado em 12/11/2026** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D24 e D25) para o projeto como ele existe hoje. Não há licença própria no Fabric. O workspace é o de produção e só aceita tabelas temporárias. O código é colado em notebooks criados pelo Caio. As §1–§9 são o plano. O plano original de 27/10 (medallion novo, `lh_forecast`, MLflow, pipelines agendados, escolha entre três entregas) e o checklist das fases até 12/11 ficam no **Histórico**, no fim do documento. As tarefas estão no [BACKLOG](../BACKLOG.md) (Blocos G, H e I).
 
-## Abordagem proposta (resumo)
+## 1. Por que o plano mudou
+
+| Data | O que mudou | Decisão |
+|---|---|---|
+| 28/10 | Desenvolvimento por notebook, em lakehouses existentes, só com tabelas temporárias ou pré-consultas. Sem lakehouse novo e sem tabela permanente | D13, D14 |
+| 05/11 | O Rafael fica sem licença e sem ambiente próprio. O Caio cria os itens e o Rafael cola o código. A API de criação já respondia 403 | D15–D18 |
+| 10/11 | OneLake sem sincronizar e portal sem download. A conferência passa a ser feita no relatório na tela | D19 |
+| 11/11 | 1ª execução completa no Fabric. O pipeline cabe e reproduz o local (G4 104/104). O gargalo é a **rodada manual**, não o CU | D20, [19](19_leitura_dos_resultados_e_melhorias.md) |
+| 12/11 | Checklist do Caio: laboratórios do Brasil e de fora, `sem_segmento`, linguagem didática, tabelas no lakehouse a confirmar | D21–D23, [20](20_plano_checklist_caio_labs_e_sem_segmento.md) |
+
+**Consequência.** O plano antigo supunha que o projeto criaria, agendaria e publicaria os próprios itens no Fabric. Hoje cada execução no Fabric é uma **rodada**: alguém cola o pacote, executa e lê o resultado na tela, e isso depende de duas pessoas. Por isso o plano passa a ser organizado **por rodada**. Cada rodada leva tudo o que estiver pronto e responde ao maior número possível de perguntas.
+
+## 2. Restrições que mandam no plano
+
+| # | Restrição | O que muda no plano |
+|---|---|---|
+| L1 | O Rafael não tem licença nem ambiente próprio | Nada é criado por nós no Fabric. Notebooks, semântico e permissões são do Caio (D17) |
+| L2 | O único workspace é o de **produção** | Dados existentes só são lidos (SELECT). Escrita só em `Files/als_oilmodel/`. A barreira `fabric_guard.py` fica ativa nos notebooks |
+| L3 | Sem tabela permanente (D13) | As saídas são parquet em `saida/`. O semântico funciona em **Import** (D14). DirectLake só se o Caio autorizar por escrito (T55, T56) |
+| L4 | Sem API: criação de item dá 403 (D15) | `fabric_deploy.py` e `fabric_run.py` ficam sem uso. Execução e agendamento são manuais e do Caio |
+| L5 | Download do OneLake não é confiável (D19) | O relatório na tela (Etapa 3) é a forma oficial de conferir. Quando houver download, entram o `conferir_saida.py` e o dashboard local |
+| L6 | Colagem manual (14–18 células por notebook, até 25 KB cada) | O pacote é gerado por `fabric_colar.py` e testado byte a byte. Qualquer mudança em `src/` exige colar o pacote inteiro de novo, por isso as mudanças são **agrupadas por rodada** |
+| L7 | Máquina local de 16 GB com pouco disco livre | Local: base agregada e testes. O que é pesado (cross-check do KPI 2, nível equipamento, backtest completo) roda no Fabric |
+| L8 | Repositório público | No git não entram nomes de clientes, listas, endpoints nem planilhas. Listas ficam em `data/` e na tela do notebook |
+| L9 | O CU só aparece para o Caio (Capacity Metrics) | O custo é medido pelo tempo de parede por notebook (proxy da T22), mais o número do Caio quando ele enviar |
+
+## 3. Como o trabalho acontece
+
+```text
+ Local (VS Code + Claude)                        Fabric (notebook do Caio)                    Local de novo
+ ─────────────────────────                       ──────────────────────────                   ──────────────
+ 1. código + testes (pytest, data/)              3. colar o pacote (MANIFESTO)                5. registrar números
+ 2. python scripts/fabric_colar.py      ──►         "Executar tudo", anotar o tempo   ──►        (09 §0, 16, 19, 05)
+    dist/colar/<notebook>/                       4. ler o relatório na tela,                  6. conferir_saida.py e
+                                                    copiar o Markdown                            dashboard, se houver download
+```
+
+- **Uma rodada só acontece para mudança relevante.** Ajuste pequeno espera a próxima rodada.
+- **Cada rodada leva todos os notebooks prontos**, na ordem: backtest → pipeline → diagnósticos.
+- **O relatório na tela tem de responder às perguntas da rodada** sem precisar baixar nada. Se uma pergunta não aparece na tela, isso conta como falha do pacote, não do operador.
+- Papéis em [17](17_plano_operacao_sem_licenca.md) §3. Roteiro clique a clique em [18](18_passo_a_passo_rafael.md).
+
+## 4. Arquitetura real
+
+```text
+LakehouseOel: bronze_/silver_ de S360, Protheus e Zoho          (só leitura, SELECT)
+        │   notebook als_* criado pelo Caio, código colado (src/ embutido)
+        ▼
+temp views v_als_*  ──►  modelos: baselines, Theta, LightGBM com quantis, potencial, alertas, gates G0–G5
+        ▼
+Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
+        ├──► relatório na tela (Etapa 3, D19/D20)       ← conferência e leitura do time
+        ├──► modelo semântico em Import (Caio, T35)     ← Power BI
+        └──► dashboard HTML local (D18), quando houver download
+```
+
+**Fora da arquitetura (D25):** lakehouse `lh_forecast` e tabelas `als_*`/`fct_*` na Gold; registro no MLflow (a versão do modelo é o commit do git e a dos dados é o `versao_dados` gravado no snapshot); Data Pipelines (o agendamento do notebook, se houver, é do Caio, T61); Great Expectations (os gates G0–G5 são pandas + pytest e rodam dentro do notebook); API/MCP (fica para a fase do agente, [07](07_integracao_mcp.md)).
+
+## 5. Onde estamos (12/11/2026)
+
+| Frente | Estado | Evidência |
+|---|---|---|
+| Dados, chaves, regras, classificação de clientes | ✅ pronto | [14](14_fase0_engenharia_reversa_e_base_de_codigo.md), [15](15_matriz_cobertura.md), [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3 |
+| KPI 1 Real: pipeline no Fabric | ✅ roda inteiro e reproduz o local | [09](09_conexao_e_consumo_fabric.md) §0 |
+| KPI 1 Real: modelo | ⚠️ ainda o ingênuo sazonal. O backtest está pronto para colar (T41) e a troca automática pelo vencedor já está no código (T43) | [19](19_leitura_dos_resultados_e_melhorias.md), [16](16_decisao_modelos.md) §0 |
+| KPI 1 Potencial e % Achieved | ⚠️ ligados no código e ainda não executados no Fabric | [19](19_leitura_dos_resultados_e_melhorias.md) §3 |
+| Calibração da faixa, snapshot, alertas com base mínima, nível equipamento enxuto | ⚠️ código pronto (T42–T45), ainda não executado no Fabric | BACKLOG, Bloco G |
+| Segmento e laboratórios | ❌ investigação aberta. `sem_segmento` = 17,1% das amostras; o laboratório não é lido | [20](20_plano_checklist_caio_labs_e_sem_segmento.md) |
+| KPI 2 Vendas | ❌ funções de receita e cross-check prontas, **nenhum número real** (falta memória local) e nenhum notebook no Fabric | [13](13_revisao_alinhamento_reuniao_2026-10-21.md) H1, H2 |
+| Entrega (a) | ✅ relatório na tela; dashboard local quando houver download | D18, D19 |
+| Entrega (b) | ⚠️ TMDL pronto (T34); a publicação depende do Caio (T35) e de saber quais são os "2 modelos semânticos" (T55) | [07](07_integracao_mcp.md) |
+| Tempo e CU | ❌ não medidos (T33) | [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §6 |
+
+## 6. Plano daqui para frente
+
+### Rodada 2: KPI 1 com modelo de verdade (próxima)
+
+- **Antes, local:** T48 (funil do `sem_segmento` na base local); código do diagnóstico de segmento e laboratório (T49 e T52, notebook `als_53`); pacote regerado. Se a T58 ficar pronta a tempo, o `als_kpi_vendas` entra nesta rodada.
+- **No Fabric, nesta ordem:** `als_kpi_backtest` (T41) → `als_kpi_completo` (T47) → `als_53_diagnostico_segmento_lab` (T49, T52). Anotar o tempo de cada notebook (T33).
+- **Pronta quando:** houver modelo adotado por nível, com G3 em dado real; a cobertura p10–p90 estiver entre 0,75 e 0,85; potencial e % Achieved estiverem preenchidos; o `forecast_consumo` tiver cerca de 4 mi de linhas; os números de segmento e de laboratório tiverem voltado na tela.
+
+### Rodada 3: dimensões corretas (segmento, laboratório, família)
+
+- **Antes, local:** T50 (`segmento_final` + `segmento_origem`), T53 (campos de laboratório e país), família no potencial (T46, preparação), caixa "Como ler" (T57).
+- **No Fabric:** `als_kpi_completo` novo e `als_kpi_backtest` com o nível laboratório (T54).
+- **Pronta quando:** `sem_segmento` ≤ 5% das amostras (meta proposta, a validar na T51) ou com a causa explicada; os 8 laboratórios aparecem no relatório e a soma deles fecha com o total; a família entra no potencial.
+
+### Frente KPI 2: vendas no modelo de operação atual
+
+- **T58 (local):** notebook `als_kpi_vendas`, só leitura. Calcula a receita por componente (recorrente, não recorrente ativo, churn), a correlação consumo → receita, kit × análise (H2) e o cross-check do Zoho (H1). Roda no Fabric porque a máquina local não tem memória para isso (L7).
+- **T59 (Fabric):** colar, rodar e trazer os números. Fecha H1 e H2 com dado.
+- **T60 (local + Fabric):** `forecast_vendas` mensal por componente, com backtest, contrato G4, relatório e TMDL de vendas (provável 2º semântico, a confirmar na T55). O EBIT continua como target separado (D2), mas só entra quando houver fonte.
+- **Pronta quando:** H1 e H2 estiverem fechadas com número e houver forecast de faturamento com WAPE e viés medidos por mês e segmento.
+
+### Frente entrega e operação (depende do Caio, corre em paralelo)
+
+- **T55:** fechar o checklist com o Caio: quais são os 2 semânticos, o que é a "ordem de compra", tabelas no lakehouse, laboratórios, upload em `Files/` e agendamento.
+- **T35:** semântico de consumo em Import. Publicar depois da rodada 2, com o nível equipamento já reduzido.
+- **T56:** tabelas `als_dev_*`, só com autorização por escrito.
+- **T61:** rotina mensal: roteiro de uma página, quem roda, quando colar de novo, o que conferir, e agendamento do notebook pelo Caio, se ele aceitar.
+- **T62:** reduzir a colagem, subindo o código como arquivo em `Files/` (opcional, depende da T55).
+- **Pronta quando:** semântico publicado com refresh medido, rotina mensal executada em uma virada de mês e CU informado pelo Caio.
+
+### Fora deste plano (adiado, D25)
+
+API/MCP e agente do CRM ([07](07_integracao_mcp.md)); forecast **semanal** (padrão mensal até haver resposta, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §5); novos e reativados (D3); EBIT sem fonte; DirectLake sem autorização; lakehouse e tabelas próprias.
+
+## 7. Dependências e caminho crítico
+
+```text
+T48 ─► T49 ─┐
+T52 ────────┼─► Rodada 2: T41 → T47 (+T33) ─► T46, T50, T53 ─► Rodada 3: T54 ─► T61 (rotina mensal)
+T58 ─ ─ ─ ─ ┘   (se pronta)                    T59 ─► T60 ─► semântico de vendas
+T55 (Caio) ─► T35 (semântico de consumo, depois da rodada 2) ; T56 (se autorizado) ; T62
+```
+
+O caminho crítico passa pela **rodada 2**: sem o backtest real, nenhum número de modelo sai de "provisório" ([16](16_decisao_modelos.md) §0).
+
+## 8. Estimativa revisada
+
+A unidade agora é a rodada. Os números abaixo são estimativa e não medição. O prazo depende sobretudo do tempo de resposta do Caio.
+
+| Bloco | Trabalho local | Fabric |
+|---|---|---|
+| Rodada 2 | 2–3 dias (T48, T49/T52, pacote) | 1 rodada (≈ 1–2 h de execução e leitura, [18](18_passo_a_passo_rafael.md) passos 5 e 5b) |
+| Rodada 3 | 4–6 dias (T50, T53, T46, T57) | 1 rodada |
+| KPI 2 | 4–6 dias (T58, T60) | 1–2 rodadas |
+| Entrega e operação | 2–3 dias (T61, T62, apoio à T35) | agenda do Caio |
+| **Total** | **≈ 12–18 dias a 4–6 h/dia (3–4 semanas)** | **4–5 rodadas** |
+
+## 9. Riscos
+
+| Risco | Efeito | Mitigação |
+|---|---|---|
+| A rodada manual é o gargalo | Iteração lenta, à espera de duas pessoas | Agrupar mudanças por rodada; relatório na tela; T62 (código como arquivo); T61 (rotina fixa) |
+| Erro de colagem | Código diferente do testado | Teste byte a byte do pacote, MANIFESTO, importar o `.ipynb` quando possível |
+| Previsão ingênua usada para planejar antes da rodada 2 | Previsão otimista, porque o ano caiu 6,2% | O relatório já avisa (D20); prioridade máxima na rodada 2 |
+| `sem_segmento` (17%) e laboratório ausente | Leitura por segmento e benchmark distorcidos | Bloco H (T48–T54) |
+| Import com milhões de linhas | Refresh do semântico pesado | Nível equipamento enxuto (T43) antes da T35 |
+| KPI 2 sem número real | Metade do escopo sem entrega | Frente KPI 2 (T58–T60) a partir da rodada 2 |
+| Tabelas persistidas contra D13 | Descumprir a regra de 28/10 | Só com resposta por escrito (T55, T56); padrão desligado |
+| Biblioteca ausente no runtime (LightGBM, statsmodels) | Notebook falha no modelo | O `als_49_diagnostico` testa as bibliotecas; os baselines servem de fallback |
+| O Rafael perde o acesso | Trabalho parado | Tudo fica no repositório e em `data/`; o Caio consegue rodar o pacote sozinho |
+
+---
+
+## Histórico: plano original (27/10/2026)
+
+> Substituído pelas §1–§9 acima. Mantido para rastreabilidade. O que ficou fora está na D25.
+
+### Abordagem proposta (resumo)
 
 Dois modelos encadeados, atrás de uma camada de dados medallion no lakehouse:
 
@@ -12,7 +162,7 @@ Dois modelos encadeados, atrás de uma camada de dados medallion no lakehouse:
 
 Ambos com **intervalos de incerteza**, validados por **snapshot mensal + reconstrução retroativa**, e entregues por **protótipos comparáveis** (dashboard HTML + SQL, modelo semântico, API/MCP) para o cliente escolher.
 
-## Arquitetura no Fabric
+### Arquitetura no Fabric (original)
 
 ```
 S360 (espelhado) ─┐
@@ -20,7 +170,7 @@ ERP/Protheus ───────┼─► Lakehouse OneLake ─► Bronze ─�
 Zoho CRM ──────────┘    (Delta)              (bruto)   (limpo)   (fato/dim)                    (Power BI / agente)
 ```
 
-## Ferramentas / bibliotecas
+### Ferramentas / bibliotecas (original; MLflow, Great Expectations, Data Pipelines e `lh_forecast` saíram, D25)
 
 | Preocupação | Escolha | Por quê |
 |-------------|---------|---------|
@@ -35,7 +185,9 @@ Zoho CRM ──────────┘    (Delta)              (bruto)   (li
 | Entrega | Protótipos: dashboard HTML + SQL, modelo semântico (DirectLake), API/MCP | o cliente escolhe após comparação |
 | Orquestração | Data pipelines do Fabric (agendamento) | automação |
 
-## Fases e tarefas
+## Histórico: fases e tarefas até 12/11/2026
+
+> Checklist mantido porque a regra de documentação marca aqui o `[x]` de cada item. Os itens abertos estão replanejados na §6. A Fase 1 (`lh_forecast`) e a orquestração por Data Pipelines não serão feitas (D25).
 
 ### Fase 0 — Descoberta e auditoria de dados (antes de comprometer)
 - [x] Probe: S360, Protheus e Zoho acessíveis no `LakehouseOel` (ver discovery).
@@ -101,8 +253,8 @@ Entrega escolhida: **(a) dashboard HTML + SQL e (b) modelo semântico**. Método
 O Rafael perde licença e ambiente próprio no Fabric; o Caio cria os itens e o Rafael cola o código (D15–D18, [17](17_plano_operacao_sem_licenca.md); passo a passo em [18](18_passo_a_passo_rafael.md)). A T31 por API deixa de ser o caminho e é substituída por T37–T40; T33 passa a depender da T40; T35 passa a ser feita pelo Caio.
 
 - [x] **T37** Pacote de colagem (`scripts/fabric_colar.py`), notebook de diagnóstico (`als_49_diagnostico`) e conferência local (`scripts/conferir_saida.py`), com testes.
-- [ ] **T38** Rafael: instalar a extensão, entrar, diagnosticar o acesso e definir o cenário A/B/C.
-- [ ] **T39** Rafael: enviar o pedido ao Caio (notebooks, permissões, semântico, CU, `als_dev_*`).
+- [x] **T38** Acesso diagnosticado na prática pela T40: colagem e execução pelo portal, sem download (D19). A extensão VS Code não é necessária para o fluxo atual.
+- [x] **T39** Pedido ao Caio enviado. Os 2 notebooks foram criados (checklist de 12/11). O que ficou sem resposta (semântico, CU, `als_dev_*`) passou para a T55.
 - [x] **T40** Executar por colagem (`als_49` → `als_kpi_completo`), baixar a `saida/` e conferir.
   - [x] Relatório na tela (Etapa 3, D19): conferir e reportar sem baixar (10/11/2026).
   - [x] 1ª execução completa em 11/11/2026: G4 104/104, p50 igual ao local (< 0,1%); números em [09](09_conexao_e_consumo_fabric.md) §0. Abertos: potencial na versão dev, tempos (T33).
@@ -116,6 +268,31 @@ O Rafael perde licença e ambiente próprio no Fabric; o Caio cria os itens e o 
   - [ ] Reduzir `sem_segmento` (18% da previsão): lista para cadastro no Zoho ou herança de segmento.
   - [ ] Família de equipamento no potencial (tipo do S360) e validação do critério com o Bahia.
   - [ ] Alertas: separar "sem envio no mês" de queda e exigir base mínima.
+
+#### Fase 5d — Checklist do Caio, laboratórios e `sem_segmento` (aberta em 12/11/2026)
+
+Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md); tarefas T48–T57, Bloco H do [BACKLOG](../BACKLOG.md); decisões D21–D23 em [13](13_revisao_alinhamento_reuniao_2026-10-21.md).
+
+- [ ] **T55** Fechar o checklist com o Caio (notebooks, 2 semânticos, ordem de compra, tabelas no lakehouse, 8 laboratórios).
+- [ ] **T48** Funil de causas do `sem_segmento` na base local (17,1% das amostras; 50 maiores = 78% do grupo).
+- [ ] **T49** Diagnóstico de segmento no Fabric (campos S360/Zoho, cruzamento com laboratório).
+- [ ] **T50** `segmento_final` + `segmento_origem`, com antes e depois (meta proposta ≤ 5%).
+- [ ] **T51** Lista dos maiores sem segmento ao comercial e pauta com o negócio.
+- [ ] **T52** Mapear laboratórios e países (Chile, México, Tchéquia, Turquia, 4 do Brasil).
+- [ ] **T53** Campos de laboratório e país no contrato, relatório, dashboard e semântico.
+- [ ] **T54** Previsão e backtest por laboratório; Brasil × exterior (KPI 1).
+- [ ] **T56** Persistência opcional de tabelas `als_dev_*` (desligada até o Caio confirmar por escrito; hoje contraria D13).
+- [ ] **T57** Guia didático para o time e caixa "Como ler" no relatório.
+
+#### Bloco I: KPI 2 e operação no plano reformulado (aberto em 12/11/2026)
+
+Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BACKLOG.md), Bloco I.
+
+- [ ] **T58** Notebook `als_kpi_vendas` (receita por componente, consumo → receita, kit × análise, cross-check do Zoho), só leitura.
+- [ ] **T59** Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2 com número.
+- [ ] **T60** `forecast_vendas` mensal por componente, com backtest, contrato, relatório e TMDL de vendas.
+- [ ] **T61** Rotina mensal de operação: roteiro de uma página e agendamento com o Caio.
+- [ ] **T62** Reduzir a colagem: código como arquivo em `Files/` (opcional, depende da T55).
 
 #### FinOps: custo × acurácia por modelo (T22, 27/10/2026)
 
@@ -156,7 +333,7 @@ Leitura custo × acurácia (WAPE do recorte, só para ordenar; os números ofici
 **Limites.** (1) Só nível cliente: equipamento e compartimento têm ordens de grandeza a mais de séries (T15 usa amostra mod 100) e vão multiplicar o custo, em especial o ETS, que deve ficar fora desses níveis (paralelizar por `id` ou usar Theta/ML global). (2) WAPE do recorte de 400 séries oscila com a amostra (ML global 0,329 com 400 séries e 0,383 com 800): serve para o custo × acurácia relativo, não como resultado de T15. (3) Proxy local, a refazer com o Capacity Metrics App (ou `notebookutils`/Monitoring hub) numa execução real no Fabric. (4) O custo do MLflow, da gravação de tabelas e do SQL endpoint não entrou.
 
 
-## Estimativa de esforço
+### Estimativa original de esforço (27/10; substituída pela §8)
 
 | Fase | Tempo integral (dias) | 4–6 h/dia (dias úteis) |
 |------|----------------------|------------------------|
@@ -183,7 +360,7 @@ Leitura custo × acurácia (WAPE do recorte, só para ordenar; os números ofici
 - Entrega exigir API real-time em vez de semântico.
 - FinOps: necessidade de otimizar/reduzir modelo por custo.
 
-## Hipóteses e descobertas
+### Hipóteses e descobertas
 
 Em vez de perguntas ao cliente, o que estava em aberto virou **hipótese a testar por protótipo** (H1–H4) ou **descoberta por dados** (R1–R7). Ver [13](13_revisao_alinhamento_reuniao_2026-10-21.md).
 

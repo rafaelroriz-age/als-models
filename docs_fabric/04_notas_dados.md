@@ -43,7 +43,7 @@ Acesso via lakehouse `LakehouseOel` no Microsoft Fabric. S360, Protheus e Zoho j
 - Registros reais: valores ausentes, outliers, erros de digitação.
 - O campo **Annual Sample Potential** aparece colado no Customer Status; a origem será descoberta por engenharia reversa das planilhas, artefatos e dados.
 - Parâmetros (ticket médio, conversão) são de out/2022 — **defasados**.
-- Validação de dados como parte da metodologia: **great expectations** e **pytest** nos notebooks.
+- Validação de dados como parte da metodologia: gates G0–G5 (pandas + **pytest**) nos notebooks `als_*` e nos testes locais. Great Expectations saiu do plano (D25).
 - Sem feedback automático do S360 (máquina vendida/parada/trocou de área) — inferir pelo histórico do equipamento.
 - **Horímetro (confirmado):** uma leitura por coleta (`horas_oleo`, `horimetro_equipado` em `amostra`), não uma série contínua. `silver_s360` é orientada a TAT e não traz `equipamento` nem `compartimento` (só a bronze).
 - Qualidade do S360 (reunião de 21/10): amostras avulsas sem equipamento (identificar e limpar no pré-processamento); equipamentos cadastrados já inativos (engenharia reversa); clientes que superdeclaram frota; frota de alguns grandes clientes em sistema externo.

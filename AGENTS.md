@@ -1,6 +1,6 @@
 # Agentes — ALS OilModel
 
-Forecast de **consumo de amostras** (KPI 1, Real e Potencial) e de **vendas/faturamento** derivado do consumo (KPI 2), no Microsoft Fabric. TAT do laboratório está fora do escopo. Fonte da verdade e índice: [docs_fabric/LEIA-ME.md](docs_fabric/LEIA-ME.md); decisões em [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md).
+Forecast de **consumo de amostras** (KPI 1, Real e Potencial) e de **vendas/faturamento** derivado do consumo (KPI 2), no Microsoft Fabric. TAT do laboratório está fora do escopo. Fonte da verdade e índice: [docs_fabric/LEIA-ME.md](docs_fabric/LEIA-ME.md); decisões em [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md); **plano vigente** em [06](docs_fabric/06_plano_execucao.md) §1–§9 (reformulado em 12/11/2026, organizado em rodadas no Fabric; o 12 é histórico).
 
 ## Papéis
 

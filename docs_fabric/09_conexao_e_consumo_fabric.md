@@ -23,6 +23,8 @@ Resposta do Caio ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D13): desen
 
 ## 1. Topologia (isolamento da Gold do agente atual; alvo de produção, não da Fase 5b)
 
+> **12/11/2026 (D25):** esta topologia saiu do plano. Sem licença, sem API e sem tabela permanente, não há `lh_forecast`, shortcuts, tabelas `fct_*` nem Data Pipeline. A topologia real está na §0 e no [06](06_plano_execucao.md) §4. As §1–§3 ficam como referência caso o acesso mude.
+
 - Novo lakehouse **`lh_forecast`** (idealmente em workspace próprio, mesma capacidade F8).
 - Bronze/Silver (S360, Protheus, Zoho) entram por **OneLake Shortcuts** somente leitura: zero cópia, sem tocar na Gold existente.
 - Tabelas Delta de saída em `lh_forecast`:

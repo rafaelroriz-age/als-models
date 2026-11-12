@@ -8,7 +8,7 @@ Hoje **não há medição de assertividade** do forecast. O sucesso passa a ser 
 
 1. **Snapshot mensal** — congelar o forecast previsto a cada mês e comparar com o faturamento/consumo realizado.
 2. **Reconstrução retroativa** — aplicar a regra atual "como se fosse" cada mês passado sobre o histórico do Fabric e comparar com o realizado (gera linha de base imediata).
-3. **Validação de dados** — great expectations / pytest nos notebooks, como parte da metodologia (não só acurácia do modelo, mas sanidade dos dados).
+3. **Validação de dados:** gates G0–G5 (pandas + pytest) nos notebooks `als_*` e nos testes locais, como parte da metodologia. Cobrem a acurácia do modelo e também a sanidade dos dados. Great Expectations saiu do plano (D25).
 
 ## Métricas
 
@@ -26,7 +26,7 @@ Hoje **não há medição de assertividade** do forecast. O sucesso passa a ser 
 | Coluna | Significado |
 |---|---|
 | `corte` | data em que o forecast foi congelado |
-| `versao_modelo` | rótulo/versão do modelo (ex.: commit ou run MLflow) |
+| `versao_modelo` | rótulo/versão do modelo (commit do git; MLflow fora do plano, D25) |
 | `versao_dados` | hash de 12 caracteres da série de treino (`versao_dados()`), independente da ordem das linhas |
 | `modelo`, `id` | modelo candidato e entidade prevista (cliente/equipamento/compartimento) |
 | `periodo`, `horizonte` | mês previsto (1º dia) e meses entre o mês do corte e o previsto (0 = mês corrente) |
@@ -47,6 +47,7 @@ Status: validado só com dados sintéticos (`tests/test_snapshot.py`); sem núme
 
 ## Critério de sucesso do entregável
 
-- Modelo **consumível pelo ambiente** (modelo semântico ou API/endpoint), não um notebook.
-- Roda na capacidade F8 sem degradar o agente (FinOps respeitado).
+- Modelo **consumível pelo ambiente**: saídas no contrato G4, lidas pelo semântico em Import e pelo relatório do notebook (D13, D24). O notebook é o meio de execução, não o produto.
+- Roda na capacidade F8 sem degradar o agente: tempo por rodada medido (T33) e CU informado pelo Caio.
+- **Operável sem nós:** uma virada de mês rodada pelo roteiro (T61) sem mudar código, conferida na tela (G4 aprovado, cobertura p10–p90 entre 0,75 e 0,85, erro dos snapshots anteriores).
 - Transparência de metodologia/ferramentas e justificativa das escolhas.

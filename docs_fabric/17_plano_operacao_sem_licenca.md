@@ -1,5 +1,7 @@
 # 17 · Plano de operação sem licença própria no Fabric (Fase 5c)
 
+> **12/11/2026:** este modelo de operação virou a base do plano vigente ([06](06_plano_execucao.md) §1–§9, organizado em rodadas; D24). O que segue continua valendo para papéis (§3), cenários de acesso (§4) e fluxo (§5).
+>
 > Aberto em 05/11/2026. Muda **como** a Fase 5b ([06](06_plano_execucao.md)) é executada, não o que se entrega. Passo a passo para o Rafael: [18](18_passo_a_passo_rafael.md). Decisões D15–D18: [13](13_revisao_alinhamento_reuniao_2026-10-21.md).
 
 ## 1. O que mudou
@@ -82,9 +84,9 @@ Por que células pequenas: o `fabric_bundle.py` original embutia os 16 arquivos 
 | Tarefa | Muda como | Quem | Status |
 |---|---|---|---|
 | **T37** Pacote de colagem, diagnóstico e conferência local | nova | Claude | **concluída em 05/11** |
-| **T38** Instalar a extensão, entrar, diagnosticar o acesso e definir o cenário A/B/C | nova | Rafael | a fazer |
-| **T39** Pedido ao Caio: notebooks, permissões, lakehouse, modelo semântico, `als_dev_*` (absorve a T26) | nova | Rafael envia | a fazer |
-| **T40** Executar por colagem: `als_49` → `als_kpi_completo` → baixar → conferir (substitui a execução da T31) | nova | Rafael (+ Caio no B/C) | a fazer |
+| **T38** Instalar a extensão, entrar, diagnosticar o acesso e definir o cenário A/B/C | nova | Rafael | **concluída na prática (12/11)**: colagem e execução pelo portal, sem download (D19). A extensão não é necessária |
+| **T39** Pedido ao Caio: notebooks, permissões, lakehouse, modelo semântico, `als_dev_*` (absorve a T26) | nova | Rafael envia | **concluída (12/11)**: os notebooks existem; o que ficou sem resposta foi para a T55 |
+| **T40** Executar por colagem: `als_49` → `als_kpi_completo` → baixar → conferir (substitui a execução da T31) | nova | Rafael (+ Caio no B/C) | **concluída em 11/11** |
 | **T31** Publicar e rodar por API | **substituída por T37–T40** | — | continua `blocked`; não será retomada por API |
 | **T33** Medir tempo e CU | depende de T40 (não mais de T31); CU vem do Caio | Rafael + Caio | a fazer |
 | **T35** Publicar o semântico | passa a ser feita **pelo Caio**; depende de T34 e T40 | Caio | a fazer |

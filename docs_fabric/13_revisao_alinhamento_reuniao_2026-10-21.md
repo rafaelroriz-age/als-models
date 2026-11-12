@@ -26,6 +26,11 @@
 | D18 | **Dashboard (a) independe do Fabric** depois da primeira execução: gerado local sobre a `saida/` baixada. Só o semântico (b) e o CU dependem do Caio | Consequência de D15 (05/11) |
 | D19 | **Relatório das saídas lido no próprio notebook** (célula Etapa 3, `src/serving/relatorio.py`): tabelas na tela + Markdown para copiar ao Teams/e-mail; download do OneLake deixa de ser obrigatório para conferir e reportar | 10/11/2026: OneLake sem sincronizar e portal sem download para o Rafael |
 | D20 | **O relatório do notebook conta a história antes da técnica** (11/11): cartões, resumo em frases, como chegamos, mês a mês com gráfico, segmentos, clientes, alertas, cuidados de leitura gerados dos dados e apêndice técnico ([19](19_leitura_dos_resultados_e_melhorias.md) §4). Com o modelo ingênuo, o texto diz que a previsão repete o ano anterior e para que lado tende a errar | Pedido do usuário (11/11/2026) |
+| D21 | **O modelo reconhece os laboratórios, do Brasil e de fora.** Laboratórios principais: Chile, México, Tchéquia, Turquia e 4 do Brasil (8). Laboratório entra como **dimensão** (campos `laboratorio_id`, `laboratorio_nome`, `pais`, `grupo_lab`, `lab_principal`, `moeda`), sem prazos: TAT segue fora (D1). Plano em [20](20_plano_checklist_caio_labs_e_sem_segmento.md) §3, tarefas T52–T54 | Checklist do Caio (12/11/2026); nomes dos 4 do Brasil e país por laboratório a confirmar (T52, T55) |
+| D22 | **`sem_segmento` vira frente própria de investigação** (17,1% das amostras de 12 meses, 45,5% dos clientes na base local). Plano em [20](20_plano_checklist_caio_labs_e_sem_segmento.md) §4 (funil de causas, fontes para completar, `segmento_origem`, meta ≤ 5% **proposta**), tarefas T48–T51. O Zoho não é alterado; correção de cadastro é pedido ao negócio | Pedido do usuário (12/11/2026); meta e regra de herança a validar com o time |
+| D23 | **Linguagem didática para o time**: guia de uma página e caixa "Como ler" no relatório, termos fixos e número sempre comparado ([20](20_plano_checklist_caio_labs_e_sem_segmento.md) §5, T57) | Checklist do Caio (12/11/2026) |
+| D24 | **Plano reformulado para o modelo de operação real** (12/11). O plano vigente é o [06](06_plano_execucao.md) §1–§9. O trabalho passa a ser organizado em **rodadas** no Fabric: cada colagem e execução manual leva todos os notebooks prontos, e o relatório na tela tem de responder às perguntas da rodada. Ordem: rodada 2 (backtest real e pipeline com potencial, T41/T47, mais o diagnóstico de segmento e laboratório), rodada 3 (segmento, laboratório e família), frente KPI 2 no Fabric (T58–T60, Bloco I) e, em paralelo, entrega e operação com o Caio (T55, T35, T61, T62). **Cadência mensal** como padrão até haver resposta sobre a semanal (§5). O [12](12_plano_trabalho_esboco.md) vira histórico | Pedido do usuário (12/11/2026), consequência de D13–D23 |
+| D25 | **Saem do plano** por causa das restrições L1–L9 ([06](06_plano_execucao.md) §2): lakehouse `lh_forecast` e tabelas `als_*`/`fct_*` na Gold; registro no MLflow (a versão é o commit do git mais o `versao_dados` do snapshot); Data Pipelines (agendamento, se houver, é do Caio pela interface, T61); Great Expectations (os gates G0–G5 continuam em pandas + pytest dentro do notebook); API/MCP e agente do CRM (fase seguinte, [07](07_integracao_mcp.md)); forecast semanal (até haver resposta); EBIT enquanto não houver fonte (D2 continua valendo). Voltam só com mudança de acesso ou nova autorização | Consequência técnica de D13–D19 (12/11/2026); cadência e EBIT a confirmar com o time |
 
 ## 2. Hipóteses a testar por protótipo
 
@@ -162,6 +167,14 @@ Detalhes em [16](16_decisao_modelos.md) §6, [09](09_conexao_e_consumo_fabric.md
 - **1ª execução completa no Fabric (T40, 11/11/2026):** o pipeline dev roda inteiro por colagem e reproduz o local (p50 por mês < 0,1% de diferença; realizado até +2,2% em set/26 por lançamentos tardios); G4 104/104. Achados: (a) o Spark do Fabric não lê Parquet com `TIMESTAMP(NANOS)` gravado pelo pandas, por isso as saídas gravam datas em µs; (b) a versão dev sai **sem potencial** (`potencial` e `pct_achieved` vazios, no Fabric e no `data/serving` local), ao contrário da T29 (potencial 1.080.580/ano a partir da T14): falta ligar o potencial à versão dev; (c) `sem_segmento` é o maior bloco do forecast e dos alertas (86 de 280). Números em [09](09_conexao_e_consumo_fabric.md) §0.
 - **Potencial ligado à versão dev (11/11/2026):** `dev.potencial` reproduz a T29 na base local (1.080.580 amostras/ano, mediana do % Achieved 0,578, 21 s). Leitura: % Achieved total 84%, 358 mil amostras/ano não capturadas, 42% em Sugar cane e 25% em Mobile; `sem_segmento` (117%) e Lubricants (178%) passam do potencial (frota cadastrada pequena para o volume). Realizado dos últimos 12 meses −6,2% contra os 12 anteriores, tendência que o ingênuo sazonal não captura ([19](19_leitura_dos_resultados_e_melhorias.md)).
 
+### Investigação do `sem_segmento` (12/11/2026, base local; T48 vai detalhar)
+
+- **Tamanho:** 908 de 1.996 clientes com consumo (45,5%) e 154,9 mil de 907,0 mil amostras (17,1%) em 12 meses até set/2026. É o 2º maior grupo depois de Sugar cane (198,9 mil).
+- **É concentrado:** os 10 maiores têm 48% do volume do grupo, os 50 maiores 78% (≈ 13% de todas as amostras), os 100 maiores 89% e os 144 com 100 amostras ou mais, 93%. Uma lista curta resolve quase tudo.
+- **Origem no Zoho:** 3.238 de 9.843 contas (33%) com `segmento` vazio e 227 só com traço; 1.824 sem ERP ID e 1.776 sem CNPJ.
+- **Hipóteses em teste** ([20](20_plano_checklist_caio_labs_e_sem_segmento.md) §4): S1 cliente de fora do Brasil não casa com o Zoho (depende dos laboratórios, T52/T49); S2 campo não preenchido; S3 texto fora da lista; S4 herdar de campo vizinho ou do grupo; S5 inferir pela frota (marcado `inferido`).
+- **Não medido ainda:** a causa de cada cliente (T48) e os campos do S360 que poderiam completar (T49).
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |
@@ -182,6 +195,8 @@ Detalhes em [16](16_decisao_modelos.md) §6, [09](09_conexao_e_consumo_fabric.md
 | Docs falavam em `lh_forecast` novo e em tabelas `als_*`/`fct_*` na Gold como destino das saídas; divergência de nomes entre doc 09 (`fct_*`) e o SQL da T20 (`als_*`) | 28/10 (D13): sem lakehouse novo nem tabela permanente; saídas como pré-consultas `v_als_*` e arquivos em `Files/als_oilmodel/saida/`. A T28 fixa o contrato e resolve a divergência de nomes |
 | Integração da T21 com conflito em 07 e 13 (T20 e T21 editaram a mesma seção de H3) | Resolvido à mão (27/10): mantidos o protótipo H3a da T20 e o comparativo da T21 em 07; em 13, a linha H3 da T20 ganhou a referência ao quadro da T21 |
 
+| Docs 01, 03, 05, 06, 09 e 12 descreviam a arquitetura original (`lh_forecast`, Gold, MLflow, Data Pipelines, Great Expectations, escolha entre 3 entregas), que as restrições de acesso e de produção tornaram inviável | 12/11 (D24, D25): o 06 foi reescrito como plano vigente, organizado em rodadas, e o plano antigo passou para o histórico dentro dele. O 12 virou histórico. Os docs 01, 03, 05 e 09 ganharam nota ou ajuste para a arquitetura real. T38 e T39 foram marcadas como concluídas na prática (a T40 rodou; os 2 notebooks existem); o que ficou sem resposta passou para a T55 |
+
 **Mantidos como estão:** `documentacao-tecnica.md` e `00_escopo_original.md` (fiéis à fonte), planilhas convertidas e a transcrição.
 **27/10 (T24):** o `.md` da apresentação foi reescrito com o escopo atual (KPI 1 Real/Potencial; KPI 2 com faturamento e EBIT separados; novos e reativados fora; % Achieved de D6; entrega por protótipos H3; decisões D1–D12).
 **Pendente (binários):** `Apresentacao_Executiva…v2.pptx` e `Plano_Executivo…v2.pdf` continuam na versão anterior (6 componentes, EBIT único, % Achieved antigo, entrega via semântico + MCP) até serem regerados a partir do `.md`.
@@ -192,13 +207,18 @@ Detalhes em [16](16_decisao_modelos.md) §6, [09](09_conexao_e_consumo_fabric.md
 - Cadência exigida: semanal é requisito ou desejável?
 - Hierarquia matriz/filial do Zoho utilizável para agrupar clientes (ex.: 8 usinas de um grupo)?
 - Janela de CU livre na F8 para agendar pipelines. A T22 estimou a necessidade (forecast mensal 15–20 min de notebook de 2 vCores; backtest trimestral ≈ 35 min sem ETS); falta o time informar a janela livre.
-- **Pedido ao Caio (05/11, [17](17_plano_operacao_sem_licenca.md) §7):** notebooks `als_49_diagnostico` e `als_kpi_completo` com `LakehouseOel` anexado, papel do Rafael no workspace (Contributor ou edição + execução), leitura de `Files/als_oilmodel/`, modelo semântico (quem publica; licença dos leitores na F8), CU da primeira execução.
+- **Pedido ao Caio (05/11, [17](17_plano_operacao_sem_licenca.md) §7):** os notebooks foram criados e rodaram (T40, 11/11). Ainda sem resposta, e agora dentro da T55: modelo semântico (quem publica; licença dos leitores na F8) e CU da primeira execução. O download de `Files/` não funciona (D19).
 - Tabelas Delta `als_dev_*` descartáveis num lakehouse existente seriam aceitas? Necessárias ao DirectLake; sem autorização, o semântico fica em Import (D14, T26).
 - Fórmula original do Annual Sample Potential (R1): os dados não a reproduzem; o potencial de Customer Status é valor colado, com 26% dos clientes abaixo do realizado de FY25. Confirmar com o Bahia.
 - Regra de grupo do ERP ID (R9): o código de 6 dígitos do S360/Zoho seria o código Protheus + 1 dígito de filial (`A19129` + `5`). Confirmar com o time de dados.
 - Por que 49,5% dos grupos Protheus (55,2% do faturamento) não têm cliente no S360 (R9): venda de peças, intercompany, cliente sem coleta ou código guardado de outro jeito. Não apurado.
 - Por que `id_protheus` do Zoho está 100% nulo e o CNPJ falta em S360 e Protheus (R9). Pedir ao time de dados.
 - Equipamentos com `ativo = 1` e sem coleta (463.941) e com flag 0 mas coleta recente (431 casos, classificados como inativos pela flag): a revisar com o negócio (R3).
+
+- **Checklist do Caio (12/11, [20](20_plano_checklist_caio_labs_e_sem_segmento.md) §1, T55):** 2 notebooks ✅; **quais são os 2 modelos semânticos** (consumo e vendas, ou desenvolvimento e produção?); **o que é a "ordem de compra"**; **tabelas criadas no lakehouse**, que contrariam a D13 e, se confirmadas por escrito, respondem a T26 e reabrem D14; nomes dos 4 laboratórios do Brasil e país de cada laboratório principal.
+- Regra de herança do `segmento` (grupo, campo vizinho, inferência pela frota) e meta de `sem_segmento`: o negócio aceita? (T51).
+- **Operação (D24, 12/11):** o Rafael ou o Caio consegue subir arquivo em `Files/als_oilmodel/` pelo portal? Isso reduziria a colagem a 2–3 células (T62). O Caio aceita agendar o notebook mensal pela interface (T61)? Quem cria os notebooks `als_kpi_vendas` e `als_53_diagnostico_segmento_lab`? (tudo vai na T55).
+- **Escopo (D25):** a cadência **mensal** basta, já que a semanal exigiria uma rodada manual por semana? Existe fonte de EBIT por cliente ou segmento, ou o EBIT fica fora desta fase?
 
 ## 6. Fechamento da Fase 5b (T36, 11/11/2026)
 
