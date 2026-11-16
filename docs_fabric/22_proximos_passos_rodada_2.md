@@ -29,7 +29,7 @@
 |---|---|---|
 | `dist/colar/als_kpi_backtest/` (+ `.ipynb`) | 17 | Mede o erro de cada modelo no passado e escolhe o de cada nível |
 | `dist/colar/als_kpi_completo/` (+ `.ipynb`) | 18 | Pipeline mensal: previsão, potencial, % Achieved, alertas e relatório |
-| `dist/colar/als_49_diagnostico/` | 7 | **Não precisa mais rodar.** O acesso já foi validado em 11/11 |
+| `dist/colar/als_49_diagnostico/` | 7 | **Rodar primeiro (Passo 0).** Nunca foi executado. Em 11/11 rodou só o pipeline |
 
 ## 3. Como usar os 2 notebooks
 
@@ -38,7 +38,7 @@ Não é preciso pedir notebook novo ao Caio.
 | Notebook | Uso a partir de agora | Por quê |
 |---|---|---|
 | **Notebook_1** (já tem o `als_kpi_completo` de 11/11) | Continua sendo o **pipeline mensal** (`als_kpi_completo`, 18 células) | É o que gera as saídas que o semântico e o relatório leem |
-| **2º notebook** (o que recebeu o `als_49_diagnostico`) | Passa a ser o **backtest** (`als_kpi_backtest`, 17 células) | O diagnóstico já cumpriu o papel. O backtest roda poucas vezes (agora e quando o modelo for revisto) |
+| **2º notebook** (o que recebeu o `als_49_diagnostico`) | Primeiro roda o **diagnóstico** (Passo 0), depois vira o **backtest** (`als_kpi_backtest`, 17 células) | O diagnóstico ainda não rodou. Ele confirma o acesso antes do backtest. O backtest roda poucas vezes (agora e quando o modelo for revisto) |
 
 Os diagnósticos de segmento e de laboratório (T49, T52), quando o código estiver pronto, entram como **células extras no fim do 2º notebook**. Não viram um 3º notebook.
 
@@ -60,9 +60,19 @@ Os diagnósticos de segmento e de laboratório (T49, T52), quando o código esti
 
   > Caio, vou usar o 2º notebook (o do diagnóstico) para o backtest, que escolhe o modelo. É a execução mais pesada do projeto (1–2 h no total, em duas partes). Qual horário é melhor para não pesar na capacidade? Depois rodo de novo o Notebook_1 com o modelo escolhido. O relatório agora tem uma parte em linguagem simples para o laboratório.
 
+## Passo 0 · Diagnóstico de acesso no 2º notebook (Fabric, 10 min)
+
+Nunca foi rodado. Roda antes do backtest, no mesmo 2º notebook. Detalhe das causas de falha em [18](18_passo_a_passo_rafael.md) passo 4.
+
+- [ ] **0.1 Colar.** Abrir o 2º notebook. Colar as 7 células de `dist/colar/als_49_diagnostico/`, na ordem `01` a `07` (ou importar `dist/colar/als_49_diagnostico.ipynb`).
+- [ ] **0.2 Lakehouse.** `LakehouseOel` anexado e marcado como padrão.
+- [ ] **0.3 Executar tudo.** Ler a última célula: `RESUMO: n OK, m FALHA`.
+- [ ] **0.4 Se houver FALHA.** Conferir a causa na tabela do passo 4 do doc 18 e mandar o texto da falha ao Claude. Não seguir para o backtest enquanto a leitura das tabelas ou a escrita em `Files/` falharem.
+- [ ] **0.5 Se tudo OK.** O resultado fica em `Files/als_oilmodel/saida/_diagnostico.json`. Seguir para o Passo B.
+
 ## Passo B · 2º notebook: backtest (Fabric, 1–2 h)
 
-- [ ] **B1. Limpar.** Abrir o 2º notebook. Apagar todas as células antigas do diagnóstico.
+- [ ] **B1. Limpar.** Com o Passo 0 OK, apagar as células do diagnóstico.
 - [ ] **B2. Colocar o código.** Opção 1, mais rápida: se o Caio puder, importar `dist/colar/als_kpi_backtest.ipynb` por cima. Opção 2: colar as 17 células de `dist/colar/als_kpi_backtest/`, na ordem `01` a `17`, uma célula de código por arquivo (`Ctrl+A`, `Ctrl+C` no arquivo, **+ Code**, `Ctrl+V`).
 - [ ] **B3. Lakehouse.** Painel *Lakehouses*: `LakehouseOel` anexado e marcado como **padrão**.
 - [ ] **B4. Parâmetros, 1ª parte.** Na célula 1, deixar `niveis = "segmento,cliente"`. Não mexer no resto.
@@ -132,7 +142,8 @@ A Rodada 3 (segmento, laboratório e família) começa pelo local: T48 (causas d
 
 ```text
 A  local: commitar Bloco G, T57 (relatório para o laboratório), regerar pacote, avisar o Caio
-B  2º notebook: apagar diagnóstico, colar als_kpi_backtest (17), niveis=segmento,cliente, executar
+0  2º notebook: colar als_49_diagnostico (7), executar, ler RESUMO; falha → Claude
+B  apagar o diagnóstico, colar als_kpi_backtest (17), niveis=segmento,cliente, executar
 B  mesma coisa com niveis=equipamento; copiar texto da célula 17
 C  Notebook_1: apagar as 12 células, colar als_kpi_completo (18), executar
 C  conferir célula 16 (modelo ≠ ingênuo) e 17 (falhas: 1); copiar os 2 textos da 18
