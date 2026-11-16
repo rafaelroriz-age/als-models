@@ -8,7 +8,7 @@ Engajamento de ciência de dados. Índice da documentação (novo escopo, ecossi
 
 1. [06 · Plano de execução](06_plano_execucao.md) §1–§9: por que o plano mudou, restrições L1–L9, como uma rodada funciona, arquitetura real, onde estamos e o plano por rodada.
 2. [13 · Decisões](13_revisao_alinhamento_reuniao_2026-10-21.md) §1 (D13–D25) e §5 (perguntas abertas).
-3. [18 · Passo a passo](18_passo_a_passo_rafael.md) para executar uma rodada; [20](20_plano_checklist_caio_labs_e_sem_segmento.md) para segmento e laboratórios.
+3. **[22 · Próximos passos da Rodada 2](22_proximos_passos_rodada_2.md)** (roteiro atual com os 2 notebooks); [18 · Passo a passo](18_passo_a_passo_rafael.md) para o detalhe de cada clique; [20](20_plano_checklist_caio_labs_e_sem_segmento.md) para segmento e laboratórios.
 4. [BACKLOG](../BACKLOG.md): `python scripts/backlog.py next`.
 
 **Históricos (não são plano):** [12](12_plano_trabalho_esboco.md) (Etapas 1–4 originais), o fim do [06](06_plano_execucao.md) (plano de 27/10), as §1–§3 do [09](09_conexao_e_consumo_fabric.md) (`lh_forecast`) e as partes de MCP do [07](07_integracao_mcp.md).
@@ -38,6 +38,7 @@ Engajamento de ciência de dados. Índice da documentação (novo escopo, ecossi
 | [15_pauta_decisoes_time.md](15_pauta_decisoes_time.md) | Pauta para o time: 7 decisões pendentes, com opções, recomendação e quem decide (T23) |
 | [17_plano_operacao_sem_licenca.md](17_plano_operacao_sem_licenca.md) | Fase 5c: sem licença própria no Fabric, o Caio cria os itens e o Rafael cola; extensão VS Code, cenários A/B/C, tarefas T37–T40, pedido ao Caio (05/11) |
 | [19_leitura_dos_resultados_e_melhorias.md](19_leitura_dos_resultados_e_melhorias.md) | Leitura da 1ª execução no Fabric (11/11), plano de melhoria priorizado e como o relatório do notebook conta a história |
+| [22_proximos_passos_rodada_2.md](22_proximos_passos_rodada_2.md) | 16/11: leitura dos resultados de 11/11 (export de 1.000 linhas, potencial vazio), uso dos 2 notebooks (Notebook_1 = pipeline, 2º = backtest), passos A–F da Rodada 2 e relatório em duas partes (laboratório × técnico, T57) |
 | [20_plano_checklist_caio_labs_e_sem_segmento.md](20_plano_checklist_caio_labs_e_sem_segmento.md) | Fase 5d (12/11): checklist do Caio item por item, laboratórios do Brasil e de fora (Chile, México, Tchéquia, Turquia, 4 do Brasil) como dimensão, investigação do `sem_segmento` (funil de causas, fontes, meta) e linguagem didática; tarefas T48–T57 |
 | [18_passo_a_passo_rafael.md](18_passo_a_passo_rafael.md) | Roteiro executável: extensão, diagnóstico de acesso, colar, rodar, baixar, conferir, dashboard, semântico com o Caio |
 | [../BACKLOG.md](../BACKLOG.md) | Backlog executável: 62 tarefas (T01–T62; Bloco F = Fases 5b/5c por colagem; G = KPI 1 no Fabric; H = segmento e laboratórios; I = KPI 2 e operação) com prompt copiável, dependências e ordem automática; gerador de lotes paralelos (`scripts/backlog.py`) |
