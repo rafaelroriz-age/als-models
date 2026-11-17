@@ -30,12 +30,12 @@ WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 5
 - Segmento: cobertura validada 80,2% em todos os horizontes (no alvo). `q_lo` 0,37–0,40, `q_hi` 1,45–1,92.
 - Cliente: cobertura validada 92,8–94,0% (alvo 80%). `q_lo = 0` e `q_hi` no teto de 3,0 em h2–h6: contagens pequenas e muitos zeros empatam os quantis da razão.
 - G5 reprovado: 233/396 linhas de `backtest_metricas.cobertura` a mais de 10 p.p. de 80%. O gate lê a cobertura bruta de todos os modelos, não a calibrada do adotado.
-- A faixa do total é a soma dos p10/p90 dos clientes: ±66% do p50. Do 7º mês em diante p10 = p90 = p50 (só 6 horizontes calibrados).
+- A faixa do total é a soma das faixas dos **segmentos** (o relatório soma o nível segmento), cada uma com a razão p10/p90 calibrada em conjunto para todos os segmentos (0,37–1,92), como se os erros andassem juntos: ±66% do p50. *(Corrigido em 17/11: a primeira leitura atribuía a faixa à soma dos clientes.)* Do 7º mês em diante p10 = p90 = p50 (só 6 horizontes calibrados).
 
 ## 4. Previsão do total
 
 - Próximos 3 meses: 239,6 mil (+21,1% sobre o mesmo período do ano anterior); 12 meses realizados: 899,5 mil (−6,4%).
-- **p50 plano:** 79,8 a 80,3 mil/mês de nov/26 a abr/27 (0,6% de variação). Nov–abr do ano anterior ficou 16,8% abaixo da média anual (dez–fev ≈ 62 mil/mês). A soma de médias móveis de 3 meses dos clientes não tem sazonalidade e não é reconciliada com o Theta do segmento.
+- **p50 plano:** 79,8 a 80,3 mil/mês de nov/26 a abr/27 (0,6% de variação). Nov–abr do ano anterior ficou 16,8% abaixo da média anual (dez–fev ≈ 62 mil/mês). Causa (achada na T65): o total do relatório é a soma dos segmentos, e o Theta rodava com `use_test=True`; o teste de autocorrelação do statsmodels não aprova a sazonalidade nas séries de segmento de 36 meses, então o Theta saía só com tendência. *(A primeira leitura atribuía à soma das MM3 dos clientes.)*
 - Referência sazonal simples (mesmo mês do ano anterior × tendência dos últimos 6 meses fechados, −8,2%): ≈ 181,7 mil em nov–jan.
 - O último mês (out/26) entrou com ~54–56% lançado no dia do fechamento (78,8 mil; deve fechar perto de 91,7 mil) e puxa a MM3 para baixo.
 
@@ -70,8 +70,8 @@ WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 5
 |---|---|---|
 | J1 (T63) | Completar o último mês pela curva de defasagem antes da MM3, do Theta e dos alertas | subprevisão, falsos alertas |
 | J2 (T64) | LightGBM do cliente com correção de viés por horizonte (ou média LGBM+MM3); reavaliar G3 + viés | erro do cliente (~12% menos) |
-| J3 (T65) | Reconciliar cliente → segmento (Theta) → total; faixa do total vinda do segmento | p50 plano, faixa ±66% |
-| J4 (T66) | Calibração do cliente por faixa de volume, sem teto; G5 lê a cobertura calibrada do adotado | cobertura 93%, G5 |
+| J3 (T65) | Theta com sazonalidade forçada; clientes reconciliados ao segmento | p50 plano |
+| J4 (T66) | Calibração do cliente por faixa de volume, sem teto; faixa do total calibrada no total; G5 lê a cobertura calibrada do adotado | cobertura 93%, faixa ±66%, G5 |
 | J5 (T67) | Queda medida sobre mês completado ou confirmada em 2 meses; medir novo falso positivo (meta < 20%) | 33% de falso positivo |
 | J6 (T68) | Benchmark do potencial com grupo mínimo, `sem_segmento` fora, grafias de segmento normalizadas | % Achieved > 100% em grupos inteiros |
 
@@ -83,5 +83,25 @@ WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 5
 - **Cuidado:** sozinho, o T63 deixa a previsão de dez–fev ainda mais alta. Não rodar no Fabric antes do T65 (sazonalidade pela reconciliação com o segmento).
 - O falso positivo de 33% foi medido em meses maduros (mai–ago/26), então não vem da defasagem: o T67 precisa da confirmação em 2 meses, não só do mês completado.
 - Testes: `tests/test_dev.py::test_completar_ultimo_mes_pela_defasagem` e `::test_gerar_com_completude_muda_modelo_e_alertas_nao_o_realizado`. Pacote regerado (células de fonte do `src/` e a célula do `gerar` do `als_kpi_completo`; o `als_kpi_backtest` também embute o `acompanhamento.py`).
+
+### J3 / T65 · feito (17/11/2026)
+
+- `estatisticos._theta`: `use_test=False, method="additive"` (sazonalidade sempre que há 24+ meses).
+- `hierarquia.reconciliar_clientes` + `dev.forecast_consumo(reconciliar=True)`: com modelo no segmento, os clientes de cada segmento × mês são escalados para somar o p50 do segmento (p10/p90 pelo mesmo fator). Equipamento não é reconciliado.
+- Backtest local (`data/base/base_cliente_mes.parquet`, histórico desde nov/23, origens nov/25–abr/26, h1–h6, WAPE agregado):
+
+| Modelo (segmento) | WAPE segmento | viés | WAPE total (soma) |
+|---|---|---|---|
+| Theta como estava (com teste) | 30,3% | −3,7% | 19,1% |
+| **Theta sazonal aditivo (adotado)** | **24,4%** | +8,5% | **11,2%** |
+| Theta sazonal multiplicativo | 23,8% | +10,4% | 11,6% |
+| ETS amortecido sazonal | 26,3% | +7,9% | 11,7% |
+| MM12 (régua) | 25,7% | +10,0% | 13,5% |
+
+  Viés positivo em todos (exceto MM3): as origens caem no ano de queda de ~8%. Aditivo escolhido por errar igual ao multiplicativo com viés abaixo da régua (a regra G3 + viés do Fabric decide de novo).
+- Cliente (MM3) reconciliado ao Theta sazonal: WAPE 49,7% → 48,4% (melhor em h1–h4, pior em h5–h6); viés 0,4% → +8,5%, herdado do segmento.
+- Previsão do total com corte out/26 na base local (dados até set/26): Theta antigo 72 mil/mês plano; sazonal out–mar 75,5 / 60,6 / 46,5 / 48,1 / 49,1 / 57,4 mil. O vale de dez–fev aparece; o nível baixo vem da base local sem o último mês completo (o T63 corrige no Fabric).
+- A faixa do total continua larga: vai para a T66.
+- `src/pipeline/dev.py` está com ~25 mil caracteres, no limite de uma célula do pacote (`test_fabric_colar`); código novo do pipeline deve ir para outros módulos.
 
 Depois: regerar o pacote (`python scripts/fabric_colar.py`) e uma nova rodada no Fabric (backtest segmento+cliente, depois equipamento, e o completo), reexportando `erro_por_mes`.

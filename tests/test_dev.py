@@ -271,3 +271,20 @@ def test_gerar_com_completude_muda_modelo_e_alertas_nao_o_realizado(serie):
     al = dev.gerar(s, CORTE, completude=_curva(), leitura=leitura, **kw)["alertas"].set_index("entidade_id")
     assert al.loc["11111111", "valor_atual"] == round(base * 0.3)
     assert "completado" in al.loc["11111111", "detalhe"] and aprovado(validar("alertas", al.reset_index()))
+
+
+def test_reconciliar_clientes_somam_o_segmento(serie):
+    """T65: com modelo no segmento, Σ p50 dos clientes = p50 do segmento em cada mês; p10 ≤ p50 ≤ p90 mantidos."""
+    kw = dict(h=3, n_boot=10, base_min_alerta=0, modelos={"cliente": "media_movel_3", "segmento": "media_movel_12"})
+    fc = dev.gerar(serie, CORTE, **kw)["forecast_consumo"]
+    fut = fc[fc["prev_p50"].notna()]
+    seg = fut[fut["nivel"] == "segmento"].set_index(["entidade_id", "periodo"])["prev_p50"]
+    soma = fut[fut["nivel"] == "cliente"].groupby(["segmento", "periodo"])["prev_p50"].sum()
+    soma.index.names = seg.index.names
+    assert np.allclose(soma.sort_index(), seg.reindex(soma.index).sort_index())
+    assert (fut["prev_p10"] <= fut["prev_p50"] + 1e-9).all() and (fut["prev_p50"] <= fut["prev_p90"] + 1e-9).all()
+    assert aprovado(validar("forecast_consumo", fc))
+    sem = dev.forecast_consumo(serie, CORTE, 3, modelos=kw["modelos"], reconciliar=False)
+    c0 = sem[(sem["nivel"] == "cliente") & sem["prev_p50"].notna()]
+    assert not np.allclose(c0.groupby(["segmento", "periodo"])["prev_p50"].sum().sort_index().to_numpy(),
+                           seg.reindex(soma.index).sort_index().to_numpy())

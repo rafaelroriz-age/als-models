@@ -44,7 +44,11 @@ def _theta(y: np.ndarray, h: int, m: int = 12) -> np.ndarray:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         periodo = m if len(y) >= 2 * m else 1
-        fit = ThetaModel(pd.Series(y), period=periodo, deseasonalize=periodo > 1).fit()
+        # T65: sazonalidade sempre que há 2 ciclos. Com o teste automático (use_test=True) a série de 36 meses
+        # não passava e o Theta saía plano (Rodada 2: ~80 mil/mês de nov a abr). Aditiva: aceita zeros e, no
+        # backtest local, erra igual à multiplicativa com menos viés (docs_fabric/23 §8).
+        fit = ThetaModel(pd.Series(y), period=periodo, deseasonalize=periodo > 1, use_test=False,
+                         method="additive").fit()
         return np.asarray(fit.forecast(h))
 
 

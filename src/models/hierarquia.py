@@ -88,3 +88,18 @@ def verificar_coerencia(niveis: dict[str, pd.DataFrame], valor: str = "yhat", to
         if not np.allclose(s.reindex(ref.index).to_numpy(), ref.to_numpy(), atol=tol, rtol=0):
             return False
     return True
+
+
+def reconciliar_clientes(f: pd.DataFrame) -> pd.DataFrame:
+    """Top-down proporcional (T65): por segmento × mês, fator = p50 do segmento ÷ Σ p50 dos clientes; aplica em
+    p10/p50/p90 dos clientes. Segmento sem previsão ou sem volume nos clientes fica como está."""
+    seg = f[f["nivel"] == "segmento"].set_index(["entidade_id", "periodo"])["prev_p50"]
+    cli = f["nivel"] == "cliente"
+    soma = f[cli].groupby(["segmento", "periodo"])["prev_p50"].sum()
+    fat = (seg.rename_axis(["segmento", "periodo"]).reindex(soma.index) / soma.where(soma > 0)).dropna()
+    k = pd.MultiIndex.from_frame(f.loc[cli, ["segmento", "periodo"]])
+    x = fat.reindex(k).fillna(1.0).to_numpy()
+    f = f.copy()
+    for c in ("prev_p10", "prev_p50", "prev_p90"):
+        f.loc[cli, c] = f.loc[cli, c].to_numpy() * x
+    return f

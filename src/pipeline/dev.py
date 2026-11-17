@@ -27,6 +27,7 @@ from src.backtest.snapshot import versao_dados
 from src.features.alertas import alertar_queda
 from src.features.base import ParametrosBase, mapa_zoho, mapear_s360
 from src.features.regras import inicio_mes
+from src.models import hierarquia
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
 from src.pipeline import acompanhamento, backtest_fabric
 from src.pipeline.views import criar_view, tipos_spark  # noqa: F401  (usados como dev.criar_view nos notebooks)
@@ -165,7 +166,7 @@ _DIM = ["nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento"]
 def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, modelo: str = MODELO,
                      potencial: pd.DataFrame | None = None, modelos: dict[str, str] | None = None,
                      calibracao: pd.DataFrame | None = None,
-                     serie_modelo: pd.DataFrame | None = None) -> pd.DataFrame:
+                     serie_modelo: pd.DataFrame | None = None, reconciliar: bool = True) -> pd.DataFrame:
     """Histórico (realizado) + h meses a partir do corte. p50 = y(t−12) (série com < 12 meses repete o último);
     p10/p90 = p50 + quantis 10/90 dos resíduos sazonais y(t) − y(t−12) da entidade (sem resíduo: p10 = p90 = p50).
     `modelos` {nivel: nome} (vencedores do backtest, `backtest_fabric.ler_escolha`): o nível listado usa esse
@@ -173,7 +174,9 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
     `potencial` (saída de `potencial()`): anual ÷ 12 em todas as linhas da entidade (vigente no corte, como na T29).
     Nível equipamento: histórico só dos últimos `HIST_EQUIP` meses (a previsão usa a série inteira).
     `serie_modelo` (T63): série que alimenta os modelos (ex.: último mês completado pela defasagem); o realizado
-    publicado continua vindo de `serie`."""
+    publicado continua vindo de `serie`.
+    `reconciliar` (T65): com modelo no nível segmento, os clientes de cada segmento são escalados para somar o p50
+    do segmento (proporcional à previsão do cliente; p10/p90 pelo mesmo fator)."""
     if not 1 <= h <= 12:
         raise ValueError("h entre 1 e 12: o ingênuo sazonal só usa meses já observados")
     real = serie.sort_values(_CHAVE + ["periodo"])
@@ -206,6 +209,9 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
         for q in ("10", "50", "90"):
             f.loc[tem, f"prev_p{q}"] = f.loc[tem, f"n{q}"]
         f = f.drop(columns=["n10", "n50", "n90"])
+
+    if reconciliar and "segmento" in (modelos or {}):
+        f = hierarquia.reconciliar_clientes(f)
 
     hist = real.rename(columns={"y": "realizado"})
     hist = hist[(hist["nivel"] != "equipamento") | (hist["periodo"] >= corte - pd.DateOffset(months=HIST_EQUIP))]

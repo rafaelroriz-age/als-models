@@ -521,9 +521,12 @@ pipeline mensal (als_kpi_completo) · gerado em {date.today():%d/%m/%Y} por <cod
         f'<b>A previsão mensal ficou plana.</b> p50 de {mil(a["prev6"]["previsão (p50)"].min())} a '
         f'{mil(a["prev6"]["previsão (p50)"].max())}/mês nos 6 meses ({pct(a["p50_plano"])} de variação), enquanto '
         f'nov–abr do ano anterior ficou {pct(abs(a["sazon_nov_abr"]))} abaixo da média anual. Daí o {a["prev3"]["s2"]} '
-        f'nos 3 próximos meses, com o realizado de 12 meses em {a["real12"]["s2"].split(" vs")[0]}.',
-        f'<b>A faixa p10–p90 do total é larga demais</b> (±{pct(d["largura_faixa"], 0)} do p50): é a soma dos quantis '
-        f'dos clientes. No nível cliente a cobertura calibrada ficou em {pct(a["cob"].query("nivel==\'cliente\'")["cobertura_calibrada"].min(),0)}–'
+        f'nos 3 próximos meses, com o realizado de 12 meses em {a["real12"]["s2"].split(" vs")[0]}. '
+        f'O total é a soma dos segmentos (Theta), e o Theta saiu sem sazonalidade: o teste automático do statsmodels '
+        f'não a detecta em séries de segmento com 36 meses.',
+        f'<b>A faixa p10–p90 do total é larga demais</b> (±{pct(d["largura_faixa"], 0)} do p50): é a soma das faixas '
+        f'dos segmentos, cada uma com a razão p10/p90 calibrada em conjunto para todos os segmentos (0,37–1,92), '
+        f'como se os erros andassem juntos. No nível cliente a cobertura calibrada ficou em {pct(a["cob"].query("nivel==\'cliente\'")["cobertura_calibrada"].min(),0)}–'
         f'{pct(a["cob"].query("nivel==\'cliente\'")["cobertura_calibrada"].max(),0)} (alvo 80%); no segmento, '
         f'{pct(a["cob"].query("nivel==\'segmento\'")["cobertura_calibrada"].mean(),0)}. '
         + (f'O G5 reprovou: {esc(g5["detalhe"].iloc[0])}.' if len(g5) else ""),
@@ -637,17 +640,17 @@ Corrigir o alvo do gate junto com a J4.</div></div></section>''')
     p6t = p6.rename(columns={"previsão (p50)": "p50", "mesmo mês ano anterior": "ano anterior"})
     fm = {"p50": mil, "p10": mil, "p90": mil, "ano anterior": mil, "referência sazonal": mil}
     out.append(f'''<section><h2><span class="num">6</span>Previsão do total: o que saiu do pipeline</h2>
-<p>Realizado (série do relatório da célula final) e previsão total = soma dos clientes. A linha azul tracejada é uma referência
+<p>Realizado (série do relatório da célula final) e previsão total = soma dos segmentos (Theta). A linha azul tracejada é uma referência
 simples, não um modelo: mesmo mês do ano anterior × tendência dos últimos 6 meses fechados ({pct(a["tend_6m"], sinal=True)}
 contra os mesmos meses do ano anterior).</p>
 <div class="panel">{serie_svg}
 <p class="muted"><small>Série reconstruída do gráfico do Fabric (±0,1 mil); números exatos na tabela. A faixa só existe nos 6 horizontes
 calibrados; do 7º mês em diante p10 = p90 = p50.</small></p></div>
 <div class="panel">{tabela(p6t, fm)}</div>
-<div class="callout warn"><b>Por que está plana.</b> A soma de {n(int(d["base"][3].replace(".","")) if d["base"] else 0)} médias móveis
-de 3 meses não tem sazonalidade. O Theta do segmento tem, mas o total não é reconciliado com ele. Referência sazonal para nov–jan:
-{mil(a.get("ref3", float("nan")))} contra {a["prev3"]["v"]} do p50. Reconciliar cliente → segmento (J3) e completar o último mês (J1)
-antes da média móvel.</div></section>''')
+<div class="callout warn"><b>Por que está plana.</b> O Theta do segmento roda com <code>use_test=True</code>: o statsmodels só
+dessazonaliza quando um teste de autocorrelação aprova, e com 36 meses de cada segmento o teste não aprovou. Resultado: tendência sem
+sazonalidade. Referência sazonal para nov–jan: {mil(a.get("ref3", float("nan")))} contra {a["prev3"]["v"]} do p50. Corrigido na T65
+(sazonalidade forçada; no backtest local o erro do segmento cai de 30% para 24% e o do total de 19% para 11%).</div></section>''')
 
     # 7. potencial
     sg = d["segmentos"].copy()
@@ -699,10 +702,10 @@ Ajustar o mês pela curva de defasagem antes de comparar, ou confirmar em 2 mese
     # 11. próximos passos
     passos = [
         ("Registrar a Rodada 2", "Números em docs 09 §0, 16, 05 e 19; descobertas no 13 §3; T41 (segmento/cliente) e T47 fechadas no BACKLOG. Local, automático."),
-        ("J1 · Completar o último mês", "Fator da curva de defasagem aplicado ao mês recém-fechado antes da média móvel, do Theta e dos alertas. Local, testes primeiro."),
+        ("J1 · Completar o último mês (feito, T63)", "Fator da curva de defasagem aplicado aos meses ainda chegando antes dos modelos e dos alertas. out/26 78,7 → 91,4 mil."),
         ("J2 · LightGBM do cliente sem viés", f"Fator multiplicativo por horizonte estimado fora da amostra (ou média LGBM+MM3). Reavaliar na regra G3 + viés. Ganho esperado ~{pct(a['lgbm_ganho_medio'],0)} no erro do cliente."),
-        ("J3 · Reconciliar cliente → segmento → total", "Distribuir o total do Theta de cada segmento pelos clientes; faixa do total vinda do segmento. Corrige a previsão plana e a faixa de ±66%."),
-        ("J4 · Calibração do cliente e G5", "Quantis por faixa de volume, sem teto fixo; G5 lê a cobertura calibrada do modelo adotado."),
+        ("J3 · Theta sazonal e clientes reconciliados (feito, T65)", "Theta com sazonalidade forçada (segmento 30% → 24% de erro no backtest local, total 19% → 11%) e clientes escalados para somar o segmento. A faixa do total passa para a J4."),
+        ("J4 · Calibração do cliente, faixa do total e G5", "Quantis por faixa de volume, sem teto fixo; faixa do total calibrada no próprio total; G5 lê a cobertura calibrada do modelo adotado."),
         ("J5 · Alertas com mês ajustado", "Queda medida sobre o mês completado pela defasagem ou confirmada em 2 meses; medir o novo falso positivo."),
         ("J6 · Benchmark do potencial", "Tamanho mínimo do grupo; sem_segmento fora; normalizar grafias de segmento."),
         ("Pacote e recolagem (humano)", "Regerar com scripts/fabric_colar.py; Rafael roda o backtest de novo (segmento,cliente e depois equipamento) e o completo; exportar erro_por_mes de novo."),

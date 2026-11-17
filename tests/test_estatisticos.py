@@ -89,3 +89,15 @@ def test_falha_do_ajuste_degrada_para_fallback(monkeypatch):
     monkeypatch.setattr(est, "_ets", quebra)
     serie = _serie(_sazonal(), "s")
     np.testing.assert_allclose(est.ets(serie, 3)["yhat"], media_movel(serie, 3)["yhat"])
+
+
+def test_theta_carrega_sazonalidade_com_36_meses():
+    """T65: série no formato de um segmento (¼ do total real out/23–set/26 + ruído). O teste automático de
+    sazonalidade do statsmodels não a detectava e o Theta saía plano (Rodada 2); agora repete o vale de dez–fev."""
+    total = [85.5, 82.8, 58.4, 55.2, 55.6, 60.3, 76.7, 93.4, 86.0, 95.8, 93.6, 87.2, 95.2, 80.6, 58.4, 61.5, 63.9,
+             72.6, 79.5, 94.4, 88.5, 92.9, 90.6, 88.6, 89.8, 72.5, 62.4, 62.9, 60.8, 71.5, 69.2, 80.8, 84.1, 86.7,
+             83.7, 82.7]
+    y = np.array(total) / 4 + np.random.default_rng(4).normal(0, 3, 36)
+    p = est.theta(_serie(y, inicio="2023-10-01"), 6)["yhat"].to_numpy()   # out/26 a mar/27
+    assert np.ptp(p) > 6
+    assert p[2] < p[0] - 3                 # dez abaixo de out
