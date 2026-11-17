@@ -21,7 +21,8 @@ from pyspark.sql import SparkSession  # noqa: E402
 
 from src.pipeline import dev  # noqa: E402
 from src.pipeline.fabric import pasta_dados  # noqa: E402
-from src.serving.contrato import CONTRATOS, aprovado, validar_todas  # noqa: E402
+from src.serving.contrato import CONTRATOS, aprovado  # noqa: E402
+from src.serving.relatorio import AUSENTES_NA_DEV, checagens  # noqa: E402
 
 PASTA_FABRIC = "saida"
 spark = SparkSession.builder.getOrCreate()
@@ -38,8 +39,11 @@ for k in CONTRATOS.values():
             print(f"aviso: view {k.pre_consulta} não criada: {type(e).__name__}: {str(e)[:200]}")
         print(f"{k.pre_consulta}: {len(saidas[k.nome])} linhas")
 
-res = validar_todas(saidas)
+# mesma regra do relatório e do conferir_saida: saídas que a versão dev ainda não gera não contam como falha
+res = checagens(saidas)
+ausentes = [n for n in AUSENTES_NA_DEV if n not in saidas]
 (SAIDA / "relatorio_views.json").write_text(json.dumps(
-    {"views": [CONTRATOS[n].pre_consulta for n in saidas], "g4_aprovado": aprovado(res),
+    {"views": [CONTRATOS[n].pre_consulta for n in saidas], "g4_aprovado": aprovado(res), "ausentes_na_dev": ausentes,
      "falhas": [r for r in res if not r["ok"]]}, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-print(f"G4 aprovado (todas as saídas): {aprovado(res)}; falhas: {sum(not r['ok'] for r in res)}")
+print(f"G4 aprovado (todas as saídas): {aprovado(res)}; falhas: {sum(not r['ok'] for r in res)}"
+      + (f"; ainda não geradas (esperado na dev): {', '.join(ausentes)}" if ausentes else ""))

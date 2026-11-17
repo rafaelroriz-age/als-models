@@ -102,7 +102,7 @@ Só depois do Passo B ter terminado sem erro.
 |---|---|---|
 | 16 | `modelos: {...}` com um modelo por nível **diferente de** `ingenuo_sazonal` | O backtest não gravou `vencedores.json`. Voltar ao Passo B |
 | 16 | `'reprovadas': []` | Mandar o texto ao Claude |
-| 17 | `falhas: 1` (só `forecast_vendas`, que ainda não existe) | `falhas: 2` com `backtest_metricas`: o backtest não foi lido |
+| 17 | `falhas: 0; ainda não geradas (esperado na dev): forecast_vendas` | `ainda não geradas: ... backtest_metricas`: o backtest não foi lido (ver 16). Até o pacote de 17/11 a célula contava essas ausências como falha (`falhas: 1` ou `2`) e o relatório da 18 não; desde 17/11 as duas usam a mesma regra |
 | 18 | Relatório com a Parte 1 e a Parte 2 | — |
 
 - [ ] **C6. Copiar os dois textos** da célula 18: o de `COPIE PARA O CAIO` vai para o Claude; o de `COPIE PARA O LABORATÓRIO` fica guardado para o Passo E.
