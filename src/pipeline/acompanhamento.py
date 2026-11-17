@@ -53,6 +53,55 @@ def fracao_chegada(curva: pd.DataFrame, dias: float) -> float:
     return float(np.interp(dias, curva["dias"], curva["fracao"]))
 
 
+FRACAO_MIN = 0.5    # abaixo disso o mês está cru demais para completar (fator > 2×): fica como está
+FRACAO_COMPLETA = 0.995
+
+
+def fatores_completude(meses, curva: pd.DataFrame | None, leitura: pd.Timestamp | None = None,
+                       fracao_min: float = FRACAO_MIN) -> pd.Series:
+    """Fator multiplicativo por mês (1 / fração já lançada na data da `leitura`, relativa ao fim da curva), pela
+    curva de `completude` (T63).
+    Mês com fração ≥ `FRACAO_COMPLETA` ou < `fracao_min`, ou sem curva, fica com fator 1."""
+    meses = pd.DatetimeIndex(pd.to_datetime(pd.Series(meses).drop_duplicates()))
+    if curva is None or curva.empty:
+        return pd.Series(1.0, index=meses)
+    leitura = pd.Timestamp.now().normalize() if leitura is None else pd.Timestamp(leitura).normalize()
+    dias = (leitura - (meses + pd.offsets.MonthEnd(0))).days
+    # relativo ao fim da curva (90 dias): o que ainda não chegou até lá não é contado em mês nenhum
+    fr = np.array([fracao_chegada(curva, max(int(d), 0)) for d in dias]) / float(curva["fracao"].iloc[-1])
+    ok = (fr >= fracao_min) & (fr < FRACAO_COMPLETA) & (dias >= 0)
+    return pd.Series(np.where(ok, 1 / np.where(fr > 0, fr, 1), 1.0), index=meses)
+
+
+def completar(serie: pd.DataFrame, corte: pd.Timestamp, curva: pd.DataFrame | None,
+              leitura: pd.Timestamp | None = None, fracao_min: float = FRACAO_MIN) -> pd.DataFrame:
+    """Série com os meses fechados ainda chegando completados (T63): y ÷ fração esperada já lançada na `leitura`
+    (padrão: hoje, que é quando o notebook lê a base). Usado só como entrada dos modelos e dos alertas; o realizado
+    publicado continua o observado. Sem curva, devolve a série igual."""
+    if curva is None or curva.empty:
+        return serie
+    s = serie.copy()
+    fat = fatores_completude(s.loc[s["periodo"] < corte, "periodo"], curva, leitura, fracao_min)
+    f = s["periodo"].map(fat).fillna(1.0).where(s["periodo"] < corte, 1.0)
+    s["y"] = s["y"].astype(float) * f.to_numpy()
+    return s
+
+
+def alertas_observados(al: pd.DataFrame, serie: pd.DataFrame, corte: pd.Timestamp) -> pd.DataFrame:
+    """Alertas detectados na série completada (T63): `valor_atual` volta ao observado em `serie` e o `detalhe`
+    registra o valor completado usado na comparação (a `variacao_pct` continua a da série completada)."""
+    if al.empty:
+        return al
+    mes = corte - pd.DateOffset(months=1)
+    obs = serie[(serie["nivel"] == "cliente") & (serie["periodo"] == mes)].set_index("entidade_id")["y"]
+    al = al.copy()
+    completado = al["valor_atual"].to_numpy()
+    al["valor_atual"] = al["entidade_id"].map(obs).fillna(0).astype(float).to_numpy()
+    al["detalhe"] = [f"{d}; mês completado pela defasagem: {c:.0f}" if abs(c - v) > 1e-9 else d
+                     for d, c, v in zip(al["detalhe"], completado, al["valor_atual"], strict=True)]
+    return al
+
+
 NIVEIS_SNAPSHOT = ("segmento", "cliente")
 
 

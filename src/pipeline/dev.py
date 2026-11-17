@@ -28,7 +28,7 @@ from src.features.alertas import alertar_queda
 from src.features.base import ParametrosBase, mapa_zoho, mapear_s360
 from src.features.regras import inicio_mes
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
-from src.pipeline import backtest_fabric
+from src.pipeline import acompanhamento, backtest_fabric
 from src.pipeline.views import criar_view, tipos_spark  # noqa: F401  (usados como dev.criar_view nos notebooks)
 from src.serving.contrato import CONTRATOS, aprovado, validar
 
@@ -164,17 +164,21 @@ _DIM = ["nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento"]
 
 def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, modelo: str = MODELO,
                      potencial: pd.DataFrame | None = None, modelos: dict[str, str] | None = None,
-                     calibracao: pd.DataFrame | None = None) -> pd.DataFrame:
+                     calibracao: pd.DataFrame | None = None,
+                     serie_modelo: pd.DataFrame | None = None) -> pd.DataFrame:
     """Histórico (realizado) + h meses a partir do corte. p50 = y(t−12) (série com < 12 meses repete o último);
     p10/p90 = p50 + quantis 10/90 dos resíduos sazonais y(t) − y(t−12) da entidade (sem resíduo: p10 = p90 = p50).
     `modelos` {nivel: nome} (vencedores do backtest, `backtest_fabric.ler_escolha`): o nível listado usa esse
     modelo com a faixa de `calibracao`; os demais ficam no ingênuo acima.
     `potencial` (saída de `potencial()`): anual ÷ 12 em todas as linhas da entidade (vigente no corte, como na T29).
-    Nível equipamento: histórico só dos últimos `HIST_EQUIP` meses (a previsão usa a série inteira)."""
+    Nível equipamento: histórico só dos últimos `HIST_EQUIP` meses (a previsão usa a série inteira).
+    `serie_modelo` (T63): série que alimenta os modelos (ex.: último mês completado pela defasagem); o realizado
+    publicado continua vindo de `serie`."""
     if not 1 <= h <= 12:
         raise ValueError("h entre 1 e 12: o ingênuo sazonal só usa meses já observados")
-    s = serie.sort_values(_CHAVE + ["periodo"])
-    dim = s.drop_duplicates(_CHAVE)[_DIM]
+    real = serie.sort_values(_CHAVE + ["periodo"])
+    s = real if serie_modelo is None else serie_modelo.sort_values(_CHAVE + ["periodo"])
+    dim = real.drop_duplicates(_CHAVE)[_DIM]
     ant = s[_CHAVE + ["periodo", "y"]].assign(periodo=lambda x: x["periodo"] + pd.DateOffset(months=12))
     res = s.merge(ant, on=_CHAVE + ["periodo"], suffixes=("", "_12"))
     res = res.assign(r=res["y"] - res["y_12"]).groupby(_CHAVE)["r"]
@@ -203,7 +207,7 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
             f.loc[tem, f"prev_p{q}"] = f.loc[tem, f"n{q}"]
         f = f.drop(columns=["n10", "n50", "n90"])
 
-    hist = s.rename(columns={"y": "realizado"})
+    hist = real.rename(columns={"y": "realizado"})
     hist = hist[(hist["nivel"] != "equipamento") | (hist["periodo"] >= corte - pd.DateOffset(months=HIST_EQUIP))]
     out = pd.concat([hist, f[_DIM + ["periodo", "prev_p10", "prev_p50", "prev_p90"]]], ignore_index=True)
     out = out.assign(granularidade="mes", potencial=np.nan, potencial_p10=np.nan, potencial_p90=np.nan)
@@ -333,14 +337,20 @@ def so_equipamento_ativo(serie: pd.DataFrame, corte: pd.Timestamp, meses: int = 
 
 def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: str = "ano_anterior",
           n_boot: int = N_BOOT, modelos: dict[str, str] | None = None, calibracao: pd.DataFrame | None = None,
-          backtest_metricas: pd.DataFrame | None = None, base_min_alerta: float = BASE_MIN_ALERTA) -> dict:
+          backtest_metricas: pd.DataFrame | None = None, base_min_alerta: float = BASE_MIN_ALERTA,
+          completude: pd.DataFrame | None = None, leitura: pd.Timestamp | None = None) -> dict:
     """Saídas do contrato. `modelos`, `calibracao` e `backtest_metricas` vêm da última rodada do backtest (als_52,
-    `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`."""
+    `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`.
+    `completude` (curva de `acompanhamento.completude`, T63): completa os meses ainda chegando antes dos modelos e
+    dos alertas; o realizado, o potencial e o % Achieved usam o observado."""
     serie = so_equipamento_ativo(serie, corte)
+    modelo_in = acompanhamento.completar(serie, corte, completude, leitura)
     pot = potencial(serie, corte, n_boot)
     out = {"forecast_consumo": forecast_consumo(serie, corte, h, potencial=pot, modelos=modelos,
-                                                calibracao=calibracao),
-           "pct_achieved": pct_achieved(serie, corte, pot), "alertas": alertas(serie, corte, base_alerta, base_min_alerta)}
+                                                calibracao=calibracao, serie_modelo=modelo_in),
+           "pct_achieved": pct_achieved(serie, corte, pot),
+           "alertas": acompanhamento.alertas_observados(alertas(modelo_in, corte, base_alerta, base_min_alerta),
+                                                        serie, corte)}
     if backtest_metricas is not None and len(backtest_metricas):
         out["backtest_metricas"] = backtest_metricas
     return out

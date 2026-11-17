@@ -75,4 +75,13 @@ WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 5
 | J5 (T67) | Queda medida sobre mês completado ou confirmada em 2 meses; medir novo falso positivo (meta < 20%) | 33% de falso positivo |
 | J6 (T68) | Benchmark do potencial com grupo mínimo, `sem_segmento` fora, grafias de segmento normalizadas | % Achieved > 100% em grupos inteiros |
 
+### J1 / T63 · feito (17/11/2026)
+
+- `acompanhamento.fatores_completude` e `completar`: fator = 1 ÷ fração já lançada na data da leitura (hoje, quando o notebook lê a base), **relativa ao fim da curva (90 dias)**; mês com fração < 0,5 ou ≥ 0,995 fica igual. `acompanhamento.alertas_observados` devolve o `valor_atual` observado e registra no `detalhe` o valor completado.
+- `dev.gerar(..., completude=curva)`: a série completada alimenta os modelos (`forecast_consumo(serie_modelo=...)`) e os alertas; realizado, potencial e % Achieved continuam no observado. O `als_kpi_completo` calcula a curva antes do `gerar` e imprime o fator dos últimos 3 meses.
+- Efeito estimado com a curva e a série da Rodada 2 (leitura 16/11): out/26 78,7 → **91,4 mil** (o relatório do Fabric estimava 91,7 mil); fatores ago 1,005, set 1,027, out 1,161. A MM3 do total sobe de 82,6 para **87,7 mil/mês (+6%)**.
+- **Cuidado:** sozinho, o T63 deixa a previsão de dez–fev ainda mais alta. Não rodar no Fabric antes do T65 (sazonalidade pela reconciliação com o segmento).
+- O falso positivo de 33% foi medido em meses maduros (mai–ago/26), então não vem da defasagem: o T67 precisa da confirmação em 2 meses, não só do mês completado.
+- Testes: `tests/test_dev.py::test_completar_ultimo_mes_pela_defasagem` e `::test_gerar_com_completude_muda_modelo_e_alertas_nao_o_realizado`. Pacote regerado (células de fonte do `src/` e a célula do `gerar` do `als_kpi_completo`; o `als_kpi_backtest` também embute o `acompanhamento.py`).
+
 Depois: regerar o pacote (`python scripts/fabric_colar.py`) e uma nova rodada no Fabric (backtest segmento+cliente, depois equipamento, e o completo), reexportando `erro_por_mes`.

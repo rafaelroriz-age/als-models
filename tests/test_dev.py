@@ -222,3 +222,52 @@ def test_tipos_spark_coluna_toda_nula_vira_string():
                        "d": pd.to_datetime(["2026-01-01", "2026-02-01"]), "s": ["a", "b"]})
     assert dev.tipos_spark(df) == {"porte": "StringType", "x": "DoubleType", "n": "LongType",
                                    "d": "TimestampType", "s": "StringType"}
+
+
+def _curva():
+    return pd.DataFrame({"dias": list(acompanhamento.DIAS_COMPLETUDE),
+                         "fracao": [0.55, 0.72, 0.85, 0.94, 0.97, 0.98, 1.0]})
+
+
+def test_completar_ultimo_mes_pela_defasagem(serie):
+    """T63: o mês fechado ainda chegando é dividido pela fração lançada na data da leitura; o resto não muda."""
+    curva = _curva()
+    ult = CORTE - pd.DateOffset(months=1)
+    leitura = CORTE + pd.Timedelta(days=14)          # 15 dias após o fim do último mês → 85% lançado
+    fat = acompanhamento.fatores_completude([ult, ult - pd.DateOffset(months=1), DESDE], curva, leitura)
+    assert abs(fat[ult] - 1 / 0.85) < 1e-9
+    assert abs(fat[ult - pd.DateOffset(months=1)] - 1 / 0.97) < 0.002   # 45 dias
+    assert fat[DESDE] == 1.0                                              # mês maduro
+    c = acompanhamento.completar(serie, CORTE, curva, leitura)
+    m = serie["periodo"] == ult
+    assert np.allclose(c.loc[m, "y"], serie.loc[m, "y"] / 0.85)
+    maduro = serie["periodo"] < ult - pd.DateOffset(months=3)            # > 90 dias: curva = 100%
+    assert np.allclose(c.loc[maduro, "y"], serie.loc[maduro, "y"])
+    assert acompanhamento.completar(serie, CORTE, None) is serie
+    # mês cru demais (leitura no dia do fechamento, 55% < fracao_min 0,6) fica como está
+    assert acompanhamento.fatores_completude([ult], curva, CORTE - pd.Timedelta(days=1), fracao_min=0.6)[ult] == 1.0
+
+
+def test_gerar_com_completude_muda_modelo_e_alertas_nao_o_realizado(serie):
+    """T63: MM3 e alertas usam o mês completado; o realizado publicado continua o observado."""
+    s = serie.copy()
+    ult = CORTE - pd.DateOffset(months=1)
+    cli = (s["nivel"] == "cliente") & (s["entidade_id"] == "11111111")
+    base = s.loc[cli & (s["periodo"] == ult - pd.DateOffset(months=12)), "y"].iat[0]
+    s.loc[cli & (s["periodo"] == ult), "y"] = round(base * 0.7)        # 30% abaixo: queda só pelo atraso
+    leitura = CORTE + pd.Timedelta(days=-1)                                 # 0 dias → 55% lançado
+    kw = dict(h=3, n_boot=10, base_min_alerta=0, modelos={"cliente": "media_movel_3"})
+    cru = dev.gerar(s, CORTE, **kw)
+    comp = dev.gerar(s, CORTE, completude=_curva(), leitura=leitura, **kw)
+    assert "11111111" in set(cru["alertas"]["entidade_id"])
+    assert "11111111" not in set(comp["alertas"]["entidade_id"])
+    fc0, fc1 = cru["forecast_consumo"], comp["forecast_consumo"]
+    sel = lambda fc: fc[(fc["nivel"] == "cliente") & (fc["entidade_id"] == "11111111")]
+    assert sel(fc1)["prev_p50"].dropna().iat[0] > sel(fc0)["prev_p50"].dropna().iat[0]
+    pd.testing.assert_series_equal(sel(fc0)["realizado"].reset_index(drop=True), sel(fc1)["realizado"].reset_index(drop=True))
+    assert aprovado(validar("forecast_consumo", fc1))
+    # alerta que continua depois de completar: valor_atual é o observado e o detalhe mostra o completado
+    s.loc[cli & (s["periodo"] == ult), "y"] = round(base * 0.3)
+    al = dev.gerar(s, CORTE, completude=_curva(), leitura=leitura, **kw)["alertas"].set_index("entidade_id")
+    assert al.loc["11111111", "valor_atual"] == round(base * 0.3)
+    assert "completado" in al.loc["11111111", "detalhe"] and aprovado(validar("alertas", al.reset_index()))

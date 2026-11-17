@@ -33,6 +33,7 @@ if not (RAIZ / "src").is_dir():
     raise RuntimeError("Código de src/ não encontrado: a sessão reiniciou e /tmp foi limpo. "
                        "Rode de novo TODAS as células, a partir da 1.")
 
+import pandas as pd  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
 
 from src.pipeline import acompanhamento, backtest_fabric, dev  # noqa: E402
@@ -77,14 +78,19 @@ SAIDA = pasta_dados(RAIZ) / PASTA_FABRIC
 # modelo por nível e faixa calibrada da última rodada do backtest (als_52); sem ela, ingênuo sazonal
 MODELOS, CALIB, BT = backtest_fabric.ler_escolha(SAIDA / "backtest")
 print("modelos:", MODELOS or "ingênuo sazonal (backtest ainda não rodou)")
-saidas = dev.gerar(serie, CORTE, H, base_alerta, modelos=MODELOS or None, calibracao=CALIB, backtest_metricas=BT)
+# curva de lançamento: completa os meses ainda chegando antes dos modelos e dos alertas (T63)
+COMPLETUDE = acompanhamento.completude(defasagem, CORTE)
+_fat = acompanhamento.fatores_completude(pd.date_range(CORTE - pd.DateOffset(months=3), periods=3, freq="MS"), COMPLETUDE)
+print("fator de completude (últimos 3 meses):", {f"{k:%Y-%m}": round(v, 3) for k, v in _fat.items()})
+saidas = dev.gerar(serie, CORTE, H, base_alerta, modelos=MODELOS or None, calibracao=CALIB, backtest_metricas=BT,
+                   completude=COMPLETUDE)
 rel = dev.gravar(saidas, SAIDA)   # grava primeiro: a view é só conveniência
 # snapshot desta previsão e erro das previsões dos meses anteriores (doc 05); completude do último mês
 acompanhamento.gravar_snapshot(saidas["forecast_consumo"], SAIDA / "snapshots")
 _err = acompanhamento.erro_snapshots(SAIDA / "snapshots", serie, CORTE)
 if len(_err):
     _err.to_parquet(SAIDA / "erro_snapshots.parquet", index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
-acompanhamento.completude(defasagem, CORTE).to_parquet(SAIDA / "completude.parquet", index=False)
+COMPLETUDE.to_parquet(SAIDA / "completude.parquet", index=False)
 for nome, df in saidas.items():
     if len(df):
         try:
