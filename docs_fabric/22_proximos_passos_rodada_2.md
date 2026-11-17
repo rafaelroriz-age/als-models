@@ -82,6 +82,10 @@ Nunca foi rodado. Roda antes do backtest, no mesmo 2º notebook. Detalhe das cau
 
 **Está certo quando** a célula 16 termina sem erro e o texto da 17 traz, para cada nível (segmento, cliente, equipamento): o modelo escolhido, o erro por horizonte e a cobertura da faixa.
 
+**Se aparecer `Create MLExperiment failed, status_code: 403 ... FeatureNotAvailable`** (16/11): é o autolog do MLflow, que o Fabric liga por padrão, sem permissão de experimentos. Corrigido no pacote de 16/11 à noite: recolar o pacote novo (a célula 13 tem `mlflow.autolog(disable=True)`) e rodar **todas as células a partir da 1**. Rodar só da 13 em diante dá `No module named 'src'` quando a sessão reiniciou, porque o código embutido em `/tmp` some (a célula 13 agora avisa isso com uma mensagem clara).
+
+**Se a célula 16 der `NameError: name 'SAIDA_BT' is not defined`** (17/11): a sessão do Spark expirou entre a 15 e a 16 (a 15 terminou às 19:55 de 16/11 e a 16 rodou às 08:22 de 17/11, em sessão nova; o Fabric encerra a sessão após ~20 min parada). Todas as variáveis somem. Rodar **Executar tudo** de novo, sem pausa entre as células. Desde o pacote de 17/11 a célula 15 grava um checkpoint `saida/backtest/_prev_<niveis>_<AAAAMM>_o6_h6_a20000.parquet`: na nova execução ela reaproveita as previsões em segundos (imprime `checkpoint reaproveitado`), e só as células 13–14 (leitura, ~11 min) rodam de novo. Medido em 16/11 (segmento+cliente): células 13–15 = 1042 s, sendo a 15 = 5 min 30 s (cliente: theta 112 s, lgbm 207 s; 464.910 previsões). Os avisos *Data skew* (12–32 MB por tarefa) são só informativos.
+
 **Se falhar:** copiar o final da mensagem de erro (a partir de `Caused by:` quando houver) e mandar ao Claude. Se a sessão cair no meio, rodar de novo da célula 2 em diante. As fontes em `/tmp` somem quando a sessão reinicia.
 
 ## Passo C · Notebook_1: pipeline com o modelo escolhido (Fabric, 30–60 min)
