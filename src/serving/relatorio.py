@@ -52,10 +52,12 @@ def _base_total(fc: pd.DataFrame) -> pd.DataFrame:
     return b if len(b) else m
 
 
-def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None) -> dict:
+def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, extras: dict | None = None) -> dict:
     """Tabelas e fatos do relatório, por nome. `resultados` = checagens(saidas) (recalcula se None).
     Tabelas (DataFrame): checagens, tabelas, niveis, total_mensal, prev_por_segmento, segmentos, pct_achieved_resumo,
-    pct_faixas, maior_gap_potencial, alertas_por_tipo, maiores_quedas. Fatos (dict): `fatos`."""
+    pct_faixas, maior_gap_potencial, alertas_por_tipo, maiores_quedas. Fatos (dict): `fatos`.
+    `extras` (fora do contrato, opcionais): vencedores e cobertura_calibrada do backtest (als_52), erro_snapshots
+    (erro das previsões de meses anteriores) e completude (defasagem de lançamento)."""
     res = checagens(saidas) if resultados is None else resultados
     out: dict = {}
     f: dict = {"g4_ok": aprovado(res), "g4_total": len(res), "g4_falhas": sum(not r["ok"] for r in res)}
@@ -163,7 +165,8 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
 
     al = saidas.get("alertas")
     if al is not None:
-        f["alertas"] = len(al)
+        f["alertas"] = int((al["tipo"] == "queda").sum())
+        f["alertas_sem_envio"] = int((al["tipo"] == "sem_envio").sum())
         if len(al):
             q = al[al["tipo"] == "queda"]
             f["alerta_mes"] = pd.to_datetime(al["periodo"]).max()
@@ -179,15 +182,37 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
                                    "variacao_pct"]].rename(columns={
             "entidade_nome": "cliente", "valor_base": "mesmo mês ano anterior", "valor_atual": "mês atual",
             "variacao_pct": "queda %"}).reset_index(drop=True)
+    _extras(f, extras or {})
     out["fatos"] = f
     return out
 
 
+def _extras(f: dict, ex: dict) -> None:
+    """Fatos de confiabilidade e de completude a partir dos arquivos fora do contrato."""
+    v = ex.get("vencedores")
+    if v is not None and len(v):
+        f["venc"] = v.to_dict("records")
+    c = ex.get("cobertura_calibrada")
+    if c is not None and len(c):
+        f["cob_min"], f["cob_max"] = c["cobertura_calibrada"].min(), c["cobertura_calibrada"].max()
+    e = ex.get("erro_snapshots")
+    if e is not None and len(e):
+        e = e[e["horizonte"] == e["horizonte"].min()]
+        ult = pd.to_datetime(e["corte"]).max()
+        f["erro_snap"] = e[pd.to_datetime(e["corte"]) == ult].assign(corte=ult).to_dict("records")
+    comp = ex.get("completude")
+    if comp is not None and len(comp) and f.get("ultimo_mes") is not None:
+        from src.pipeline.acompanhamento import fracao_chegada
+        dias = (pd.Timestamp.now().normalize() - (pd.Timestamp(f["ultimo_mes"]) + pd.offsets.MonthEnd(0))).days
+        f["fracao_ultimo"] = fracao_chegada(comp, dias)
+
+
 # ---------------------------------------------------------------- saída Markdown
-def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, titulo: str = "") -> str:
+def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, titulo: str = "",
+             extras: dict | None = None) -> str:
     """Texto para colar no Teams/e-mail."""
     res = checagens(saidas) if resultados is None else resultados
-    t = resumo(saidas, res)
+    t = resumo(saidas, res, extras)
     f = t["fatos"]
     corte = f" · corte {f['corte']:%d/%m/%Y}" if f.get("corte") is not None else ""
     p = [f"## {titulo or 'ALS OilModel: previsão de consumo de amostras'}{corte}", "",
@@ -215,7 +240,7 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
         p += ["### 5. Clientes: % Achieved e maior potencial não capturado", "", _md(t["pct_faixas"]), "",
               _md(t["maior_gap_potencial"]), ""]
     if "maiores_quedas" in t:
-        p += ["### 6. Alertas de queda", "", _md(t["alertas_por_tipo"].head(10)), "", f"Top {TOP} quedas (maior base):", "",
+        p += ["### 6. Alertas de queda e sem envio", "", _md(t["alertas_por_tipo"].head(10)), "", f"Top {TOP} quedas (maior base):", "",
               _md(t["maiores_quedas"]), ""]
     p += ["### 7. Cuidados de leitura", ""] + [f"- {x}" for x in cuidados(f)] + [""]
     p += ["### 8. Apêndice técnico", "", _md(t["tabelas"]), ""]
@@ -226,7 +251,7 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
     return "\n".join(p)
 
 
-def html(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None) -> str:
+def html(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, extras: dict | None = None) -> str:
     """Mesmo conteúdo em HTML, com cartões e gráfico (para `displayHTML` no Fabric)."""
     res = checagens(saidas) if resultados is None else resultados
-    return relatorio_html.render(resumo(saidas, res))
+    return relatorio_html.render(resumo(saidas, res, extras))

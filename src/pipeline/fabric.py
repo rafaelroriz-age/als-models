@@ -27,8 +27,11 @@ def em_fabric() -> bool:
 
 
 def _credencial():
-    from azure.identity import (AuthenticationRecord, InteractiveBrowserCredential,
-                                TokenCachePersistenceOptions)
+    from azure.identity import (
+        AuthenticationRecord,
+        InteractiveBrowserCredential,
+        TokenCachePersistenceOptions,
+    )
 
     cache = TokenCachePersistenceOptions(name="als_oilmodel")
     if _AUTH_RECORD.exists():

@@ -1,0 +1,140 @@
+"""T41/T43: backtest do KPI 1 no Fabric (src/pipeline/backtest_fabric.py) e calibração (src/models/calibracao.py)."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.backtest.comparacao import TODOS
+from src.models import calibracao
+from src.pipeline import backtest_fabric as bf
+from src.serving.contrato import aprovado, validar
+
+CORTE = pd.Timestamp("2026-10-01")
+
+
+def serie_sintetica(n_cli=40, n_eq=3, meses=40, seed=1):
+    """Formato de dev.series_mensais: clientes com sazonalidade e tendência de queda, equipamentos e segmentos."""
+    rng = np.random.default_rng(seed)
+    per = pd.date_range(CORTE - pd.DateOffset(months=meses), CORTE - pd.DateOffset(months=1), freq="MS")
+    linhas = []
+    for c in range(n_cli):
+        seg = "A" if c % 2 else "B"
+        nivel_c = rng.uniform(20, 200)
+        for e in range(n_eq):
+            for i, m in enumerate(per):
+                mu = nivel_c / n_eq * (1 + 0.3 * np.sin(2 * np.pi * m.month / 12)) * (1 - 0.004 * i)
+                linhas.append(("equipamento", f"e{c}_{e}", f"c{c}", seg, m, float(rng.poisson(max(mu, 0.1)))))
+    eq = pd.DataFrame(linhas, columns=["nivel", "entidade_id", "cliente_id", "segmento", "periodo", "y"])
+    cli = eq.groupby(["cliente_id", "segmento", "periodo"], as_index=False)["y"].sum().assign(nivel="cliente")
+    cli["entidade_id"] = cli["cliente_id"]
+    sg = cli.groupby(["segmento", "periodo"], as_index=False)["y"].sum().assign(nivel="segmento", cliente_id=None)
+    sg["entidade_id"] = sg["segmento"]
+    out = pd.concat([sg, cli, eq], ignore_index=True)
+    out["entidade_nome"] = out["entidade_id"]
+    return out[["nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento", "periodo", "y"]]
+
+
+@pytest.fixture(scope="module")
+def resultado():
+    serie = serie_sintetica()
+    series = bf.series_por_nivel(serie, amostra_equip=60, ate=CORTE - pd.DateOffset(months=1))
+    origens = bf.origens_padrao(CORTE, n=3, h=3)
+    mpn = {"segmento": bf.BASELINES, "cliente": bf.BASELINES + ("lgbm",), "equipamento": bf.BASELINES + ("tsb",)}
+    prev = bf.rodar(series, origens, h=3, modelos_por_nivel=mpn, log=lambda *_: None)
+    return series, prev, bf.avaliar(prev, CORTE, h=3)
+
+
+def test_ingenuo_vetorizado_igual_ao_baseline():
+    from src.models.baselines import ingenuo_sazonal
+    s = serie_sintetica(n_cli=3, n_eq=1, meses=20)
+    s = s[s["nivel"] == "cliente"].rename(columns={"entidade_id": "id"})[["id", "periodo", "y"]]
+    a = bf.ingenuo_sazonal(s, 4).sort_values(["id", "periodo"], ignore_index=True)
+    b = ingenuo_sazonal(s, 4).sort_values(["id", "periodo"], ignore_index=True)
+    assert np.allclose(a["yhat"], b["yhat"]) and (a["periodo"].to_numpy() == b["periodo"].to_numpy()).all()
+
+
+def test_series_e_origens(resultado):
+    series, prev, _ = resultado
+    assert set(series) == {"segmento", "cliente", "equipamento"}
+    assert series["equipamento"]["id"].nunique() <= 62          # amostra estratificada (arredondamento por segmento)
+    o = bf.origens_padrao(CORTE, n=6, h=6)
+    assert o[-1] == pd.Timestamp("2026-03-01") and len(o) == 6   # origem + 6 ≤ último mês fechado (set/26)
+    assert {"nivel", "modelo", "origem", "horizonte", "segmento", "y", "yhat"} <= set(prev.columns)
+    assert prev["horizonte"].between(1, 3).all()
+
+
+def test_avaliar_gera_g3_vencedores_e_metricas_validas(resultado):
+    _, prev, res = resultado
+    assert set(res["vencedores"]["nivel"]) == {"segmento", "cliente", "equipamento"}
+    seg = res["vencedores"].set_index("nivel").loc["segmento", "modelo"]
+    assert seg in bf.BASELINES                                    # só baselines no segmento: vence o melhor deles
+    assert (res["tabela"]["segmento"] == TODOS).any()
+    assert aprovado([r for r in validar("backtest_metricas", res["backtest_metricas"]) if r["gate"] == "G4"])
+    assert {"mape", "wape", "mae", "bias_pct"} <= set(res["erro_por_segmento"].columns)
+    assert len(res["erro_por_cliente"]) > 0
+
+
+def test_vencedor_respeita_g3_e_vies():
+    tab = pd.DataFrame({"nivel": "cliente", "segmento": TODOS, "horizonte": [1, 1, 1, 2, 2, 2],
+                        "modelo": ["ingenuo_sazonal", "lgbm", "theta"] * 2,
+                        "wape": [0.30, 0.20, 0.25, 0.32, 0.22, 0.26], "bias_pct": [0.02, 0.10, 0.01, 0.02, 0.12, 0.01],
+                        "cobertura": np.nan, "mae": 1.0, "n": 10, "smape": 0.1})
+    from src.backtest.comparacao import avaliar_g3, resumo_g3
+    g3 = avaliar_g3(tab)
+    v = bf.vencedores(tab, g3, resumo_g3(g3))
+    assert v["modelo"].iat[0] == "theta"                          # lgbm ganha mais, mas piora o viés
+
+
+def test_calibracao_atinge_cobertura_alvo():
+    rng = np.random.default_rng(0)
+    y = rng.normal(100, 20, 4000)
+    p = pd.DataFrame({"nivel": "cliente", "horizonte": 1, "modelo": "m", "y": y, "yhat": 100.0,
+                      "yhat_lo": 95.0, "yhat_hi": 105.0})          # faixa estreita demais (cobre ~20%)
+    cal = calibracao.fatores(p)
+    assert cal["cobertura_antes"].iat[0] < 0.3 and abs(cal["cobertura_depois"].iat[0] - 0.8) < 0.02
+    novo = calibracao.aplicar(p.drop(columns="y"), cal)
+    assert ((novo["yhat_lo"] <= novo["yhat"]) & (novo["yhat"] <= novo["yhat_hi"])).all()
+    sem = p.drop(columns=["yhat_lo", "yhat_hi"])                 # modelo sem faixa: razão y ÷ yhat
+    cal2 = calibracao.fatores(sem)
+    assert cal2["modo"].iat[0] == "razao" and abs(cal2["cobertura_depois"].iat[0] - 0.8) < 0.02
+
+
+def test_prever_producao_com_faixa(resultado):
+    series, _, res = resultado
+    p = bf.prever(series["cliente"], "ingenuo_sazonal", 3, res["calibracao"], nivel="cliente")
+    assert len(p) == series["cliente"]["id"].nunique() * 3
+    assert (p["yhat_lo"] <= p["yhat"]).all() and (p["yhat"] <= p["yhat_hi"]).all()
+
+
+def test_gravar_e_ler_escolha(resultado, tmp_path):
+    _, _, res = resultado
+    nomes = bf.gravar(res, tmp_path)
+    assert "backtest_metricas" in nomes and (tmp_path / "vencedores.json").exists()
+    venc, cal, bm = bf.ler_escolha(tmp_path)
+    assert set(venc) == {"segmento", "cliente", "equipamento"} and bm is not None
+
+
+def test_relatorios_do_backtest_e_confiabilidade(resultado):
+    from src.serving import relatorio, relatorio_backtest
+    from src.serving.dashboard import gerar_sintetico
+    _, _, res = resultado
+    res = {**res, "completude": pd.DataFrame({"dias": [0, 7, 30, 90], "fracao": [0.5, 0.8, 0.97, 1.0]})}
+    md = relatorio_backtest.markdown(res)
+    assert "Decisão" in md and "WAPE" in md and "Defasagem" in md and "nan" not in md.lower()
+    assert "<table" in relatorio_backtest.html(res)
+    fc, al = gerar_sintetico()
+    ex = {"vencedores": res["vencedores"], "cobertura_calibrada": res["cobertura_calibrada"],
+          "completude": res["completude"]}
+    texto = relatorio.markdown({"forecast_consumo": fc, "alertas": al}, extras=ex)
+    assert "Confiabilidade (cliente)" in texto and "métricas de backtest (rodar" not in texto
+
+
+def test_falso_positivo_dos_alertas():
+    per = pd.date_range("2024-01-01", "2025-12-01", freq="MS")
+    y = {"a": [100.0] * 24, "b": [100.0] * 24, "c": [100.0] * 24}
+    y["a"][18] = 50   # jul/25: queda; volta a 100 em ago/25 -> falso positivo
+    y["b"][18], y["b"][19], y["b"][20] = 50, 40, 30   # queda que se sustenta
+    y["c"][18] = 0    # sem envio; volta depois
+    cli = pd.concat([pd.DataFrame({"id": k, "periodo": per, "y": v}) for k, v in y.items()], ignore_index=True)
+    fp = bf.falso_positivo_alertas(cli, [pd.Timestamp("2025-07-01")]).set_index("tipo")
+    assert fp.loc["queda", "alertas"] == 2 and fp.loc["queda", "taxa_falso_positivo"] == 0.5
+    assert fp.loc["sem_envio", "alertas"] == 1 and fp.loc["sem_envio", "recuperaram"] == 1

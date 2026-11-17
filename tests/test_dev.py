@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from scripts.fabric_guard import violacoes
-from src.pipeline import dev
+from src.pipeline import acompanhamento, dev
 from src.serving.contrato import aprovado, validar
 
 CORTE = pd.Timestamp("2026-10-01")
@@ -82,7 +82,7 @@ def test_series_niveis_ponte_e_grade(serie):
 
 
 def test_saidas_passam_no_contrato(serie):
-    saidas = dev.gerar(serie, CORTE, h=6)
+    saidas = dev.gerar(serie, CORTE, h=6, base_min_alerta=0)
     for nome, df in saidas.items():
         res = validar(nome, df)
         assert aprovado(res), [r for r in res if not r["ok"]]
@@ -124,7 +124,7 @@ def test_potencial_por_nivel_soma_e_vai_para_as_saidas(serie):
     por = pot.groupby("nivel")["potencial_12m"].sum()
     assert np.isclose(por["cliente"], por["equipamento"]) and np.isclose(por["cliente"], por["segmento"])
     assert pot.loc[pot["nivel"] == "cliente", "porte"].notna().all()
-    saidas = dev.gerar(serie, CORTE, h=3, n_boot=20)
+    saidas = dev.gerar(serie, CORTE, h=3, n_boot=20, base_min_alerta=0)
     pa = saidas["pct_achieved"]
     assert pa.loc[pa["nivel"] == "cliente", "pct_achieved"].notna().all()
     fc = saidas["forecast_consumo"]
@@ -135,14 +135,72 @@ def test_potencial_por_nivel_soma_e_vai_para_as_saidas(serie):
         assert aprovado(validar(nome, df)), nome
 
 
-def test_alerta_de_queda_no_ultimo_mes(serie):
-    al = dev.alertas(serie, CORTE)
-    assert list(al["entidade_id"]) == ["11111111"]
+def test_alerta_sem_envio_e_base_minima(serie):
+    """Cliente com 0–1 amostra no último mês é `sem_envio` (não `queda`); base pequena some com base_min."""
+    s = serie.copy()
+    s.loc[(s["entidade_id"] == "11111111") & (s["periodo"] == CORTE - pd.DateOffset(months=1)), "y"] = 1
+    al = dev.alertas(s, CORTE, base_min=0)
+    assert list(al["entidade_id"]) == ["11111111"] and al["tipo"].iat[0] == "sem_envio"
     assert al["variacao_pct"].iat[0] > 0.2 and al["periodo"].iat[0] == CORTE - pd.DateOffset(months=1)
+    assert dev.alertas(s, CORTE, base_min=1e6).empty
+
+
+def test_alerta_de_queda_com_coleta(serie):
+    s = serie.copy()
+    ult = (s["entidade_id"] == "11111111") & (s["periodo"] == CORTE - pd.DateOffset(months=1))
+    base = s.loc[(s["entidade_id"] == "11111111") & (s["periodo"] == CORTE - pd.DateOffset(months=13)), "y"].iat[0]
+    s.loc[ult, "y"] = round(base * 0.5)                          # metade do mesmo mês do ano anterior, com coleta
+    al = dev.alertas(s, CORTE, base_min=0)
+    assert list(al["tipo"]) == ["queda"] and abs(al["variacao_pct"].iat[0] - 0.5) < 0.05
+
+
+def test_equipamento_ativo_historico_curto_e_modelo_escolhido(serie):
+    """T43: equipamento parado sai, histórico do equipamento fica em 13 meses e o nível listado usa o modelo dado."""
+    s = serie.copy()
+    parado = (s["nivel"] == "equipamento") & (s["entidade_id"] == "20") & (s["periodo"] >= CORTE - pd.DateOffset(months=12))
+    s.loc[parado, "y"] = 0
+    out = dev.gerar(s, CORTE, h=3, n_boot=10, base_min_alerta=0, modelos={"cliente": "media_movel_3"})
+    fc = out["forecast_consumo"]
+    eq = fc[fc["nivel"] == "equipamento"]
+    assert "20" not in set(eq["entidade_id"])
+    assert eq.loc[eq["realizado"].notna(), "periodo"].min() >= CORTE - pd.DateOffset(months=dev.HIST_EQUIP)
+    c = fc[(fc["nivel"] == "cliente") & (fc["entidade_id"] == "22222222")]
+    mm3 = s[(s["nivel"] == "cliente") & (s["entidade_id"] == "22222222")].sort_values("periodo")["y"].tail(3).mean()
+    assert np.allclose(c.loc[c["prev_p50"].notna(), "prev_p50"], mm3)
+    assert fc["versao_modelo"].iat[0].startswith("cliente=media_movel_3+")
+
+
+def test_snapshot_e_erro_do_corte_anterior(serie, tmp_path):
+    antes = CORTE - pd.DateOffset(months=3)
+    s_antes = serie[serie["periodo"] < antes]
+    fc = dev.gerar(s_antes, antes, h=6, n_boot=10, base_min_alerta=0)["forecast_consumo"]
+    acompanhamento.gravar_snapshot(fc, tmp_path)
+    assert (tmp_path / f"corte={antes:%Y-%m-%d}" / "snapshot.parquet").exists()
+    err = acompanhamento.erro_snapshots(tmp_path, serie, CORTE)
+    assert set(err["nivel"]) == {"segmento", "cliente"} and set(err["horizonte"]) == {0, 1, 2}
+    assert {"mape", "wape", "mae"} <= set(err.columns)
+    assert acompanhamento.erro_snapshots(tmp_path, serie, antes).empty
+
+
+def test_familia_e_completude():
+    a, c, z = entradas()
+    a = a.assign(familia=np.where(a["equipamento_id"] == 10, 7, 9))
+    s = dev.series_mensais(a, c, z, DESDE, CORTE)
+    eq = s[s["nivel"] == "equipamento"]
+    assert eq.drop_duplicates("entidade_id").set_index("entidade_id")["familia"].to_dict()["10"] == "7"
+    assert s.loc[s["nivel"] != "equipamento", "familia"].isna().all()
+    pot = dev.potencial(s, CORTE, n_boot=5)
+    assert pot.loc[pot["nivel"] == "cliente", "potencial_12m"].notna().all()
+    d = pd.DataFrame({"ano": 2026, "mes": [1, 2, 9], "amostras": 100, "ate_0d": [50, 60, 10], "ate_7d": [70, 80, 20],
+                      "ate_15d": 85, "ate_30d": 95, "ate_45d": 98, "ate_60d": 99, "ate_90d": 100})
+    curva = acompanhamento.completude(d, CORTE)
+    assert list(curva["dias"]) == list(acompanhamento.DIAS_COMPLETUDE) and curva["fracao"].iat[0] == 0.55
+    assert abs(acompanhamento.fracao_chegada(curva, 11) - 0.8) < 0.01
+    assert "DATEDIFF" in acompanhamento.sql_defasagem(DESDE, CORTE) and "familia_equipamento_id" in dev.sql_amostras_mes(DESDE, CORTE)
 
 
 def test_gravar_so_aprovadas(serie, tmp_path):
-    saidas = dev.gerar(serie, CORTE, h=3)
+    saidas = dev.gerar(serie, CORTE, h=3, base_min_alerta=0)
     saidas["alertas"] = saidas["alertas"].iloc[0:0]   # vazia → reprovada no G4 (nao_vazia)
     rel = dev.gravar(saidas, tmp_path)
     assert rel["reprovadas"] == ["alertas"] and not (tmp_path / "alertas.parquet").exists()
@@ -154,7 +212,7 @@ def test_gravar_so_aprovadas(serie, tmp_path):
 def test_gravar_timestamps_em_microssegundos(serie, tmp_path):
     """Spark não lê TIMESTAMP(NANOS) (Illegal Parquet type INT64) — as datas saem em µs."""
     import pyarrow.parquet as pq
-    dev.gravar(dev.gerar(serie, CORTE, h=3), tmp_path)
+    dev.gravar(dev.gerar(serie, CORTE, h=3, base_min_alerta=0), tmp_path)
     tipos = {str(f.type) for a in tmp_path.glob("*.parquet") for f in pq.read_schema(a) if "timestamp" in str(f.type)}
     assert tipos == {"timestamp[us]"}
 

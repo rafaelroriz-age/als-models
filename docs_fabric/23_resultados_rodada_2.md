@@ -1,0 +1,78 @@
+# 23 · Resultados da Rodada 2 no Fabric e Bloco J (17/11/2026)
+
+> Leitura dos arquivos baixados em `data/resultados/` (fora do git) depois do diagnóstico (`als_49`), do backtest (`als_kpi_backtest`, níveis segmento e cliente) e do pipeline (`als_kpi_completo`, corte 01/11/2026). Relatórios HTML gerados por `python scripts/relatorio_rodada.py` em `data/resultados/relatorios/` (técnico e executivo; ficam fora do git porque têm nomes de clientes). Aqui só agregados.
+
+## 1. O que rodou
+
+| Notebook | Resultado |
+|---|---|
+| `als_49_diagnostico` | 17/17 checagens OK: Python 3.11.8, Spark 3.5, pandas 2.1.4, statsmodels 0.14.0, lightgbm 4.3.0, leitura S360/Zoho, escrita em `Files/als_oilmodel/saida` |
+| `als_kpi_backtest` (`niveis="segmento,cliente"`) | Rodou. A 2ª parte (`equipamento`) **não rodou** |
+| `als_kpi_completo` | G4 aprovado 137/138; a falha é o G5 (cobertura). `forecast_consumo` 3.731.400 linhas (era 10,7 mi), `pct_achieved` 168.972, `alertas` 154, `backtest_metricas` 1.980. `forecast_vendas` ausente (esperado) |
+
+Base: 2,80 mi amostras de nov/23 a out/26, 3.007 clientes, 165.932 equipamentos, 33 segmentos.
+
+## 2. Backtest (WAPE médio h1–h6; origens nov/25–abr/26)
+
+| Nível | Adotado | Erro | Régua | Erro da régua | Viés | Motivo |
+|---|---|---|---|---|---|---|
+| segmento | Theta | 14,4% | MM12 | 21,4% | −2,1% | passa G3 nos 6 horizontes (ganho médio 29,3%) e viés ≤ régua |
+| cliente | MM3 | 46,7% | MM3 | 46,7% | −7,3% | nenhum candidato passou G3 + viés |
+
+WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 53,4; MM3 39,8 → 49,2; MM12 48,6 → 47,3; ingênuo 63,0 → 56,8. Segmento Theta 9,9 → 18,4; LightGBM 15,5 → 18,3; MM12 24,6 → 18,6.
+
+- **LightGBM no cliente** ganha da régua nos 6 horizontes (G3 ok, ganho médio 9,6% nos recortes; 12% na média por horizonte), mas o viés mediano é **−17,5%** contra −7,3% da régua: foi barrado pela regra do viés. Subprevê de forma sistemática.
+- Segmentos grandes bem previstos pelo Theta: Sugar cane 8%, Mobile 8%, Grains 9%, `sem_segmento` 10%, Construction 14%. Erro alto só em segmentos pequenos (Intermodal 246%, Mid-stream 196%, Forestry 135%).
+- **Segmentos duplicados por grafia:** `Extraction (Up-stream)` × `Extraction Up Stream`; `Mid Stream` × `Mid-stream`.
+
+## 3. Calibração da faixa p10–p90
+
+- Segmento: cobertura validada 80,2% em todos os horizontes (no alvo). `q_lo` 0,37–0,40, `q_hi` 1,45–1,92.
+- Cliente: cobertura validada 92,8–94,0% (alvo 80%). `q_lo = 0` e `q_hi` no teto de 3,0 em h2–h6: contagens pequenas e muitos zeros empatam os quantis da razão.
+- G5 reprovado: 233/396 linhas de `backtest_metricas.cobertura` a mais de 10 p.p. de 80%. O gate lê a cobertura bruta de todos os modelos, não a calibrada do adotado.
+- A faixa do total é a soma dos p10/p90 dos clientes: ±66% do p50. Do 7º mês em diante p10 = p90 = p50 (só 6 horizontes calibrados).
+
+## 4. Previsão do total
+
+- Próximos 3 meses: 239,6 mil (+21,1% sobre o mesmo período do ano anterior); 12 meses realizados: 899,5 mil (−6,4%).
+- **p50 plano:** 79,8 a 80,3 mil/mês de nov/26 a abr/27 (0,6% de variação). Nov–abr do ano anterior ficou 16,8% abaixo da média anual (dez–fev ≈ 62 mil/mês). A soma de médias móveis de 3 meses dos clientes não tem sazonalidade e não é reconciliada com o Theta do segmento.
+- Referência sazonal simples (mesmo mês do ano anterior × tendência dos últimos 6 meses fechados, −8,2%): ≈ 181,7 mil em nov–jan.
+- O último mês (out/26) entrou com ~54–56% lançado no dia do fechamento (78,8 mil; deve fechar perto de 91,7 mil) e puxa a MM3 para baixo.
+
+## 5. Potencial, alertas e defasagem
+
+- % Achieved 89%: potencial 1,01 mi/ano, 267,2 mil não capturadas; 64% do espaço em Sugar cane. Em 11/11 o potencial estava 100% vazio.
+- Clientes por faixa de % Achieved: < 50%: 393 (19,6%); 50–80%: 688; 80–100%: 271; > 100%: 649 (32,4%).
+- Segmentos com % Achieved > 100%: `sem_segmento` (109%), Lubricants (200%), Railway, Road, Preparation, Generators, Maritime and Waterway. Indica benchmark de grupos pequenos ou misturados.
+- Alertas: 280 (11/11, todos queda) → **154** (124 queda + 30 sem envio, base ≥ 50). Falso positivo histórico (mai–ago/26): queda 33% (122/365 voltaram em 2 meses), sem envio 9%.
+- Defasagem: fração do mês lançada após 0/7/15/30/60/90 dias = 54/72/85/93/98/99%.
+
+## 6. Problemas nos arquivos baixados
+
+- CSVs com exatamente 1.000 linhas estão cortados no limite da exportação: `back_metricas`, `consumo_als`, `forecast_consumo_v2`, `potencial_alcancado(_v2)`, `previsoes`, `tabela`. Totais só pelos relatórios da célula final.
+- `erro_por_mes.csv` é idêntico a `erro_por_cliente.csv`: o erro por mês (doc 05) não foi lido. Exportar de novo.
+
+## 7. Metas da Rodada 2 (doc 22 Passo D)
+
+| Meta | Resultado |
+|---|---|
+| Modelo por nível ≠ ingênuo | ✅ Theta (segmento), MM3 (cliente) |
+| Cobertura p10–p90 entre 0,75 e 0,85 | ✅ segmento 0,80 · ❌ cliente 0,93 |
+| Clientes com potencial | ✅ preenchido |
+| % Achieved | ✅ 89% no total |
+| `forecast_consumo` ≈ 4 mi linhas | ✅ 3,73 mi |
+| Alertas queda × sem envio, base mínima | ✅ 124 + 30 |
+| Backtest do nível equipamento | ❌ não rodado |
+
+## 8. Bloco J · ajustes do modelo (BACKLOG T63–T68)
+
+| Item | O quê | Ataca |
+|---|---|---|
+| J1 (T63) | Completar o último mês pela curva de defasagem antes da MM3, do Theta e dos alertas | subprevisão, falsos alertas |
+| J2 (T64) | LightGBM do cliente com correção de viés por horizonte (ou média LGBM+MM3); reavaliar G3 + viés | erro do cliente (~12% menos) |
+| J3 (T65) | Reconciliar cliente → segmento (Theta) → total; faixa do total vinda do segmento | p50 plano, faixa ±66% |
+| J4 (T66) | Calibração do cliente por faixa de volume, sem teto; G5 lê a cobertura calibrada do adotado | cobertura 93%, G5 |
+| J5 (T67) | Queda medida sobre mês completado ou confirmada em 2 meses; medir novo falso positivo (meta < 20%) | 33% de falso positivo |
+| J6 (T68) | Benchmark do potencial com grupo mínimo, `sem_segmento` fora, grafias de segmento normalizadas | % Achieved > 100% em grupos inteiros |
+
+Depois: regerar o pacote (`python scripts/fabric_colar.py`) e uma nova rodada no Fabric (backtest segmento+cliente, depois equipamento, e o completo), reexportando `erro_por_mes`.

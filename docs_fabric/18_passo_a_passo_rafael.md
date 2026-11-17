@@ -152,6 +152,8 @@ Se o OneLake não sincroniza ("O arquivo não está em sincronia com a nuvem") e
 - imprime abaixo da linha `COPIE DAQUI PARA O TEAMS/E-MAIL` o mesmo conteúdo em Markdown, para copiar e colar para o Caio e o time;
 - grava `relatorio.md` e `relatorio.html` em `Files/als_oilmodel/saida/`.
 
+Se só der para baixar o notebook inteiro (Exportar > HTML), rode `python scripts/extrair_relatorio.py data/relatorio.html`: ele isola o bloco do relatório e grava `data/relatorio_limpo.html`, página autônoma (17 KB em vez de 700 KB) para abrir no navegador ou anexar no e-mail.
+
 A célula roda sozinha numa sessão nova (relê os parquet), sem precisar rodar a Etapa 1 de novo. Com o texto copiado, mande ao Claude no lugar do `conferir_saida.py` (Passo 7). O código fica em `src/serving/relatorio.py` (+ `relatorio_texto.py` e `relatorio_html.py`).
 
 ---

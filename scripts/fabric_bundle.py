@@ -23,6 +23,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 NB50 = RAIZ / "notebooks/50_dev/als_50_pre_consultas.py"
 NB51 = RAIZ / "notebooks/50_dev/als_51_views_saida.py"
 NB52 = RAIZ / "notebooks/relatorio/relatorio_saidas.py"
+NB_BT = RAIZ / "notebooks/50_dev/als_52_backtest.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -129,6 +130,27 @@ def construir(dividir: bool = False) -> dict:
             _celula("markdown", "## Etapa 2: recarrega as saídas e revalida G4/G5 (ex-als_51)"), *corpo51,
             _celula("markdown", "## Etapa 3: relatório para ver aqui e copiar (Teams/e-mail)"), *c52]
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
+
+
+def construir_backtest() -> dict:
+    """Notebook `als_kpi_backtest` (T41): parâmetros, fontes de src/ embutidas e as etapas B1–B5 do als_52."""
+    fontes = fecho(["src.pipeline.backtest_fabric", "src.pipeline.acompanhamento", "src.pipeline.dev",
+                    "src.pipeline.fabric", "src.serving.relatorio_backtest"])
+    for nome, txt in [*fontes.items(), (NB_BT.name, NB_BT.read_text(encoding="utf-8"))]:
+        achados = violacoes(txt)
+        if achados:
+            sys.exit(f"{nome} bloqueado pela barreira do Fabric ({', '.join(achados)})")
+    cels = _codigo(NB_BT)
+    param = [c for c in cels if c["metadata"].get("tags") == ["parameters"]]
+    corpo = [c for c in cels if c not in param]
+    doc = ("# als_kpi_backtest\n\nBacktest do consumo (KPI 1 Real): cada modelo é treinado em cortes passados e comparado "
+           "com o que aconteceu; escolhe o modelo por nível (G3 + viés), calibra a faixa p10–p90 e grava em "
+           "`Files/als_oilmodel/saida/backtest/`. Rodar primeiro com `niveis = \"segmento,cliente\"` e depois com "
+           "`\"equipamento\"`. Nenhuma tabela permanente.")
+    meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
+            "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
+    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta,
+            "cells": [_celula("markdown", doc), *param, *celulas_fontes(fontes), *corpo]}
 
 
 def publicar(nb: dict, workspace: str | None, lakehouse: str, pasta: str) -> None:

@@ -66,8 +66,8 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 |---|---|---|
 | Dados, chaves, regras, classificação de clientes | ✅ pronto | [14](14_fase0_engenharia_reversa_e_base_de_codigo.md), [15](15_matriz_cobertura.md), [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3 |
 | KPI 1 Real: pipeline no Fabric | ✅ roda inteiro e reproduz o local | [09](09_conexao_e_consumo_fabric.md) §0 |
-| KPI 1 Real: modelo | ⚠️ ainda o ingênuo sazonal. O backtest está pronto para colar (T41) e a troca automática pelo vencedor já está no código (T43) | [19](19_leitura_dos_resultados_e_melhorias.md), [16](16_decisao_modelos.md) §0 |
-| KPI 1 Potencial e % Achieved | ⚠️ ligados no código e ainda não executados no Fabric | [19](19_leitura_dos_resultados_e_melhorias.md) §3 |
+| KPI 1 Real: modelo | ✅ 17/11: backtest real rodou (segmento e cliente). Segmento = Theta (WAPE 14,4% × 21,4% da régua); cliente = MM3 (46,7%), LightGBM barrado pelo viés (−17,5%). Falta o nível equipamento. Ajustes no Bloco J (T63–T68), [23](23_resultados_rodada_2.md) | [19](19_leitura_dos_resultados_e_melhorias.md), [16](16_decisao_modelos.md) §0 |
+| KPI 1 Potencial e % Achieved | ✅ 17/11: % Achieved 89% (potencial 1,01 mi/ano); benchmark a revisar (T68), [23](23_resultados_rodada_2.md) | [19](19_leitura_dos_resultados_e_melhorias.md) §3 |
 | Calibração da faixa, snapshot, alertas com base mínima, nível equipamento enxuto | ⚠️ código pronto (T42–T45), ainda não executado no Fabric | BACKLOG, Bloco G |
 | Segmento e laboratórios | ❌ investigação aberta. `sem_segmento` = 17,1% das amostras; o laboratório não é lido | [20](20_plano_checklist_caio_labs_e_sem_segmento.md) |
 | KPI 2 Vendas | ❌ funções de receita e cross-check prontas, **nenhum número real** (falta memória local) e nenhum notebook no Fabric | [13](13_revisao_alinhamento_reuniao_2026-10-21.md) H1, H2 |
@@ -77,7 +77,10 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 
 ## 6. Plano daqui para frente
 
-### Rodada 2: KPI 1 com modelo de verdade (próxima)
+### Rodada 2: KPI 1 com modelo de verdade (executada em 16–17/11; resultado em [23](23_resultados_rodada_2.md))
+
+- [x] Diagnóstico `als_49` 17/17 OK; backtest segmento+cliente (T41, parcial: falta equipamento); `als_kpi_completo` com o modelo adotado (T47), G4 137/138.
+- [ ] Cobertura do cliente (0,93) fora de 0,75–0,85 e G5 reprovado → T66. Previsão do total plana → T63, T65. Nova rodada depois do Bloco J.
 
 - **Antes, local:** T48 (funil do `sem_segmento` na base local); código do diagnóstico de segmento e laboratório (T49 e T52, notebook `als_53`); pacote regerado. Se a T58 ficar pronta a tempo, o `als_kpi_vendas` entra nesta rodada.
 - **No Fabric, nesta ordem:** `als_kpi_backtest` (T41) → `als_kpi_completo` (T47) → `als_53_diagnostico_segmento_lab` (T49, T52). Anotar o tempo de cada notebook (T33).

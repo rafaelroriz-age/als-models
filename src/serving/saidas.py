@@ -10,7 +10,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from src.features.alertas import LIMIAR_QUEDA, ParametrosChurnCompartimento, alertar_queda, compartimento_churn
+from src.features.alertas import (
+    LIMIAR_QUEDA,
+    ParametrosChurnCompartimento,
+    alertar_queda,
+    compartimento_churn,
+)
 from src.models.potencial import pct_achieved as _pct
 from src.serving.contrato import ALERTAS, BACKTEST_METRICAS, FORECAST_CONSUMO, PCT_ACHIEVED
 

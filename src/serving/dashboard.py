@@ -19,8 +19,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.serving.contrato import ALERTAS, FORECAST_CONSUMO, aprovado, validar
 from src.features.alertas import ParametrosChurnCompartimento, alertar_queda, compartimento_churn
+from src.serving.contrato import ALERTAS, FORECAST_CONSUMO, aprovado, validar
 
 # Contrato (fonte: src/serving/contrato.py): colunas -> descrição.
 COLUNAS_FORECAST = {c.nome: c.descricao for c in FORECAST_CONSUMO.colunas}

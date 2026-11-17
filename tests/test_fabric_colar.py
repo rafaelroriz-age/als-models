@@ -25,7 +25,8 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
     nb = fabric_bundle.construir(dividir=True)
     base = tmp_path / "als_bundle"
     cel = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and "_gravar(" in "".join(c["source"])]
-    assert 2 <= len(cel) <= 8 and all(len(c) < 25_000 for c in cel)
+    # T43: o pipeline mensal embute o backtest/modelos (lgbm, theta, calibração) -> ~12 células de fonte
+    assert 2 <= len(cel) <= 14 and all(len(c) < 25_000 for c in cel)
     ns = {}
     for txt in cel:  # as células rodam em sequência, na mesma sessão; só trocamos o destino e o chdir
         exec(txt.replace("/tmp/als_bundle", base.as_posix()).replace("os.chdir(str(_B))", "pass"), ns)  # noqa: S102
@@ -37,7 +38,7 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
 
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
     res = fabric_colar.main(["--saida", str(tmp_path)])
-    assert set(res) == {"als_49_diagnostico", "als_kpi_completo"}
+    assert set(res) == {"als_49_diagnostico", "als_kpi_completo", "als_kpi_backtest"}
     for nome, linhas in res.items():
         pasta = tmp_path / nome
         assert (pasta / "MANIFESTO.md").exists()

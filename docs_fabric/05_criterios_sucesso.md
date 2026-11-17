@@ -38,6 +38,10 @@ Hoje **não há medição de assertividade** do forecast. O sucesso passa a ser 
 
 Status: validado só com dados sintéticos (`tests/test_snapshot.py`); sem números reais até a T14/T15.
 
+## Medição real (17/11/2026, Rodada 2)
+
+WAPE médio h1–h6 no backtest do Fabric: segmento (Theta) 14,4%, h1 9,9% → h6 18,4%; cliente (MM3) 46,7%. Por segmento (Theta): Sugar cane 8%, Mobile 8%, Grains 9%, Construction 14%. Cobertura p10–p90 calibrada: segmento 80%, cliente 93%. Erro **por mês** ainda não lido (export errado). Detalhe em [23](23_resultados_rodada_2.md).
+
 ## Critérios complementares
 
 - **Convergência temporal**: o forecast semanal deve convergir para o realizado à medida que o período avança.

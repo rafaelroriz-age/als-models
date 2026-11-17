@@ -6,7 +6,7 @@ quando a produção criar Delta, T36) e `nomes` sobrescreve uma view específica
 """
 from __future__ import annotations
 
-from src.serving.contrato import ALERTAS, FORECAST_CONSUMO, PCT_ACHIEVED, CONTRATOS
+from src.serving.contrato import ALERTAS, CONTRATOS, FORECAST_CONSUMO
 
 PREFIXO_PADRAO = "v_als_"
 _PREFIXO_CONTRATO = "v_als_"

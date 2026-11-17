@@ -95,7 +95,8 @@ def _cartoes(f: dict) -> str:
                   f"{_mil(f.get('gap_total'))} não capturadas"))
     if f.get("alertas") is not None:
         c.append(("Alertas de queda > 20%", _n(f["alertas"]), f"clientes em {_mes(f['alerta_mes'])}" if f.get("alertas") else "",
-                  f"−{_mil(f.get('alerta_perda'))} amostras" if f.get("alertas") else ""))
+                  (f"−{_mil(f.get('alerta_perda'))} amostras" if f.get("alertas") else "")
+                  + (f" · {f['alertas_sem_envio']} sem envio" if f.get("alertas_sem_envio") else "")))
     return "<div class='cards'>" + "".join(
         f"<div class='card'><div class='k'>{_h.escape(a)}</div><div class='v'>{_h.escape(b)}</div>"
         f"<div class='s'>{_h.escape(d)}</div><div class='s2'>{_h.escape(e)}</div></div>" for a, b, d, e in c) + "</div>"
@@ -130,7 +131,7 @@ def render(t: dict) -> str:
         corpo.append("<h3>5. Clientes: % Achieved e maior potencial não capturado</h3>" + _tab_html(t["pct_faixas"])
                      + "<p></p>" + _tab_html(t["maior_gap_potencial"]))
     if "maiores_quedas" in t:
-        corpo.append("<h3>6. Alertas de queda</h3>" + _tab_html(t["alertas_por_tipo"].head(10))
+        corpo.append("<h3>6. Alertas de queda e sem envio</h3>" + _tab_html(t["alertas_por_tipo"].head(10))
                      + f"<p>Top {TOP} quedas (maior base):</p>" + _tab_html(t["maiores_quedas"]))
     corpo.append("<h3>7. Cuidados de leitura</h3>" + li(cuidados(f)))
     apend = _tab_html(t["tabelas"]) + (_tab_html(t["niveis"]) if "niveis" in t else "")

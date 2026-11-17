@@ -15,6 +15,8 @@ Esta decisão foi escrita em 27/10/2026 com o que o repositório sustenta. O que
 
 **Regra deste documento:** as escolhas abaixo são **provisórias** e se baseiam em propriedades do problema e em testes sintéticos. Cada uma traz o critério numérico que a confirma ou derruba (§3). Quando a tabela do G3 em dados reais existir, a coluna "Evidência real" da §1 é preenchida e as escolhas são revistas; nada aqui deve ser citado como "o modelo X vence".
 
+> **17/11/2026, backtest real (T41, segmento e cliente):** segmento = **Theta** (WAPE 14,4% × 21,4% MM12, viés −2,1%, ganha nos 6 horizontes); cliente = **MM3** (46,7%): LightGBM 34,7–45,2% por horizonte, mas viés mediano −17,5% (barrado). Cobertura calibrada: segmento 0,80, cliente 0,93. Tabela completa em [23](23_resultados_rodada_2.md); melhorias em T63–T68.
+
 ## 1. Modelo × critério
 
 Legenda: ✅ sustentado por teste/medição citado; 🔶 só sintético ou só por desenho do método; ❓ sem evidência ainda.

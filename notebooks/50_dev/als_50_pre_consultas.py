@@ -7,7 +7,8 @@ somente com SELECT e monta:
   v_als_forecast_consumo, v_als_pct_achieved, v_als_alertas   saídas no contrato (src/serving/contrato.py)
 Grava no Files do lakehouse padrão do notebook (o anexado no deploy): forecast_consumo.parquet, pct_achieved.parquet,
 alertas.parquet (só as aprovadas no G4) e relatorio_dev.json. Nenhuma tabela permanente, nenhuma escrita na área de tabelas.
-Forecast = baseline ingênuo sazonal (src/pipeline/dev.py); o modelo escolhido entra na T15.
+Forecast = modelo vencedor do backtest por nível (saida/backtest/vencedores.json, notebook als_52) com a faixa
+calibrada; sem backtest, ingênuo sazonal. Também grava saida/snapshots/, erro_snapshots.parquet e completude.parquet.
 Publicar/rodar: python scripts/fabric_deploy.py [--aplicar] e python scripts/fabric_run.py als_50_pre_consultas.
 """
 # %% [parameters]
@@ -25,15 +26,29 @@ from pathlib import Path  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd()
 sys.path.insert(0, str(RAIZ))
+if not (RAIZ / "src").is_dir() and Path("/tmp/als_bundle/src").is_dir():
+    RAIZ = Path("/tmp/als_bundle")  # cwd mudou, mas o código embutido ainda está em /tmp
+    sys.path.insert(0, str(RAIZ))
+if not (RAIZ / "src").is_dir():
+    raise RuntimeError("Código de src/ não encontrado: a sessão reiniciou e /tmp foi limpo. "
+                       "Rode de novo TODAS as células, a partir da 1.")
 
 from pyspark.sql import SparkSession  # noqa: E402
 
-from src.pipeline import dev  # noqa: E402
+from src.pipeline import acompanhamento, backtest_fabric, dev  # noqa: E402
 from src.pipeline.fabric import pasta_dados  # noqa: E402
 from src.serving.contrato import CONTRATOS  # noqa: E402
 
 PASTA_FABRIC = "saida"  # subpasta de Files/als_oilmodel/ que scripts/fabric_run.py baixa
 spark = SparkSession.builder.getOrCreate()
+# O Fabric liga o autolog do MLflow por padrão: cada .fit() do LightGBM tenta criar um experimento, recebe
+# 403 FeatureNotAvailable (ML experiments desligado na capacidade), enche a saída de ERROR e perde ~3 s por ajuste.
+try:
+    import mlflow  # noqa: E402
+
+    mlflow.autolog(disable=True)
+except Exception:  # noqa: BLE001
+    pass
 # Datas antigas (ex.: 0001-01-01 em data_coleta) fazem o Spark 3 abortar a leitura do Parquet por ambiguidade de calendário
 # (INCONSISTENT_BEHAVIOR_CROSS_VERSION.READ_ANCIENT_DATETIME). CORRECTED lê o valor como está; a janela de datas
 # plausíveis da T14 (data_min) descarta essas linhas depois.
@@ -53,12 +68,23 @@ spark.sql(dev.sql_amostras_mes(DESDE, CORTE)).createOrReplaceTempView("v_als_amo
 amostras = spark.sql("SELECT * FROM v_als_amostras_mes").toPandas()
 clientes = spark.sql("SELECT * FROM v_als_src_cliente").toPandas()
 accounts = spark.sql("SELECT * FROM v_als_src_zoho_accounts").toPandas()
+defasagem = spark.sql(acompanhamento.sql_defasagem(DESDE, CORTE)).toPandas()
 print(f"amostras_mes: {len(amostras)} linhas, {int(amostras['amostras'].sum())} amostras")
 
 # %%
 serie = dev.series_mensais(amostras, clientes, accounts, DESDE, CORTE)
-saidas = dev.gerar(serie, CORTE, H, base_alerta)
-rel = dev.gravar(saidas, pasta_dados(RAIZ) / PASTA_FABRIC)   # grava primeiro: a view é só conveniência
+SAIDA = pasta_dados(RAIZ) / PASTA_FABRIC
+# modelo por nível e faixa calibrada da última rodada do backtest (als_52); sem ela, ingênuo sazonal
+MODELOS, CALIB, BT = backtest_fabric.ler_escolha(SAIDA / "backtest")
+print("modelos:", MODELOS or "ingênuo sazonal (backtest ainda não rodou)")
+saidas = dev.gerar(serie, CORTE, H, base_alerta, modelos=MODELOS or None, calibracao=CALIB, backtest_metricas=BT)
+rel = dev.gravar(saidas, SAIDA)   # grava primeiro: a view é só conveniência
+# snapshot desta previsão e erro das previsões dos meses anteriores (doc 05); completude do último mês
+acompanhamento.gravar_snapshot(saidas["forecast_consumo"], SAIDA / "snapshots")
+_err = acompanhamento.erro_snapshots(SAIDA / "snapshots", serie, CORTE)
+if len(_err):
+    _err.to_parquet(SAIDA / "erro_snapshots.parquet", index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
+acompanhamento.completude(defasagem, CORTE).to_parquet(SAIDA / "completude.parquet", index=False)
 for nome, df in saidas.items():
     if len(df):
         try:

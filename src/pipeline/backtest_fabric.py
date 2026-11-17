@@ -1,0 +1,265 @@
+"""Backtest do KPI 1 Real no Fabric (T41) e previsão de produção com o modelo vencedor (T43).
+
+Recebe a mesma série do pipeline mensal (`dev.series_mensais`: nivel, entidade_id, segmento, periodo, y), roda os
+candidatos do doc 16 contra os baselines por origem móvel (`harness.rolling_origin`), monta a tabela modelo × nível
+× segmento × horizonte (`comparacao.tabela_comparativa`), aplica o gate G3 com a regra do viés (doc 16 §3) e escolhe
+o vencedor de cada nível. Também mede MAPE/MAE por mês, segmento e cliente (doc 05) e calibra a faixa p10–p90
+(`src.models.calibracao`). Pandas puro + lightgbm/statsmodels (existem no runtime do Fabric; `als_49` confere).
+
+Modelos (nomes fixos, os três primeiros são os baselines de `comparacao.BASELINES`):
+  ingenuo_sazonal, media_movel_3, media_movel_12   régua
+  theta                                             estatístico barato (segmento e cliente)
+  tsb                                               demanda intermitente (equipamento)
+  lgbm                                              LightGBM global com quantis (todos os níveis)
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from src.backtest.comparacao import TODOS, avaliar_g3, resumo_g3, tabela_comparativa
+from src.backtest.harness import resumir, rolling_origin
+from src.models import calibracao
+from src.serving.saidas import backtest_metricas
+
+BASELINES = ("ingenuo_sazonal", "media_movel_3", "media_movel_12")
+MODELOS_POR_NIVEL = {"segmento": BASELINES + ("theta", "lgbm"),
+                     "cliente": BASELINES + ("theta", "lgbm"),
+                     "equipamento": BASELINES + ("tsb", "lgbm")}
+TREINO_MAX_SERIES_LGBM = 30_000   # séries no treino do LightGBM (amostra estável); a previsão cobre todas
+LOTE_PREVISAO = 20_000
+
+
+# ---------------------------------------------------------------- modelos (assinatura do harness: f(treino, h))
+def _futuro(treino: pd.DataFrame, h: int) -> tuple[np.ndarray, pd.DatetimeIndex]:
+    ult = treino["periodo"].max()
+    return treino["id"].unique(), pd.date_range(ult + pd.offsets.MonthBegin(1), periods=h, freq="MS")
+
+
+def ingenuo_sazonal(treino: pd.DataFrame, h: int) -> pd.DataFrame:
+    """y(t − 12); série com < 12 meses ou sem o mês repete o último valor. Vetorizado (equivale a baselines.ingenuo_sazonal)."""
+    ids, fut = _futuro(treino, h)
+    t = treino[["id", "periodo", "y"]]
+    ult = t.sort_values("periodo").groupby("id")["y"].last()
+    n = t.groupby("id")["periodo"].size()
+    grade = pd.MultiIndex.from_product([ids, fut], names=["id", "periodo"]).to_frame(index=False)
+    base = t.assign(periodo=t["periodo"] + pd.DateOffset(months=12))
+    g = grade.merge(base, on=["id", "periodo"], how="left")
+    usa = g["id"].map(n).ge(12) & g["y"].notna()
+    g["yhat"] = np.where(usa, g["y"], g["id"].map(ult)).astype(float)
+    return g[["id", "periodo", "yhat"]]
+
+
+def media_movel(treino: pd.DataFrame, h: int, k: int) -> pd.DataFrame:
+    ids, fut = _futuro(treino, h)
+    m = treino.sort_values("periodo").groupby("id")["y"].apply(lambda s: s.tail(k).mean())
+    grade = pd.MultiIndex.from_product([ids, fut], names=["id", "periodo"]).to_frame(index=False)
+    return grade.assign(yhat=grade["id"].map(m).astype(float))
+
+
+def _lgbm(treino: pd.DataFrame, h: int) -> pd.DataFrame:
+    from src.models import ml_global
+
+    ids = treino["id"].unique()
+    if len(ids) > TREINO_MAX_SERIES_LGBM:   # amostra estável para treinar; prevê todas em lotes
+        amostra = pd.Series(ids).sample(TREINO_MAX_SERIES_LGBM, random_state=0)
+        modelos, cols = ml_global.treinar(treino[treino["id"].isin(amostra)], h)
+        hist = treino[treino["periodo"] > treino["periodo"].max() - pd.DateOffset(months=13)]
+        return ml_global.prever(modelos, cols, hist, h, lote=LOTE_PREVISAO)
+    return ml_global.ml_global(treino, h)
+
+
+def modelo(nome: str):
+    """Função f(treino, h) do modelo `nome`."""
+    from src.models import estatisticos
+
+    tabela = {
+        "ingenuo_sazonal": ingenuo_sazonal,
+        "media_movel_3": lambda t, h: media_movel(t, h, 3),
+        "media_movel_12": lambda t, h: media_movel(t, h, 12),
+        "theta": estatisticos.theta,
+        "tsb": estatisticos.tsb,
+        "lgbm": _lgbm,
+    }
+    if nome not in tabela:
+        raise ValueError(f"modelo desconhecido: {nome!r}; use um de {sorted(tabela)}")
+    return tabela[nome]
+
+
+# ---------------------------------------------------------------- séries
+def series_por_nivel(serie: pd.DataFrame, niveis=("segmento", "cliente", "equipamento"),
+                     amostra_equip: int | None = 20_000, ate: pd.Timestamp | None = None,
+                     seed: int = 0) -> dict[str, pd.DataFrame]:
+    """`dev.series_mensais` → {nivel: [id, periodo, y, segmento]}. Equipamento: só os com coleta nos 12 meses até
+    `ate` (ou o fim da série) e, com `amostra_equip`, uma amostra estratificada por segmento (proporcional)."""
+    out = {}
+    for nivel in niveis:
+        s = serie[serie["nivel"] == nivel].rename(columns={"entidade_id": "id"})[["id", "periodo", "y", "segmento"]]
+        if nivel == "equipamento" and len(s):
+            fim = pd.Timestamp(ate) if ate is not None else s["periodo"].max()
+            jan = s[(s["periodo"] > fim - pd.DateOffset(months=12)) & (s["periodo"] <= fim)]
+            ativos = jan.groupby("id")["y"].sum().loc[lambda x: x > 0].index
+            s = s[s["id"].isin(ativos)]
+            if amostra_equip and s["id"].nunique() > amostra_equip:
+                seg = s.drop_duplicates("id").set_index("id")["segmento"]
+                frac = amostra_equip / len(seg)
+                ids = seg.groupby(seg, group_keys=False).apply(
+                    lambda g: g.sample(max(1, round(len(g) * frac)), random_state=seed)).index
+                s = s[s["id"].isin(ids)]
+        out[nivel] = s.reset_index(drop=True)
+    return out
+
+
+def origens_padrao(corte: pd.Timestamp, n: int = 6, h: int = 6) -> list[pd.Timestamp]:
+    """n origens mensais terminando h meses antes do último mês fechado (todas avaliáveis em h1..h).
+    Origem = último mês do treino."""
+    ultimo = pd.Timestamp(corte) - pd.DateOffset(months=1)
+    fim = ultimo - pd.DateOffset(months=h)
+    return [fim - pd.DateOffset(months=i) for i in range(n - 1, -1, -1)]
+
+
+# ---------------------------------------------------------------- backtest
+def rodar(series: dict[str, pd.DataFrame], origens: list, h: int = 6,
+          modelos_por_nivel: dict[str, tuple[str, ...]] | None = None, log=print) -> pd.DataFrame:
+    """Previsões longas de todos os níveis: nivel, modelo, origem, id, periodo, horizonte, segmento, y, yhat(_lo/_hi)."""
+    mpn = modelos_por_nivel or MODELOS_POR_NIVEL
+    partes = []
+    for nivel, s in series.items():
+        if s.empty:
+            continue
+        for nome in mpn.get(nivel, BASELINES):
+            t0 = pd.Timestamp.now()
+            p = rolling_origin(s, {nome: modelo(nome)}, origens, h=h)
+            if len(p):
+                partes.append(p.assign(nivel=nivel))
+            log(f"{nivel:<12} {nome:<16} {len(p):>9} previsões  {(pd.Timestamp.now() - t0).total_seconds():6.1f} s")
+    prev = pd.concat(partes, ignore_index=True) if partes else pd.DataFrame()
+    if len(prev):
+        prev["segmento"] = prev["segmento"].fillna("sem_segmento").astype(str)
+    return prev
+
+
+def erro_por(prev: pd.DataFrame, por: list[str]) -> pd.DataFrame:
+    """MAPE (ignora y = 0), WAPE, MAE, viés (e cobertura) por `por` (doc 05: por mês, segmento e cliente)."""
+    r = resumir(prev, por)
+    ape = (prev["yhat"] - prev["y"]).abs() / prev["y"].where(prev["y"] != 0)
+    mape = prev.assign(_ape=ape).groupby(por, as_index=False)["_ape"].mean().rename(columns={"_ape": "mape"})
+    return r.merge(mape, on=por, how="left")
+
+
+def vencedores(tabela: pd.DataFrame, g3: pd.DataFrame, resumo: pd.DataFrame) -> pd.DataFrame:
+    """Modelo adotado por nível (doc 16 §3): o candidato que passa o G3 (vence o melhor baseline em todos os
+    horizontes, segmento TODOS) **e** não piora o viés absoluto médio além do baseline; entre os que passam, o de
+    maior ganho médio. Sem candidato aprovado, fica o baseline de menor WAPE médio."""
+    linhas = []
+    geral = tabela[tabela["segmento"] == TODOS]
+    for nivel in geral["nivel"].unique():
+        r = resumo[resumo["nivel"] == nivel]
+        base = geral[(geral["nivel"] == nivel) & geral["modelo"].isin(BASELINES)]
+        melhor_base = base.groupby("modelo")["wape"].mean().idxmin() if len(base) else "ingenuo_sazonal"
+        vies_base = base[base["modelo"] == melhor_base]["bias_pct"].abs().mean()
+        escolhido, motivo = melhor_base, "nenhum candidato passou o G3 + viés"
+        for _, c in r[r["passa_g3"]].sort_values("ganho_medio", ascending=False).iterrows():
+            vies = geral[(geral["nivel"] == nivel) & (geral["modelo"] == c["modelo"])]["bias_pct"].abs().mean()
+            if pd.isna(vies_base) or vies <= vies_base + 1e-9:
+                ganho = f"{c['ganho_medio']:.1%}".replace(".", ",")
+                escolhido, motivo = c["modelo"], f"passa G3 (ganho médio {ganho}) e viés ≤ baseline"
+                break
+        m = geral[(geral["nivel"] == nivel) & (geral["modelo"] == escolhido)]
+        linhas.append({"nivel": nivel, "modelo": escolhido, "baseline": melhor_base, "motivo": motivo,
+                       "wape_medio": m["wape"].mean(), "vies_medio": m["bias_pct"].mean(),
+                       "wape_baseline": base[base["modelo"] == melhor_base]["wape"].mean()})
+    return pd.DataFrame(linhas)
+
+
+def avaliar(prev: pd.DataFrame, corte: pd.Timestamp, h: int = 6, versao: str = "backtest_dev") -> dict:
+    """Tabelas do backtest a partir das previsões longas."""
+    tab = tabela_comparativa(prev, horizontes=tuple(range(1, h + 1)))
+    g3 = avaliar_g3(tab)
+    res = resumo_g3(g3)
+    venc = vencedores(tab, g3, res)
+    cal = calibracao.fatores(prev[prev["modelo"].isin(venc["modelo"].unique())])
+    alvo = prev.merge(venc[["nivel", "modelo"]], on=["nivel", "modelo"])
+    cal_alvo = calibracao.aplicar(alvo, cal)
+    tem = cal_alvo[["yhat_lo", "yhat_hi"]].notna().all(axis=1) if "yhat_lo" in cal_alvo else pd.Series(False, index=cal_alvo.index)
+    cob = (cal_alvo[tem].assign(dentro=lambda d: (d["y"] >= d["yhat_lo"]) & (d["y"] <= d["yhat_hi"]))
+           .groupby(["nivel", "horizonte"])["dentro"].mean().rename("cobertura_calibrada").reset_index())
+    cli = prev[(prev["nivel"] == "cliente")]
+    top = cli.groupby("id")["y"].sum().nlargest(50).index
+    return {
+        "tabela": tab, "g3": g3, "resumo_g3": res, "vencedores": venc, "calibracao": cal, "cobertura_calibrada": cob,
+        "backtest_metricas": backtest_metricas(tab, "consumo_real", corte, versao),
+        "erro_por_mes": erro_por(prev, ["nivel", "modelo", "periodo"]),
+        "erro_por_segmento": erro_por(prev, ["nivel", "modelo", "segmento"]),
+        "erro_por_cliente": erro_por(cli[cli["id"].isin(top)], ["modelo", "id"]) if len(cli) else pd.DataFrame(),
+    }
+
+
+def gravar(res: dict, pasta: Path) -> list[str]:
+    """Parquet de cada tabela em `pasta` (Files/als_oilmodel/saida/backtest/) e vencedores.json."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    nomes = []
+    for k, df in res.items():
+        if isinstance(df, pd.DataFrame) and len(df):
+            df.to_parquet(pasta / f"{k}.parquet", index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
+            nomes.append(k)
+    if "vencedores" in res:
+        (pasta / "vencedores.json").write_text(json.dumps(
+            {r["nivel"]: r["modelo"] for _, r in res["vencedores"].iterrows()}, indent=2), encoding="utf-8")
+    return nomes
+
+
+def ler_escolha(pasta: Path) -> tuple[dict[str, str], pd.DataFrame | None, pd.DataFrame | None]:
+    """(modelo por nível, calibração, backtest_metricas) da última rodada de backtest em `pasta`; vazio se não houver."""
+    p = Path(pasta)
+    venc = json.loads((p / "vencedores.json").read_text(encoding="utf-8")) if (p / "vencedores.json").exists() else {}
+    cal = pd.read_parquet(p / "calibracao.parquet") if (p / "calibracao.parquet").exists() else None
+    bm = pd.read_parquet(p / "backtest_metricas.parquet") if (p / "backtest_metricas.parquet").exists() else None
+    return venc, cal, bm
+
+
+# ---------------------------------------------------------------- previsão de produção
+def prever(s: pd.DataFrame, nome: str, h: int, calib: pd.DataFrame | None = None, nivel: str | None = None) -> pd.DataFrame:
+    """Previsão dos h meses após o fim de `s` [id, periodo, y, segmento] com o modelo `nome`, faixa calibrada.
+    Devolve [id, periodo, yhat, yhat_lo, yhat_hi]."""
+    p = modelo(nome)(s, h)
+    ult = s["periodo"].max()
+    p = p.assign(horizonte=(p["periodo"].dt.year - ult.year) * 12 + p["periodo"].dt.month - ult.month,
+                 modelo=nome, nivel=nivel)
+    if calib is not None and len(calib):
+        p = calibracao.aplicar(p, calib)
+    for c in ("yhat_lo", "yhat_hi"):
+        if c not in p:
+            p[c] = p["yhat"]
+    p["yhat_lo"] = p["yhat_lo"].fillna(p["yhat"])
+    p["yhat_hi"] = p["yhat_hi"].fillna(p["yhat"])
+    return p[["id", "periodo", "yhat", "yhat_lo", "yhat_hi"]]
+
+
+# ---------------------------------------------------------------- alertas: taxa de falso positivo (T45)
+def falso_positivo_alertas(cli: pd.DataFrame, meses: list, limiar: float = 0.20, base_min: float = 50.0,
+                           recupera: float = 0.80, janela: int = 2) -> pd.DataFrame:
+    """Para cada mês passado em `meses`, os clientes que teriam alerta de queda (> `limiar` contra o mesmo mês do ano
+    anterior, base ≥ `base_min`) e quantos voltaram a ≥ `recupera` × base em até `janela` meses (falso positivo:
+    a queda não se sustentou). `cli`: [id, periodo, y] do nível cliente. Uma linha por mês e tipo (queda/sem_envio)."""
+    s = cli.set_index(["id", "periodo"])["y"]
+    linhas = []
+    for m in pd.to_datetime(meses):
+        atual = cli[cli["periodo"] == m].set_index("id")["y"]
+        base = atual.index.to_series().map(lambda i: s.get((i, m - pd.DateOffset(months=12)), np.nan))
+        ok = base >= base_min
+        queda = 1 - atual / base
+        for tipo, sel in (("queda", ok & (atual > 1) & (queda > limiar)), ("sem_envio", ok & (atual <= 1))):
+            ids = atual.index[sel]
+            if not len(ids):
+                linhas.append({"mes": m, "tipo": tipo, "alertas": 0, "recuperaram": 0, "taxa_falso_positivo": np.nan})
+                continue
+            depois = [cli[(cli["id"] == i) & (cli["periodo"] > m) & (cli["periodo"] <= m + pd.DateOffset(months=janela))]
+                      ["y"].max() for i in ids]
+            rec = int(sum((pd.notna(d) and d >= recupera * b) for d, b in zip(depois, base[ids], strict=True)))
+            linhas.append({"mes": m, "tipo": tipo, "alertas": len(ids), "recuperaram": rec,
+                           "taxa_falso_positivo": rec / len(ids)})
+    return pd.DataFrame(linhas)

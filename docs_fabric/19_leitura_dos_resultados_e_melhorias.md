@@ -2,6 +2,8 @@
 
 Este doc explica o que a primeira execução completa no Fabric (11/11/2026, T40) mostrou, o que melhorar e como o relatório do notebook conta essa história. Os números brutos e a conferência contra o local estão em [09](09_conexao_e_consumo_fabric.md) §0; o fechamento da Fase 5b está em [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §6.
 
+> **17/11/2026:** a Rodada 2 (modelo escolhido por backtest) está em [23](23_resultados_rodada_2.md); os ajustes seguintes viraram o Bloco J (T63–T68).
+
 ## 1. O que a execução mostrou
 
 O que entrou no notebook: `als_kpi_completo` sobre o `LakehouseOel`, corte em 01/11/2026, histórico de nov/23 a out/26, com 2,80 milhões de amostras de 3.005 clientes, 314.578 equipamentos e 33 segmentos.

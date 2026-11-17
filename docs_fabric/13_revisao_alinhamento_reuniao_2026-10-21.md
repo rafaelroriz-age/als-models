@@ -175,6 +175,22 @@ Detalhes em [16](16_decisao_modelos.md) §6, [09](09_conexao_e_consumo_fabric.md
 - **Hipóteses em teste** ([20](20_plano_checklist_caio_labs_e_sem_segmento.md) §4): S1 cliente de fora do Brasil não casa com o Zoho (depende dos laboratórios, T52/T49); S2 campo não preenchido; S3 texto fora da lista; S4 herdar de campo vizinho ou do grupo; S5 inferir pela frota (marcado `inferido`).
 - **Não medido ainda:** a causa de cada cliente (T48) e os campos do S360 que poderiam completar (T49).
 
+### MLflow no Fabric (16/11/2026, 1ª execução do backtest)
+
+- **ML experiments não está disponível** na capacidade: cada tentativa de criar experimento devolve `403 FeatureNotAvailable`. O autolog do MLflow, que o Fabric liga por padrão, tentava isso a cada `.fit()` do LightGBM na célula 15 do backtest, enchendo a saída de `ERROR` e gastando ≈ 3 s por ajuste.
+- **Correção:** `mlflow.autolog(disable=True)` na célula de sessão do `als_52_backtest` e do `als_50_pre_consultas` (pacote regerado em 16/11). Métricas do backtest ficam em `saida/backtest/` (parquet/json), não no MLflow. Ligar ML experiments é pergunta para o Caio (T55).
+
+### Rodada 2 no Fabric (17/11/2026, backtest real e pipeline com modelo adotado)
+
+Detalhe em [23](23_resultados_rodada_2.md). Só agregados:
+- **Segmento:** Theta adotado, WAPE médio 14,4% contra 21,4% da MM12; Sugar cane, Mobile e Grains abaixo de 10%.
+- **Cliente:** fica a MM3 (46,7%). O LightGBM bate a régua nos 6 horizontes mas subprevê (viés mediano −17,5%) e a regra do viés o barra (hipótese J2/T64: correção de viés por horizonte).
+- **Previsão do total sem sazonalidade:** p50 ≈ 80 mil/mês de nov a abr, enquanto dez–fev do ano anterior ficou ≈ 62 mil/mês. Causa: soma de MM3 dos clientes, sem reconciliação com o Theta do segmento (T65).
+- **Último mês incompleto:** 54–56% lançado no dia do fechamento; entra na MM3 e nos alertas (T63, T67). 33% das quedas voltam sozinhas em 2 meses.
+- **Faixa do cliente larga demais:** cobertura 93% (alvo 80%), `q_hi` no teto 3,0 (T66). G5 reprovado por ler a cobertura bruta.
+- **Benchmark do potencial:** 7 segmentos com % Achieved > 100% (Lubricants 200%); grafias duplicadas de segmento (Mid Stream × Mid-stream; Extraction Up Stream × Extraction (Up-stream)) (T68).
+- **Exportação:** CSVs param em 1.000 linhas; `erro_por_mes.csv` saiu igual ao `erro_por_cliente.csv`.
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |

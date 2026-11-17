@@ -21,6 +21,8 @@ Resposta do Caio ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D13): desen
 
 > **11/11/2026 (tarde):** potencial da T16 ligado à versão dev e relatório reescrito com storytelling; o pacote passa a ter **14 células** (Etapa 1 = 10–12, Etapa 2 = 13, Etapa 3 = 14) e precisa ser colado inteiro de novo. Leitura dos resultados e melhorias em [19](19_leitura_dos_resultados_e_melhorias.md).
 
+> **16–17/11/2026, Rodada 2:** `als_49_diagnostico` 17/17 OK; `als_kpi_backtest` (segmento,cliente) e `als_kpi_completo` rodaram. G4 137/138 (falha G5). `forecast_consumo` 3.731.400 linhas, `pct_achieved` 168.972, `alertas` 154, `backtest_metricas` 1.980. Backtest de equipamento não rodado. Leitura em [23](23_resultados_rodada_2.md).
+
 ## 1. Topologia (isolamento da Gold do agente atual; alvo de produção, não da Fase 5b)
 
 > **12/11/2026 (D25):** esta topologia saiu do plano. Sem licença, sem API e sem tabela permanente, não há `lh_forecast`, shortcuts, tabelas `fct_*` nem Data Pipeline. A topologia real está na §0 e no [06](06_plano_execucao.md) §4. As §1–§3 ficam como referência caso o acesso mude.

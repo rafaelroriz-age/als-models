@@ -4,11 +4,12 @@ Fase 5b (docs_fabric/09 §0): lê o lakehouse escolhido (padrão `LakehouseOel`)
 como temp views `v_als_src_*` / `v_als_amostras_mes` e as saídas do contrato da T28 (`v_als_*` + parquet em
 `Files/als_oilmodel/saida/`). Nada de tabela permanente nem escrita em /Tables/.
 
-O forecast aqui é o baseline ingênuo sazonal com intervalo pelos resíduos sazonais da própria série: serve para
-exercitar o fluxo ponta a ponta no Fabric e o contrato; o modelo escolhido entra na T15. Potencial = benchmark de
-similares da T16 (`src.models.potencial`) sobre a frota ativa (equipamento com coleta nos 12 meses até o corte),
-família única `todas` (similar = segmento × porte, como na T29). Churn e vendas ficam de fora (RN-06 com horímetro
-e KPI 2): as colunas anuláveis saem vazias.
+Forecast: por nível, o modelo vencedor do backtest (`src.pipeline.backtest_fabric`, notebook als_52, T41/T43) com
+a faixa calibrada; sem backtest, o ingênuo sazonal com intervalo pelos resíduos sazonais da própria série. O nível
+equipamento só leva equipamento ativo (coleta nos 12 meses) e 13 meses de histórico (T43). Potencial = benchmark de
+similares da T16 (`src.models.potencial`) sobre a frota ativa, com a família do equipamento do S360
+(`familia_equipamento_id`; sem ela, família única `todas`). Alertas: queda > 20% e `sem_envio` (mês ≤ 1 amostra)
+separados, com base mínima (T45). Churn e vendas ficam de fora (RN-06 com horímetro e KPI 2).
 Pandas puro (sem Spark) para rodar igual local e no Fabric e ser testado sem acesso aos dados.
 """
 from __future__ import annotations
@@ -27,6 +28,8 @@ from src.features.alertas import alertar_queda
 from src.features.base import ParametrosBase, mapa_zoho, mapear_s360
 from src.features.regras import inicio_mes
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
+from src.pipeline import backtest_fabric
+from src.pipeline.views import criar_view, tipos_spark  # noqa: F401  (usados como dev.criar_view nos notebooks)
 from src.serving.contrato import CONTRATOS, aprovado, validar
 
 LAKEHOUSE_PADRAO = "LakehouseOel"
@@ -36,13 +39,15 @@ MODELO = "ingenuo_sazonal_dev"
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 N_BOOT = 200          # reamostras do benchmark para potencial_p10/p90 (mesmo valor da T29)
 JANELA_POTENCIAL = 12  # meses: frota ativa e realizado (T05, D6)
+HIST_EQUIP = 13        # meses de histórico do nível equipamento no forecast_consumo (T43: volume do semântico)
+BASE_MIN_ALERTA = 50.0  # amostras no mês base para alertar queda (T45: tira ruído de cliente pequeno)
 
 # Temp views de entrada: só projeção das colunas usadas, sem filtro (o lakehouse de origem não é tocado).
 FONTES = {
     "v_als_src_amostra": ("s360", "amostra",
                           "id, cliente_id, compartimento_id, data_coleta, data_entrada_laboratorio, excluido"),
     "v_als_src_compartimento": ("s360", "compartimento", "id, equipamento_id"),
-    "v_als_src_equipamento": ("s360", "equipamento", "id"),
+    "v_als_src_equipamento": ("s360", "equipamento", "id, familia_equipamento_id"),
     "v_als_src_cliente": ("s360", "cliente", "id AS cliente_id, TRIM(id_cigam) AS id_cigam, "
                                               "TRIM(codigo_legado) AS codigo_legado, CAST(ativo AS INT) AS ativo"),
     "v_als_src_zoho_accounts": ("zoho", "accounts", "zoho_id, cnpj, erp_id, conta, razao_social, segmento"),
@@ -85,13 +90,13 @@ def sql_amostras_mes(desde: pd.Timestamp, corte: pd.Timestamp, p: ParametrosBase
     data = (f"CASE WHEN {plaus.format(c='a.data_coleta')} THEN a.data_coleta "
             f"WHEN {plaus.format(c='a.data_entrada_laboratorio')} THEN a.data_entrada_laboratorio END")
     return f"""
-        SELECT a.cliente_id, e.id AS equipamento_id, YEAR({data}) AS ano, MONTH({data}) AS mes,
-               COUNT(DISTINCT a.id) AS amostras
+        SELECT a.cliente_id, e.id AS equipamento_id, e.familia_equipamento_id AS familia,
+               YEAR({data}) AS ano, MONTH({data}) AS mes, COUNT(DISTINCT a.id) AS amostras
         FROM v_als_src_amostra a
         JOIN v_als_src_compartimento c ON c.id = a.compartimento_id
         JOIN v_als_src_equipamento e ON e.id = c.equipamento_id
         WHERE COALESCE(CAST(a.excluido AS INT), 0) = 0 AND ({data}) >= '{desde.strftime("%Y-%m-%d")}'
-        GROUP BY a.cliente_id, e.id, YEAR({data}), MONTH({data})"""
+        GROUP BY a.cliente_id, e.id, e.familia_equipamento_id, YEAR({data}), MONTH({data})"""
 
 
 # ---------------------------------------------------------------- séries
@@ -112,6 +117,12 @@ def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts:
     a["cliente"] = pd.to_numeric(a["cliente_id"]).astype("int64").map(mapa)
     a = a.dropna(subset=["cliente"])
     a["equipamento_id"] = a["equipamento_id"].astype("int64").astype(str)
+    familia = None
+    if "familia" in a:
+        f = a.dropna(subset=["familia"])
+        familia = (f.groupby(["equipamento_id", "familia"])["amostras"].sum().reset_index()
+                   .sort_values("amostras").drop_duplicates("equipamento_id", keep="last")
+                   .set_index("equipamento_id")["familia"].astype("int64").astype(str))
     dono = (a.groupby(["equipamento_id", "cliente"])["amostras"].sum().reset_index()
             .sort_values(["amostras", "cliente"], ascending=[False, True]).drop_duplicates("equipamento_id")
             .set_index("equipamento_id")["cliente"])
@@ -141,6 +152,8 @@ def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts:
     out["entidade_nome"] = out["entidade_nome"].astype(str)
     cli = [None] * len(porseg) + [None if pd.isna(v) else str(v) for v in s["cliente_id"]]
     out.insert(3, "cliente_id", pd.Series(cli, dtype=object))
+    if familia is not None:   # família do equipamento (S360) para o potencial; vazio nos outros níveis
+        out["familia"] = out["entidade_id"].map(familia).where(out["nivel"] == "equipamento")
     return out
 
 
@@ -150,10 +163,14 @@ _DIM = ["nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento"]
 
 
 def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, modelo: str = MODELO,
-                     potencial: pd.DataFrame | None = None) -> pd.DataFrame:
+                     potencial: pd.DataFrame | None = None, modelos: dict[str, str] | None = None,
+                     calibracao: pd.DataFrame | None = None) -> pd.DataFrame:
     """Histórico (realizado) + h meses a partir do corte. p50 = y(t−12) (série com < 12 meses repete o último);
     p10/p90 = p50 + quantis 10/90 dos resíduos sazonais y(t) − y(t−12) da entidade (sem resíduo: p10 = p90 = p50).
-    `potencial` (saída de `potencial()`): anual ÷ 12 em todas as linhas da entidade (vigente no corte, como na T29)."""
+    `modelos` {nivel: nome} (vencedores do backtest, `backtest_fabric.ler_escolha`): o nível listado usa esse
+    modelo com a faixa de `calibracao`; os demais ficam no ingênuo acima.
+    `potencial` (saída de `potencial()`): anual ÷ 12 em todas as linhas da entidade (vigente no corte, como na T29).
+    Nível equipamento: histórico só dos últimos `HIST_EQUIP` meses (a previsão usa a série inteira)."""
     if not 1 <= h <= 12:
         raise ValueError("h entre 1 e 12: o ingênuo sazonal só usa meses já observados")
     s = serie.sort_values(_CHAVE + ["periodo"])
@@ -173,8 +190,21 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
     f["prev_p50"] = p50
     f["prev_p10"] = np.clip(np.minimum(p50, p50 + q10), 0, None)
     f["prev_p90"] = np.maximum(p50, p50 + q90)
+    for nivel, nome in (modelos or {}).items():
+        sn = s[s["nivel"] == nivel]
+        if sn.empty:
+            continue
+        p = backtest_fabric.prever(sn.rename(columns={"entidade_id": "id"})[["id", "periodo", "y", "segmento"]],
+                                   nome, h, calibracao, nivel=nivel)
+        p = p.rename(columns={"id": "entidade_id", "yhat": "n50", "yhat_lo": "n10", "yhat_hi": "n90"})
+        f = f.merge(p.assign(nivel=nivel), on=[*_CHAVE, "periodo"], how="left")
+        tem = f["n50"].notna()
+        for q in ("10", "50", "90"):
+            f.loc[tem, f"prev_p{q}"] = f.loc[tem, f"n{q}"]
+        f = f.drop(columns=["n10", "n50", "n90"])
 
     hist = s.rename(columns={"y": "realizado"})
+    hist = hist[(hist["nivel"] != "equipamento") | (hist["periodo"] >= corte - pd.DateOffset(months=HIST_EQUIP))]
     out = pd.concat([hist, f[_DIM + ["periodo", "prev_p10", "prev_p50", "prev_p90"]]], ignore_index=True)
     out = out.assign(granularidade="mes", potencial=np.nan, potencial_p10=np.nan, potencial_p90=np.nan)
     if potencial is not None and len(potencial):
@@ -183,7 +213,9 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
         for c, origem in (("potencial", "potencial_12m"), ("potencial_p10", "potencial_p10"),
                           ("potencial_p90", "potencial_p90")):
             out[c] = pot[origem].reindex(idx).to_numpy(dtype=float) / 12
-    out = out.assign(data_corte=corte, versao_modelo=f"{modelo}+{versao_dados(serie[['nivel', 'entidade_id', 'periodo', 'y']])}")
+    rotulo = modelo if not modelos else ",".join(f"{k}={v}" for k, v in sorted(modelos.items()))
+    vd = versao_dados(serie[["nivel", "entidade_id", "periodo", "y"]])
+    out = out.assign(data_corte=corte, versao_modelo=f"{rotulo}+{vd}")
     return out[CONTRATOS["forecast_consumo"].nomes()]
 
 
@@ -218,8 +250,8 @@ def potencial(serie: pd.DataFrame, corte: pd.Timestamp, n_boot: int = N_BOOT,
               p: ParametrosPotencial = ParametrosPotencial()) -> pd.DataFrame:
     """KPI 1 Potencial (T16) por nível: [nivel, entidade_id, potencial_12m, potencial_p10, potencial_p90, porte].
 
-    Frota = equipamentos com coleta nos 12 meses antes do corte; família única `todas` (a dev não lê o tipo do
-    equipamento), então similar = segmento × porte. Cliente: Σ frota × taxa de benchmark (quantil 0,75 dos
+    Frota = equipamentos com coleta nos 12 meses antes do corte; família = `familia` da série (familia_equipamento_id
+    do S360) quando houver, senão `todas` (similar = segmento × porte). Cliente: Σ frota × taxa de benchmark (quantil 0,75 dos
     similares), p10/p90 pelo bootstrap de clientes. Equipamento: a taxa de benchmark do seu cliente. Segmento:
     Σ dos clientes (p10/p90 somados: faixa conservadora). Cliente sem frota ativa fica sem potencial."""
     ini = corte - pd.DateOffset(months=JANELA_POTENCIAL)
@@ -231,7 +263,11 @@ def potencial(serie: pd.DataFrame, corte: pd.Timestamp, n_boot: int = N_BOOT,
     if eq.empty:
         return vazio
     ativos = eq.groupby("entidade_id", as_index=False).agg(entidade=("cliente_id", "first"), amostras_12m=("y", "sum"))
-    ativos["familia"] = "todas"
+    if "familia" in eq:
+        fam = eq.drop_duplicates("entidade_id").set_index("entidade_id")["familia"]
+        ativos["familia"] = ativos["entidade_id"].map(fam).fillna("sem_familia").astype(str)
+    else:
+        ativos["familia"] = "todas"
     frota = ativos.groupby(["entidade", "familia"], as_index=False).agg(n_equip=("entidade_id", "nunique"))
     real = ativos.groupby(["entidade", "familia"], as_index=False)["amostras_12m"].sum()
     seg = serie[serie["nivel"] == "cliente"].drop_duplicates("entidade_id")[["entidade_id", "segmento"]]
@@ -255,23 +291,59 @@ def potencial(serie: pd.DataFrame, corte: pd.Timestamp, n_boot: int = N_BOOT,
     return out
 
 
-def alertas(serie: pd.DataFrame, corte: pd.Timestamp, base: str = "ano_anterior") -> pd.DataFrame:
-    """Queda > 20% do cliente no último mês fechado (RN-05, base configurável; mês sem coleta não alerta).
-    Churn de compartimento (RN-06) depende de horímetro e fica fora desta versão."""
-    cli = serie[(serie["nivel"] == "cliente") & (serie["y"] > 0)]
-    q = alertar_queda(cli, base=base, chave="entidade_id", valor="y")
-    q = q[(q["periodo"] == corte - pd.DateOffset(months=1)) & q["alerta_queda"]]
-    q = q.merge(serie.drop_duplicates(_CHAVE)[_DIM].query("nivel == 'cliente'"), on="entidade_id")
-    out = q.assign(tipo="queda", valor_atual=q["y"].astype(float), valor_base=q["base_valor"].astype(float),
-                   variacao_pct=q["queda"].astype(float), detalhe=f"base={base}")
+def _base_sem_envio(cli: pd.DataFrame, mes: pd.Timestamp, base: str) -> pd.Series:
+    """Base de comparação por cliente para o mês `mes`: mesmo mês do ano anterior ou média dos 3/12 meses antes."""
+    if base == "ano_anterior":
+        return cli[cli["periodo"] == mes - pd.DateOffset(months=12)].set_index("entidade_id")["y"]
+    n = 3 if base == "mm3" else 12
+    jan = cli[(cli["periodo"] < mes) & (cli["periodo"] >= mes - pd.DateOffset(months=n))]
+    cont = jan.groupby("entidade_id")["y"].agg(["mean", "size"])
+    return cont.loc[cont["size"] == n, "mean"]
+
+
+def alertas(serie: pd.DataFrame, corte: pd.Timestamp, base: str = "ano_anterior",
+            base_min: float = BASE_MIN_ALERTA) -> pd.DataFrame:
+    """Sinais do último mês fechado por cliente (RN-05, base configurável), só com base ≥ `base_min` amostras.
+    `queda`: mês com coleta (> 1 amostra) mais de 20% abaixo da base. `sem_envio`: mês com 0 ou 1 amostra (atraso
+    de envio, troca de cadastro ou perda; checar antes de tratar como queda). Churn de compartimento (RN-06)
+    depende de horímetro e fica fora desta versão."""
+    mes = corte - pd.DateOffset(months=1)
+    cli = serie[serie["nivel"] == "cliente"]
+    dim = serie.drop_duplicates(_CHAVE)[_DIM].query("nivel == 'cliente'")
+    q = alertar_queda(cli[cli["y"] > 1], base=base, chave="entidade_id", valor="y")
+    q = q[(q["periodo"] == mes) & q["alerta_queda"] & (q["base_valor"] >= base_min)]
+    q = q[["entidade_id", "periodo", "y", "base_valor", "queda"]].assign(tipo="queda", detalhe=f"base={base}")
+    se = cli[(cli["periodo"] == mes) & (cli["y"] <= 1)][["entidade_id", "periodo", "y"]]
+    se = se.assign(base_valor=se["entidade_id"].map(_base_sem_envio(cli, mes, base)))
+    se = se[se["base_valor"] >= base_min]
+    se = se.assign(queda=1 - se["y"] / se["base_valor"], tipo="sem_envio", detalhe=f"base={base}; mês com até 1 amostra")
+    out = pd.concat([q, se], ignore_index=True).merge(dim, on="entidade_id")
+    out = out.assign(valor_atual=out["y"].astype(float), valor_base=out["base_valor"].astype(float),
+                     variacao_pct=out["queda"].astype(float))
     return out[CONTRATOS["alertas"].nomes()].reset_index(drop=True)
 
 
+def so_equipamento_ativo(serie: pd.DataFrame, corte: pd.Timestamp, meses: int = JANELA_POTENCIAL) -> pd.DataFrame:
+    """Tira os equipamentos sem coleta nos `meses` meses antes do corte (T43: metade das linhas do nível equipamento
+    era de equipamento parado). Segmento e cliente ficam inteiros."""
+    eq = serie["nivel"] == "equipamento"
+    jan = serie[eq & (serie["periodo"] >= corte - pd.DateOffset(months=meses)) & (serie["y"] > 0)]
+    return serie[~eq | serie["entidade_id"].isin(jan["entidade_id"].unique())].reset_index(drop=True)
+
+
 def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: str = "ano_anterior",
-          n_boot: int = N_BOOT) -> dict:
+          n_boot: int = N_BOOT, modelos: dict[str, str] | None = None, calibracao: pd.DataFrame | None = None,
+          backtest_metricas: pd.DataFrame | None = None, base_min_alerta: float = BASE_MIN_ALERTA) -> dict:
+    """Saídas do contrato. `modelos`, `calibracao` e `backtest_metricas` vêm da última rodada do backtest (als_52,
+    `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`."""
+    serie = so_equipamento_ativo(serie, corte)
     pot = potencial(serie, corte, n_boot)
-    return {"forecast_consumo": forecast_consumo(serie, corte, h, potencial=pot),
-            "pct_achieved": pct_achieved(serie, corte, pot), "alertas": alertas(serie, corte, base_alerta)}
+    out = {"forecast_consumo": forecast_consumo(serie, corte, h, potencial=pot, modelos=modelos,
+                                                calibracao=calibracao),
+           "pct_achieved": pct_achieved(serie, corte, pot), "alertas": alertas(serie, corte, base_alerta, base_min_alerta)}
+    if backtest_metricas is not None and len(backtest_metricas):
+        out["backtest_metricas"] = backtest_metricas
+    return out
 
 
 def gravar(saidas: dict[str, pd.DataFrame], pasta: Path) -> dict:
@@ -291,29 +363,3 @@ def gravar(saidas: dict[str, pd.DataFrame], pasta: Path) -> dict:
     (pasta / "relatorio_dev.json").write_text(json.dumps(rel, indent=2, ensure_ascii=False, default=str),
                                              encoding="utf-8")
     return rel
-
-
-def tipos_spark(df: pd.DataFrame) -> dict[str, str]:
-    """Tipo Spark por coluna (nomes de pyspark.sql.types). Coluna toda nula (ex.: `porte`) tem tipo indeterminado
-    na inferência do Spark (CANNOT_DETERMINE_TYPE); aqui object vira string e float/int/data/bool têm tipo fixo."""
-    out = {}
-    for c, t in df.dtypes.items():
-        k = str(t)
-        out[c] = ("TimestampType" if k.startswith("datetime64") else "DoubleType" if k.startswith("float")
-                  else "LongType" if k.lower().startswith(("int", "uint")) else "BooleanType" if k in ("bool", "boolean")
-                  else "StringType")
-    return out
-
-
-def criar_view(spark, df: pd.DataFrame, nome: str) -> None:
-    """Temp view a partir de um DataFrame pandas com esquema explícito (só vive na sessão; nenhuma tabela)."""
-    from pyspark.sql import types as T
-
-    tipos = tipos_spark(df)
-    d = df.copy()
-    for c, t in tipos.items():
-        if t == "StringType":
-            d[c] = d[c].astype(object).where(d[c].notna(), None)
-            d[c] = d[c].map(lambda v: v if v is None else str(v))
-    esquema = T.StructType([T.StructField(c, getattr(T, t)(), True) for c, t in tipos.items()])
-    spark.createDataFrame(d, schema=esquema).createOrReplaceTempView(nome)

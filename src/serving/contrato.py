@@ -22,7 +22,7 @@ PASTA_SAIDA = "Files/als_oilmodel/saida"
 NIVEIS_CONSUMO = ("segmento", "cliente", "equipamento")
 NIVEIS_VENDAS = ("total", "segmento", "cliente")
 GRANULARIDADES = ("mes", "semana")
-TIPOS_ALERTA = ("queda", "churn")
+TIPOS_ALERTA = ("queda", "sem_envio", "churn")
 COBERTURA_DECLARADA = 0.80      # intervalo p10–p90
 TOLERANCIA_COBERTURA = 0.10     # G5: cobertura empírica dentro de ±10 pp da declarada
 

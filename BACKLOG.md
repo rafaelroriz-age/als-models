@@ -631,7 +631,7 @@ Tarefa T40 do BACKLOG.md (substitui a execução da T31). O Rafael executa os pa
 Aberto em 11/11/2026 a partir da 1ª execução real (T40) e do plano em [19](docs_fabric/19_leitura_dos_resultados_e_melhorias.md) §5. Metas: acurácia medida por mês/segmento/cliente (doc 05), modelo que passa o G3 sem piorar o viés (doc 16), faixa p10–p90 com cobertura 0,75–0,85, snapshot mensal, potencial com família, alertas com menos ruído e `forecast_consumo` em ~4 mi linhas. O código das tarefas `offline` está pronto e testado; as `humano` são execuções por colagem no Fabric.
 
 ### T41 · Rodar o backtest do KPI 1 no Fabric (`als_kpi_backtest`)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T40
 - **Ambiente:** humano
@@ -715,7 +715,7 @@ Tarefa T46 do BACKLOG.md. Com a saída do Fabric depois da T47, compare o potenc
 ```
 
 ### T47 · Rodar o pipeline mensal com o modelo escolhido e conferir as metas
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T41
 - **Ambiente:** humano
@@ -948,4 +948,94 @@ Tarefa T61 do BACKLOG.md. Leia AGENTS.md, docs_fabric/06 §3, docs_fabric/17, do
 - **Prompt:**
 ```text
 Tarefa T62 do BACKLOG.md. Só começar se a T55 confirmar upload em Files/ pelo portal. Leia AGENTS.md, scripts/fabric_colar.py, scripts/fabric_bundle.py e docs_fabric/17 §5. Acrescente um modo `--arquivo`, que gera dist/colar/als_oilmodel_src.zip (ou wheel) para subir em Files/als_oilmodel/codigo/ e notebooks curtos (parâmetros, carregar o código do Files via sys.path, executar), mantendo o modo de células como padrão. Teste que o conteúdo do pacote é idêntico a src/. Atualize docs_fabric/18 com o passo de upload. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+---
+
+## Bloco J — Ajustes do modelo depois da Rodada 2
+
+Aberto em 17/11/2026 a partir dos resultados da Rodada 2 ([23](docs_fabric/23_resultados_rodada_2.md)). Tudo local (`offline`); no fim, pacote regerado e nova rodada no Fabric (backtest segmento+cliente, depois equipamento, e completo).
+
+### T63 · Completar o último mês pela defasagem (nowcast)
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/acompanhamento.py, src/pipeline/dev.py, tests/test_dev.py
+- **Doc:** docs_fabric/23_resultados_rodada_2.md §8
+- **Pronto:** fator de completude aplicado ao mês recém-fechado antes da MM3, do Theta e dos alertas, com teste; efeito medido no backtest local registrado no 23 §8.
+- **Prompt:**
+```text
+Tarefa T63 do BACKLOG.md. Leia AGENTS.md e docs_fabric/23 §4–§5. Use a curva de completude (src/pipeline/acompanhamento.py) para completar o último mês fechado (realizado / fração lançada até a data de corte) antes de alimentar a média móvel, o Theta e os alertas em src/pipeline/dev.py; parâmetro para desligar. Testes primeiro (sintético). Meça o efeito no backtest local e registre no docs_fabric/23 §8. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T64 · LightGBM do cliente com correção de viés
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/models/ml_global.py, src/pipeline/backtest_fabric.py, tests/test_backtest_fabric.py
+- **Doc:** docs_fabric/23_resultados_rodada_2.md §8
+- **Pronto:** candidato `lgbm_cv` (fator de viés por horizonte estimado fora da amostra) ou combinação LGBM+MM3 no backtest; regra G3 + viés reavaliada; resultado local no 23 §8 e no 16.
+- **Prompt:**
+```text
+Tarefa T64 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §2 e docs_fabric/16 §3. No nível cliente o LightGBM bate a régua nos 6 horizontes mas tem viés mediano −17,5%. Crie um candidato corrigido (fator multiplicativo por horizonte estimado só com origens anteriores, sem vazamento) e/ou a média LGBM+MM3, inclua no backtest (src/pipeline/backtest_fabric.py) e teste a regra G3 + viés. Testes primeiro. Registre no docs_fabric/16 e 23. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T65 · Reconciliar cliente → segmento → total
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/models/hierarquia.py, src/pipeline/dev.py, tests/test_hierarquia.py
+- **Doc:** docs_fabric/23_resultados_rodada_2.md §8
+- **Pronto:** previsão do cliente escalada para o total do segmento (modelo adotado do segmento); total = soma dos segmentos; faixa do total vinda do segmento; p50 com sazonalidade no relatório.
+- **Prompt:**
+```text
+Tarefa T65 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §3–§4 e src/models/hierarquia.py. Reconcilie o forecast_consumo: os clientes de cada segmento somam o p50 do Theta do segmento (top-down proporcional à previsão do cliente), o total soma os segmentos e a faixa do total vem dos quantis do segmento (não da soma dos p10/p90 dos clientes). Mantenha o contrato G4. Testes primeiro. Registre no 23 §8. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T66 · Calibração do cliente por faixa de volume e G5 na cobertura calibrada
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/models/calibracao.py, src/serving/contrato.py, tests/test_contrato.py
+- **Doc:** docs_fabric/23_resultados_rodada_2.md §8
+- **Pronto:** quantis da razão por faixa de volume do cliente, sem teto fixo; cobertura validada do cliente entre 0,75 e 0,85 no backtest local; G5 passa a ler a cobertura calibrada do modelo adotado.
+- **Prompt:**
+```text
+Tarefa T66 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §3, src/models/calibracao.py e o G5 em src/serving/contrato.py. Calibre a faixa do cliente por faixa de volume (ex.: tercis do volume médio) e remova o teto 3,0; ajuste o G5 para avaliar a cobertura calibrada do modelo adotado por nível × horizonte. Testes primeiro. Registre no 23 §8 e no 05. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T67 · Alertas de queda com mês completado ou confirmação em 2 meses
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/dev.py, src/pipeline/backtest_fabric.py, tests/test_alertas.py
+- **Doc:** docs_fabric/23_resultados_rodada_2.md §8
+- **Pronto:** queda avaliada sobre o mês completado pela defasagem (T63) ou confirmada em 2 meses (parâmetro); taxa de falso positivo recalculada no backtest local, meta < 20%.
+- **Prompt:**
+```text
+Tarefa T67 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §5, dev.alertas e backtest_fabric.falso_positivo_alertas. Hoje 33% das quedas voltam sozinhas em 2 meses. Use o mês completado (T63) e/ou exija confirmação em 2 meses (parâmetro) e recalcule o falso positivo. Testes primeiro. Registre no 23 §8. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T68 · Benchmark do potencial: grupo mínimo, sem_segmento fora e grafias normalizadas
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/models/potencial.py, src/pipeline/dev.py, tests/test_potencial.py
+- **Doc:** docs_fabric/23_resultados_rodada_2.md §8
+- **Pronto:** grupo de benchmark com tamanho mínimo (fallback para o nível acima), `sem_segmento` fora do benchmark, nomes de segmento normalizados; % Achieved por segmento sem grupos inteiros > 100% sem explicação.
+- **Prompt:**
+```text
+Tarefa T68 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §2 e §5 e o potencial em src/. Lubricants está em 200% e sem_segmento em 109%: aplique tamanho mínimo do grupo (com fallback para segmento sem família/porte), tire sem_segmento do cálculo do benchmark e normalize grafias (Mid Stream × Mid-stream; Extraction Up Stream × Extraction (Up-stream)). Testes primeiro. Registre no 23 §8 e no 16 §6. Siga a "Regra de pronto" do BACKLOG.md.
 ```

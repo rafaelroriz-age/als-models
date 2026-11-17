@@ -34,13 +34,14 @@ def serie_da_base(base: pd.DataFrame, desde: pd.Timestamp, corte: pd.Timestamp) 
 
 
 def gerar_da_base(caminho: Path, pasta: Path, h: int = 12, meses_historico: int = 36,
-                  corte: pd.Timestamp | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+                  corte: pd.Timestamp | None = None,
+                  base_min_alerta: float = dev.BASE_MIN_ALERTA) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Lê a base, gera forecast_consumo/pct_achieved/alertas no contrato, valida (G4) e grava em `pasta`."""
     base = pd.read_parquet(caminho, columns=["entidade", "periodo", "amostras", "segmento"])
     com_amostra = base[base["amostras"] > 0]        # a série de cada cliente parte da 1ª coleta
     corte = corte or (com_amostra["periodo"].max() + pd.DateOffset(months=1))
     serie = serie_da_base(com_amostra, corte - pd.DateOffset(months=meses_historico), corte)
-    saidas = dev.gerar(serie, corte, h)
+    saidas = dev.gerar(serie, corte, h, base_min_alerta=base_min_alerta)
     rel = dev.gravar(saidas, pasta)
     if rel["reprovadas"]:
         raise ValueError(f"saídas reprovadas no G4: {rel['reprovadas']} (ver {pasta / 'relatorio_dev.json'})")

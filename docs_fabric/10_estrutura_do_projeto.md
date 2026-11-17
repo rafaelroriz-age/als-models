@@ -24,7 +24,7 @@ specs/        contratos e regras (fonte da verdade; sem código)
 notebooks/    laboratório (00_validacao, 10_preprocessamento, 20_kpi1_consumo, 30_kpi2_vendas, 40_backtest)
 src/          código promovido: pipeline/ features/ models/ gates/ backtest/ serving/
 tests/        pytest (unit das regras, contrato de schema, leakage)
-scripts/      fabric_probe.py (descoberta local)
+scripts/      fabric_probe.py (descoberta local); fabric_colar.py (pacote de colagem); extrair_relatorio.py e relatorio_rodada.py (relatórios HTML técnico e executivo a partir de data/resultados/, saída fora do git)
 ```
 
 ## 2. Regras de negócio já conhecidas (para `specs/03_regras_negocio.md`)
