@@ -77,6 +77,7 @@ serie = dev.series_mensais(amostras, clientes, accounts, DESDE, CORTE)
 SAIDA = pasta_dados(RAIZ) / PASTA_FABRIC
 # modelo por nível e faixa calibrada da última rodada do backtest (als_52); sem ela, ingênuo sazonal
 MODELOS, CALIB, BT = backtest_fabric.ler_escolha(SAIDA / "backtest")
+COB_CAL = backtest_fabric.ler_cobertura_calibrada(SAIDA / "backtest")   # G5 lê a cobertura calibrada do adotado (T66)
 print("modelos:", MODELOS or "ingênuo sazonal (backtest ainda não rodou)")
 # curva de lançamento: completa os meses ainda chegando antes dos modelos e dos alertas (T63)
 COMPLETUDE = acompanhamento.completude(defasagem, CORTE)
@@ -84,7 +85,7 @@ _fat = acompanhamento.fatores_completude(pd.date_range(CORTE - pd.DateOffset(mon
 print("fator de completude (últimos 3 meses):", {f"{k:%Y-%m}": round(v, 3) for k, v in _fat.items()})
 saidas = dev.gerar(serie, CORTE, H, base_alerta, modelos=MODELOS or None, calibracao=CALIB, backtest_metricas=BT,
                    completude=COMPLETUDE)
-rel = dev.gravar(saidas, SAIDA)   # grava primeiro: a view é só conveniência
+rel = dev.gravar(saidas, SAIDA, COB_CAL)   # grava primeiro: a view é só conveniência
 # snapshot desta previsão e erro das previsões dos meses anteriores (doc 05); completude do último mês
 acompanhamento.gravar_snapshot(saidas["forecast_consumo"], SAIDA / "snapshots")
 _err = acompanhamento.erro_snapshots(SAIDA / "snapshots", serie, CORTE)

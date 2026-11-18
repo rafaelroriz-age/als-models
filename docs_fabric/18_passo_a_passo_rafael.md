@@ -13,6 +13,11 @@ Comandos abaixo rodam na raiz do repositório (terminal do VS Code).
 - [ ] **0.3 Workspace.** Ícone da extensão na barra lateral → **Select Workspace** (ícone de setas = *Switch Workspace*). Anote **quais workspaces aparecem**.
 - [ ] **0.4 Pasta local dos notebooks.** `Ctrl+Shift+P` → `Fabric Data Engineering: Set Local Work Folder` → escolha uma pasta **fora do repositório e fora do OneDrive** (ex.: `C:\fabric_local`). O repositório é público: notebook baixado do Fabric não pode cair dentro dele.
 
+- [ ] **0.5 Fabric e Claude na mesma janela (18/11/2026).** Na máquina do Rafael, a pasta local da extensão é o próprio repositório. Os notebooks caem em `<repo>/<guid>/SynapseNotebook/...` e ficam fora do git por `.git/info/exclude` (`<guid>/`, `.vfscache/`, `.vfsmeta/`, `.vscode/`, `.stubs/`, `.work-folder-info`). Esse arquivo é local: refaça as entradas em todo clone novo **antes** de baixar qualquer notebook. Regras para o Claude ter memória, AGENTS.md, hooks e git:
+  1. Abra o **repositório** como pasta e use a extensão pela barra lateral dessa janela. Não trabalhe na janela `fdefs:/Workspaces/...`, que é uma pasta virtual sem diretório para o Claude.
+  2. Se a extensão abrir uma janela multi-root (`%APPDATA%\Code\Workspaces\<n>\workspace.json`), o repositório tem de ser a **primeira** pasta, porque o Claude usa a primeira como diretório de trabalho.
+  3. Reserva para quando a janela abrir com o notebook como raiz: a memória dessa pasta é uma junção para a memória do repositório (`~/.claude/projects/<slug-do-notebook>/memory`). Além disso, `<notebook>/.claude/settings.json` adiciona o repositório em `additionalDirectories` e aplica o `fabric_guard_hook`. Para um notebook novo, repita a junção com `New-Item -ItemType Junction`.
+
 **Se travar:** nenhum workspace na lista = a conta ainda não tem acesso; vá direto ao passo 2 e peça ao Caio (o diagnóstico do passo 1 ficará todo "não").
 
 ---
@@ -54,8 +59,10 @@ Gera `dist/colar/` (fora do git):
 ```text
 dist/colar/als_49_diagnostico/        7 células + MANIFESTO.md     ← rodar primeiro (3 KB)
 dist/colar/als_49_diagnostico.ipynb
-dist/colar/als_kpi_completo/          10 células + MANIFESTO.md    ← o pipeline (87 KB, maior célula 21 KB)
+dist/colar/als_kpi_completo/          21 células + MANIFESTO.md    ← o pipeline (227 KB, maior célula 24 KB)
+dist/colar/als_kpi_backtest/          20 células + MANIFESTO.md    ← o backtest (214 KB, maior célula 24 KB)
 dist/colar/als_kpi_completo.ipynb
+dist/colar/als_kpi_backtest.ipynb
 ```
 
 Regerar sempre que o código mudar; o `MANIFESTO.md` mostra a ordem e o tamanho de cada célula.
@@ -93,24 +100,24 @@ Se algo falhar, cole o texto do `RESUMO` na conversa com o Claude: a correção 
 
 **Ordem a partir de 11/11 (Bloco G do BACKLOG):** primeiro o **Passo 5b** (backtest, que escolhe o modelo), depois este passo. Sem o backtest, o pipeline roda com o ingênuo sazonal, como em 11/11.
 
-**Recolar do zero (versão de 11/11 à noite, 18 células, todas de código):** o mais simples é **importar** `dist/colar/als_kpi_completo.ipynb` (Fabric > Importar notebook) e anexar o `LakehouseOel`. Para colar: apague as células antigas, regere o pacote (`python scripts/fabric_colar.py`) e crie uma célula por arquivo de `dist/colar/als_kpi_completo/`, na ordem `01` a `18` (o `MANIFESTO.md` diz o que cada uma faz).
+**Recolar do zero (versão de 18/11, com a T66, 21 células, todas de código):** o mais simples é **importar** `dist/colar/als_kpi_completo.ipynb` (Fabric > Importar notebook) e anexar o `LakehouseOel`. Para colar: apague as células antigas, regere o pacote (`python scripts/fabric_colar.py`) e crie uma célula por arquivo de `dist/colar/als_kpi_completo/`, na ordem `01` a `21` (o `MANIFESTO.md` diz o que cada uma faz).
 
 | # | Arquivo | O que faz | Saída esperada |
 |---|---|---|---|
 | 1 | `01_parametros.py` | `lakehouse`, `data_corte`, `horizonte`, `pasta`... | nada |
-| 2–13 | `02` a `13_codigo.py` | preparam `/tmp/als_bundle` e gravam o código de `src/` (inclui os modelos do backtest) | nomes dos arquivos gravados |
-| 14 | `14_codigo.py` | cria `spark`, `LH`, `DESDE`, `CORTE`; **já define o rebase de datas antigas** | `lakehouse=LakehouseOel corte=... h=12` |
-| 15 | `15_codigo.py` | lê as tabelas, a defasagem de lançamento e faz os `toPandas()` (a parte pesada) | `amostras_mes: N linhas, M amostras` |
-| 16 | `16_codigo.py` | lê o modelo escolhido em `saida/backtest/`, gera forecast, potencial (com família), % Achieved e alertas, **grava os parquet**, o snapshot e o erro das previsões anteriores | `modelos: {...}` e `{... 'gravadas': [...], 'reprovadas': []}` |
-| 17 | `17_codigo.py` | recarrega a saída e revalida G4/G5 | `G4 aprovado ...` |
-| 18 | `18_codigo.py` | **relatório na tela** (Passo 6b) | cartões, gráfico, tabelas e o texto para copiar |
+| 2–16 | `02` a `16_codigo.py` | preparam `/tmp/als_bundle` e gravam o código de `src/` (inclui os modelos do backtest) | nomes dos arquivos gravados |
+| 17 | `17_codigo.py` | cria `spark`, `LH`, `DESDE`, `CORTE`; **já define o rebase de datas antigas** | `lakehouse=LakehouseOel corte=... h=12` |
+| 18 | `18_codigo.py` | lê as tabelas, a defasagem de lançamento e faz os `toPandas()` (a parte pesada) | `amostras_mes: N linhas, M amostras` |
+| 19 | `19_codigo.py` | lê o modelo escolhido em `saida/backtest/`, gera forecast, potencial (com família), % Achieved e alertas, **grava os parquet**, o snapshot e o erro das previsões anteriores | `modelos: {...}` e `{... 'gravadas': [...], 'reprovadas': []}` |
+| 20 | `20_codigo.py` | recarrega a saída e revalida G4/G5 (o G5 lê a cobertura calibrada do modelo adotado) | `G4 aprovado ...` |
+| 21 | `21_codigo.py` | **relatório na tela** (Passo 6b) | cartões, gráfico, tabelas e o texto para copiar |
 
-- [ ] **5.1 Rodar as células 1 a 14 em ordem** (ou "Executar tudo" até a 14). Confira a saída da 14.
-- [ ] **5.2 Rodar a 15.** Anote o tempo da célula. É a parte mais demorada.
-- [ ] **5.3 Rodar a 16, a 17 e a 18.** Anote o tempo de cada uma. A 16 imprime `modelos:` com o modelo de cada nível (ou "ingênuo sazonal" se o backtest não rodou). A 17 pode dizer `falhas: 1` ou `2` (`forecast_vendas` e, sem backtest, `backtest_metricas`, ausentes nesta versão); a 18 desconta essas ausências.
+- [ ] **5.1 Rodar as células 1 a 17 em ordem** (ou "Executar tudo" até a 17). Confira a saída da 17.
+- [ ] **5.2 Rodar a 18.** Anote o tempo da célula. É a parte mais demorada.
+- [ ] **5.3 Rodar a 19, a 20 e a 21.** Anote o tempo de cada uma. A 19 imprime `modelos:` com o modelo de cada nível (ou "ingênuo sazonal" se o backtest não rodou). A 20 pode dizer `falhas: 1` ou `2` (`forecast_vendas` e, sem backtest, `backtest_metricas`, ausentes nesta versão); a 21 desconta essas ausências.
 - [ ] **5.4 Se uma célula falhar:** copie o final do traceback (a partir de `Caused by:` quando houver) e envie ao Claude. Não edite o código no Fabric sem registrar a mudança, senão o notebook diverge do repositório.
 
-**Se a sessão reiniciar**, rode de novo as células 2 a 14 (as fontes em `/tmp` somem). **Cenário B/C:** peça ao Caio para "Executar tudo" e passar o tempo total e o status.
+**Se a sessão reiniciar**, rode de novo as células 2 a 17 (as fontes em `/tmp` somem). **Cenário B/C:** peça ao Caio para "Executar tudo" e passar o tempo total e o status.
 
 ---
 
@@ -118,10 +125,10 @@ Se algo falhar, cole o texto do `RESUMO` na conversa com o Claude: a correção 
 
 Mede quanto cada modelo teria errado no passado e escolhe o de cada nível (doc 16: só entra quem erra menos que a régua sem aumentar o viés). Precisa de um notebook novo, `als_kpi_backtest`, criado pelo Caio como os outros. **Combine com o Caio uma janela de CU**: é a rodada mais pesada do projeto.
 
-1. Importe `dist/colar/als_kpi_backtest.ipynb` (ou cole as 17 células de `dist/colar/als_kpi_backtest/`, na ordem) e anexe o `LakehouseOel`.
-2. **1ª rodada:** na célula 1, `niveis = "segmento,cliente"`. Rode tudo e anote o tempo de cada célula. A célula 15 (B3) é a pesada e imprime uma linha por nível × modelo, com o tempo.
+1. Importe `dist/colar/als_kpi_backtest.ipynb` (ou cole as 20 células de `dist/colar/als_kpi_backtest/`, na ordem) e anexe o `LakehouseOel`.
+2. **1ª rodada:** na célula 1, `niveis = "segmento,cliente"`. Rode tudo e anote o tempo de cada célula. A célula 18 (B3) é a pesada e imprime uma linha por nível × modelo, com o tempo.
 3. **2ª rodada:** troque para `niveis = "equipamento"` e rode de novo (a amostra é de 20 mil equipamentos, `amostra_equip`). A B4 junta com os níveis da 1ª rodada.
-4. Copie o texto depois de `COPIE DAQUI` (célula 17, B5) e mande ao Claude: decisão por nível, erro por horizonte, cobertura da faixa, segmentos onde erra mais, falso positivo dos alertas e defasagem de lançamento.
+4. Copie o texto depois de `COPIE DAQUI` (célula 20, B5) e mande ao Claude: decisão por nível, erro por horizonte, cobertura da faixa (cliente por faixa de volume e total no próprio total, T66), segmentos onde erra mais, falso positivo dos alertas e defasagem de lançamento.
 
 Grava só em `Files/als_oilmodel/saida/backtest/`. Depois rode o **Passo 5** (o pipeline lê `vencedores.json` e `calibracao.parquet` sozinho).
 
@@ -184,7 +191,7 @@ Gera `data/saida/dashboard.html` (um arquivo, sem backend). Abra no navegador. *
 
 ## Passo 9 · Medir tempo e CU (T33)
 
-- **Tempo (você):** anote o tempo de parede de cada etapa do passo 5 (células 8, 9 e 10) e a duração total. No cenário A, `View Recent Runs` (menu de contexto do `.ipynb` no VS Code) mostra a duração do job e permite baixar os logs.
+- **Tempo (você):** anote o tempo de parede de cada etapa do passo 5 (células 18, 19 e 20) e a duração total. No cenário A, `View Recent Runs` (menu de contexto do `.ipynb` no VS Code) mostra a duração do job e permite baixar os logs.
 - **CU (o Caio):** peça o consumo da execução no Capacity Metrics (a janela e o horário que você rodou). Se ele não puder, registre o **proxy** declarado: tempo de parede × vCores do pool (método da T22, [06](06_plano_execucao.md) Fase 5), dizendo que não é a métrica da capacidade.
 - Com isso atualize a janela estimada da F8 ([06](06_plano_execucao.md)); o Claude escreve o texto se você enviar os números.
 
@@ -246,7 +253,7 @@ Depois: `python scripts/backlog.py set T38 done` (e T39, T40 conforme avançar).
 2  mandar o pedido ao Caio (17 §7)
 3  python scripts/fabric_colar.py
 4  colar/importar als_49_diagnostico -> rodar -> ler RESUMO
-5  colar/importar als_kpi_completo -> rodar (10 células, na ordem; a 8 é a pesada)
+5  colar/importar als_kpi_completo -> rodar (21 células, na ordem; a 18 é a pesada)
 6  baixar Files/als_oilmodel/saida/ -> data\saida\ (extensão)
 7  python scripts/conferir_saida.py
 8  python -m src.serving.dashboard --pasta data/saida

@@ -101,7 +101,29 @@ WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 5
   Viés positivo em todos (exceto MM3): as origens caem no ano de queda de ~8%. Aditivo escolhido por errar igual ao multiplicativo com viés abaixo da régua (a regra G3 + viés do Fabric decide de novo).
 - Cliente (MM3) reconciliado ao Theta sazonal: WAPE 49,7% → 48,4% (melhor em h1–h4, pior em h5–h6); viés 0,4% → +8,5%, herdado do segmento.
 - Previsão do total com corte out/26 na base local (dados até set/26): Theta antigo 72 mil/mês plano; sazonal out–mar 75,5 / 60,6 / 46,5 / 48,1 / 49,1 / 57,4 mil. O vale de dez–fev aparece; o nível baixo vem da base local sem o último mês completo (o T63 corrige no Fabric).
-- A faixa do total continua larga: vai para a T66.
+- A faixa do total continua larga: tratada na T66 (abaixo).
 - `src/pipeline/dev.py` está com ~25 mil caracteres, no limite de uma célula do pacote (`test_fabric_colar`); código novo do pipeline deve ir para outros módulos.
+
+### J4 / T66 · feito (18/11/2026)
+
+- **Faixa do cliente por volume** (`calibracao.fatores`, `FAIXAS_VOLUME = {"cliente": 3}`): tercis do yhat (> 0) do modelo adotado; a tabela `calibracao` ganhou `faixa` (0 = sem faixa), `vol_min` e `vol_max`, e a chave virou modelo × nível × horizonte × faixa. `aplicar` acha a faixa de cada previsão pelo próprio yhat; célula com poucas amostras (`min_n`) não desloca as bordas das outras. Tabela antiga (sem `faixa`) continua aplicando como antes.
+- **O "teto 3,0" era empate, não limite no código:** em contagens pequenas, > 10% dos meses têm y = 0, o quantil inferior da razão empata em 0 e o superior ia a 3,0. `_quantis_razao`: o nível do limite superior sobe só o quanto a cauda de baixo excluiu (sem empate = (1+alvo)/2 como antes; com a cauda em 0 = alvo). Nenhum valor fixo foi removido do código porque não havia.
+- **Cobertura só conta previsão > 0.** Com yhat = 0 a faixa é [0, 0] e o y = 0 conta como acerto: na base local 79% das linhas de cliente são assim (y = 0 em 98% delas) e inflavam a cobertura para ~94%, mesmo com a razão calibrada. `cobertura_calibrada` passou a medir as linhas com yhat > 0; `cobertura_depois` da calibração já era assim.
+- **Faixa do total no próprio total:** `calibracao.agregar_total` soma os segmentos do modelo adotado por origem × mês (descarta par com segmento faltando) e `fatores` calibra a razão y ÷ yhat do total juntando os horizontes (`nivel = total`, `horizonte = 0`, 36 pares com as 6 origens; piso `MIN_N_TOTAL = 12`). `relatorio.resumo(extras={"calibracao": ...})` troca p10/p90 do total por p50 × `q_lo`/`q_hi`; sem a linha do total, mantém a soma dos segmentos.
+- **G5 lê a cobertura calibrada do adotado:** `contrato.validar(..., cobertura_calibrada=)` e `validar_todas(..., cobertura_calibrada=)` avaliam nível × horizonte (inclui `total`, horizonte 0) em vez das linhas brutas de todos os candidatos; sem o argumento, cai na cobertura bruta como antes. Ligado em `dev.gravar`, `als_50`, `als_51`, `relatorio_saidas`, `conferir_saida` e `auditoria` (que lê `backtest/cobertura_calibrada.parquet`). `backtest_fabric.ler_cobertura_calibrada` lê o arquivo.
+- Backtest local (`data/base/base_cliente_mes.parquet`, origens nov/25–abr/26, h1–h6, Theta no segmento e MM3 no cliente, calibração e cobertura no mesmo backtest como no Fabric):
+
+| Recorte | Antes (T65) | Depois (T66) |
+|---|---|---|
+| Cliente, cobertura (todas as linhas) | 93,8–94,5% | 93,8–94,5% (inflada pelos zeros; não é a medida certa) |
+| Cliente, cobertura com yhat > 0 | — | **80,0–80,3%** (h1–h6) |
+| Segmento, cobertura | 78,6–79,7% | 78,6–79,7% (sem mudança) |
+| Total, cobertura (6 origens × 6 h juntos) | — | 77,8% |
+| Total, meia-faixa relativa | ±87,7% (soma dos segmentos) | **±11,1%** |
+| Cliente, `q_hi` por faixa (h1 → h6) | 3,0 em quase todos | faixa 1: 2,0–2,4 · faixa 2: 1,6–1,9 · faixa 3: 1,6–2,2 |
+
+  A faixa do total de ±11% (era ±66% no Fabric, ±88% aqui com os mesmos segmentos) vem de os erros dos segmentos não andarem juntos; mede-se em só 6 origens, então vale reconferir na rodada do Fabric.
+- Rodada 2 do Fabric a refazer para confirmar: cobertura do cliente (meta 0,75–0,85) e G5.
+- Testes: `tests/test_calibracao_faixas.py` (faixas, tabela antiga, bordas com célula ausente, total, empate em zero, G5), `tests/test_backtest_fabric.py::test_avaliar_calibra_cliente_por_faixa_e_total_no_proprio_total` e `::test_relatorio_usa_a_faixa_calibrada_do_total`. O contrato `calibracao` (G4) ganhou `faixa`, `vol_min`, `vol_max` e o nível `total`. Pacote regerado: `python scripts/fabric_colar.py`.
 
 Depois: regerar o pacote (`python scripts/fabric_colar.py`) e uma nova rodada no Fabric (backtest segmento+cliente, depois equipamento, e o completo), reexportando `erro_por_mes`.

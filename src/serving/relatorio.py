@@ -39,9 +39,10 @@ _COLS_TOT = ["realizado", "prev_p10", "prev_p50", "prev_p90", "potencial"]
 
 
 # ---------------------------------------------------------------- cálculo
-def checagens(saidas: dict[str, pd.DataFrame]) -> list[dict]:
-    """validar_todas sem a ausência esperada das saídas que a versão dev não gera (mesma regra do conferir_saida)."""
-    return [r for r in validar_todas(saidas)
+def checagens(saidas: dict[str, pd.DataFrame], cobertura_calibrada: pd.DataFrame | None = None) -> list[dict]:
+    """validar_todas sem a ausência esperada das saídas que a versão dev não gera (mesma regra do conferir_saida).
+    `cobertura_calibrada` (backtest) faz o G5 ler a cobertura calibrada do modelo adotado (T66)."""
+    return [r for r in validar_todas(saidas, cobertura_calibrada)
             if not (r["checagem"] == "saida_presente" and r["alvo"] in AUSENTES_NA_DEV)]
 
 
@@ -52,13 +53,30 @@ def _base_total(fc: pd.DataFrame) -> pd.DataFrame:
     return b if len(b) else m
 
 
+def _faixa_total_calibrada(tot: pd.DataFrame, corte, cal: pd.DataFrame | None) -> pd.DataFrame:
+    """T66: p10/p90 do total = p50 × razões calibradas no próprio total (nível `total` de `calibracao`), em vez da soma
+    das faixas dos segmentos. Sem a linha do total na calibração, mantém a soma."""
+    if cal is None or not len(cal) or "nivel" not in cal:
+        return tot
+    c = cal[(cal["nivel"] == "total") & cal["q_lo"].notna()]
+    if c.empty:
+        return tot
+    fut = tot.index >= corte
+    tot = tot.copy()
+    tot.loc[fut, "prev_p10"] = tot.loc[fut, "prev_p50"] * float(c["q_lo"].iat[0])
+    tot.loc[fut, "prev_p90"] = tot.loc[fut, "prev_p50"] * float(c["q_hi"].iat[0])
+    tot.loc[fut, "prev_p10"] = np.minimum(tot.loc[fut, "prev_p10"], tot.loc[fut, "prev_p50"])
+    tot.loc[fut, "prev_p90"] = np.maximum(tot.loc[fut, "prev_p90"], tot.loc[fut, "prev_p50"])
+    return tot
+
+
 def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, extras: dict | None = None) -> dict:
     """Tabelas e fatos do relatório, por nome. `resultados` = checagens(saidas) (recalcula se None).
     Tabelas (DataFrame): checagens, tabelas, niveis, total_mensal, prev_por_segmento, segmentos, pct_achieved_resumo,
     pct_faixas, maior_gap_potencial, alertas_por_tipo, maiores_quedas. Fatos (dict): `fatos`.
-    `extras` (fora do contrato, opcionais): vencedores e cobertura_calibrada do backtest (als_52), erro_snapshots
+    `extras` (fora do contrato, opcionais): vencedores, cobertura_calibrada e calibracao (faixa do total) do backtest (als_52), erro_snapshots
     (erro das previsões de meses anteriores) e completude (defasagem de lançamento)."""
-    res = checagens(saidas) if resultados is None else resultados
+    res = checagens(saidas, (extras or {}).get("cobertura_calibrada")) if resultados is None else resultados
     out: dict = {}
     f: dict = {"g4_ok": aprovado(res), "g4_total": len(res), "g4_falhas": sum(not r["ok"] for r in res)}
     out["checagens"] = pd.DataFrame([{"gate": r.get("gate"), "checagem": r.get("checagem"), "alvo": r.get("alvo"),
@@ -84,6 +102,7 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         f["entidades"] = out["niveis"].groupby("nivel")["entidades"].sum().to_dict()
         base = _base_total(fc)
         tot = base.groupby("periodo")[_COLS_TOT].sum(min_count=1)
+        tot = _faixa_total_calibrada(tot, corte, (extras or {}).get("calibracao"))
         hist, prev = tot[tot.index < corte], tot[tot.index >= corte]
         f["hist_ini"], f["hist_fim"] = (hist.index.min(), hist.index.max()) if len(hist) else (None, None)
         f["amostras_hist"] = hist["realizado"].sum()

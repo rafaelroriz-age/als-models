@@ -207,6 +207,15 @@ CONTRATOS: dict[str, Contrato] = {c.nome: c for c in (
     FORECAST_CONSUMO, PCT_ACHIEVED, ALERTAS, FORECAST_VENDAS, BACKTEST_METRICAS)}
 
 
+def contrato(nome: str) -> Contrato:
+    """Contrato pelo nome: saídas do pipeline (CONTRATOS) ou artefatos do backtest (contrato_backtest, import tardio
+    para não pesar o pacote colado no Fabric nem criar import circular)."""
+    if nome in CONTRATOS:
+        return CONTRATOS[nome]
+    from src.serving.contrato_backtest import CONTRATOS_BACKTEST
+    return CONTRATOS_BACKTEST[nome]
+
+
 # ---------------------------------------------------------------- validação
 def _tipo_ok(s: pd.Series, tipo: str) -> bool:
     nn = s.dropna()
@@ -232,9 +241,11 @@ def _datas(s: pd.Series) -> pd.Series:
     return pd.to_datetime(s, errors="coerce")
 
 
-def validar(nome: str, df: pd.DataFrame) -> list[dict]:
-    """G4 (contrato da saída) para a saída `nome`; para `backtest_metricas` inclui também G5 (calibração)."""
-    k = CONTRATOS[nome]
+def validar(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.DataFrame | None = None) -> list[dict]:
+    """G4 (contrato da saída) para a saída `nome`; para `backtest_metricas` inclui também G5 (calibração).
+    G5 (T66): com `cobertura_calibrada` (nivel, horizonte, cobertura_calibrada do backtest, só do modelo adotado), a
+    checagem lê a cobertura calibrada do adotado por nível × horizonte; sem ela, cai na cobertura bruta das linhas."""
+    k = contrato(nome)
     out: list[Resultado] = []
 
     def reg(gate, checagem, alvo, ok, detalhe=""):
@@ -290,11 +301,11 @@ def validar(nome: str, df: pd.DataFrame) -> list[dict]:
                 n = int((fut & df[k.so_futuro[1]].isna()).sum())
                 reg("G4", "horizonte_completo", k.so_futuro[1], n == 0, f"{n} períodos futuros sem previsão")
 
-    out.extend(_regras_especificas(nome, df))
+    out.extend(_regras_especificas(nome, df, cobertura_calibrada))
     return [asdict(r) for r in out]
 
 
-def _regras_especificas(nome: str, df: pd.DataFrame) -> list[Resultado]:
+def _regras_especificas(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.DataFrame | None = None) -> list[Resultado]:
     out: list[Resultado] = []
 
     def reg(gate, checagem, alvo, ok, detalhe=""):
@@ -325,19 +336,30 @@ def _regras_especificas(nome: str, df: pd.DataFrame) -> list[Resultado]:
         com = df.dropna(subset=["cobertura"])
         fora = com[(com["cobertura"] < 0) | (com["cobertura"] > 1)]
         reg("G4", "cobertura_entre_0_e_1", "cobertura", fora.empty, f"{len(fora)} fora de [0,1]")
-        desvio = (com["cobertura"] - COBERTURA_DECLARADA).abs()
-        mal = int((desvio > TOLERANCIA_COBERTURA).sum())
-        reg("G5", "calibracao_intervalo", "cobertura", mal == 0,
-            f"{mal}/{len(com)} linhas a mais de {TOLERANCIA_COBERTURA:.0%} da declarada {COBERTURA_DECLARADA:.0%}")
+        if cobertura_calibrada is not None and len(cobertura_calibrada):
+            cc = cobertura_calibrada.dropna(subset=["cobertura_calibrada"])
+            mal = int(((cc["cobertura_calibrada"] - COBERTURA_DECLARADA).abs() > TOLERANCIA_COBERTURA).sum())
+            reg("G5", "calibracao_intervalo", "cobertura_calibrada", mal == 0,
+                f"{mal}/{len(cc)} recortes nível × horizonte do modelo adotado a mais de {TOLERANCIA_COBERTURA:.0%} "
+                f"da declarada {COBERTURA_DECLARADA:.0%} (cobertura calibrada)")
+        else:
+            desvio = (com["cobertura"] - COBERTURA_DECLARADA).abs()
+            mal = int((desvio > TOLERANCIA_COBERTURA).sum())
+            reg("G5", "calibracao_intervalo", "cobertura", mal == 0,
+                f"{mal}/{len(com)} linhas a mais de {TOLERANCIA_COBERTURA:.0%} da declarada {COBERTURA_DECLARADA:.0%}")
+    elif nome not in CONTRATOS:
+        from src.serving.contrato_backtest import regras
+        out.extend(regras(nome, df))
     return out
 
 
-def validar_todas(saidas: dict[str, pd.DataFrame]) -> list[dict]:
-    """Valida cada saída presente em `saidas`; saída ausente do dicionário vira falha de G4."""
+def validar_todas(saidas: dict[str, pd.DataFrame], cobertura_calibrada: pd.DataFrame | None = None) -> list[dict]:
+    """Valida cada saída presente em `saidas`; saída ausente do dicionário vira falha de G4.
+    `cobertura_calibrada` (backtest) entra no G5 de `backtest_metricas`."""
     out: list[dict] = []
     for nome in CONTRATOS:
         if nome in saidas:
-            out.extend(validar(nome, saidas[nome]))
+            out.extend(validar(nome, saidas[nome], cobertura_calibrada))
         else:
             out.append(asdict(Resultado("G4", "saida_presente", nome, False, "saída não gerada")))
     return out

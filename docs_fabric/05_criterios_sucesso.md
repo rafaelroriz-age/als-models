@@ -47,7 +47,7 @@ WAPE médio h1–h6 no backtest do Fabric: segmento (Theta) 14,4%, h1 9,9% → h
 - **Convergência temporal**: o forecast semanal deve convergir para o realizado à medida que o período avança.
 - **Correlação consumo→venda**: quantificar corretamente a relação entre amostras processadas e faturamento (a "projeção por amostra" da planilha).
 - **Sinais de ação**: detectar queda >20% nas amostras e "compartimento churn" (a avaliação de valor comercial, além da acurácia pura).
-- **Calibração de incerteza** (se intervalo for entregue): a faixa reportada deve conter o realizado na proporção declarada.
+- **Calibração de incerteza** (se intervalo for entregue): a faixa reportada deve conter o realizado na proporção declarada. Medida (T66): cobertura calibrada do **modelo adotado** por nível × horizonte, só com previsão > 0 (previsão 0 dá faixa [0, 0] e acerta y = 0 por construção); alvo 0,80 ± 0,10 (G5, aviso). Cliente calibrado por faixa de volume; total calibrado no próprio total com os horizontes juntos. Backtest local: cliente 80,0–80,3%, segmento 78,6–79,7%, total 77,8% ([23](23_resultados_rodada_2.md) §8).
 
 ## Critério de sucesso do entregável
 

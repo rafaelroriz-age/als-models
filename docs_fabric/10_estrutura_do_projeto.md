@@ -247,6 +247,10 @@ Decisão: `fct_*` e `backtest_metrics` são nomes de **tabela Delta do alvo de p
 
 </details>
 
+### 3.4 Auditoria das tabelas para o medalhão (T69, 2026-11-17)
+
+`src/serving/auditoria.py` (catálogo + checagens) e `src/serving/auditoria_html.py` (página), chamados por `scripts/auditar_resultados.py`; contratos dos artefatos do backtest (`previsoes`, `calibracao`, `g3_contrato`, `resumo_g3`, `vencedores`) em `src/serving/contrato_backtest.py`, reconhecidos por `contrato.validar(nome, df)` via `contrato.contrato(nome)` sem mudar `CONTRATOS`/`validar_todas`. Gates novos, todos de aviso: **EXP** (integridade da exportação), **XT** (consistência entre tabelas), **DIAG** (diagnósticos) e **MED** (prontidão para Delta); G4 continua o único bloqueante. Camadas propostas e resultado em [24](24_validacao_medalhao.md). Testes: `tests/test_auditoria.py` (6).
+
 ## 4. Plano de testes (resumo para `specs/04_plano_testes.md`)
 
 - **Unitários (pytest):** cada regra RN-xx com casos de borda (ex.: exatamente 6 meses, exatamente 90 dias, queda de 20,0% vs. 20,1%).

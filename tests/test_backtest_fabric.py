@@ -138,3 +138,42 @@ def test_falso_positivo_dos_alertas():
     fp = bf.falso_positivo_alertas(cli, [pd.Timestamp("2025-07-01")]).set_index("tipo")
     assert fp.loc["queda", "alertas"] == 2 and fp.loc["queda", "taxa_falso_positivo"] == 0.5
     assert fp.loc["sem_envio", "alertas"] == 1 and fp.loc["sem_envio", "recuperaram"] == 1
+
+
+@pytest.fixture(scope="module")
+def resultado_baselines():
+    """6 origens só com baselines (rápido): pares suficientes para calibrar o total e as faixas do cliente."""
+    series = bf.series_por_nivel(serie_sintetica(), amostra_equip=10, ate=CORTE - pd.DateOffset(months=1))
+    series = {k: v for k, v in series.items() if k != "equipamento"}
+    prev = bf.rodar(series, bf.origens_padrao(CORTE, n=6, h=3), h=3, modelos_por_nivel={"segmento": bf.BASELINES,
+                    "cliente": bf.BASELINES}, log=lambda *_: None)
+    return bf.avaliar(prev, CORTE, h=3)
+
+
+def test_avaliar_calibra_cliente_por_faixa_e_total_no_proprio_total(resultado_baselines):
+    """T66: a calibração traz faixas de volume no cliente e uma linha do total (horizonte 0), e a cobertura calibrada
+    do total vem do próprio total; os artefatos seguem o contrato (G4) e o G5 lê a cobertura calibrada do adotado."""
+    from src.serving import contrato_backtest as cb
+    res = resultado_baselines
+    cal, cob = res["calibracao"], res["cobertura_calibrada"]
+    assert {"faixa", "vol_min", "vol_max"} <= set(cal.columns)
+    assert (cal.loc[cal["nivel"] == "cliente", "faixa"] > 0).all()
+    tot = cal[cal["nivel"] == "total"]
+    assert len(tot) == 1 and tot["horizonte"].iat[0] == 0 and tot["modo"].iat[0] == "razao"
+    assert (cob.loc[cob["nivel"] == "total", "horizonte"] == 0).all() and (cob["nivel"] == "total").any()
+    assert aprovado([r for r in validar("calibracao", cal) if r["gate"] == "G4"]), cb.CALIBRACAO.nomes()
+    g5 = [r for r in validar("backtest_metricas", res["backtest_metricas"], cob) if r["gate"] == "G5"]
+    assert len(g5) == 1 and "cobertura_calibrada" in g5[0]["alvo"]
+
+
+def test_relatorio_usa_a_faixa_calibrada_do_total():
+    from src.serving import relatorio
+    from src.serving.dashboard import gerar_sintetico
+    fc, al = gerar_sintetico()
+    base = relatorio.resumo({"forecast_consumo": fc, "alertas": al})
+    cal = pd.DataFrame([{"modelo": "theta", "nivel": "total", "horizonte": 0, "faixa": 0, "q_lo": 0.9, "q_hi": 1.1,
+                         "modo": "razao"}])
+    novo = relatorio.resumo({"forecast_consumo": fc, "alertas": al}, extras={"calibracao": cal})
+    p = novo["previsao_mensal"]
+    assert np.allclose(p["prev_p10"], p["prev_p50"] * 0.9) and np.allclose(p["prev_p90"], p["prev_p50"] * 1.1)
+    assert not np.allclose(base["previsao_mensal"]["prev_p90"], p["prev_p90"])

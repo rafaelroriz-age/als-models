@@ -20,7 +20,7 @@ Visão geral e ordem automática: `python scripts/backlog.py list` e `python scr
 1. Com código: `python -m pytest` verde, com testes novos para o que foi criado.
 2. Registrar o resultado no doc indicado em `Doc` (fatos, números, caminhos). Sem opinião sem dado.
 3. Em lote paralelo, **não editar `BACKLOG.md` nem os docs 06/12/13**: o status é atualizado com `backlog.py set` e o **Fechamento de lote** (abaixo) consolida.
-4. Dados reais ficam em `data/` (fora do git). No Fabric: ler à vontade e gravar só em `Files/als_oilmodel/` e em notebooks `als_*`; tabelas só **temporárias** (temp views) ou pré-consultas, nunca permanentes (Bloco F, resposta do Caio em 28/10). **Nunca alterar dados que já existem** (tabelas, schemas, views): a barreira `scripts/fabric_guard.py` bloqueia isso nos hooks e no `fabric_deploy.py`; só uma pessoa libera, com `ALS_FABRIC_ESCRITA=1`.
+4. Dados reais ficam em `data/` (fora do git). No Fabric: ler à vontade e gravar só em `Files/als_oilmodel/` e em notebooks `als_*`; tabelas permanentes **só `als_fc_*`** no lakehouse autorizado pelo Caio (D27, 18/11; antes valia só temp view, Bloco F). **Nunca alterar dados que já existem** (tabelas, schemas, views): a barreira `scripts/fabric_guard.py` bloqueia isso nos hooks e no `fabric_deploy.py`; só uma pessoa libera, com `ALS_FABRIC_ESCRITA=1`.
 5. Não reintroduzir TAT nem perguntas já resolvidas ([13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md)).
 
 ## Fechamento de lote (Organizador)
@@ -414,14 +414,14 @@ Fase aberta em 28/10/2026, depois do backlog T01–T25. Decisões que valem para
 - **Publicar** notebooks `als_*` no workspace `O&L Global - Prod - DA` exige confirmação explícita do usuário na hora, a cada publicação.
 
 ### T26 · Pergunta residual ao Caio: tabelas `als_dev_*` para DirectLake
-- **Status:** blocked
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
 - **Dificuldade:** baixa
 - **Toca:** docs_fabric/15_pauta_decisoes_time.md
 - **Doc:** docs_fabric/15_pauta_decisoes_time.md (item 7), docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md D14
-- **Pronto:** resposta do Caio registrada: pode ou não criar tabelas Delta `als_dev_*` descartáveis (necessárias ao DirectLake). Sem resposta, o semântico segue em Import e a tarefa fica `blocked`.
+- **Pronto:** resposta do Caio registrada: pode ou não criar tabelas Delta `als_dev_*` descartáveis (necessárias ao DirectLake). Sem resposta, o semântico segue em Import e a tarefa fica `blocked`. **Respondida em 18/11 (D27):** o Caio liberou tabelas Delta; o prefixo passa a `als_fc_*` e o detalhe (lakehouse, schema, política) vai na T71.
 - **Prompt:**
 ```text
 Tarefa T26 do BACKLOG.md. Leia AGENTS.md, docs_fabric/15_pauta_decisoes_time.md (item 7) e docs_fabric/13 (D13, D14). O Caio respondeu em 28/10 que o desenvolvimento é por notebook, em lakehouses existentes, só com tabelas temporárias ou pré-consultas. Falta uma pergunta: o modelo semântico DirectLake só lê tabelas Delta persistidas, então ele pode autorizar tabelas `als_dev_*` descartáveis num lakehouse existente, ou o semântico fica em modo Import sobre os arquivos de Files/? Redija a pergunta em duas linhas com as duas opções e a recomendação, registre a resposta quando existir em docs_fabric/15 e docs_fabric/13 D14. Não envie mensagem; só rascunho. Siga a "Regra de pronto" do BACKLOG.md.
@@ -542,12 +542,12 @@ Tarefa T34 do BACKLOG.md. Leia AGENTS.md, docs_fabric/07, docs_fabric/13 (D13, D
 ### T35 · Publicar o modelo semântico e medir
 - **Status:** todo
 - **Papel:** @engenheiro-ia
-- **Depende:** T34, T40
+- **Depende:** T34, T40, T56, T73
 - **Ambiente:** humano
 - **Dificuldade:** media
 - **Toca:** docs_fabric/07_integracao_mcp.md
 - **Doc:** docs_fabric/07_integracao_mcp.md
-- **Pronto:** modelo semântico publicado com confirmação explícita, medidas validadas contra as pré-consultas e tempo de refresh e de consulta medidos.
+- **Pronto:** modelo semântico publicado com confirmação explícita, medidas validadas contra as pré-consultas e tempo de refresh e de consulta medidos. **Desde 18/11 (D27, [25](docs_fabric/25_plano_integracao_agente.md)):** modo **DirectLake** sobre as tabelas `als_fc_*` (depende da T56 e da T73), adicionado como fonte do Fabric Data Agent.
 - **Prompt:**
 ```text
 Tarefa T35 do BACKLOG.md (D15: quem publica o semântico é o Caio, a partir da pasta TMDL; roteiro em docs_fabric/18 passo 10; o Claude não publica por API). Leia AGENTS.md, docs_fabric/07, a definição da T34 e os resultados da T31. ATENÇÃO: publicar no workspace de produção exige confirmação explícita do usuário antes; liste o que será criado e espere. Depois de confirmado, publique o modelo semântico por API, faça o refresh sobre Files/als_oilmodel/saida/, compare as medidas (consumo, potencial, %Achieved, alertas) com as pré-consultas da T32 e meça tempo de refresh e de consulta e o CU. Registre números e falhas em docs_fabric/07. Sem confirmação, pare e deixe a tarefa como blocked. Siga a "Regra de pronto" do BACKLOG.md.
@@ -846,18 +846,18 @@ Tarefa T54 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, src/pipeline/backtest_
 Tarefa T55 do BACKLOG.md. É do Rafael enviar; o Claude redige e registra. Leia AGENTS.md, docs_fabric/20 §1 e docs_fabric/17 §7. Escreva em linguagem simples uma mensagem de até 10 linhas ao Caio com as 5 perguntas do Pronto (notebooks marcados e novos; quais 2 semânticos; o que é a "ordem de compra"; confirmação por escrito das tabelas no lakehouse, que hoje contrariam a D13; os 8 laboratórios e os nomes dos 4 do Brasil). Salve o rascunho em docs_fabric/15_pauta_decisoes_time.md. Quando houver resposta, registre em 13 (§1 se virar decisão, §5 tirando o respondido) e atualize T26/D14 se ele autorizar tabelas. Não envie mensagem. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
-### T56 · Persistência opcional das tabelas no lakehouse (desligada até o Caio confirmar)
+### T56 · Gravar as saídas como tabelas Gold Delta `als_fc_*` (D27)
 - **Status:** todo
 - **Papel:** @engenheiro-software
-- **Depende:** T55
+- **Depende:** T71
 - **Ambiente:** offline
 - **Dificuldade:** media
-- **Toca:** notebooks/50_dev/als_50_pre_consultas.py, scripts/fabric_guard.py, tests/test_fabric_guard.py, docs_fabric/09_conexao_e_consumo_fabric.md
-- **Doc:** docs_fabric/09_conexao_e_consumo_fabric.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md D13/D14
-- **Pronto:** parâmetro `persistir_tabelas` (padrão **falso**) que grava as saídas como tabelas Delta com prefixo `als_dev_` no lakehouse indicado pelo Caio, só com `ALS_FABRIC_DEV=1`; o guard continua bloqueando qualquer outra escrita; testes; nada executado no Fabric sem resposta por escrito do Caio.
+- **Toca:** src/serving/gold.py, notebooks/50_dev/als_50_pre_consultas.py, scripts/fabric_guard.py, tests/test_fabric_guard.py, tests/test_gold.py, docs_fabric/09_conexao_e_consumo_fabric.md
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §3 (E1), docs_fabric/09_conexao_e_consumo_fabric.md
+- **Pronto:** `src/serving/gold.py` grava cada saída do contrato como tabela Delta `als_fc_<nome>` no lakehouse e schema informados na T71, com append por `data_corte` e `replaceWhere` (regravar o mesmo corte substitui) e descrição de coluna vinda do contrato; parâmetro `gravar_gold` no notebook; o guard aceita só `als_fc_*` e continua bloqueando o resto; os arquivos em `Files/als_oilmodel/saida/` continuam; testes; pacote regerado.
 - **Prompt:**
 ```text
-Tarefa T56 do BACKLOG.md. Só começar depois da resposta do Caio na T55. Leia AGENTS.md, docs_fabric/13 (D13, D14), scripts/fabric_guard.py e notebooks/50_dev/als_50_pre_consultas.py. Acrescente ao notebook o parâmetro `persistir_tabelas` (padrão falso) que grava cada saída do contrato como tabela Delta `als_dev_<nome>` no lakehouse informado, mantendo os arquivos em Files/als_oilmodel/saida/. Ajuste o guard para aceitar apenas esse padrão e só com ALS_FABRIC_DEV=1, e cubra com testes (o código atual do projeto deve continuar passando). Se a persistência for liberada, documente como trocar o semântico de Import para DirectLake (T34) e atualize D14. Não publique nem execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T56 do BACKLOG.md (reescrita em 18/11, D27). Só começar com a resposta da T71 (lakehouse, schema, política de gravação). Leia AGENTS.md, docs_fabric/25 §2–§3, docs_fabric/13 D27, scripts/fabric_guard.py, src/serving/contrato.py e notebooks/50_dev/als_50_pre_consultas.py. Crie src/serving/gold.py, que grava cada saída do contrato como tabela Delta als_fc_<nome> (append particionado por data_corte com replaceWhere; comentários de coluna a partir das descrições do contrato) e acrescente ao notebook o parâmetro gravar_gold. Ajuste o guard para aceitar só als_fc_* e cubra com testes (função pura que monta os comandos, sem Spark real). Regere o pacote (python scripts/fabric_colar.py). Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T57 · Guia didático para o time e caixa "Como ler" no relatório
@@ -957,7 +957,7 @@ Tarefa T62 do BACKLOG.md. Só começar se a T55 confirmar upload em Files/ pelo 
 Aberto em 17/11/2026 a partir dos resultados da Rodada 2 ([23](docs_fabric/23_resultados_rodada_2.md)). Tudo local (`offline`); no fim, pacote regerado e nova rodada no Fabric (backtest segmento+cliente, depois equipamento, e completo).
 
 ### T63 · Completar o último mês pela defasagem (nowcast)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -985,7 +985,7 @@ Tarefa T64 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §2 e docs_fabric/16 §
 ```
 
 ### T65 · Reconciliar cliente → segmento → total
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -998,8 +998,8 @@ Tarefa T64 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §2 e docs_fabric/16 §
 Tarefa T65 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §3–§4 e src/models/hierarquia.py. Reconcilie o forecast_consumo: os clientes de cada segmento somam o p50 do Theta do segmento (top-down proporcional à previsão do cliente), o total soma os segmentos e a faixa do total vem dos quantis do segmento (não da soma dos p10/p90 dos clientes). Mantenha o contrato G4. Testes primeiro. Registre no 23 §8. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
-### T66 · Calibração do cliente por faixa de volume e G5 na cobertura calibrada
-- **Status:** todo
+### T66 · Calibração do cliente por faixa de volume, faixa do total e G5 na cobertura calibrada
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1009,7 +1009,7 @@ Tarefa T65 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §3–§4 e src/models/
 - **Pronto:** quantis da razão por faixa de volume do cliente, sem teto fixo; cobertura validada do cliente entre 0,75 e 0,85 no backtest local; G5 passa a ler a cobertura calibrada do modelo adotado.
 - **Prompt:**
 ```text
-Tarefa T66 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §3, src/models/calibracao.py e o G5 em src/serving/contrato.py. Calibre a faixa do cliente por faixa de volume (ex.: tercis do volume médio) e remova o teto 3,0; ajuste o G5 para avaliar a cobertura calibrada do modelo adotado por nível × horizonte. Testes primeiro. Registre no 23 §8 e no 05. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T66 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §3, src/models/calibracao.py e o G5 em src/serving/contrato.py. Calibre a faixa do cliente por faixa de volume (ex.: tercis do volume médio) e remova o teto 3,0; calibre a faixa do total no próprio total (hoje o relatório soma as faixas dos segmentos: ±66%); ajuste o G5 para avaliar a cobertura calibrada do modelo adotado por nível × horizonte. Testes primeiro. Registre no 23 §8 e no 05. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T67 · Alertas de queda com mês completado ou confirmação em 2 meses
@@ -1038,4 +1038,166 @@ Tarefa T67 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §5, dev.alertas e back
 - **Prompt:**
 ```text
 Tarefa T68 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §2 e §5 e o potencial em src/. Lubricants está em 200% e sem_segmento em 109%: aplique tamanho mínimo do grupo (com fallback para segmento sem família/porte), tire sem_segmento do cálculo do benchmark e normalize grafias (Mid Stream × Mid-stream; Extraction Up Stream × Extraction (Up-stream)). Testes primeiro. Registre no 23 §8 e no 16 §6. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+## Bloco K — Auditoria das tabelas para o medalhão
+
+Aberto em 17/11/2026: validar as tabelas exportadas e propor a camada de cada uma para auditoria do engenheiro de dados (Luis), sem persistir nada (D13/D25). Detalhe em [24](docs_fabric/24_validacao_medalhao.md).
+
+### T69 · Validador e pacote de auditoria do medalhão (local)
+- **Status:** done
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/auditoria.py, src/serving/auditoria_html.py, src/serving/contrato_backtest.py, src/serving/contrato.py, scripts/auditar_resultados.py, tests/test_auditoria.py
+- **Doc:** docs_fabric/24_validacao_medalhao.md, docs_fabric/10_estrutura_do_projeto.md §3.4
+- **Pronto:** `python scripts/auditar_resultados.py` valida cada arquivo de `data/resultados/` (EXP, G4/G5, XT, DIAG, MED), propõe a camada e gera `auditoria.html`/`auditoria.json`/`checagens.csv` em `data/resultados/auditoria/`; contratos dos artefatos do backtest; testes.
+- **Prompt:**
+```text
+Tarefa T69 do BACKLOG.md (concluída em 17/11/2026). Para refazer: python scripts/auditar_resultados.py [--anonimizar] e registrar o resumo no docs_fabric/24 §4.
+```
+
+### T70 · Auditoria do medalhão como célula final do `als_kpi_completo` (dados completos)
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T69
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** notebooks/50_dev/als_50_pre_consultas.py, scripts/fabric_bundle.py, src/serving/auditoria.py, tests/test_fabric_colar.py
+- **Doc:** docs_fabric/24_validacao_medalhao.md §6, docs_fabric/18_passo_a_passo_rafael.md
+- **Pronto:** célula que lê os parquet de `Files/als_oilmodel/saida/` e `saida/backtest/` (sem o limite de 1.000 linhas), roda `auditoria` e mostra o HTML na tela (`displayHTML`) e grava `saida/auditoria.html`; checagens XT deixam de ser inconclusivas; pacote regerado e testado byte a byte.
+- **Prompt:**
+```text
+Tarefa T70 do BACKLOG.md. Leia AGENTS.md, docs_fabric/24 e src/serving/auditoria.py. Generalize `ler_pasta` para ler parquet (saida/ e saida/backtest/, com o mapeamento de nomes do catálogo) além de CSV, e acrescente ao als_kpi_completo uma célula final que roda a auditoria sobre os dados completos e mostra o HTML na tela, gravando só em Files/als_oilmodel/saida/. Testes primeiro; regerar o pacote (python scripts/fabric_colar.py) e manter o teste byte a byte. Não executar no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+## Bloco L — Modelos integrados ao Fabric Data Agent (plano de 18/11)
+
+Aberto em 18/11/2026 ([25](docs_fabric/25_plano_integracao_agente.md), D26–D29): a entrega final são modelos que alimentam o Fabric Data Agent, em lote (tabelas Gold + semântico DirectLake) e sob demanda (cenários e função). A T56 (Bloco H) virou a escrita da Gold.
+
+### T71 · Rodada 0: alinhar com o Caio o Data Agent, as tabelas e o sob demanda
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/15_pauta_decisoes_time.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/25_plano_integracao_agente.md
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §5 (Rodada 0), docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §5
+- **Pronto:** mensagem ao Caio redigida (rascunho, sem envio) e respostas registradas: (1) Data Agent atual: fontes, instruções, usuários, perguntas recebidas e se há orquestrador (Copilot Studio/Foundry); (2) tabelas Delta por escrito: lakehouse, prefixo `als_fc_*`, schema e política de gravação; (3) quem cria o semântico DirectLake e adiciona as fontes ao agente; (4) MLflow, User Data Functions e endpoint de modelo habilitados?; (5) o que é a "ordem de compra"; mais o que falta da T55 (2 semânticos, laboratórios).
+- **Prompt:**
+```text
+Tarefa T71 do BACKLOG.md. É do Rafael enviar; o Claude redige e registra. Leia AGENTS.md, docs_fabric/25 §5 (Rodada 0) e a T55. Escreva uma mensagem de até 12 linhas ao Caio com as 5 perguntas do Pronto, mais as pendências da T55, em linguagem simples. Salve o rascunho em docs_fabric/15_pauta_decisoes_time.md. Quando houver resposta, registre em 13 (§1 se virar decisão, detalhando D27/D28; §5 tirando o respondido) e no 25. Não envie mensagem. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T72 · Tabela larga `als_fc_resumo_cliente` com explicação em texto
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T56
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/resumo_cliente.py, src/serving/contrato.py, tests/test_resumo_cliente.py
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §3 (E1), docs_fabric/10_estrutura_do_projeto.md
+- **Pronto:** uma linha por cliente e `data_corte` com previsão de 3 e 12 meses (p10/p50/p90), realizado de 12 meses, potencial, % Achieved, classe (recorrente etc.), alerta de queda, colunas reservadas para churn e frascos (nulas até T76/T77), ação sugerida e frase de explicação gerada dos dados; entra no contrato G4 e na Gold; testes.
+- **Prompt:**
+```text
+Tarefa T72 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3–§4, src/serving/contrato.py, src/serving/relatorio_texto.py (frases) e src/models/potencial.py. Crie src/serving/resumo_cliente.py, que monta a tabela larga por cliente a partir das saídas do contrato, com uma frase curta de explicação por cliente (sem nome de função, número sempre comparado) e uma ação sugerida por regra simples documentada. Acrescente a tabela ao contrato (G4) e à gravação Gold. Testes primeiro; regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T73 · Semântico DirectLake preparado para IA (descrições, sinônimos, Prep data for AI)
+- **Status:** todo
+- **Papel:** @engenheiro-ia
+- **Depende:** T72
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/semantico/, src/serving/contrato.py, tests/test_semantico.py
+- **Doc:** docs_fabric/07_integracao_mcp.md, docs_fabric/25_plano_integracao_agente.md §3 (E2)
+- **Pronto:** `python -m src.serving.semantico.gerar --modo directlake` gera o modelo sobre `als_fc_*` (incluindo `als_fc_resumo_cliente`), com descrição em todas as tabelas, colunas e medidas, sinônimos em português e um arquivo de instruções de IA e respostas verificadas para o *Prep data for AI*; nenhum id real versionado; testes de drift.
+- **Prompt:**
+```text
+Tarefa T73 do BACKLOG.md. Leia AGENTS.md, docs_fabric/07 (T34), docs_fabric/25 §3, src/serving/semantico/ e src/serving/contrato.py. Troque o alvo DirectLake de als_dev_* para als_fc_*, inclua a tabela larga, gere descrições e sinônimos a partir do contrato e um arquivo de instruções de IA e respostas verificadas (perguntas frequentes → medida). Mantenha o Import como alternativa. Testes primeiro. Não publique. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T74 · Pacote de configuração do Data Agent (`scripts/agente_pacote.py`)
+- **Status:** todo
+- **Papel:** @engenheiro-ia
+- **Depende:** T73
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** scripts/agente_pacote.py, src/serving/consultas.py, tests/test_agente_pacote.py
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §3 (E3), docs_fabric/18_passo_a_passo_rafael.md
+- **Pronto:** `python scripts/agente_pacote.py` gera em `dist/agente/` as instruções do agente, as instruções por fonte (semântico e lakehouse), 20–30 consultas-exemplo SQL sobre `als_fc_*` (geradas de `src/serving/consultas.py` e testadas em DuckDB) e um glossário; roteiro para o Caio colar no Data Agent; testes.
+- **Prompt:**
+```text
+Tarefa T74 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3, docs_fabric/02_glossario.md e src/serving/consultas.py. Crie scripts/agente_pacote.py, que gera dist/agente/ com: instrucoes_agente.md (papel, escopo, termos fixos, o que não responder), instrucoes_fontes.md, consultas_exemplo.json (pergunta → SQL sobre als_fc_*, testadas em DuckDB sobre parquet do contrato) e glossario.md. Acrescente ao docs_fabric/18 o passo de configuração do Data Agent pelo Caio. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T75 · Perguntas-ouro e gate G6 (avaliação do Data Agent)
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T74
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/gates/agente.py, notebooks/50_dev/als_54_avaliacao_agente.py, tests/test_gate_agente.py
+- **Doc:** docs_fabric/05_criterios_sucesso.md, docs_fabric/25_plano_integracao_agente.md §3 (E4)
+- **Pronto:** 30 perguntas de negócio (KPI 1, KPI 2, churn, frascos, cenários) com a resposta esperada calculada das tabelas `als_fc_*`; notebook que envia as perguntas ao Data Agent (SDK do Data Agent no Fabric) e compara com tolerância; G6 = proporção de acertos (meta ≥ 80%); critério registrado no 05; testes da comparação; pacote regerado.
+- **Prompt:**
+```text
+Tarefa T75 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, docs_fabric/25 §3 e src/gates/checks.py. Crie src/gates/agente.py (perguntas-ouro com resposta esperada calculada das saídas do contrato e comparação com tolerância numérica) e o notebook als_54_avaliacao_agente, que chama o Data Agent pelo SDK do Fabric e mostra o placar na tela. Registre o G6 (meta ≥ 80%) em docs_fabric/05. Testes primeiro; regere o pacote. Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T76 · Modelo M4: risco de churn por cliente
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T72
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/models/churn.py, tests/test_churn.py, src/serving/resumo_cliente.py
+- **Doc:** docs_fabric/16_decisao_modelos.md, docs_fabric/25_plano_integracao_agente.md §4
+- **Pronto:** classificador (regressão logística como régua, LightGBM como candidato) da probabilidade de o cliente parar de mandar amostra nos próximos 3 meses, com rótulo de `receita.churn_mensal` e atributos da classificação; backtest por corte mensal (AUC, Brier, calibração, precisão no top-50); probabilidade calibrada e principais fatores gravados no `als_fc_resumo_cliente`; testes.
+- **Prompt:**
+```text
+Tarefa T76 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, docs_fabric/25 §4, src/features/receita.py (churn_mensal), src/features/classificacao.py e src/features/alertas.py. Crie src/models/churn.py com rótulo por corte (sem vazamento: atributos só até o corte), régua logística e LightGBM, backtest por corte mensal com AUC, Brier, curva de calibração e precisão no top-50, e grave a probabilidade calibrada e os 3 fatores principais no resumo por cliente. Testes primeiro. Registre os números no 16. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T77 · Modelo M6: frascos e recompra
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T71, T72
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/models/frascos.py, tests/test_frascos.py, src/serving/resumo_cliente.py
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §4, docs_fabric/14_fase0_engenharia_reversa_e_base_de_codigo.md
+- **Pronto:** estoque estimado de frascos por cliente (kits comprados, CFOP x102 ou a "ordem de compra" da T71, menos amostras consumidas) e dias até acabar, usando a previsão do M1; marcado como aproximação enquanto não houver fonte de estoque; gravado no `als_fc_resumo_cliente`; testes.
+- **Prompt:**
+```text
+Tarefa T77 do BACKLOG.md. Leia AGENTS.md, a resposta da T71 sobre a "ordem de compra", docs_fabric/25 §4 e src/features/receita.py (tipo_cfop). Crie src/models/frascos.py: saldo estimado = kits comprados − amostras consumidas desde a compra, consumo previsto pelo M1 e dias até acabar; documente as hipóteses (frascos por kit, validade) e marque como aproximação. Grave no resumo por cliente. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T78 · Cenários pré-calculados `als_fc_cenarios` (sob demanda, degrau 1)
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T75
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/models/cenarios.py, tests/test_cenarios.py, src/serving/contrato.py
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §3 (E5)
+- **Pronto:** grade de cenários (horizonte × variação de frota ou de coletas × segmento, e efeito no faturamento pelo M3) gravada como `als_fc_cenarios`, com consultas-exemplo no pacote do agente e perguntas no G6; testes.
+- **Prompt:**
+```text
+Tarefa T78 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e os modelos M1 e M3. Crie src/models/cenarios.py, que pré-calcula uma grade pequena de cenários "e se" (frota ±10/20%, coletas por equipamento ±10/20%, por segmento e horizonte) e o efeito no consumo e no faturamento; acrescente a tabela ao contrato, à Gold, ao pacote do agente (T74) e às perguntas-ouro (T75). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T79 · Função `prever_cenario` com MLflow (sob demanda, degrau 2, se habilitado)
+- **Status:** todo
+- **Papel:** @engenheiro-ia
+- **Depende:** T71, T78
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/serving/funcao_cenario.py, notebooks/50_dev/als_55_registro_modelo.py, tests/test_funcao_cenario.py
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §3 (E5), docs_fabric/07_integracao_mcp.md
+- **Pronto:** só se a T71 confirmar orquestrador e habilitação: modelos registrados como `mlflow.pyfunc` (versão = commit + `versao_dados`), função `prever_cenario(cliente|segmento, horizonte, variacao)` empacotada como User Data Function ou endpoint de modelo, com contrato de entrada e saída, testes locais e roteiro para o Caio publicar; sem habilitação, a tarefa fica `blocked` e o degrau 1 cobre.
+- **Prompt:**
+```text
+Tarefa T79 do BACKLOG.md. Só começar se a T71 confirmar orquestrador (Copilot Studio/Foundry) e MLflow/UDF/endpoint habilitados. Leia AGENTS.md, docs_fabric/25 §1 e §3 e docs_fabric/13 D28. Empacote os modelos como mlflow.pyfunc e escreva a função prever_cenario com validação de entrada e saída, testável localmente, e o notebook de registro. Escreva o roteiro para o Caio publicar e ligar ao orquestrador. Não publique. Siga a "Regra de pronto" do BACKLOG.md.
 ```

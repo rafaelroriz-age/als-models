@@ -2,7 +2,9 @@
 
 > Como conectar o "agente" da ALS ao modelo entregue no Microsoft Fabric, usando MCP como camada fina de integração.
 >
-> **Status (12/11/2026, D25):** a API/MCP **está fora do plano atual** e fica para a fase do agente do CRM. A entrega decidida é (a) relatório e dashboard mais (b) semântico em Import (D13, D14). As seções sobre o semântico (T34, T35) continuam valendo. As que falam em `lh_forecast`, service principal e tabelas na Gold descrevem o alvo original e dependem de acesso que hoje não existe.
+> **Status (18/11/2026, D26–D28):** o alvo é o **Fabric Data Agent** nativo que a ALS já usa. O forecast chega a ele como tabelas Gold `als_fc_*` e semântico DirectLake preparado para IA, mais um pacote de instruções e consultas-exemplo e a avaliação G6. O sob demanda tem dois degraus (cenários pré-calculados; função `prever_cenario` via orquestrador). MCP próprio (FastMCP) e `Fabric-Analytics-MCP` ficam fora: o Data Agent já é a porta de acesso. Plano em [25](25_plano_integracao_agente.md); tarefas T71–T79 no BACKLOG (Bloco L).
+>
+> **Status anterior (12/11/2026, D25):** a API/MCP **está fora do plano atual** e fica para a fase do agente do CRM. A entrega decidida é (a) relatório e dashboard mais (b) semântico em Import (D13, D14). As seções sobre o semântico (T34, T35) continuam valendo. As que falam em `lh_forecast`, service principal e tabelas na Gold descrevem o alvo original e dependem de acesso que hoje não existe.
 >
 > **Status original:** o MCP era uma das hipóteses de entrega a prototipar, junto de dashboard HTML + SQL e modelo semântico (ver [13](13_revisao_alinhamento_reuniao_2026-10-21.md)).
 

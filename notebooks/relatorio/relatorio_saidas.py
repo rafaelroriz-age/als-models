@@ -21,9 +21,10 @@ saidas_rel = {k.nome: pd.read_parquet(_PASTA_REL / k.arquivo) for k in CONTRATOS
 # extras fora do contrato: escolha do backtest, erro das previsões anteriores e completude do último mês
 _EXTRAS = {"vencedores": _PASTA_REL / "backtest" / "vencedores.parquet",
            "cobertura_calibrada": _PASTA_REL / "backtest" / "cobertura_calibrada.parquet",
+           "calibracao": _PASTA_REL / "backtest" / "calibracao.parquet",
            "erro_snapshots": _PASTA_REL / "erro_snapshots.parquet", "completude": _PASTA_REL / "completude.parquet"}
 extras_rel = {k: pd.read_parquet(v) for k, v in _EXTRAS.items() if v.exists()}
-res_rel = relatorio.checagens(saidas_rel)
+res_rel = relatorio.checagens(saidas_rel, extras_rel.get("cobertura_calibrada"))
 texto_rel = relatorio.markdown(saidas_rel, res_rel, extras=extras_rel)
 html_rel = relatorio.html(saidas_rel, res_rel, extras=extras_rel)
 (_PASTA_REL / "relatorio.md").write_text(texto_rel, encoding="utf-8")

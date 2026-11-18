@@ -73,7 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"nenhum parquet do contrato em {pf}: baixe Files/als_oilmodel/saida/ (docs_fabric/18, passo 7)")
         return 2
     loc = carregar(pl) if pl.exists() else {}
-    res = validar_todas(fab)
+    _cob = pf / "backtest" / "cobertura_calibrada.parquet"   # G5 lê a cobertura calibrada do adotado (T66)
+    res = validar_todas(fab, pd.read_parquet(_cob) if _cob.exists() else None)
     # versão dev: forecast_vendas e backtest_metricas não são gerados (docs_fabric/09 §6); só a ausência delas é esperada
     res = [r for r in res if not (r["checagem"] == "saida_presente" and r["alvo"] in AUSENTES_NA_DEV)]
     g4 = aprovado(res)

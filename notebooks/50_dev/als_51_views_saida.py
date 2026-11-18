@@ -40,7 +40,8 @@ for k in CONTRATOS.values():
         print(f"{k.pre_consulta}: {len(saidas[k.nome])} linhas")
 
 # mesma regra do relatório e do conferir_saida: saídas que a versão dev ainda não gera não contam como falha
-res = checagens(saidas)
+_cob = SAIDA / "backtest" / "cobertura_calibrada.parquet"   # G5 lê a cobertura calibrada do adotado (T66)
+res = checagens(saidas, pd.read_parquet(_cob) if _cob.exists() else None)
 ausentes = [n for n in AUSENTES_NA_DEV if n not in saidas]
 (SAIDA / "relatorio_views.json").write_text(json.dumps(
     {"views": [CONTRATOS[n].pre_consulta for n in saidas], "g4_aprovado": aprovado(res), "ausentes_na_dev": ausentes,

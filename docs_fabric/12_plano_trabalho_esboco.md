@@ -1,6 +1,6 @@
 # Plano de Trabalho (esboço): dados → requisitos → modelos → notebooks
 
-> **Histórico desde 12/11/2026 (D24).** O plano vigente é o [06](06_plano_execucao.md) §1–§9, organizado em rodadas no Fabric. Este documento continua valendo como registro das Etapas 1–4 (cobertura, requisitos, revisão de modelos com detalhes da T10/T11 e notebooks de teste) e do status por data. As partes de MLflow, Great Expectations e notebooks `00_`–`40_` como caminho de produção foram substituídas (D25): os notebooks que rodam no Fabric são os `als_*` de `notebooks/50_dev`.
+> **Histórico desde 12/11/2026 (D24); desde 18/11 o plano vigente é o [25](25_plano_integracao_agente.md) (D26).** O plano de 12/11 era o [06](06_plano_execucao.md) §1–§9, organizado em rodadas no Fabric. Este documento continua valendo como registro das Etapas 1–4 (cobertura, requisitos, revisão de modelos com detalhes da T10/T11 e notebooks de teste) e do status por data. As partes de MLflow, Great Expectations e notebooks `00_`–`40_` como caminho de produção foram substituídas (D25): os notebooks que rodam no Fabric são os `als_*` de `notebooks/50_dev`.
 >
 > Esboço original: Sequência: **1 Cobertura de dados → 2 Requisitos → 3 Revisão técnica de modelos → 4 Notebooks de teste**. As etapas 1 e 2 rodam em paralelo; a 3 usa o que elas descobrirem; a 4 só começa com a 1 liberada. Complementa [10](10_estrutura_do_projeto.md) e [06](06_plano_execucao.md).
 

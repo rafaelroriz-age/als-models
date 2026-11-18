@@ -362,12 +362,12 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
     return out
 
 
-def gravar(saidas: dict[str, pd.DataFrame], pasta: Path) -> dict:
+def gravar(saidas: dict[str, pd.DataFrame], pasta: Path, cobertura_calibrada: pd.DataFrame | None = None) -> dict:
     """Valida cada saída no contrato (G4) e grava em `pasta` só as aprovadas; o relatório dos gates sempre."""
     pasta.mkdir(parents=True, exist_ok=True)
     rel = {"gravadas": [], "reprovadas": [], "gates": []}
     for nome, df in saidas.items():
-        res = validar(nome, df)
+        res = validar(nome, df, cobertura_calibrada)
         rel["gates"].extend(res)
         if aprovado(res):
             # Spark não lê TIMESTAMP(NANOS) (padrão do pandas 2+/pyarrow): grava em microssegundos

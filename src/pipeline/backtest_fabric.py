@@ -29,6 +29,7 @@ BASELINES = ("ingenuo_sazonal", "media_movel_3", "media_movel_12")
 MODELOS_POR_NIVEL = {"segmento": BASELINES + ("theta", "lgbm"),
                      "cliente": BASELINES + ("theta", "lgbm"),
                      "equipamento": BASELINES + ("tsb", "lgbm")}
+MIN_N_TOTAL = 12                  # pares mínimos para calibrar a faixa do total
 TREINO_MAX_SERIES_LGBM = 30_000   # séries no treino do LightGBM (amostra estável); a previsão cobre todas
 LOTE_PREVISAO = 20_000
 
@@ -181,10 +182,19 @@ def avaliar(prev: pd.DataFrame, corte: pd.Timestamp, h: int = 6, versao: str = "
     g3 = avaliar_g3(tab)
     res = resumo_g3(g3)
     venc = vencedores(tab, g3, res)
-    cal = calibracao.fatores(prev[prev["modelo"].isin(venc["modelo"].unique())])
     alvo = prev.merge(venc[["nivel", "modelo"]], on=["nivel", "modelo"])
-    cal_alvo = calibracao.aplicar(alvo, cal)
+    # T66: faixa do total calibrada no próprio total (soma dos segmentos do modelo adotado), horizontes juntos
+    seg = venc.loc[venc["nivel"] == "segmento", "modelo"]
+    tot = calibracao.agregar_total(alvo, seg.iat[0]) if len(seg) else pd.DataFrame()
+    cal = calibracao.fatores(prev[prev["modelo"].isin(venc["modelo"].unique())])
+    if len(tot):    # 6 origens × 6 horizontes = 36 pares do total (horizontes juntos): piso menor que o dos demais níveis
+        cal = pd.concat([cal, calibracao.fatores(tot, min_n=MIN_N_TOTAL)], ignore_index=True)
+    cal_alvo = calibracao.aplicar(pd.concat([alvo, tot], ignore_index=True), cal)
+    cal_alvo["horizonte"] = cal_alvo["horizonte"].where(~cal_alvo["nivel"].isin(calibracao.NIVEIS_AGREGADOS), 0)
     tem = cal_alvo[["yhat_lo", "yhat_hi"]].notna().all(axis=1) if "yhat_lo" in cal_alvo else pd.Series(False, index=cal_alvo.index)
+    # só previsões > 0 entram na cobertura: com yhat = 0 a faixa é [0, 0] e o y = 0 (quase sempre) conta como acerto
+    # trivial; na base local 79% das linhas de cliente são assim e inflavam a cobertura para ~94%
+    tem &= cal_alvo["yhat"] > 0
     cob = (cal_alvo[tem].assign(dentro=lambda d: (d["y"] >= d["yhat_lo"]) & (d["y"] <= d["yhat_hi"]))
            .groupby(["nivel", "horizonte"])["dentro"].mean().rename("cobertura_calibrada").reset_index())
     cli = prev[(prev["nivel"] == "cliente")]
@@ -210,6 +220,12 @@ def gravar(res: dict, pasta: Path) -> list[str]:
         (pasta / "vencedores.json").write_text(json.dumps(
             {r["nivel"]: r["modelo"] for _, r in res["vencedores"].iterrows()}, indent=2), encoding="utf-8")
     return nomes
+
+
+def ler_cobertura_calibrada(pasta: Path) -> pd.DataFrame | None:
+    """Cobertura calibrada (nível × horizonte) do modelo adotado, da última rodada; None se não houver (entra no G5)."""
+    p = Path(pasta) / "cobertura_calibrada.parquet"
+    return pd.read_parquet(p) if p.exists() else None
 
 
 def ler_escolha(pasta: Path) -> tuple[dict[str, str], pd.DataFrame | None, pd.DataFrame | None]:

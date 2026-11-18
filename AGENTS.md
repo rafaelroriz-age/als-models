@@ -1,6 +1,6 @@
 # Agentes — ALS OilModel
 
-Forecast de **consumo de amostras** (KPI 1, Real e Potencial) e de **vendas/faturamento** derivado do consumo (KPI 2), no Microsoft Fabric. TAT do laboratório está fora do escopo. Fonte da verdade e índice: [docs_fabric/LEIA-ME.md](docs_fabric/LEIA-ME.md); decisões em [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md); **plano vigente** em [06](docs_fabric/06_plano_execucao.md) §1–§9 (reformulado em 12/11/2026, organizado em rodadas no Fabric; o 12 é histórico).
+Forecast de **consumo de amostras** (KPI 1, Real e Potencial) e de **vendas/faturamento** derivado do consumo (KPI 2), no Microsoft Fabric. TAT do laboratório está fora do escopo. **A entrega final são modelos de ciência de dados integrados ao Fabric Data Agent da ALS** (D26, 18/11/2026). Fonte da verdade e índice: [docs_fabric/LEIA-ME.md](docs_fabric/LEIA-ME.md); decisões em [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md); **plano vigente** em [25](docs_fabric/25_plano_integracao_agente.md) (entregáveis, modelos M1–M6 e rodadas), com as restrições e a operação por rodada do [06](docs_fabric/06_plano_execucao.md) §1–§5 (o 12 é histórico).
 
 ## Papéis
 
@@ -12,7 +12,7 @@ Um papel é um chapéu, não um processo separado: quem executa a tarefa assume 
 | 📊 Analista de Dados | `@analista-dados` | Exploração, qualidade, perfil das tabelas | [04](docs_fabric/04_notas_dados.md), [08 discovery](docs_fabric/08_dicionario_de_dados_discovery.md) |
 | 🔬 Especialista em Dados | `@especialista-dados` | Features, regras de negócio (RN), % Achieved, recorrência | [10](docs_fabric/10_estrutura_do_projeto.md), [14](docs_fabric/14_fase0_engenharia_reversa_e_base_de_codigo.md) §1–2 |
 | 🤖 Cientista de Dados | `@cientista-dados` | Modelos, backtest, métricas, MLflow | [05](docs_fabric/05_criterios_sucesso.md), [12](docs_fabric/12_plano_trabalho_esboco.md) etapa 3 |
-| 🧠 Engenheiro de IA | `@engenheiro-ia` | Agente do CRM, MCP, relatórios em linguagem natural | [07](docs_fabric/07_integracao_mcp.md) |
+| 🧠 Engenheiro de IA | `@engenheiro-ia` | Fabric Data Agent (semântico preparado para IA, pacote de configuração, G6), agente do CRM, relatórios em linguagem natural | [07](docs_fabric/07_integracao_mcp.md), [25](docs_fabric/25_plano_integracao_agente.md) |
 | 📋 Organizador | `@organizador` | **Dono da documentação**: aplica a regra abaixo, mantém o LEIA-ME e a memória | todos |
 | 👔 Gestor de Projetos | `@gestor-projetos` | Backlog, fases, riscos, status | [06](docs_fabric/06_plano_execucao.md), [12](docs_fabric/12_plano_trabalho_esboco.md) |
 
@@ -30,6 +30,6 @@ Toda descoberta ou implementação só está concluída depois de:
 
 Não reintroduzir TAT nem perguntas já resolvidas. Não publicar no workspace de produção do Fabric sem confirmação explícita.
 
-Desenvolvimento no Fabric (Fase 5b, [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md) D13): por notebook, em lakehouses existentes, só com tabelas temporárias ou pré-consultas; o que persiste fica em `Files/als_oilmodel/saida/`. Nenhuma tabela permanente sem nova autorização do Caio.
+Desenvolvimento no Fabric (Fase 5b, [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md) D13): por notebook, em lakehouses existentes; o que persiste fica em `Files/als_oilmodel/saida/` e, desde 18/11 (D27), em tabelas Delta **só com prefixo `als_fc_*`** no lakehouse autorizado pelo Caio. Até a T71 confirmar por escrito lakehouse, schema e política, nada é gravado como tabela. Qualquer outra tabela permanente exige nova autorização.
 
 Operação por colagem (Fase 5c, [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md) D15–D18, desde 05/11/2026): o Rafael não tem licença nem ambiente próprio no Fabric; o Caio cria notebooks e modelo semântico e o Rafael cola o código. Agentes **não publicam nem executam no Fabric por API**; geram o pacote com `python scripts/fabric_colar.py`, conferem a saída baixada com `python scripts/conferir_saida.py` e seguem [17](docs_fabric/17_plano_operacao_sem_licenca.md) e [18](docs_fabric/18_passo_a_passo_rafael.md).

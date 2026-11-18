@@ -1,5 +1,7 @@
 # Plano de Execução
 
+> **Replanejado em 18/11/2026 ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D26–D29):** a entrega final passa a ser **modelos integrados ao Fabric Data Agent** da ALS, e o Caio liberou tabelas Delta `als_fc_*`. Entregáveis, modelos M1–M6 e rodadas estão no **[25](25_plano_integracao_agente.md)**, que substitui a §6–§8 abaixo como plano. As §1–§5 e a §9 continuam valendo para o modo de operação (colagem, rodadas, restrições), com L3 e L4 revistas.
+
 > **Plano vigente, reformulado em 12/11/2026** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D24 e D25) para o projeto como ele existe hoje. Não há licença própria no Fabric. O workspace é o de produção e só aceita tabelas temporárias. O código é colado em notebooks criados pelo Caio. As §1–§9 são o plano. O plano original de 27/10 (medallion novo, `lh_forecast`, MLflow, pipelines agendados, escolha entre três entregas) e o checklist das fases até 12/11 ficam no **Histórico**, no fim do documento. As tarefas estão no [BACKLOG](../BACKLOG.md) (Blocos G, H e I).
 
 ## 1. Por que o plano mudou
@@ -11,6 +13,7 @@
 | 10/11 | OneLake sem sincronizar e portal sem download. A conferência passa a ser feita no relatório na tela | D19 |
 | 11/11 | 1ª execução completa no Fabric. O pipeline cabe e reproduz o local (G4 104/104). O gargalo é a **rodada manual**, não o CU | D20, [19](19_leitura_dos_resultados_e_melhorias.md) |
 | 12/11 | Checklist do Caio: laboratórios do Brasil e de fora, `sem_segmento`, linguagem didática, tabelas no lakehouse a confirmar | D21–D23, [20](20_plano_checklist_caio_labs_e_sem_segmento.md) |
+| 18/11 | Entrega final = modelos integrados ao Fabric Data Agent (lote e sob demanda), com modelos auxiliares (churn, frascos); tabelas Delta `als_fc_*` liberadas pelo Caio | D26–D29, [25](25_plano_integracao_agente.md) |
 
 **Consequência.** O plano antigo supunha que o projeto criaria, agendaria e publicaria os próprios itens no Fabric. Hoje cada execução no Fabric é uma **rodada**: alguém cola o pacote, executa e lê o resultado na tela, e isso depende de duas pessoas. Por isso o plano passa a ser organizado **por rodada**. Cada rodada leva tudo o que estiver pronto e responde ao maior número possível de perguntas.
 
@@ -20,8 +23,8 @@
 |---|---|---|
 | L1 | O Rafael não tem licença nem ambiente próprio | Nada é criado por nós no Fabric. Notebooks, semântico e permissões são do Caio (D17) |
 | L2 | O único workspace é o de **produção** | Dados existentes só são lidos (SELECT). Escrita só em `Files/als_oilmodel/`. A barreira `fabric_guard.py` fica ativa nos notebooks |
-| L3 | Sem tabela permanente (D13) | As saídas são parquet em `saida/`. O semântico funciona em **Import** (D14). DirectLake só se o Caio autorizar por escrito (T55, T56) |
-| L4 | Sem API: criação de item dá 403 (D15) | `fabric_deploy.py` e `fabric_run.py` ficam sem uso. Execução e agendamento são manuais e do Caio |
+| L3 | ~~Sem tabela permanente (D13)~~ **Revista em 18/11 (D27):** tabelas Delta só `als_fc_*`, no lakehouse autorizado | As saídas continuam em `saida/` e passam a ser gravadas também como Gold `als_fc_*` (T56). O semântico vai para **DirectLake** (T35, T73). Nada é gravado antes da confirmação por escrito na T71 |
+| L4 | Sem API: criação de item dá 403 (D15) | `fabric_deploy.py` e `fabric_run.py` ficam sem uso. Execução, agendamento, criação do semântico e configuração do Data Agent são manuais e do Caio, a partir dos pacotes gerados aqui (T74) |
 | L5 | Download do OneLake não é confiável (D19) | O relatório na tela (Etapa 3) é a forma oficial de conferir. Quando houver download, entram o `conferir_saida.py` e o dashboard local |
 | L6 | Colagem manual (14–18 células por notebook, até 25 KB cada) | O pacote é gerado por `fabric_colar.py` e testado byte a byte. Qualquer mudança em `src/` exige colar o pacote inteiro de novo, por isso as mudanças são **agrupadas por rodada** |
 | L7 | Máquina local de 16 GB com pouco disco livre | Local: base agregada e testes. O que é pesado (cross-check do KPI 2, nível equipamento, backtest completo) roda no Fabric |
@@ -58,7 +61,9 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
         └──► dashboard HTML local (D18), quando houver download
 ```
 
-**Fora da arquitetura (D25):** lakehouse `lh_forecast` e tabelas `als_*`/`fct_*` na Gold; registro no MLflow (a versão do modelo é o commit do git e a dos dados é o `versao_dados` gravado no snapshot); Data Pipelines (o agendamento do notebook, se houver, é do Caio, T61); Great Expectations (os gates G0–G5 são pandas + pytest e rodam dentro do notebook); API/MCP (fica para a fase do agente, [07](07_integracao_mcp.md)).
+**Arquitetura alvo desde 18/11:** a mesma cadeia passa a gravar a Gold Delta `als_fc_*`, que alimenta o semântico DirectLake e o Fabric Data Agent ([25](25_plano_integracao_agente.md) §2).
+
+**Fora da arquitetura (D25, revista pela D26–D28 para Gold `als_fc_*`, MLflow só como registro e o agente):** lakehouse `lh_forecast` e tabelas `als_*`/`fct_*` na Gold; registro no MLflow (a versão do modelo é o commit do git e a dos dados é o `versao_dados` gravado no snapshot); Data Pipelines (o agendamento do notebook, se houver, é do Caio, T61); Great Expectations (os gates G0–G5 são pandas + pytest e rodam dentro do notebook); API/MCP (fica para a fase do agente, [07](07_integracao_mcp.md)).
 
 ## 5. Onde estamos (12/11/2026)
 
@@ -77,10 +82,16 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 
 ## 6. Plano daqui para frente
 
+> **Desde 18/11 o plano está no [25](25_plano_integracao_agente.md) §5:** Rodada 0 (T71, alinhamento com o Caio) → Rodada 3 (KPI 1 pronto para o agente: Bloco J pendente, T56, T72–T75) → Rodada 4 (KPI 2 com T58–T60, churn T76, frascos T77, segmento e laboratórios) → Rodada 5 (cenários T78, função T79, rotina T61, tempo e CU T33). O texto abaixo é o plano de 12/11 e fica como referência: os itens abertos dele foram absorvidos pelas rodadas do 25.
+
+- [ ] **T71** Rodada 0 com o Caio: Data Agent, tabelas `als_fc_*`, sob demanda, "ordem de compra".
+- [ ] **T56** Gold Delta `als_fc_*` · [ ] **T72** `als_fc_resumo_cliente` · [ ] **T73** semântico DirectLake para IA · [ ] **T74** pacote do Data Agent · [ ] **T75** perguntas-ouro e G6.
+- [ ] **T76** churn (M4) · [ ] **T77** frascos (M6) · [ ] **T78** cenários · [ ] **T79** função `prever_cenario` (se habilitada).
+
 ### Rodada 2: KPI 1 com modelo de verdade (executada em 16–17/11; resultado em [23](23_resultados_rodada_2.md))
 
 - [x] Diagnóstico `als_49` 17/17 OK; backtest segmento+cliente (T41, parcial: falta equipamento); `als_kpi_completo` com o modelo adotado (T47), G4 137/138.
-- [ ] Cobertura do cliente (0,93) fora de 0,75–0,85 e G5 reprovado → T66. Previsão do total plana → T63, T65. Nova rodada depois do Bloco J.
+- [ ] Cobertura do cliente (0,93) fora de 0,75–0,85 e G5 reprovado → T66 feita em 18/11 (local: cliente 80% nas previsões > 0, faixa do total ±11%; confirmar no Fabric). Previsão do total plana → T63, T65. Nova rodada depois do Bloco J (T64, T67, T68 pendentes).
 
 - **Antes, local:** T48 (funil do `sem_segmento` na base local); código do diagnóstico de segmento e laboratório (T49 e T52, notebook `als_53`); pacote regerado. Se a T58 ficar pronta a tempo, o `als_kpi_vendas` entra nesta rodada.
 - **No Fabric, nesta ordem:** `als_kpi_backtest` (T41) → `als_kpi_completo` (T47) → `als_53_diagnostico_segmento_lab` (T49, T52). Anotar o tempo de cada notebook (T33).
@@ -105,12 +116,13 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 - **T35:** semântico de consumo em Import. Publicar depois da rodada 2, com o nível equipamento já reduzido.
 - **T56:** tabelas `als_dev_*`, só com autorização por escrito.
 - **T61:** rotina mensal: roteiro de uma página, quem roda, quando colar de novo, o que conferir, e agendamento do notebook pelo Caio, se ele aceitar.
+- [x] **T69:** validador e pacote de auditoria das tabelas para o medalhão (camada proposta, gates EXP/G4/G5/XT/DIAG/MED), para o Luis auditar ([24](24_validacao_medalhao.md)). [ ] **T70:** a mesma auditoria como célula final do `als_kpi_completo`, sobre os dados completos.
 - **T62:** reduzir a colagem, subindo o código como arquivo em `Files/` (opcional, depende da T55).
 - **Pronta quando:** semântico publicado com refresh medido, rotina mensal executada em uma virada de mês e CU informado pelo Caio.
 
 ### Fora deste plano (adiado, D25)
 
-API/MCP e agente do CRM ([07](07_integracao_mcp.md)); forecast **semanal** (padrão mensal até haver resposta, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §5); novos e reativados (D3); EBIT sem fonte; DirectLake sem autorização; lakehouse e tabelas próprias.
+~~API/MCP e agente do CRM~~ (o agente voltou ao plano em 18/11 pela D26; MCP próprio continua fora, [07](07_integracao_mcp.md)); forecast **semanal** (padrão mensal até haver resposta, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §5); novos e reativados (D3); EBIT sem fonte; DirectLake sem autorização; lakehouse e tabelas próprias.
 
 ## 7. Dependências e caminho crítico
 
