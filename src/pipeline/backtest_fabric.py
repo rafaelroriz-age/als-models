@@ -32,6 +32,9 @@ MODELOS_POR_NIVEL = {"segmento": BASELINES + ("theta", "lgbm"),
 MIN_N_TOTAL = 12                  # pares mínimos para calibrar a faixa do total
 TREINO_MAX_SERIES_LGBM = 30_000   # séries no treino do LightGBM (amostra estável); a previsão cobre todas
 LOTE_PREVISAO = 20_000
+FATOR_VIES_LIM = (0.5, 2.0)       # T64: limites do fator multiplicativo de correção do viés
+DERIVADOS_SO_BACKTEST = ("lgbm_cv",)   # precisam do histórico de previsões do backtest; não são adotáveis em produção
+CANDIDATOS_VIES = ("lgbm_cv", "lgbm_mm3")   # derivados do LightGBM (cliente), calculados sobre as previsões do backtest
 
 
 # ---------------------------------------------------------------- modelos (assinatura do harness: f(treino, h))
@@ -73,6 +76,17 @@ def _lgbm(treino: pd.DataFrame, h: int) -> pd.DataFrame:
     return ml_global.ml_global(treino, h)
 
 
+def _media_de(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
+    """Média do p50 de duas previsões [id, periodo, yhat(_lo/_hi)]; a faixa de `a` acompanha o deslocamento do p50."""
+    m = a.merge(b[["id", "periodo", "yhat"]].rename(columns={"yhat": "_b"}), on=["id", "periodo"], how="inner")
+    novo = (m["yhat"] + m["_b"]) / 2
+    for c in ("yhat_lo", "yhat_hi"):
+        if c in m:
+            m[c] = m[c] + (novo - m["yhat"])
+    m["yhat"] = novo
+    return m.drop(columns="_b")
+
+
 def modelo(nome: str):
     """Função f(treino, h) do modelo `nome`."""
     from src.models import estatisticos
@@ -84,6 +98,7 @@ def modelo(nome: str):
         "theta": estatisticos.theta,
         "tsb": estatisticos.tsb,
         "lgbm": _lgbm,
+        "lgbm_mm3": lambda t, h: _media_de(_lgbm(t, h), media_movel(t, h, 3)),
     }
     if nome not in tabela:
         raise ValueError(f"modelo desconhecido: {nome!r}; use um de {sorted(tabela)}")
@@ -138,9 +153,61 @@ def rodar(series: dict[str, pd.DataFrame], origens: list, h: int = 6,
                 partes.append(p.assign(nivel=nivel))
             log(f"{nivel:<12} {nome:<16} {len(p):>9} previsões  {(pd.Timestamp.now() - t0).total_seconds():6.1f} s")
     prev = pd.concat(partes, ignore_index=True) if partes else pd.DataFrame()
+    if len(prev) and "lgbm" in set(prev["modelo"]):   # T64: candidatos corrigidos, só no nível cliente
+        cli = prev[prev["nivel"] == "cliente"]
+        if len(cli):
+            prev = pd.concat([prev, adicionar_candidatos_vies(cli)[lambda d: d["modelo"].isin(CANDIDATOS_VIES)]],
+                             ignore_index=True)
     if len(prev):
         prev["segmento"] = prev["segmento"].fillna("sem_segmento").astype(str)
     return prev
+
+
+def fatores_vies(p: pd.DataFrame, lim: tuple[float, float] = FATOR_VIES_LIM) -> pd.DataFrame:
+    """Fator multiplicativo de correção do viés por (nivel, origem, horizonte), sem vazamento (T64).
+
+    Para a origem o só entram pares (origem', horizonte') cujo alvo (`periodo`) já estava realizado em o
+    (periodo ≤ o). Fator = Σy ÷ Σyhat do mesmo horizonte; sem par no horizonte (acontece em h altos nas primeiras
+    origens), usa todos os horizontes; sem nenhum par, 1,0 (não corrige). Limitado a `lim`.
+    `p`: previsões longas de um único modelo."""
+    linhas = []
+    for nivel, g in p.groupby("nivel"):
+        for o in sorted(g["origem"].unique()):
+            ant = g[g["periodo"] <= o]
+            geral = ant["y"].sum() / ant["yhat"].sum() if len(ant) and ant["yhat"].sum() > 0 else 1.0
+            por_h = ant.groupby("horizonte").agg(y=("y", "sum"), yhat=("yhat", "sum"))
+            for h in sorted(g[g["origem"] == o]["horizonte"].unique()):
+                f = por_h.at[h, "y"] / por_h.at[h, "yhat"] if h in por_h.index and por_h.at[h, "yhat"] > 0 else geral
+                linhas.append({"nivel": nivel, "origem": o, "horizonte": h,
+                               "fator": float(np.clip(f, *lim)) if len(ant) else 1.0})
+    return pd.DataFrame(linhas, columns=["nivel", "origem", "horizonte", "fator"])
+
+
+def adicionar_candidatos_vies(prev: pd.DataFrame, base: str = "lgbm") -> pd.DataFrame:
+    """Acrescenta a `prev` os candidatos derivados do LightGBM (T64), sem retreinar:
+    `lgbm_cv` = lgbm × fator de viés (faixa escalada junto) e `lgbm_mm3` = média do lgbm e da MM3.
+    Cada um só nos níveis em que `base` existe; linhas idênticas às do lgbm."""
+    if prev.empty or base not in set(prev["modelo"]):
+        return prev
+    b = prev[prev["modelo"] == base]
+    f = fatores_vies(b)
+    cv = b.merge(f, on=["nivel", "origem", "horizonte"], how="left")
+    cv["fator"] = cv["fator"].fillna(1.0)
+    for c in ("yhat", "yhat_lo", "yhat_hi"):
+        if c in cv:
+            cv[c] = cv[c] * cv["fator"]
+    cv = cv.drop(columns="fator").assign(modelo="lgbm_cv")
+    partes = [prev, cv]
+    mm = prev[prev["modelo"] == "media_movel_3"][["nivel", "origem", "id", "periodo", "yhat"]].rename(columns={"yhat": "_mm3"})
+    if len(mm):
+        c = b.merge(mm, on=["nivel", "origem", "id", "periodo"], how="inner")
+        c["yhat"] = (c["yhat"] + c["_mm3"]) / 2
+        for k in ("yhat_lo", "yhat_hi"):   # faixa do lgbm deslocada junto com o p50
+            if k in c:
+                c[k] = c[k] + (c["yhat"] - b.set_index(["nivel", "origem", "id", "periodo"]).loc[
+                    pd.MultiIndex.from_frame(c[["nivel", "origem", "id", "periodo"]]), "yhat"].to_numpy())
+        partes.append(c.drop(columns="_mm3").assign(modelo="lgbm_mm3"))
+    return pd.concat(partes, ignore_index=True)
 
 
 def erro_por(prev: pd.DataFrame, por: list[str]) -> pd.DataFrame:
@@ -163,7 +230,7 @@ def vencedores(tabela: pd.DataFrame, g3: pd.DataFrame, resumo: pd.DataFrame) -> 
         melhor_base = base.groupby("modelo")["wape"].mean().idxmin() if len(base) else "ingenuo_sazonal"
         vies_base = base[base["modelo"] == melhor_base]["bias_pct"].abs().mean()
         escolhido, motivo = melhor_base, "nenhum candidato passou o G3 + viés"
-        for _, c in r[r["passa_g3"]].sort_values("ganho_medio", ascending=False).iterrows():
+        for _, c in r[r["passa_g3"] & ~r["modelo"].isin(DERIVADOS_SO_BACKTEST)].sort_values("ganho_medio", ascending=False).iterrows():
             vies = geral[(geral["nivel"] == nivel) & (geral["modelo"] == c["modelo"])]["bias_pct"].abs().mean()
             if pd.isna(vies_base) or vies <= vies_base + 1e-9:
                 ganho = f"{c['ganho_medio']:.1%}".replace(".", ",")
