@@ -971,7 +971,7 @@ Tarefa T63 do BACKLOG.md. Leia AGENTS.md e docs_fabric/23 §4–§5. Use a curva
 ```
 
 ### T64 · LightGBM do cliente com correção de viés
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1027,7 +1027,7 @@ Tarefa T67 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §5, dev.alertas e back
 ```
 
 ### T68 · Benchmark do potencial: grupo mínimo, sem_segmento fora e grafias normalizadas
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1077,7 +1077,7 @@ Tarefa T70 do BACKLOG.md. Leia AGENTS.md, docs_fabric/24 e src/serving/auditoria
 Aberto em 18/11/2026 ([25](docs_fabric/25_plano_integracao_agente.md), D26–D29): a entrega final são modelos que alimentam o Fabric Data Agent, em lote (tabelas Gold + semântico DirectLake) e sob demanda (cenários e função). A T56 (Bloco H) virou a escrita da Gold.
 
 ### T71 · Rodada 0: alinhar com o Caio o Data Agent, as tabelas e o sob demanda
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
