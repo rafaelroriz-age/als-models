@@ -47,7 +47,11 @@ PREAMBULO = (
     "faça `git add` e `git commit` na branch do worktree (sem push). Não edite BACKLOG.md nem PROGRESSO.md: "
     "o status é atualizado pelo integrador. Seja econômico: leia só os arquivos citados e os que precisar. "
     "Nunca altere dados que já existem no Fabric: leitura e gravação em Files/als_oilmodel/ apenas "
-    "(barreira em scripts/fabric_guard.py).\n\n"
+    "(barreira em scripts/fabric_guard.py). "
+    f"Os dados reais ficam só no checkout principal: defina ALS_PASTA_DADOS={RAIZ / 'data'} para ler data/ no worktree. "
+    "O Python com lightgbm e statsforecast é o da base do Anaconda (~/anaconda3/python.exe). "
+    "O dist/colar/ não é versionado: o pacote é regerado na integração. "
+    "Rode o backtest local sozinho (máquina de 16 GB) e, se ele cair por memória, reduza o lote em vez de repetir.\n\n"
 )
 
 
@@ -110,7 +114,10 @@ def cmd_run(args):
     if vagas <= 0:
         print(f"Sem vaga: {len(em_andamento)} em andamento (teto de {teto} em paralelo).")
         return 0
-    paralelo = lote(prontas(tarefas, args.ambiente), limite=vagas, ocupadas=em_andamento)
+    candidatas = prontas(tarefas, args.ambiente)
+    if getattr(args, "so", None):
+        candidatas = [t for t in candidatas if t["id"] in set(args.so)]
+    paralelo = lote(candidatas, limite=vagas, ocupadas=em_andamento)
     if not paralelo:
         print("Nenhuma tarefa liberada.")
         return 0
@@ -384,6 +391,7 @@ def main():
     p.add_argument("--model", help="força um modelo para todo o lote (ignora a Dificuldade)")
     p.add_argument("--dry", action="store_true", help="mostra o que seria disparado, sem disparar nem gravar nada")
     p.add_argument("--max", type=int, default=MAX_PARALELO, help="teto de sessões simultâneas, contando as em andamento")
+    p.add_argument("--so", nargs="+", metavar="Txx", help="dispara só estas tarefas (se liberadas e sem conflito entre si)")
     sub.add_parser("colher").add_argument("--dry", action="store_true")
     sub.add_parser("fechar", help="Fechamento de lote (docs 06/12/13/LEIA-ME) das tarefas done ainda não fechadas").add_argument("--dry", action="store_true")
     p = sub.add_parser("auto", help="modo totalmente automático: colher + fechar + próximo lote, em loop")
