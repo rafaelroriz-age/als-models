@@ -650,7 +650,12 @@ calibrados; do 7º mês em diante p10 = p90 = p50.</small></p></div>
 <div class="callout warn"><b>Por que está plana.</b> O Theta do segmento roda com <code>use_test=True</code>: o statsmodels só
 dessazonaliza quando um teste de autocorrelação aprova, e com 36 meses de cada segmento o teste não aprovou. Resultado: tendência sem
 sazonalidade. Referência sazonal para nov–jan: {mil(a.get("ref3", float("nan")))} contra {a["prev3"]["v"]} do p50. Corrigido na T65
-(sazonalidade forçada; no backtest local o erro do segmento cai de 30% para 24% e o do total de 19% para 11%).</div></section>''')
+(sazonalidade forçada; no backtest local o erro do segmento cai de 30% para 24% e o do total de 19% para 11%).
+<br><b>Teste local da T65</b> (dados locais, mesmo período do Fabric, 1 a 6 meses à frente; <u>não é resultado do Fabric</u>):
+Theta com sazonalidade 24,4% de erro no segmento, viés +8,5%, erro no total 11,2%; Theta antigo 30,3%, −3,7%, 19,1%; MM12 25,7%, +10,0%, 13,5%.
+Clientes reconciliados ao segmento: erro de 49,7% para 48,4% e viés +8,5% (herdado do segmento). Previsão local nov–fev: 60,6 / 46,5 / 48,1 / 49,1 mil
+(a base local não tem o último mês completo; no Fabric a T63 corrige o nível). O diagnóstico anterior que atribuía a linha plana à soma das MM3 dos
+clientes estava errado: o total sempre foi a soma dos segmentos. A faixa do total continua larga (J4). Só vale como resultado depois da nova rodada.</div></section>''')
 
     # 7. potencial
     sg = d["segmentos"].copy()
@@ -704,7 +709,7 @@ Ajustar o mês pela curva de defasagem antes de comparar, ou confirmar em 2 mese
         ("Registrar a Rodada 2", "Números em docs 09 §0, 16, 05 e 19; descobertas no 13 §3; T41 (segmento/cliente) e T47 fechadas no BACKLOG. Local, automático."),
         ("J1 · Completar o último mês (feito, T63)", "Fator da curva de defasagem aplicado aos meses ainda chegando antes dos modelos e dos alertas. out/26 78,7 → 91,4 mil."),
         ("J2 · LightGBM do cliente sem viés", f"Fator multiplicativo por horizonte estimado fora da amostra (ou média LGBM+MM3). Reavaliar na regra G3 + viés. Ganho esperado ~{pct(a['lgbm_ganho_medio'],0)} no erro do cliente."),
-        ("J3 · Theta sazonal e clientes reconciliados (feito, T65)", "Theta com sazonalidade forçada (segmento 30% → 24% de erro no backtest local, total 19% → 11%) e clientes escalados para somar o segmento. A faixa do total passa para a J4."),
+        ("J3 · Theta sazonal e clientes reconciliados (feito, T65)", "Theta com sazonalidade forçada (segmento 30% → 24% de erro no backtest local, total 19% → 11%, viés do segmento −3,7% → +8,5%) e clientes escalados para somar o segmento (erro 49,7% → 48,4%). A faixa do total passa para a J4."),
         ("J4 · Calibração do cliente, faixa do total e G5", "Quantis por faixa de volume, sem teto fixo; faixa do total calibrada no próprio total; G5 lê a cobertura calibrada do modelo adotado."),
         ("J5 · Alertas com mês ajustado", "Queda medida sobre o mês completado pela defasagem ou confirmada em 2 meses; medir o novo falso positivo."),
         ("J6 · Benchmark do potencial", "Tamanho mínimo do grupo; sem_segmento fora; normalizar grafias de segmento."),
@@ -758,7 +763,7 @@ cada método previu meses do passado e ficou o que errou menos.</p></header>''')
 <li>O laboratório deve receber perto de <b>{mil(p6["previsão (p50)"].iloc[0])} amostras por mês</b> nos próximos meses.
 Em {mes_prox[0]} isso é {pct(p6["previsão (p50)"].iloc[0]/p6["mesmo mês ano anterior"].iloc[0]-1, 0, sinal=True)} contra o mesmo mês do ano passado.</li>
 <li><b>Dezembro a fevereiro costumam ser mais fracos</b>: no ano passado ficaram em torno de {mil(p6["mesmo mês ano anterior"].iloc[1:4].mean())}/mês.
-A previsão ainda não enxerga essa queda. Para esses meses, trate a previsão como teto: um número mais provável está perto de
+A previsão desta rodada ainda não enxerga essa queda (a correção já foi feita e será conferida na próxima rodada). Para esses meses, trate a previsão como teto: um número mais provável está perto de
 {mil(a.get("ref3", float("nan")))} somando {mes_prox[0]} a {mes_prox[2]}.</li>
 <li>Os clientes ativos poderiam mandar <b>{esc(a["achieved"]["s2"].replace(" não capturadas",""))} amostras a mais por ano</b>
 se amostrassem como os melhores clientes parecidos. Esse espaço está principalmente em cana-de-açúcar.</li>
@@ -834,7 +839,7 @@ cadastrado; completar esse cadastro melhora a leitura por segmento. A faixa prov
 faturamento ainda não entra nesta versão.</div></section>''')
 
     out.append('''<section><h2>Próximos passos</h2><div class="panel"><ul class="tight">
-<li>Ensinar a previsão a enxergar a queda de dezembro a fevereiro e a não contar como queda as amostras ainda a caminho.</li>
+<li>Conferir, na próxima rodada, a correção que já faz a previsão enxergar a queda de dezembro a fevereiro; e fazer a previsão não contar como queda as amostras ainda a caminho.</li>
 <li>Melhorar a previsão por cliente (já existe um método que erra menos e está sendo ajustado).</li>
 <li>Completar o segmento dos clientes sem cadastro, com ajuda do time comercial.</li>
 <li>Próxima versão deste relatório depois da nova rodada no sistema.</li></ul></div></section>''')
