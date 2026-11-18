@@ -127,3 +127,10 @@ WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 5
 - Testes: `tests/test_calibracao_faixas.py` (faixas, tabela antiga, bordas com célula ausente, total, empate em zero, G5), `tests/test_backtest_fabric.py::test_avaliar_calibra_cliente_por_faixa_e_total_no_proprio_total` e `::test_relatorio_usa_a_faixa_calibrada_do_total`. O contrato `calibracao` (G4) ganhou `faixa`, `vol_min`, `vol_max` e o nível `total`. Pacote regerado: `python scripts/fabric_colar.py`.
 
 Depois: regerar o pacote (`python scripts/fabric_colar.py`) e uma nova rodada no Fabric (backtest segmento+cliente, depois equipamento, e o completo), reexportando `erro_por_mes`.
+
+### J6 / T68 · feito (18/11/2026)
+
+- `potencial.normalizar_segmento`: unifica grafias pela chave sem pontuação/espaço (`Mid Stream` → `Mid-stream`; `Extraction Up Stream` → `Extraction (Up-stream)`); nulo ou vazio vira `sem_segmento`. `taxas_cliente` passa a usá-la.
+- `potencial.benchmark`: `sem_segmento` sai da população de similares (seus clientes caem no nível global, sem formar grupo próprio nem puxar o dos outros). Tamanho mínimo do grupo `min_clientes`: **5 → 10** clientes; abaixo disso sobe segmento×família×porte → segmento×família → segmento (sem família/porte) → global.
+- Testes novos em `tests/test_potencial.py` (grafias, sem_segmento fora, fallback para segmento, padrão 10).
+- **Não medido:** o novo % Achieved por segmento (Lubricants 200%, `sem_segmento` 109%) só sai ao rodar `23_potencial.py` com os dados reais na integração. O mínimo de 10 é escolha a validar nesse número; ajuste via `ParametrosPotencial.min_clientes`.
