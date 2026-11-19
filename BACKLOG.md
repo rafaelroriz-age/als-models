@@ -847,17 +847,17 @@ Tarefa T55 do BACKLOG.md. É do Rafael enviar; o Claude redige e registra. Leia 
 ```
 
 ### T56 · Gravar as saídas como tabelas Gold Delta `als_fc_*` (D27)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T71
 - **Ambiente:** offline
 - **Dificuldade:** media
 - **Toca:** src/serving/gold.py, notebooks/50_dev/als_50_pre_consultas.py, scripts/fabric_guard.py, tests/test_fabric_guard.py, tests/test_gold.py, docs_fabric/09_conexao_e_consumo_fabric.md
 - **Doc:** docs_fabric/25_plano_integracao_agente.md §3 (E1), docs_fabric/09_conexao_e_consumo_fabric.md
-- **Pronto:** `src/serving/gold.py` grava cada saída do contrato como tabela Delta `als_fc_<nome>` no lakehouse e schema informados na T71, com append por `data_corte` e `replaceWhere` (regravar o mesmo corte substitui) e descrição de coluna vinda do contrato; parâmetro `gravar_gold` no notebook; o guard aceita só `als_fc_*` e continua bloqueando o resto; os arquivos em `Files/als_oilmodel/saida/` continuam; testes; pacote regerado.
+- **Pronto:** `src/serving/gold.py` grava cada saída do contrato como tabela Delta `als_fc_<nome>` num schema Gold novo (D31: nome a definir, entra como parâmetro `schema_gold` sem valor padrão; sem ele, não grava), com append por `data_corte` e `replaceWhere` (regravar o mesmo corte substitui) e descrição de coluna vinda do contrato; parâmetro `gravar_gold` no notebook; o guard aceita só `als_fc_*` e continua bloqueando o resto; os arquivos em `Files/als_oilmodel/saida/` continuam; testes; pacote regerado.
 - **Prompt:**
 ```text
-Tarefa T56 do BACKLOG.md (reescrita em 18/11, D27). Só começar com a resposta da T71 (lakehouse, schema, política de gravação). Leia AGENTS.md, docs_fabric/25 §2–§3, docs_fabric/13 D27, scripts/fabric_guard.py, src/serving/contrato.py e notebooks/50_dev/als_50_pre_consultas.py. Crie src/serving/gold.py, que grava cada saída do contrato como tabela Delta als_fc_<nome> (append particionado por data_corte com replaceWhere; comentários de coluna a partir das descrições do contrato) e acrescente ao notebook o parâmetro gravar_gold. Ajuste o guard para aceitar só als_fc_* e cubra com testes (função pura que monta os comandos, sem Spark real). Regere o pacote (python scripts/fabric_colar.py). Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T56 do BACKLOG.md (reescrita em 18/11, D27). A T71 respondeu (D31): schema Gold novo com nome a definir; implemente com schema_gold como parâmetro obrigatório para gravar. Leia AGENTS.md, docs_fabric/25 §2–§3, docs_fabric/13 D27, scripts/fabric_guard.py, src/serving/contrato.py e notebooks/50_dev/als_50_pre_consultas.py. Crie src/serving/gold.py, que grava cada saída do contrato como tabela Delta als_fc_<nome> (append particionado por data_corte com replaceWhere; comentários de coluna a partir das descrições do contrato) e acrescente ao notebook o parâmetro gravar_gold. Ajuste o guard para aceitar só als_fc_* e cubra com testes (função pura que monta os comandos, sem Spark real). Regere o pacote (python scripts/fabric_colar.py). Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T57 · Guia didático para o time e caixa "Como ler" no relatório
@@ -1077,7 +1077,7 @@ Tarefa T70 do BACKLOG.md. Leia AGENTS.md, docs_fabric/24 e src/serving/auditoria
 Aberto em 18/11/2026 ([25](docs_fabric/25_plano_integracao_agente.md), D26–D29): a entrega final são modelos que alimentam o Fabric Data Agent, em lote (tabelas Gold + semântico DirectLake) e sob demanda (cenários e função). A T56 (Bloco H) virou a escrita da Gold.
 
 ### T71 · Rodada 0: alinhar com o Caio o Data Agent, as tabelas e o sob demanda
-- **Status:** doing
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
@@ -1163,7 +1163,7 @@ Tarefa T76 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, docs_fabric/25 §4, sr
 ### T77 · Modelo M6: frascos e recompra
 - **Status:** todo
 - **Papel:** @especialista-dados
-- **Depende:** T71, T72
+- **Depende:** T72, T80
 - **Ambiente:** offline
 - **Dificuldade:** media
 - **Toca:** src/models/frascos.py, tests/test_frascos.py, src/serving/resumo_cliente.py
@@ -1171,7 +1171,7 @@ Tarefa T76 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, docs_fabric/25 §4, sr
 - **Pronto:** estoque estimado de frascos por cliente (kits comprados, CFOP x102 ou a "ordem de compra" da T71, menos amostras consumidas) e dias até acabar, usando a previsão do M1; marcado como aproximação enquanto não houver fonte de estoque; gravado no `als_fc_resumo_cliente`; testes.
 - **Prompt:**
 ```text
-Tarefa T77 do BACKLOG.md. Leia AGENTS.md, a resposta da T71 sobre a "ordem de compra", docs_fabric/25 §4 e src/features/receita.py (tipo_cfop). Crie src/models/frascos.py: saldo estimado = kits comprados − amostras consumidas desde a compra, consumo previsto pelo M1 e dias até acabar; documente as hipóteses (frascos por kit, validade) e marque como aproximação. Grave no resumo por cliente. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T77 do BACKLOG.md. Leia AGENTS.md, a tabela de "ordem de compra" achada na T80, docs_fabric/25 §4 e src/features/receita.py (tipo_cfop). Crie src/models/frascos.py: saldo estimado = kits comprados − amostras consumidas desde a compra, consumo previsto pelo M1 e dias até acabar; documente as hipóteses (frascos por kit, validade) e marque como aproximação. Grave no resumo por cliente. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T78 · Cenários pré-calculados `als_fc_cenarios` (sob demanda, degrau 1)
@@ -1196,8 +1196,22 @@ Tarefa T78 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e os modelos M1 e M
 - **Dificuldade:** alta
 - **Toca:** src/serving/funcao_cenario.py, notebooks/50_dev/als_55_registro_modelo.py, tests/test_funcao_cenario.py
 - **Doc:** docs_fabric/25_plano_integracao_agente.md §3 (E5), docs_fabric/07_integracao_mcp.md
-- **Pronto:** só se a T71 confirmar orquestrador e habilitação: modelos registrados como `mlflow.pyfunc` (versão = commit + `versao_dados`), função `prever_cenario(cliente|segmento, horizonte, variacao)` empacotada como User Data Function ou endpoint de modelo, com contrato de entrada e saída, testes locais e roteiro para o Caio publicar; sem habilitação, a tarefa fica `blocked` e o degrau 1 cobre.
+- **Pronto:** (T71 confirmou em 18/11, D30: orquestrador Azure AI Foundry; MLflow/UDF/endpoint habilitados ou liberados a pedido) modelos registrados como `mlflow.pyfunc` (versão = commit + `versao_dados`), função `prever_cenario(cliente|segmento, horizonte, variacao)` empacotada como User Data Function ou endpoint de modelo, com contrato de entrada e saída, testes locais e roteiro para o Caio publicar; sem habilitação, a tarefa fica `blocked` e o degrau 1 cobre.
 - **Prompt:**
 ```text
-Tarefa T79 do BACKLOG.md. Só começar se a T71 confirmar orquestrador (Copilot Studio/Foundry) e MLflow/UDF/endpoint habilitados. Leia AGENTS.md, docs_fabric/25 §1 e §3 e docs_fabric/13 D28. Empacote os modelos como mlflow.pyfunc e escreva a função prever_cenario com validação de entrada e saída, testável localmente, e o notebook de registro. Escreva o roteiro para o Caio publicar e ligar ao orquestrador. Não publique. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T79 do BACKLOG.md. Orquestrador é o Azure AI Foundry (D30); MLflow/UDF/endpoint habilitados ou liberados a pedido. Leia AGENTS.md, docs_fabric/25 §1 e §3 e docs_fabric/13 D28. Empacote os modelos como mlflow.pyfunc e escreva a função prever_cenario com validação de entrada e saída, testável localmente, e o notebook de registro. Escreva o roteiro para o Caio publicar e ligar ao orquestrador. Não publique. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T80 · Descobrir a tabela de "ordem de compra" no S360 (M6)
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** fabric
+- **Dificuldade:** baixa
+- **Toca:** notebooks/50_dev/, docs_fabric/04_notas_dados.md, docs_fabric/08_dicionario_de_dados_discovery.md
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §4 (M6), docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §5
+- **Pronto:** célula de descoberta no notebook de diagnóstico que lista tabelas bronze/silver do S360 com nome ou coluna parecida com pedido/ordem/compra/order/purchase/kit/frasco/bottle, com contagem, período e amostra de colunas; saída baixada e conferida; tabela escolhida registrada em 04, 08 e 13 §3.
+- **Prompt:**
+```text
+Tarefa T80 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §4 (M6) e o notebook de diagnóstico em notebooks/50_dev/. Acrescente uma célula só de leitura que varre o catálogo do lakehouse (spark.catalog / SHOW TABLES) e as colunas das tabelas do S360, filtrando por pedido|ordem|compra|order|purchase|kit|frasco|bottle, e grava um resumo (tabela, colunas casadas, linhas, min/max de data) em Files/als_oilmodel/saida/. Regere o pacote (python scripts/fabric_colar.py). Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
 ```

@@ -75,6 +75,17 @@ Uma reunião ou mensagem. Absorve o que falta da T55.
 4. MLflow, User Data Functions e endpoint de modelo estão habilitados no tenant?
 5. O que é a "ordem de compra" (M6).
 
+**Respostas de 18/11 ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D30–D33):**
+
+| # | Resposta | Efeito |
+|---|---|---|
+| 1 | Orquestrador é o **Azure AI Foundry**; fontes e usuários do Data Agent atual não informados | Degrau 2 viável (T79) |
+| 2 | **Schema Gold novo**, nome a definir | T56 com parâmetro `schema_gold`; gravação espera o nome |
+| 3 | O Caio cria o item do semântico; o **Rafael constrói** o TMDL | T73 entrega TMDL pronto para criar |
+| 4 | MLflow, UDF e endpoint **habilitados ou liberados a pedido** | T79 sem bloqueio de habilitação |
+| 5 | Pipeline da bronze/silver **já automatizado, provavelmente diário** | Near real time = realizado e alertas diários (tabela acima) |
+| 6 | "Ordem de compra" vem de **alguma tabela do S360**, a descobrir | T80 (consulta de descoberta) antes da T77 |
+
 ### Rodada 3: KPI 1 pronto para o agente (lote)
 
 - **Local:** fechar T64, T67 e T68; T56 (escrita Delta `als_fc_*`); T72 (`als_fc_resumo_cliente` e explicação em texto); T73 (descrições, sinônimos, TMDL DirectLake e *Prep data for AI*); T74 (pacote do agente); T75 (perguntas-ouro e notebook G6).
@@ -91,6 +102,16 @@ Uma reunião ou mensagem. Absorve o que falta da T55.
 - T78: `als_fc_cenarios` (grade de horizonte × variação de frota ou coletas × segmento), consultável pelo agente.
 - T79: MLflow volta só para registro do modelo (`mlflow.pyfunc`) e para a função `prever_cenario` como UDF ou endpoint, se a T71 confirmar orquestrador e habilitação.
 - T61: rotina mensal com o G6. T33: tempo e CU, incluindo as consultas do agente na F8.
+
+**O que "automatizado e near real time" quer dizer aqui (hipótese de 18/11, a confirmar na T71 pergunta 5).** Há três velocidades diferentes:
+
+| Camada | Frequência | Como |
+|---|---|---|
+| Previsão (M1–M6) | mensal, ou semanal se a Silver permitir | notebook agendado pelo Caio regrava `als_fc_*` (T61) |
+| Realizado do mês e alertas (acompanhamento previsto × realizado) | a cada carga da Silver (diária, se a carga for diária) | notebook leve agendado que só recalcula o realizado e o % do mês |
+| Resposta ao usuário | na hora | Data Agent consulta a Gold/semântico DirectLake, que reflete a última gravação sem refresh |
+
+Retreinar o modelo em tempo real não faz sentido com dado mensal; o que fica "near real time" é o realizado, os alertas e a resposta do agente.
 
 **Fica fora:** forecast semanal, novos e reativados (D3), EBIT sem fonte, API própria ou FastMCP (o Data Agent já é a porta de acesso).
 

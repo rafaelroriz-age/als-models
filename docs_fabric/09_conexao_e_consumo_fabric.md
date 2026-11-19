@@ -101,6 +101,7 @@ O guard inspeciona o texto de comandos e arquivos (hook `.claude/hooks/fabric_gu
 **Liberações (variáveis de ambiente da sessão, definidas por uma pessoa; valem só com o valor `1`):**
 
 - `ALS_FABRIC_ESCRITA=1`: libera tudo, como antes.
+- **Tabelas Gold `als_fc_*` (T56, D27): livres sem variável**, nos mesmos padrões com nome (`saveAsTable`, `INSERT INTO`, `CREATE TABLE`…); qualquer outro nome continua bloqueado. Nome em variável só passa se a variável começar com `als_fc_` (ex.: `saveAsTable(als_fc_tabela)`). `/Tables/` segue bloqueado. A trava de verdade é a configuração: `src/serving/gold.py` só grava com `gravar_gold` ligado e `schema_gold` informado (D31), e o schema precisa já existir (o guard continua bloqueando DDL de schema).
 - `ALS_FABRIC_DEV=1`: libera criar, gravar e apagar **apenas** tabelas/views cujo nome (último trecho de `schema.nome`, sem aspas, sem diferenciar maiúsculas) começa com `als_dev_`, nos padrões que têm nome: `CREATE TABLE/VIEW`, `INSERT INTO`, `UPDATE`, `DELETE FROM`, `DROP/ALTER/TRUNCATE`, `MERGE INTO`, `saveAsTable`, `insertInto`. Num texto com várias instruções, uma só fora do prefixo mantém o bloqueio. É independente de `ALS_FABRIC_ESCRITA`: uma não ativa a outra.
 
 **Limites (o guard só lê texto):**
@@ -144,3 +145,10 @@ python scripts/fabric_run.py als_50_pre_consultas --param lakehouse=OutroLH --pa
 **Testes:** `tests/test_dev.py` (9 casos: lakehouse por parâmetro/ambiente/padrão e recusa de nome inválido, SQL só leitura e qualificado, janela, níveis e somas da série, contrato G4 das 3 saídas, ingênuo sazonal e fallback, % Achieved com e sem potencial, alerta, gravação só das aprovadas) e `tests/test_fabric_run.py` (29 casos, 12 novos: descoberta e duplicidade, filtro, células e tag `parameters`, guard nos notebooks reais, simulação do deploy sem API, workspace/lakehouse por ambiente, pasta por convenção, `--param` no corpo do job, `main` do run com ambiente e convenção). `python -m pytest` em 28/10: 277 passaram, 2 pulados e 1 falha anterior à T30, fora dos arquivos desta tarefa (`tests/test_comparacao.py::test_g3_oraculo_bate_baselines_e_tem_cobertura`: cobertura não nula em modelo sem intervalo, em `src/backtest/comparacao.py`).
 
 **Pendente para a T31 (execução real):** confirmar no Fabric que a tag `parameters` do .ipynb é reconhecida pela célula de parâmetros, que a leitura `` `LakehouseOel`.bronze_s360.amostra `` resolve no Spark (lakehouse com schemas) e medir tempo/CU do `als_50`.
+
+### 5.1 Gold `als_fc_*` (T56, 19/11/2026): `src/serving/gold.py`
+
+- Cada saída do contrato vira `<schema_gold>.als_fc_<saida>` (Delta). Com `data_corte` na saída: `mode(overwrite)` + `replaceWhere data_corte = DATE'<corte>'`, ou seja, append por corte; regravar o mesmo corte substitui só ele. Sem `data_corte` (alertas): substitui a tabela inteira.
+- Descrição de coluna do contrato vai no metadado `comment` do schema Spark (o Delta grava como comentário da coluna); nenhum DDL.
+- Parâmetros do `als_kpi_completo`: `gravar_gold` (padrão desligado) e `schema_gold` (sem valor padrão; o Caio informa o nome do schema Gold novo, D31). Schema vazio ou inexistente levanta `GoldNaoConfigurado` antes de qualquer gravação. Só entram saídas aprovadas no G4.
+- Testes: `tests/test_gold.py` e casos novos em `tests/test_fabric_guard.py`; nada foi executado no Fabric.

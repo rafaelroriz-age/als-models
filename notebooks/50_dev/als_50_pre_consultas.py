@@ -6,7 +6,9 @@ somente com SELECT e monta:
   v_als_amostras_mes     amostras por cliente S360 × equipamento × mês, sem avulsas (regras da T14)
   v_als_forecast_consumo, v_als_pct_achieved, v_als_alertas   saídas no contrato (src/serving/contrato.py)
 Grava no Files do lakehouse padrão do notebook (o anexado no deploy): forecast_consumo.parquet, pct_achieved.parquet,
-alertas.parquet (só as aprovadas no G4) e relatorio_dev.json. Nenhuma tabela permanente, nenhuma escrita na área de tabelas.
+alertas.parquet (só as aprovadas no G4) e relatorio_dev.json. Com `gravar_gold` ligado e `schema_gold` informado (D31),
+grava também as aprovadas como Delta `<schema_gold>.als_fc_*` (T56, src/serving/gold.py); fora isso, nenhuma tabela
+permanente e nenhuma escrita na área de tabelas.
 Forecast = modelo vencedor do backtest por nível (saida/backtest/vencedores.json, notebook als_52) com a faixa
 calibrada; sem backtest, ingênuo sazonal. Também grava saida/snapshots/, erro_snapshots.parquet e completude.parquet.
 Publicar/rodar: python scripts/fabric_deploy.py [--aplicar] e python scripts/fabric_run.py als_50_pre_consultas.
@@ -19,6 +21,8 @@ data_corte = os.environ.get("ALS_DATA_CORTE", "")      # vazio = 1º dia do mês
 horizonte = int(os.environ.get("ALS_HORIZONTE", "12"))
 meses_historico = int(os.environ.get("ALS_MESES_HISTORICO", "36"))
 base_alerta = os.environ.get("ALS_BASE_ALERTA", "ano_anterior")
+gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava as tabelas als_fc_* (T56, D27); padrão: não grava
+schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "")      # schema Gold novo (D31); sem valor, nada é gravado
 
 # %%
 import sys  # noqa: E402
@@ -102,5 +106,13 @@ rel_resumo = {"lakehouse": LH, "data_corte": str(CORTE.date()), "gravadas": rel[
               "reprovadas": rel["reprovadas"],
               "falhas_g4": [g for g in rel["gates"] if not g["ok"]]}
 print(rel_resumo)
+# Gold (T56, D27/D31): só com gravar_gold ligado e o schema informado; só as saídas aprovadas no G4
+rel_resumo["gold"] = []
+if str(gravar_gold).strip().lower() in ("1", "true", "sim"):
+    from src.serving import gold  # noqa: E402
+    rel_resumo["gold"] = gold.gravar(spark, saidas, schema_gold, aprovadas=[g["saida"] for g in rel["gravadas"]])
+    print("gold:", rel_resumo["gold"])
+else:
+    print("gold: não gravado (gravar_gold desligado)")
 if rel["reprovadas"]:
     raise RuntimeError(f"saídas reprovadas no G4: {rel['reprovadas']} (ver relatorio_dev.json)")

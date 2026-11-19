@@ -97,6 +97,32 @@ def test_dev_continua_bloqueando_o_resto(texto, monkeypatch):
     assert violacoes(texto)
 
 
+@pytest.mark.parametrize("texto", [
+    "df.write.saveAsTable(als_fc_tabela)",
+    "df.write.mode('overwrite').saveAsTable('gold.als_fc_forecast_consumo')",
+    "spark.sql('INSERT INTO gold.als_fc_x SELECT 1')",
+    "CREATE TABLE IF NOT EXISTS lh.gold.ALS_FC_x (a INT)",
+])
+def test_gold_als_fc_liberado_sem_variavel(texto, monkeypatch):  # D27: tabelas als_fc_* autorizadas
+    monkeypatch.delenv("ALS_FABRIC_ESCRITA", raising=False)
+    monkeypatch.delenv("ALS_FABRIC_DEV", raising=False)
+    assert not violacoes(texto)
+
+
+@pytest.mark.parametrize("texto", [
+    "df.write.saveAsTable('silver_x')",
+    "df.write.saveAsTable(tabela)",
+    "DROP TABLE als_fc_x; DROP TABLE silver_x",
+    "DROP TABLE x_als_fc_y",
+    "DROP SCHEMA gold",
+    "df.write.format('delta').save('abfss://x/L/Tables/als_fc_x')",
+])
+def test_gold_nao_libera_outros_nomes(texto, monkeypatch):
+    monkeypatch.delenv("ALS_FABRIC_ESCRITA", raising=False)
+    monkeypatch.delenv("ALS_FABRIC_DEV", raising=False)
+    assert violacoes(texto)
+
+
 def test_dev_nao_substitui_escrita(monkeypatch):
     monkeypatch.setenv("ALS_FABRIC_ESCRITA", "0")
     monkeypatch.setenv("ALS_FABRIC_DEV", "1")

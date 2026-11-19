@@ -86,3 +86,20 @@
 | 5 | Fórmula de março | Diego/Keli | Baseline do Forecast 27 |
 | 6 | Status manual (~9%) | Diego/Keli | Regra final de receita |
 | 7 | Destino da publicação | Caio | **Respondida em 28/10** (notebook em lakehouse existente, só temporárias). Resta a pergunta sobre `als_dev_*` (T26), que só afeta o DirectLake |
+
+## 8. Rodada 0 (T71): mensagem ao Caio sobre o Data Agent e a automação
+
+Rascunho de 18/11/2026, **não enviado** (o Rafael envia). Junta a T71 e o que falta da T55.
+
+```text
+Caio, para ligar os modelos ao Data Agent e deixar tudo rodando sozinho, preciso de 7 respostas:
+1. Data Agent atual: quais fontes ele lê, quem usa, que perguntas recebe? Existe Copilot Studio ou Foundry na frente dele?
+2. Tabelas als_fc_*: em qual lakehouse e schema? Guardo o histórico por data de corte ou só a última rodada?
+3. Quem cria o semântico DirectLake sobre essas tabelas e adiciona as fontes ao Data Agent: você ou eu (com seu acesso)?
+4. MLflow, User Data Functions e endpoint de modelo estão habilitados no tenant?
+5. Atualização: com que frequência as tabelas bronze/silver de S360, Protheus e Zoho são carregadas (diária, horária)? Você consegue agendar os notebooks als_* (pipeline ou agenda do notebook)?
+6. "Ordem de compra" (caso dos frascos do Diego): de qual tabela vem?
+7. Pendências antigas: quais são os 2 semânticos e os 8 laboratórios principais (4 do Brasil)?
+```
+
+A pergunta 5 define o que dá para chamar de "near real time" (ver [25](25_plano_integracao_agente.md) §5): o realizado do mês só fica tão fresco quanto a carga da Silver.

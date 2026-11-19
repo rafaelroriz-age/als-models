@@ -84,8 +84,9 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 
 > **Desde 18/11 o plano está no [25](25_plano_integracao_agente.md) §5:** Rodada 0 (T71, alinhamento com o Caio) → Rodada 3 (KPI 1 pronto para o agente: Bloco J pendente, T56, T72–T75) → Rodada 4 (KPI 2 com T58–T60, churn T76, frascos T77, segmento e laboratórios) → Rodada 5 (cenários T78, função T79, rotina T61, tempo e CU T33). O texto abaixo é o plano de 12/11 e fica como referência: os itens abertos dele foram absorvidos pelas rodadas do 25.
 
-- [ ] **T71** Rodada 0 com o Caio: Data Agent, tabelas `als_fc_*`, sob demanda, "ordem de compra".
-- [ ] **T56** Gold Delta `als_fc_*` · [ ] **T72** `als_fc_resumo_cliente` · [ ] **T73** semântico DirectLake para IA · [ ] **T74** pacote do Data Agent · [ ] **T75** perguntas-ouro e G6.
+- [x] **T71** Rodada 0 com o Caio (18/11, D30–D33): Foundry, schema Gold novo (nome a definir), Rafael constrói o semântico, habilitações ok, carga diária.
+- [ ] **T80** Descobrir no S360 a tabela de "ordem de compra" (M6).
+- [x] **T56** Gold Delta `als_fc_*` (local, 19/11; só grava com `schema_gold`) · [ ] **T72** `als_fc_resumo_cliente` · [ ] **T73** semântico DirectLake para IA · [ ] **T74** pacote do Data Agent · [ ] **T75** perguntas-ouro e G6.
 - [ ] **T76** churn (M4) · [ ] **T77** frascos (M6) · [ ] **T78** cenários · [ ] **T79** função `prever_cenario` (se habilitada).
 
 ### Rodada 2: KPI 1 com modelo de verdade (executada em 16–17/11; resultado em [23](23_resultados_rodada_2.md))

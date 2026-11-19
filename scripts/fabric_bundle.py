@@ -95,7 +95,8 @@ def celulas_fontes(fontes: dict[str, str]) -> list[dict]:
 
 
 def construir(dividir: bool = False) -> dict:
-    fontes = {**fecho(["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato", "src.serving.relatorio"])}
+    fontes = {**fecho(["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold",
+                         "src.serving.relatorio"])}
     for caminho, txt in fontes.items():
         achados = violacoes(txt)
         if achados:
@@ -118,7 +119,7 @@ def construir(dividir: bool = False) -> dict:
     doc = ("# als_kpi_completo\n\nKPI 1 (consumo de amostras) e KPI 2 (vendas derivadas) em desenvolvimento, num notebook só: "
            "pré-consultas `v_als_*` em temp views, saídas do contrato em `Files/als_oilmodel/saida/` e revalidação G4/G5 "
            "(ex-als_50 + als_51). Autocontido: o código de `src/` vai embutido, sem wheel. Anexe o lakehouse e use "
-           "*Executar tudo*. Nenhuma tabela permanente.")
+           "*Executar tudo*. Tabelas permanentes só `als_fc_*` e só com `gravar_gold` ligado e `schema_gold` informado (T56, D27/D31).")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
     if dividir and param50 and param51:   # uma só célula de parâmetros (as duas definem variáveis independentes)
