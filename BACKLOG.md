@@ -1217,7 +1217,7 @@ Tarefa T80 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §4 (M6) e o notebook d
 ```
 
 ### T81 · Notebook diário leve: realizado do mês, % do previsto e alertas
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T56, T72
 - **Ambiente:** offline
@@ -1231,7 +1231,7 @@ Tarefa T81 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §5 e src/pipeline/acom
 ```
 
 ### T82 · Relatório HTML automatizado a partir da Gold
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-ia
 - **Depende:** T72, T81
 - **Ambiente:** offline
