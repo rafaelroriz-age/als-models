@@ -1,0 +1,329 @@
+/// medidas do modelo als_vendas; colunas das fatos ficam com summarizeBy none para não somar níveis
+table Medidas
+
+	/// cliente se houver filtro de cliente; senão segmento se houver filtro de segmento; senão total
+	measure 'Nível vendas ativo' =
+			IF (
+			    ISFILTERED ( dim_cliente ),
+			    "cliente",
+			    IF ( ISFILTERED ( dim_segmento ), "segmento", "total" )
+			)
+		displayFolder: Contexto
+		isHidden
+
+	/// Faturamento, p10; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
+	measure 'Faturamento p10' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
+			VAR _nivel = [Nível vendas ativo]
+			VAR _linhas =
+			    CALCULATETABLE (
+			        forecast_vendas,
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
+			        NOT ISBLANK ( forecast_vendas[faturamento_p10] )
+			    )
+			RETURN
+			    IF ( COUNTROWS ( _linhas ) = 1, MAXX ( _linhas, forecast_vendas[faturamento_p10] ) )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// Faturamento, p50
+	measure 'Faturamento p50' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
+			VAR _nivel = [Nível vendas ativo]
+			RETURN
+			    CALCULATE (
+			        SUM ( forecast_vendas[faturamento_p50] ),
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// Faturamento, p90; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
+	measure 'Faturamento p90' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
+			VAR _nivel = [Nível vendas ativo]
+			VAR _linhas =
+			    CALCULATETABLE (
+			        forecast_vendas,
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
+			        NOT ISBLANK ( forecast_vendas[faturamento_p90] )
+			    )
+			RETURN
+			    IF ( COUNTROWS ( _linhas ) = 1, MAXX ( _linhas, forecast_vendas[faturamento_p90] ) )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// cobertura nominal do intervalo (contrato T28)
+	measure 'Cobertura declarada' = 0.8
+		formatString: 0.0%
+		displayFolder: Backtest
+
+	/// data de corte da última rodada de previsão de faturamento
+	measure 'Rodada de vendas (data de corte)' = MAX ( forecast_vendas[data_corte] )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// faturamento previsto (p50) dos próximos 3 meses no nível ativo
+	measure 'Faturamento previsto 3 meses' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
+			VAR _nivel = [Nível vendas ativo]
+			RETURN
+			    CALCULATE (
+			        SUM ( forecast_vendas[faturamento_p50] ),
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
+			        KEEPFILTERS ( forecast_vendas[h] <= 3 )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// faturamento previsto (p50) dos próximos 12 meses no nível ativo
+	measure 'Faturamento previsto 12 meses' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
+			VAR _nivel = [Nível vendas ativo]
+			RETURN
+			    CALCULATE (
+			        SUM ( forecast_vendas[faturamento_p50] ),
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
+			        KEEPFILTERS ( forecast_vendas[h] <= 12 )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// componente 1 da previsão: base dos clientes recorrentes
+	measure 'Receita recorrente (base)' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
+			VAR _nivel = [Nível vendas ativo]
+			RETURN
+			    CALCULATE (
+			        SUM ( forecast_vendas[recorrente_base] ),
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// componente 2 da previsão: clientes não recorrentes ativos
+	measure 'Receita não recorrente' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
+			VAR _nivel = [Nível vendas ativo]
+			RETURN
+			    CALCULATE (
+			        SUM ( forecast_vendas[nao_recorrente] ),
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// componente 5 da previsão: perda por clientes que saem (valor positivo)
+	measure 'Perda por churn (receita)' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
+			VAR _nivel = [Nível vendas ativo]
+			RETURN
+			    CALCULATE (
+			        SUM ( forecast_vendas[churn] ),
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Vendas (KPI 2)
+
+	/// faturamento do mês (notas de saída sem os CFOP excluídos)
+	measure 'Faturamento realizado' =
+			VAR _corte = CALCULATE ( MAX ( vendas_mensal[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        SUM ( vendas_mensal[faturamento] ),
+			        KEEPFILTERS ( vendas_mensal[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Faturamento realizado
+
+	/// parte do faturamento com CFOP de análise (H2)
+	measure 'Faturamento de análises' =
+			VAR _corte = CALCULATE ( MAX ( vendas_mensal[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        SUM ( vendas_mensal[analise] ),
+			        KEEPFILTERS ( vendas_mensal[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Faturamento realizado
+
+	/// parte do faturamento com CFOP de kit/frasco (H2)
+	measure 'Faturamento de kits' =
+			VAR _corte = CALCULATE ( MAX ( vendas_mensal[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        SUM ( vendas_mensal[kit] ),
+			        KEEPFILTERS ( vendas_mensal[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Faturamento realizado
+
+	/// parte do faturamento com os demais CFOP
+	measure 'Outros faturamentos' =
+			VAR _corte = CALCULATE ( MAX ( vendas_mensal[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        SUM ( vendas_mensal[outros] ),
+			        KEEPFILTERS ( vendas_mensal[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Faturamento realizado
+
+	/// amostras coletadas dos clientes ligados à ponte S360 ↔ Protheus
+	measure 'Amostras na base de vendas' =
+			VAR _corte = CALCULATE ( MAX ( vendas_mensal[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        SUM ( vendas_mensal[amostras] ),
+			        KEEPFILTERS ( vendas_mensal[data_corte] = _corte )
+			    )
+		formatString: #,##0
+		displayFolder: Faturamento realizado
+
+	/// faturamento ÷ amostras nos 12 meses antes do corte (razão das somas)
+	measure 'R$ por amostra (faturamento)' =
+			VAR _corte = CALCULATE ( MAX ( vendas_parametros[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        MAX ( vendas_parametros[receita_por_amostra] ),
+			        KEEPFILTERS ( vendas_parametros[alvo] = "faturamento" ),
+			        KEEPFILTERS ( vendas_parametros[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0.00
+		displayFolder: R$ por amostra
+
+	/// só o faturamento de análises ÷ amostras nos 12 meses antes do corte
+	measure 'R$ por amostra (análise)' =
+			VAR _corte = CALCULATE ( MAX ( vendas_parametros[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        MAX ( vendas_parametros[receita_por_amostra] ),
+			        KEEPFILTERS ( vendas_parametros[alvo] = "analise" ),
+			        KEEPFILTERS ( vendas_parametros[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0.00
+		displayFolder: R$ por amostra
+
+	/// mediana do R$ por amostra entre os clientes (menos sensível a cliente grande)
+	measure 'Mediana de R$ por amostra (clientes)' =
+			VAR _corte = CALCULATE ( MAX ( vendas_parametros[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        MAX ( vendas_parametros[mediana_por_entidade] ),
+			        KEEPFILTERS ( vendas_parametros[alvo] = "faturamento" ),
+			        KEEPFILTERS ( vendas_parametros[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0.00
+		displayFolder: R$ por amostra
+
+	/// faturamento dos 12 meses por classe de recorrência
+	measure 'Receita 12m por classe' =
+			VAR _corte = CALCULATE ( MAX ( vendas_classes[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        SUM ( vendas_classes[receita_12m] ),
+			        KEEPFILTERS ( vendas_classes[data_corte] = _corte )
+			    )
+		formatString: R$ #,##0
+		displayFolder: Classes de cliente
+
+	/// clientes em cada classe de recorrência
+	measure 'Clientes por classe' =
+			VAR _corte = CALCULATE ( MAX ( vendas_classes[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        SUM ( vendas_classes[clientes] ),
+			        KEEPFILTERS ( vendas_classes[data_corte] = _corte )
+			    )
+		formatString: #,##0
+		displayFolder: Classes de cliente
+
+	/// fatia da classe no faturamento de 12 meses
+	measure '% da receita 12m' =
+			VAR _corte = CALCULATE ( MAX ( vendas_classes[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE (
+			        SUM ( vendas_classes[pct_receita] ),
+			        KEEPFILTERS ( vendas_classes[data_corte] = _corte )
+			    )
+		formatString: 0.0%
+		displayFolder: Classes de cliente
+
+	/// WAPE ponderado pelo nº de pares do backtest de faturamento
+	measure 'WAPE do faturamento (backtest)' =
+			VAR _corte =
+			    CALCULATE (
+			        MAX ( backtest_metricas[data_corte] ),
+			        ALLSELECTED (),
+			        backtest_metricas[kpi] IN { "faturamento" }
+			    )
+			VAR _t =
+			    FILTER (
+			        backtest_metricas,
+			        NOT ISBLANK ( backtest_metricas[wape] )
+			            && backtest_metricas[data_corte] = _corte
+			            && backtest_metricas[kpi] IN { "faturamento" }
+			    )
+			RETURN
+			    DIVIDE ( SUMX ( _t, backtest_metricas[wape] * backtest_metricas[n] ), SUMX ( _t, backtest_metricas[n] ) )
+		formatString: 0.0%
+		displayFolder: Backtest
+
+	/// bias_pct ponderado, backtest de faturamento
+	measure 'Viés do faturamento (backtest)' =
+			VAR _corte =
+			    CALCULATE (
+			        MAX ( backtest_metricas[data_corte] ),
+			        ALLSELECTED (),
+			        backtest_metricas[kpi] IN { "faturamento" }
+			    )
+			VAR _t =
+			    FILTER (
+			        backtest_metricas,
+			        NOT ISBLANK ( backtest_metricas[bias_pct] )
+			            && backtest_metricas[data_corte] = _corte
+			            && backtest_metricas[kpi] IN { "faturamento" }
+			    )
+			RETURN
+			    DIVIDE ( SUMX ( _t, backtest_metricas[bias_pct] * backtest_metricas[n] ), SUMX ( _t, backtest_metricas[n] ) )
+		formatString: 0.0%
+		displayFolder: Backtest
+
+	/// fração do faturamento realizado dentro de [p10, p90]
+	measure 'Cobertura p10-p90 do faturamento (backtest)' =
+			VAR _corte =
+			    CALCULATE (
+			        MAX ( backtest_metricas[data_corte] ),
+			        ALLSELECTED (),
+			        backtest_metricas[kpi] IN { "faturamento" }
+			    )
+			VAR _t =
+			    FILTER (
+			        backtest_metricas,
+			        NOT ISBLANK ( backtest_metricas[cobertura] )
+			            && backtest_metricas[data_corte] = _corte
+			            && backtest_metricas[kpi] IN { "faturamento" }
+			    )
+			RETURN
+			    DIVIDE ( SUMX ( _t, backtest_metricas[cobertura] * backtest_metricas[n] ), SUMX ( _t, backtest_metricas[n] ) )
+		formatString: 0.0%
+		displayFolder: Backtest
+
+	column vazio
+		dataType: string
+		isHidden
+		isNameInferred
+		summarizeBy: none
+		sourceColumn: [vazio]
+
+	partition Medidas = calculated
+		mode: import
+		source = ROW ( "vazio", "" )

@@ -1,0 +1,17 @@
+model Model
+	culture: pt-BR
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: pt-BR
+
+ref table forecast_vendas
+ref table vendas_mensal
+ref table vendas_parametros
+ref table vendas_classes
+ref table backtest_metricas
+ref table dim_cliente
+ref table dim_segmento
+ref table dim_periodo
+ref table Medidas
+
+ref cultureInfo pt-BR

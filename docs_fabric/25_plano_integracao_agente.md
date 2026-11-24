@@ -113,7 +113,7 @@ Uma reunião ou mensagem. Absorve o que falta da T55.
 |---|---|---|
 | Previsão (M1–M6) | mensal, ou semanal se a Silver permitir | notebook agendado pelo Caio regrava `als_fc_*` (T61) |
 | Realizado do mês e alertas (acompanhamento previsto × realizado) | a cada carga da Silver (diária, se a carga for diária) | notebook leve agendado que só recalcula o realizado e o % do mês |
-| Resposta ao usuário | na hora | Data Agent consulta a Gold/semântico DirectLake, que reflete a última gravação sem refresh |
+| Resposta ao usuário | na hora | Data Agent consulta a Gold/semântico DirectLake, que lê as Delta gravadas no OneLake e enxerga a última gravação após o reframe (`refresh_dataset`); as tabelas precisam existir antes de o item ser criado |
 
 Retreinar o modelo em tempo real não faz sentido com dado mensal; o que fica "near real time" é o realizado, os alertas e a resposta do agente.
 

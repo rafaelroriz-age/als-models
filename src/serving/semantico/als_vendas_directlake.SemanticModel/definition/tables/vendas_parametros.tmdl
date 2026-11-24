@@ -1,0 +1,80 @@
+/// alvo da receita × data de corte (janela de 12 meses) · contrato T28 (Gold als_fc_vendas_parametros)
+table vendas_parametros
+
+	/// receita usada na razão: faturamento (tudo) ou analise (só CFOP de análise)
+	column alvo
+		dataType: string
+		summarizeBy: none
+		sourceColumn: alvo
+
+		annotation SummarizationSetBy = User
+
+	/// cliente × mês com amostra e receita nos 12 meses antes do corte
+	column linhas
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: linhas
+
+		annotation SummarizationSetBy = User
+
+	/// clientes nessas linhas
+	column entidades
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: entidades
+
+		annotation SummarizationSetBy = User
+
+	/// amostras nessas linhas
+	column amostras
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: amostras
+
+		annotation SummarizationSetBy = User
+
+	/// receita nessas linhas, R$
+	column receita
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: receita
+
+		annotation SummarizationSetBy = User
+
+	/// R$ por amostra: razão das somas (receita ÷ amostras)
+	column receita_por_amostra
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: receita_por_amostra
+
+		annotation SummarizationSetBy = User
+
+	/// mediana do R$ por amostra entre os clientes
+	column mediana_por_entidade
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: mediana_por_entidade
+
+		annotation SummarizationSetBy = User
+
+	/// data de corte da rodada (1º dia do mês; histórico < corte)
+	column data_corte
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: data_corte
+
+		annotation SummarizationSetBy = User
+
+	partition vendas_parametros = entity
+		mode: directLake
+		source
+			entityName: als_fc_vendas_parametros
+			schemaName: <schema_gold>
+			expressionSource: DatabaseQuery

@@ -1,16 +1,19 @@
-"""Gera a definição TMDL do modelo semântico (entrega b, D13/D14) a partir do contrato das saídas (T28).
+"""Gera a definição TMDL dos dois modelos semânticos da entrega final (D35) a partir do contrato das saídas.
 
-Uma fonte só: as tabelas fato são as de `src.serving.contrato.CONTRATOS`, com as mesmas colunas e tipos.
-Modo `import` (padrão, versionado em `als_oilmodel.SemanticModel/`): Power Query lê os parquet de
+`als_consumo` (KPI 1: Real e Potencial) e `als_vendas` (KPI 2: faturamento derivado do consumo). Uma fonte só: as
+tabelas fato vêm de `src.serving.contrato` (`contrato(nome)`), com as mesmas colunas e tipos.
+Modo `import` (contingência, versionado em `als_<modelo>.SemanticModel/`): Power Query lê os parquet de
 `Files/als_oilmodel/saida/` no OneLake, parametrizado por workspace e lakehouse (sem ids no repositório).
-Modo `directlake` (T73, entrega E2 do doc 25): variante sobre as tabelas Gold Delta `als_fc_*` (D27), com as chaves
+Modo `directlake` (principal, entrega E2): variante sobre as tabelas Gold Delta `als_fc_*` (D27), com as chaves
 derivadas e as dimensões gravadas na Gold (`src/serving/gold_semantico.py`). Versionada em
-`als_oilmodel_directlake.SemanticModel/` com o schema e o endpoint como marcadores `<...>` (preenchidos só na cópia
-que o Caio cria, D31/D32). As duas variantes levam a cultura `pt-BR` com sinônimos, e a pasta `prep_ai/` traz as
-instruções de IA, as respostas verificadas e o esquema de IA do *Prep data for AI*, gerados de `linguagem.py`.
+`als_<modelo>_directlake.SemanticModel/` com o schema e o endpoint como marcadores `<...>` (preenchidos só na cópia
+que o Caio cria, D31/D32). Os dois modelos compartilham as dimensões `als_fc_dim_*` da Gold. As duas variantes levam a
+cultura `pt-BR` com sinônimos, e a pasta `prep_ai/<modelo>/` traz as instruções de IA, as respostas verificadas e o
+esquema de IA do *Prep data for AI*, gerados de `linguagem.py`.
 
-    python -m src.serving.semantico.gerar                     # regrava as definições versionadas (Import e DirectLake)
-    python -m src.serving.semantico.gerar --modo directlake --schema gold_als --saida <pasta>   # cópia preenchida
+    python -m src.serving.semantico.gerar                     # regrava as definições versionadas (2 modelos × 2 modos)
+    python -m src.serving.semantico.gerar --semantico vendas --modo directlake --schema gold_als --saida <pasta>
+    python -m src.serving.semantico.gerar --listar            # tabelas da Gold que cada modelo exige
 """
 from __future__ import annotations
 
@@ -18,13 +21,11 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.serving.contrato import CONTRATOS, PASTA_SAIDA
+from src.serving.contrato import PASTA_SAIDA, contrato
 from src.serving.gold import PREFIXO as PREFIXO_GOLD
 from src.serving.semantico import linguagem
 
 AQUI = Path(__file__).resolve().parent
-PASTA_MODELO = AQUI / "als_oilmodel.SemanticModel"
-PASTA_DIRECTLAKE = AQUI / "als_oilmodel_directlake.SemanticModel"
 PASTA_PREP_AI = AQUI / "prep_ai"
 RAIZ = AQUI.parents[2]
 SCHEMA_GOLD = "<schema_gold>"       # D31: nome ainda não informado; preencher só na cópia do Caio
@@ -61,7 +62,56 @@ DERIVADAS: dict[str, tuple[Col, ...]] = {
     "backtest_metricas": (),
     "resumo_cliente": (),
     "cenarios": (),
+    "acompanhamento_diario": (),
+    "vendas_mensal": (),
+    "vendas_parametros": (),
+    "vendas_classes": (),
 }
+
+
+@dataclass(frozen=True)
+class Semantico:
+    nome: str                       # consumo | vendas (valor de --semantico)
+    modelo: str                     # nome do item no Fabric e da pasta .SemanticModel
+    descricao: str
+    fatos: tuple[str, ...]
+    dimensoes: tuple[str, ...]
+
+    @property
+    def pasta_import(self) -> Path:
+        return AQUI / f"{self.modelo}.SemanticModel"
+
+    @property
+    def pasta_directlake(self) -> Path:
+        return AQUI / f"{self.modelo}_directlake.SemanticModel"
+
+    @property
+    def pasta_prep_ai(self) -> Path:
+        return PASTA_PREP_AI / self.nome
+
+    def pasta(self, modo: str) -> Path:
+        return self.pasta_import if modo == "import" else self.pasta_directlake
+
+
+# D35: um semântico por KPI. `backtest_metricas` entra nos dois (uma tabela Gold só, com a coluna `kpi`); as
+# dimensões são as mesmas tabelas `als_fc_dim_*` da Gold, gravadas pela rodada mensal de consumo.
+SEMANTICOS: dict[str, Semantico] = {s.nome: s for s in (
+    Semantico("consumo", "als_consumo", "KPI 1: consumo de amostras Real e Potencial, % Achieved, alertas, resumo por "
+              "cliente e acompanhamento diário do mês",
+              ("forecast_consumo", "pct_achieved", "alertas", "backtest_metricas", "resumo_cliente", "cenarios",
+               "acompanhamento_diario"),
+              ("dim_entidade", "dim_cliente", "dim_segmento", "dim_periodo")),
+    Semantico("vendas", "als_vendas", "KPI 2: faturamento derivado do consumo (previsão, realizado por componente, "
+              "R$ por amostra e classes de cliente)",
+              ("forecast_vendas", "vendas_mensal", "vendas_parametros", "vendas_classes", "backtest_metricas"),
+              ("dim_cliente", "dim_segmento", "dim_periodo")),
+)}
+
+
+def semantico(nome: str) -> Semantico:
+    if nome not in SEMANTICOS:
+        raise ValueError(f"semântico desconhecido: {nome} (use {', '.join(SEMANTICOS)})")
+    return SEMANTICOS[nome]
 
 
 @dataclass(frozen=True)
@@ -74,14 +124,9 @@ class Dim:
     data: bool = False
 
 
-DIMENSOES = (
-    Dim("dim_entidade", "entidade_chave", (
-        Col("entidade_chave", "str", "nivel|entidade_id"),
-        Col("nivel", "str", "segmento | cliente | equipamento"),
-        Col("entidade_id", "str", "id no nível (raiz do CNPJ no cliente; id do equipamento)"),
-        Col("entidade_nome", "str", "rótulo exibido"),
-        Col("cliente_id", "str", "cliente dono (vazio no nível segmento)"), Col("segmento", "str", "segmento do cliente")),
-     """let
+# M do Import: cada dimensão só lê as fatos que o modelo tem (F = fatos do modelo)
+def _m_entidade(F: set[str]) -> str:
+    return """let
     campos = {"entidade_chave", "nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento"},
     fc = Table.SelectColumns(base_forecast_consumo, campos),
     al = Table.SelectColumns(base_alertas, campos),
@@ -90,40 +135,56 @@ DIMENSOES = (
     unicas = Table.Distinct(todas, {"entidade_chave"}),
     tipos = Table.TransformColumnTypes(unicas, {{"entidade_chave", type text}, {"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"cliente_id", type text}, {"segmento", type text}})
 in
-    tipos""", "uma linha por nível × entidade presente em forecast_consumo, alertas ou pct_achieved"),
-    Dim("dim_cliente", "cliente_id", (
-        Col("cliente_id", "str", "raiz do CNPJ"), Col("cliente_nome", "str", "nome do cliente"),
-        Col("segmento", "str", "segmento do cliente")),
-     """let
-    nomeados = Table.Combine({
-        Table.SelectColumns(Table.SelectRows(base_forecast_consumo, each [nivel] = "cliente"), {"entidade_id", "entidade_nome", "segmento"}),
-        Table.SelectColumns(Table.SelectRows(base_pct_achieved, each [nivel] = "cliente"), {"entidade_id", "entidade_nome", "segmento"})}),
-    renomeados = Table.RenameColumns(nomeados, {{"entidade_id", "cliente_id"}, {"entidade_nome", "cliente_nome"}}),
-    donos = Table.Combine({
-        Table.SelectColumns(base_forecast_consumo, {"cliente_chave", "segmento"}),
-        Table.SelectColumns(base_alertas, {"cliente_chave", "segmento"}),
-        Table.SelectColumns(base_forecast_vendas, {"cliente_chave"})}),
-    sem_nome = Table.AddColumn(Table.RenameColumns(donos, {{"cliente_chave", "cliente_id"}}), "cliente_nome", each [cliente_id], type text),
-    resumo = Table.SelectColumns(base_resumo_cliente, {"cliente_id", "cliente_nome", "segmento"}),
-    todas = Table.Buffer(Table.Combine({resumo, renomeados, sem_nome})),
-    validas = Table.SelectRows(todas, each [cliente_id] <> null and [cliente_id] <> ""),
-    unicas = Table.Distinct(validas, {"cliente_id"}),
-    tipos = Table.TransformColumnTypes(unicas, {{"cliente_id", type text}, {"cliente_nome", type text}, {"segmento", type text}})
-in
-    tipos""", "clientes com nome (linhas de nível cliente) e donos citados nas demais linhas"),
-    Dim("dim_segmento", "segmento", (Col("segmento", "str", "segmento de mercado do cliente"),),
-     """let
-    listas = List.Combine({base_forecast_consumo[segmento], base_pct_achieved[segmento], base_alertas[segmento], base_forecast_vendas[segmento_chave], base_resumo_cliente[segmento]}),
-    unicos = List.Distinct(List.Select(listas, each _ <> null and _ <> "")),
-    tabela = Table.FromList(unicos, Splitter.SplitByNothing(), type table [segmento = text])
-in
-    tabela""", "segmentos citados nas saídas"),
-    Dim("dim_periodo", "data", (
-        Col("data", "date", "dia"), Col("ano", "int", "ano"), Col("trimestre", "int", "trimestre do ano (1 a 4)"),
-        Col("mes_num", "int", "mês (1 a 12)"), Col("ano_mes", "str", "AAAA-MM"), Col("inicio_mes", "date", "1º dia do mês"),
-        Col("inicio_semana", "date", "segunda-feira da semana (mesma convenção do contrato)")),
-     """let
-    datas = List.Combine({base_forecast_consumo[periodo], base_alertas[periodo], base_forecast_vendas[periodo]}),
+    tipos"""
+
+
+def _m_cliente(F: set[str]) -> str:
+    nom = ['        Table.SelectColumns(Table.SelectRows(base_' + f + ', each [nivel] = "cliente"), '
+           '{"entidade_id", "entidade_nome", "segmento"})'
+           for f in ("forecast_consumo", "pct_achieved", "acompanhamento_diario") if f in F]
+    donos = ['        Table.SelectColumns(base_' + f + ', {"cliente_chave", "segmento"})'
+             for f in ("forecast_consumo", "alertas") if f in F]
+    if "forecast_vendas" in F:
+        donos.append('        Table.SelectColumns(base_forecast_vendas, {"cliente_chave"})')
+    passos, uniao = [], []
+    if nom:
+        passos += ["    nomeados = Table.Combine({\n" + ",\n".join(nom) + "}),",
+                   '    renomeados = Table.RenameColumns(nomeados, {{"entidade_id", "cliente_id"}, '
+                   '{"entidade_nome", "cliente_nome"}}),']
+        uniao.append("renomeados")
+    passos += ["    donos = Table.Combine({\n" + ",\n".join(donos) + "}),",
+               '    sem_nome = Table.AddColumn(Table.RenameColumns(donos, {{"cliente_chave", "cliente_id"}}), '
+               '"cliente_nome", each [cliente_id], type text),']
+    uniao.append("sem_nome")
+    if "resumo_cliente" in F:
+        passos.append('    resumo = Table.SelectColumns(base_resumo_cliente, {"cliente_id", "cliente_nome", "segmento"}),')
+        uniao.insert(0, "resumo")      # primeiro: o Distinct fica com a versão que tem nome
+    passos += ["    todas = Table.Buffer(Table.Combine({" + ", ".join(uniao) + "})),",
+               '    validas = Table.SelectRows(todas, each [cliente_id] <> null and [cliente_id] <> ""),',
+               '    unicas = Table.Distinct(validas, {"cliente_id"}),',
+               '    garantida = if Table.HasColumns(unicas, "segmento") then unicas else '
+               'Table.AddColumn(unicas, "segmento", each null, type text),',
+               '    tipos = Table.TransformColumnTypes(garantida, {{"cliente_id", type text}, '
+               '{"cliente_nome", type text}, {"segmento", type text}})']
+    return "let\n" + "\n".join(passos) + "\nin\n    tipos"
+
+
+def _m_segmento(F: set[str]) -> str:
+    listas = ["base_" + f + "[segmento]" for f in ("forecast_consumo", "pct_achieved", "alertas", "resumo_cliente")
+              if f in F]
+    if "forecast_vendas" in F:
+        listas.append("base_forecast_vendas[segmento_chave]")
+    return ("let\n    listas = List.Combine({" + ", ".join(listas) + "}),\n"
+            '    unicos = List.Distinct(List.Select(listas, each _ <> null and _ <> "")),\n'
+            "    tabela = Table.FromList(unicos, Splitter.SplitByNothing(), type table [segmento = text])\n"
+            "in\n    tabela")
+
+
+def _m_periodo(F: set[str]) -> str:
+    datas = ", ".join("base_" + f + "[periodo]" for f in
+                      ("forecast_consumo", "alertas", "acompanhamento_diario", "forecast_vendas", "vendas_mensal")
+                      if f in F)
+    return ("let\n    datas = List.Combine({" + datas + """}),
     ini = Date.StartOfMonth(List.Min(datas)),
     fim = Date.EndOfMonth(List.Max(datas)),
     dias = List.Dates(ini, Duration.Days(fim - ini) + 1, #duration(1, 0, 0, 0)),
@@ -135,8 +196,39 @@ in
     inicio_mes = Table.AddColumn(rotulo, "inicio_mes", each Date.StartOfMonth([data]), type date),
     inicio_semana = Table.AddColumn(inicio_mes, "inicio_semana", each Date.StartOfWeek([data], Day.Monday), type date)
 in
-    inicio_semana""", "calendário diário do 1º ao último mês das saídas; marcado como tabela de datas", data=True),
-)
+    inicio_semana""")
+
+
+_DIMS = {
+    "dim_entidade": ("entidade_chave", (
+        Col("entidade_chave", "str", "nivel|entidade_id"),
+        Col("nivel", "str", "segmento | cliente | equipamento"),
+        Col("entidade_id", "str", "id no nível (raiz do CNPJ no cliente; id do equipamento)"),
+        Col("entidade_nome", "str", "rótulo exibido"),
+        Col("cliente_id", "str", "cliente dono (vazio no nível segmento)"), Col("segmento", "str", "segmento do cliente")),
+        _m_entidade, "uma linha por nível × entidade presente em forecast_consumo, alertas ou pct_achieved", False),
+    "dim_cliente": ("cliente_id", (
+        Col("cliente_id", "str", "raiz do CNPJ"), Col("cliente_nome", "str", "nome do cliente"),
+        Col("segmento", "str", "segmento do cliente")),
+        _m_cliente, "clientes com nome (linhas de nível cliente) e donos citados nas demais linhas", False),
+    "dim_segmento": ("segmento", (Col("segmento", "str", "segmento de mercado do cliente"),),
+                     _m_segmento, "segmentos citados nas saídas", False),
+    "dim_periodo": ("data", (
+        Col("data", "date", "dia"), Col("ano", "int", "ano"), Col("trimestre", "int", "trimestre do ano (1 a 4)"),
+        Col("mes_num", "int", "mês (1 a 12)"), Col("ano_mes", "str", "AAAA-MM"), Col("inicio_mes", "date", "1º dia do mês"),
+        Col("inicio_semana", "date", "segunda-feira da semana (mesma convenção do contrato)")),
+        _m_periodo, "calendário diário do 1º ao último mês das saídas; marcado como tabela de datas", True),
+}
+
+
+def dimensoes(sem: Semantico) -> tuple[Dim, ...]:
+    F = set(sem.fatos)
+    out = []
+    for nome in sem.dimensoes:
+        chave, cols, m, desc, data = _DIMS[nome]
+        out.append(Dim(nome, chave, cols, m(F), desc, data))
+    return tuple(out)
+
 
 # (tabela, coluna) → (dimensão, coluna). Só fato → dimensão, sem ligação entre dimensões: nenhum caminho ambíguo.
 RELACOES = (
@@ -151,12 +243,20 @@ RELACOES = (
     ("alertas", "cliente_chave", "dim_cliente", "cliente_id"),
     ("alertas", "segmento", "dim_segmento", "segmento"),
     ("alertas", "periodo", "dim_periodo", "data"),
+    ("acompanhamento_diario", "cliente_id", "dim_cliente", "cliente_id"),
+    ("acompanhamento_diario", "segmento", "dim_segmento", "segmento"),
+    ("acompanhamento_diario", "periodo", "dim_periodo", "data"),
     ("forecast_vendas", "cliente_chave", "dim_cliente", "cliente_id"),
     ("forecast_vendas", "segmento_chave", "dim_segmento", "segmento"),
     ("forecast_vendas", "periodo", "dim_periodo", "data"),
+    ("vendas_mensal", "periodo", "dim_periodo", "data"),
     ("resumo_cliente", "cliente_id", "dim_cliente", "cliente_id"),
     ("resumo_cliente", "segmento", "dim_segmento", "segmento"),
 )
+
+
+def relacoes(sem: Semantico) -> tuple[tuple[str, str, str, str], ...]:
+    return tuple(r for r in RELACOES if r[0] in sem.fatos and r[2] in sem.dimensoes)
 
 
 # ---------------------------------------------------------------- medidas DAX
@@ -168,6 +268,7 @@ class Medida:
     descricao: str
     dax: str
     oculta: bool = False
+    modelos: tuple[str, ...] = ("consumo",)
 
 
 def _corte(t: str) -> str:
@@ -203,13 +304,13 @@ RETURN
     IF ( COUNTROWS ( _linhas ) = 1, MAXX ( _linhas, forecast_consumo[{col}] ) )"""
 
 
-def _soma_vendas(col: str) -> str:
+def _soma_vendas(col: str, extra: str = "") -> str:
     return _corte("forecast_vendas") + f"""VAR _nivel = [Nível vendas ativo]
 RETURN
     CALCULATE (
         SUM ( forecast_vendas[{col}] ),
         KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
-        KEEPFILTERS ( forecast_vendas[data_corte] = _corte )
+        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ){extra}
     )"""
 
 
@@ -226,14 +327,68 @@ RETURN
     IF ( COUNTROWS ( _linhas ) = 1, MAXX ( _linhas, forecast_vendas[{col}] ) )"""
 
 
-def _ponderada_backtest(col: str) -> str:
-    return _corte("backtest_metricas") + f"""VAR _t =
+_KPIS_CONSUMO = '{ "consumo_real", "consumo_potencial" }'
+_KPIS_VENDAS = '{ "faturamento" }'
+
+
+def _ponderada_backtest(col: str, kpis: str = _KPIS_CONSUMO) -> str:
+    # o backtest_metricas tem uma linha por KPI: a rodada mais recente é a do KPI do modelo, não a da tabela toda
+    return f"""VAR _corte =
+    CALCULATE (
+        MAX ( backtest_metricas[data_corte] ),
+        ALLSELECTED (),
+        backtest_metricas[kpi] IN {kpis}
+    )
+VAR _t =
     FILTER (
         backtest_metricas,
-        NOT ISBLANK ( backtest_metricas[{col}] ) && backtest_metricas[data_corte] = _corte
+        NOT ISBLANK ( backtest_metricas[{col}] )
+            && backtest_metricas[data_corte] = _corte
+            && backtest_metricas[kpi] IN {kpis}
     )
 RETURN
     DIVIDE ( SUMX ( _t, backtest_metricas[{col}] * backtest_metricas[n] ), SUMX ( _t, backtest_metricas[n] ) )"""
+
+
+def _soma_tabela(t: str, col: str) -> str:
+    """Soma da coluna na rodada mais recente de uma tabela de vendas (sem nível: total da ALS)."""
+    return _corte(t) + f"""RETURN
+    CALCULATE (
+        SUM ( {t}[{col}] ),
+        KEEPFILTERS ( {t}[data_corte] = _corte )
+    )"""
+
+
+def _parametro(col: str, alvo: str) -> str:
+    return _corte("vendas_parametros") + f"""RETURN
+    CALCULATE (
+        MAX ( vendas_parametros[{col}] ),
+        KEEPFILTERS ( vendas_parametros[alvo] = "{alvo}" ),
+        KEEPFILTERS ( vendas_parametros[data_corte] = _corte )
+    )"""
+
+
+def _diario(expr: str) -> str:
+    # o acompanhamento acumula uma leitura por dia: cada medida lê só a mais recente do que está selecionado
+    return """VAR _leitura = CALCULATE ( MAX ( acompanhamento_diario[data_leitura] ), ALLSELECTED () )
+VAR _nivel = [Nível diário ativo]
+RETURN
+    CALCULATE (
+        """ + expr + """,
+        KEEPFILTERS ( acompanhamento_diario[nivel] = _nivel ),
+        KEEPFILTERS ( acompanhamento_diario[data_leitura] = _leitura )
+    )"""
+
+
+def _diario_alerta(tipo: str) -> str:
+    return f"""VAR _leitura = CALCULATE ( MAX ( acompanhamento_diario[data_leitura] ), ALLSELECTED () )
+RETURN
+    CALCULATE (
+        COUNTROWS ( acompanhamento_diario ),
+        KEEPFILTERS ( acompanhamento_diario[nivel] = "cliente" ),
+        KEEPFILTERS ( acompanhamento_diario[alerta_tipo] = "{tipo}" ),
+        KEEPFILTERS ( acompanhamento_diario[data_leitura] = _leitura )
+    )"""
 
 
 def _conta_alerta(expr: str, tipo: str) -> str:
@@ -254,7 +409,7 @@ RETURN
     ISFILTERED ( dim_cliente ),
     "cliente",
     IF ( ISFILTERED ( dim_segmento ), "segmento", "total" )
-)""", oculta=True),
+)""", oculta=True, modelos=("vendas",)),
     Medida("Consumo realizado", "Consumo Real", _N, "amostras coletadas (períodos antes do corte)",
            _soma_consumo("realizado")),
     Medida("Consumo previsto p50", "Consumo Real", _N, "forecast Real, mediana (períodos a partir do corte)",
@@ -310,14 +465,16 @@ RETURN
            _conta_alerta("DISTINCTCOUNT ( alertas[entidade_id] )", "queda")),
     Medida("Equipamentos em churn", "Alertas", _N, "equipamentos distintos com alerta de churn",
            _conta_alerta("DISTINCTCOUNT ( alertas[entidade_id] )", "churn")),
+    # EBIT fica fora do semântico: sem fonte (D2); as colunas ebit_* seguem na tabela, vazias
     *(Medida(f"{rotulo} {q}", "Vendas (KPI 2)", _R, f"{rotulo}, {q}" + ("" if q == "p50" else f"; {_Q}"),
-             (_soma_vendas if q == "p50" else _quantil_vendas)(f"{col}_{q}"))
-      for rotulo, col in (("Faturamento", "faturamento"), ("EBIT", "ebit")) for q in ("p10", "p50", "p90")),
+             (_soma_vendas if q == "p50" else _quantil_vendas)(f"{col}_{q}"), modelos=("vendas",))
+      for rotulo, col in (("Faturamento", "faturamento"),) for q in ("p10", "p50", "p90")),
     Medida("WAPE (backtest)", "Backtest", _P, "WAPE ponderado pelo nº de pares", _ponderada_backtest("wape")),
     Medida("Viés (backtest)", "Backtest", _P, "bias_pct ponderado pelo nº de pares", _ponderada_backtest("bias_pct")),
     Medida("Cobertura p10-p90 (backtest)", "Backtest", _P, "fração do realizado dentro de [p10, p90]",
            _ponderada_backtest("cobertura")),
-    Medida("Cobertura declarada", "Backtest", _P, "cobertura nominal do intervalo (contrato T28)", "0.8"),
+    Medida("Cobertura declarada", "Backtest", _P, "cobertura nominal do intervalo (contrato T28)", "0.8",
+           modelos=("consumo", "vendas")),
     *(Medida(nome, "Resumo por cliente", fmt, desc, _corte("resumo_cliente") + f"""RETURN
     CALCULATE ( {expr}, KEEPFILTERS ( resumo_cliente[data_corte] = _corte ){filtro} )""")
       for nome, fmt, desc, expr, filtro in (
@@ -336,6 +493,75 @@ RETURN
           ("Clientes abaixo de 50% do potencial", _N, "clientes com % Achieved abaixo de 50%",
            "COUNTROWS ( resumo_cliente )", ", KEEPFILTERS ( resumo_cliente[pct_achieved] < 0.5 )"),
       )),
+    # ---- consumo: rodada e acompanhamento diário do mês corrente (D35)
+    Medida("Rodada de consumo (data de corte)", "Contexto", "dd/mm/yyyy",
+           "data de corte da última rodada mensal de previsão de consumo", "MAX ( forecast_consumo[data_corte] )"),
+    Medida("Nível diário ativo", "Contexto", "", "nível de acompanhamento_diario: cliente se houver filtro de cliente; "
+           "senão segmento se houver filtro de segmento; senão total", """IF (
+    ISFILTERED ( dim_cliente ),
+    "cliente",
+    IF ( ISFILTERED ( dim_segmento ), "segmento", "total" )
+)""", oculta=True),
+    Medida("Última leitura diária", "Mês corrente", "dd/mm/yyyy", "último dia com dado considerado no acompanhamento "
+           "do mês (atualizado a cada carga da Silver)", "MAX ( acompanhamento_diario[data_leitura] )"),
+    Medida("Realizado no mês", "Mês corrente", _N, "amostras coletadas no mês até a última leitura",
+           _diario("SUM ( acompanhamento_diario[realizado_mes] )")),
+    Medida("Previsto do mês (p50)", "Mês corrente", _N, "previsão do mês inteiro, cenário central, da última rodada "
+           "mensal", _diario("SUM ( acompanhamento_diario[prev_p50] )")),
+    Medida("% do previsto no mês", "Mês corrente", _P, "realizado no mês ÷ previsto do mês",
+           "DIVIDE ( [Realizado no mês], [Previsto do mês (p50)] )"),
+    Medida("Esperado até a leitura", "Mês corrente", _N, "previsto × fração do mês que já devia ter chegado "
+           "(descontada a defasagem da carga)", _diario("SUM ( acompanhamento_diario[esperado_ate_hoje] )")),
+    Medida("Ritmo no mês", "Mês corrente", _P, "realizado ÷ esperado até a leitura; 100% = no ritmo da previsão",
+           "DIVIDE ( [Realizado no mês], [Esperado até a leitura] )"),
+    Medida("Projeção do mês", "Mês corrente", _N, "fechamento do mês no ritmo atual (realizado ÷ fração esperada)",
+           _diario("SUM ( acompanhamento_diario[projecao_mes] )")),
+    Medida("Clientes em queda no mês", "Mês corrente", _N, "clientes com ritmo mais de 20% abaixo do previsto",
+           _diario_alerta("queda_no_mes")),
+    Medida("Clientes sem envio no mês", "Mês corrente", _N, "clientes com até 1 amostra depois da metade do mês",
+           _diario_alerta("sem_envio_no_mes")),
+
+    # ---- vendas (KPI 2): previsão, realizado, R$ por amostra e classes
+    *(Medida(nome, "Vendas (KPI 2)", _R, desc, dax, modelos=("vendas",)) for nome, desc, dax in (
+        ("Rodada de vendas (data de corte)", "data de corte da última rodada de previsão de faturamento",
+         "MAX ( forecast_vendas[data_corte] )"),
+        ("Faturamento previsto 3 meses", "faturamento previsto (p50) dos próximos 3 meses no nível ativo",
+         _soma_vendas("faturamento_p50", ",\n        KEEPFILTERS ( forecast_vendas[h] <= 3 )")),
+        ("Faturamento previsto 12 meses", "faturamento previsto (p50) dos próximos 12 meses no nível ativo",
+         _soma_vendas("faturamento_p50", ",\n        KEEPFILTERS ( forecast_vendas[h] <= 12 )")),
+        ("Receita recorrente (base)", "componente 1 da previsão: base dos clientes recorrentes",
+         _soma_vendas("recorrente_base")),
+        ("Receita não recorrente", "componente 2 da previsão: clientes não recorrentes ativos",
+         _soma_vendas("nao_recorrente")),
+        ("Perda por churn (receita)", "componente 5 da previsão: perda por clientes que saem (valor positivo)",
+         _soma_vendas("churn")))),
+    *(Medida(nome, "Faturamento realizado", fmt, desc, _soma_tabela("vendas_mensal", col), modelos=("vendas",))
+      for nome, fmt, desc, col in (
+          ("Faturamento realizado", _R, "faturamento do mês (notas de saída sem os CFOP excluídos)", "faturamento"),
+          ("Faturamento de análises", _R, "parte do faturamento com CFOP de análise (H2)", "analise"),
+          ("Faturamento de kits", _R, "parte do faturamento com CFOP de kit/frasco (H2)", "kit"),
+          ("Outros faturamentos", _R, "parte do faturamento com os demais CFOP", "outros"),
+          ("Amostras na base de vendas", _N, "amostras coletadas dos clientes ligados à ponte S360 ↔ Protheus",
+           "amostras"))),
+    Medida("R$ por amostra (faturamento)", "R$ por amostra", "R$ #,##0.00", "faturamento ÷ amostras nos 12 meses antes "
+           "do corte (razão das somas)", _parametro("receita_por_amostra", "faturamento"), modelos=("vendas",)),
+    Medida("R$ por amostra (análise)", "R$ por amostra", "R$ #,##0.00", "só o faturamento de análises ÷ amostras nos "
+           "12 meses antes do corte", _parametro("receita_por_amostra", "analise"), modelos=("vendas",)),
+    Medida("Mediana de R$ por amostra (clientes)", "R$ por amostra", "R$ #,##0.00", "mediana do R$ por amostra entre "
+           "os clientes (menos sensível a cliente grande)", _parametro("mediana_por_entidade", "faturamento"),
+           modelos=("vendas",)),
+    Medida("Receita 12m por classe", "Classes de cliente", _R, "faturamento dos 12 meses por classe de recorrência",
+           _soma_tabela("vendas_classes", "receita_12m"), modelos=("vendas",)),
+    Medida("Clientes por classe", "Classes de cliente", _N, "clientes em cada classe de recorrência",
+           _soma_tabela("vendas_classes", "clientes"), modelos=("vendas",)),
+    Medida("% da receita 12m", "Classes de cliente", _P, "fatia da classe no faturamento de 12 meses",
+           _soma_tabela("vendas_classes", "pct_receita"), modelos=("vendas",)),
+    Medida("WAPE do faturamento (backtest)", "Backtest", _P, "WAPE ponderado pelo nº de pares do backtest de faturamento",
+           _ponderada_backtest("wape", _KPIS_VENDAS), modelos=("vendas",)),
+    Medida("Viés do faturamento (backtest)", "Backtest", _P, "bias_pct ponderado, backtest de faturamento",
+           _ponderada_backtest("bias_pct", _KPIS_VENDAS), modelos=("vendas",)),
+    Medida("Cobertura p10-p90 do faturamento (backtest)", "Backtest", _P, "fração do faturamento realizado dentro de "
+           "[p10, p90]", _ponderada_backtest("cobertura", _KPIS_VENDAS), modelos=("vendas",)),
 )
 
 
@@ -365,9 +591,13 @@ def _coluna(c: Col, chave: bool = False) -> list[str]:
     return out
 
 
+def medidas(sem: Semantico) -> tuple[Medida, ...]:
+    return tuple(m for m in MEDIDAS if sem.nome in m.modelos)
+
+
 def _colunas_fato(nome: str) -> tuple[Col, ...]:
-    k = CONTRATOS[nome]
-    return tuple(Col(c.nome, c.tipo, c.descricao) for c in k.colunas) + DERIVADAS[nome]
+    k = contrato(nome)
+    return tuple(Col(c.nome, c.tipo, c.descricao) for c in k.colunas) + DERIVADAS.get(nome, ())
 
 
 def _particao(nome: str, modo: str, m: str | None = None, entidade: str | None = None,
@@ -380,7 +610,7 @@ def _particao(nome: str, modo: str, m: str | None = None, entidade: str | None =
 
 
 def tabela_fato(nome: str, modo: str = "import", schema: str = SCHEMA_GOLD) -> str:
-    k = CONTRATOS[nome]
+    k = contrato(nome)
     origem = f"Gold {PREFIXO_GOLD}{nome}" if modo == "directlake" else f"{k.pre_consulta} → {k.caminho}"
     linhas = [f"/// {k.granularidade} · contrato T28 ({origem})", f"table {_nome(nome)}", ""]
     for c in _colunas_fato(nome):
@@ -400,10 +630,10 @@ def tabela_dim(d: Dim, modo: str = "import", schema: str = SCHEMA_GOLD) -> str:
     return "\n".join(linhas)
 
 
-def tabela_medidas(modo: str = "import") -> str:
-    linhas = ["/// medidas do modelo; colunas das fatos ficam com summarizeBy none para não somar níveis",
+def tabela_medidas(sem: Semantico, modo: str = "import") -> str:
+    linhas = [f"/// medidas do modelo {sem.modelo}; colunas das fatos ficam com summarizeBy none para não somar níveis",
               "table Medidas", ""]
-    for md in MEDIDAS:
+    for md in medidas(sem):
         linhas += _desc(md.descricao, 1)
         if "\n" in md.dax:
             linhas += [f"{T}measure {_nome(md.nome)} ="] + _bloco(md.dax, 3)
@@ -429,13 +659,13 @@ def tabela_medidas(modo: str = "import") -> str:
 
 
 def _base_m(nome: str) -> str:
-    k = CONTRATOS[nome]
+    k = contrato(nome)
     lista = ", ".join(f'"{c.nome}"' for c in k.colunas)
     tipos = ", ".join(f'{{"{c.nome}", {TIPO_M[c.tipo]}}}' for c in k.colunas)
     passos = [f'    origem = LerSaida("{k.arquivo}")', f"    colunas = Table.SelectColumns(origem, {{{lista}}})",
               f"    tipos = Table.TransformColumnTypes(colunas, {{{tipos}}})"]
     anterior = "tipos"
-    for c in DERIVADAS[nome]:
+    for c in DERIVADAS.get(nome, ()):
         passos.append(f'    {c.nome} = Table.AddColumn({anterior}, "{c.nome}", each {c.formula_m}, {TIPO_M[c.tipo]})')
         anterior = c.nome
     return "let\n" + ",\n".join(passos) + f"\nin\n    {anterior}"
@@ -460,7 +690,7 @@ PARAMETROS = (
 )
 
 
-def expressoes(modo: str = "import") -> str:
+def expressoes(sem: Semantico, modo: str = "import") -> str:
     if modo == "directlake":
         return "\n".join([
             "/// DirectLake sobre o endpoint SQL do lakehouse; preencher só na cópia local, fora do git",
@@ -475,67 +705,72 @@ def expressoes(modo: str = "import") -> str:
                    f'IsParameterQueryRequired=true]', "", f"{T}annotation PBI_ResultType = Text", ""]
     linhas += ["/// lê um parquet de PastaSaida (arquivo único ou pasta de partes)", "expression LerSaida ="]
     linhas += _bloco(_LER_SAIDA, 2) + ["", f"{T}annotation PBI_ResultType = Function", ""]
-    for nome in CONTRATOS:
-        linhas += [f"/// {CONTRATOS[nome].caminho} tipado pelo contrato + chaves derivadas", f"expression base_{nome} ="]
+    for nome in sem.fatos:
+        linhas += [f"/// {contrato(nome).caminho} tipado pelo contrato + chaves derivadas", f"expression base_{nome} ="]
         linhas += _bloco(_base_m(nome), 2) + ["", f"{T}annotation PBI_ResultType = Table", ""]
     return "\n".join(linhas)
 
 
-def relacionamentos() -> str:
+def relacionamentos(sem: Semantico) -> str:
     linhas: list[str] = []
-    for fato, col, dim, chave in RELACOES:
+    for fato, col, dim, chave in relacoes(sem):
         linhas += [f"relationship {fato}_{col}__{dim}", f"{T}fromColumn: {fato}.{col}", f"{T}toColumn: {dim}.{chave}", ""]
     return "\n".join(linhas)
 
 
-def modelo() -> str:
-    tabelas = [*CONTRATOS, *(d.nome for d in DIMENSOES), "Medidas"]
+def modelo(sem: Semantico) -> str:
+    tabelas = [*sem.fatos, *sem.dimensoes, "Medidas"]
     return "\n".join([
         "model Model", f"{T}culture: pt-BR", f"{T}defaultPowerBIDataSourceVersion: powerBI_V3",
         f"{T}discourageImplicitMeasures", f"{T}sourceQueryCulture: pt-BR", "",
         *(f"ref table {_nome(t)}" for t in tabelas), "", "ref cultureInfo pt-BR", ""])
 
 
-def colunas_do_modelo() -> dict[str, list[str]]:
+def colunas_do_modelo(sem: Semantico) -> dict[str, list[str]]:
     """tabela → colunas visíveis e ocultas do modelo (fatos com derivadas e dimensões)."""
-    out = {n: [c.nome for c in _colunas_fato(n)] for n in CONTRATOS}
-    out.update({d.nome: [c.nome for c in d.colunas] for d in DIMENSOES})
+    out = {n: [c.nome for c in _colunas_fato(n)] for n in sem.fatos}
+    out.update({d.nome: [c.nome for c in d.colunas] for d in dimensoes(sem)})
     return out
 
 
-def prep_ai() -> dict[str, str]:
-    """Arquivos do *Prep data for AI* (pasta `prep_ai/`): o Caio cola as instruções e cria as respostas verificadas."""
+def tabelas_gold(sem: Semantico) -> list[str]:
+    """Tabelas da Gold que o modelo DirectLake exige (todas precisam existir no schema antes de criar o item)."""
+    return [PREFIXO_GOLD + n for n in (*sem.fatos, *sem.dimensoes)]
+
+
+def prep_ai(sem: Semantico) -> dict[str, str]:
+    """Arquivos do *Prep data for AI* (pasta `prep_ai/<modelo>/`): instruções, respostas verificadas e esquema de IA."""
     import json
-    cols, meds = colunas_do_modelo(), [m.nome for m in MEDIDAS if not m.oculta]
-    return {"instrucoes_ia.md": linguagem.INSTRUCOES_IA,
-            "respostas_verificadas.json": json.dumps(list(linguagem.RESPOSTAS_VERIFICADAS), ensure_ascii=False,
+    cols, meds = colunas_do_modelo(sem), [m.nome for m in medidas(sem) if not m.oculta]
+    return {"instrucoes_ia.md": linguagem.instrucoes_ia(sem.nome),
+            "respostas_verificadas.json": json.dumps(list(linguagem.respostas(sem.nome)), ensure_ascii=False,
                                                      indent=2) + "\n",
             "esquema_ia.json": json.dumps(linguagem.esquema_ia(cols, meds), ensure_ascii=False, indent=2) + "\n"}
 
 
-def arquivos(modo: str = "import", schema: str = SCHEMA_GOLD) -> dict[str, str]:
+def arquivos(sem: Semantico, modo: str = "import", schema: str = SCHEMA_GOLD) -> dict[str, str]:
     """Caminho relativo à pasta do modelo → conteúdo."""
     if modo not in ("import", "directlake"):
         raise ValueError(f"modo desconhecido: {modo}")
     out = {
         "definition.pbism": '{\n  "version": "4.0",\n  "settings": {}\n}\n',
         "definition/database.tmdl": f"database\n{T}compatibilityLevel: 1604\n",
-        "definition/model.tmdl": modelo(),
-        "definition/expressions.tmdl": expressoes(modo),
-        "definition/relationships.tmdl": relacionamentos(),
-        "definition/tables/Medidas.tmdl": tabela_medidas(modo),
-        "definition/cultures/pt-BR.tmdl": linguagem.cultura(colunas_do_modelo(), [m.nome for m in MEDIDAS]),
+        "definition/model.tmdl": modelo(sem),
+        "definition/expressions.tmdl": expressoes(sem, modo),
+        "definition/relationships.tmdl": relacionamentos(sem),
+        "definition/tables/Medidas.tmdl": tabela_medidas(sem, modo),
+        "definition/cultures/pt-BR.tmdl": linguagem.cultura(colunas_do_modelo(sem), [m.nome for m in medidas(sem)]),
     }
-    for nome in CONTRATOS:
+    for nome in sem.fatos:
         out[f"definition/tables/{nome}.tmdl"] = tabela_fato(nome, modo, schema)
-    for d in DIMENSOES:
+    for d in dimensoes(sem):
         out[f"definition/tables/{d.nome}.tmdl"] = tabela_dim(d, modo, schema)
     return out
 
 
-def gravar(destino: Path, modo: str = "import", schema: str = SCHEMA_GOLD) -> list[Path]:
+def gravar(sem: Semantico, destino: Path, modo: str = "import", schema: str = SCHEMA_GOLD) -> list[Path]:
     escritos = []
-    for rel, texto in arquivos(modo, schema).items():
+    for rel, texto in arquivos(sem, modo, schema).items():
         p = destino / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(texto, encoding="utf-8", newline="\n")
@@ -545,22 +780,30 @@ def gravar(destino: Path, modo: str = "import", schema: str = SCHEMA_GOLD) -> li
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--semantico", choices=(*SEMANTICOS, "todos"), default="todos")
     ap.add_argument("--modo", choices=("import", "directlake", "todos"), default="todos")
     ap.add_argument("--schema", default=SCHEMA_GOLD, help="schema Gold (D31); só numa cópia fora do git")
     ap.add_argument("--saida", type=Path, help="pasta destino (padrão: as definições versionadas)")
+    ap.add_argument("--listar", action="store_true", help="lista as tabelas da Gold que cada modelo exige e sai")
     a = ap.parse_args(argv)
+    sems = tuple(SEMANTICOS.values()) if a.semantico == "todos" else (SEMANTICOS[a.semantico],)
+    if a.listar:
+        for s in sems:
+            print(f"{s.modelo}: {', '.join(tabelas_gold(s))}")
+        return
     if a.schema != SCHEMA_GOLD and not a.saida:
         ap.error("com --schema preenchido, informe --saida fora do git (o versionado fica com o marcador)")
     modos = ("import", "directlake") if a.modo == "todos" else (a.modo,)
-    for modo in modos:
-        destino = a.saida or (PASTA_MODELO if modo == "import" else PASTA_DIRECTLAKE)
-        for p in gravar(destino, modo, a.schema):
-            print(p)
-    if not a.saida:
-        PASTA_PREP_AI.mkdir(exist_ok=True)
-        for nome, texto in prep_ai().items():
-            (PASTA_PREP_AI / nome).write_text(texto, encoding="utf-8", newline="\n")
-            print(PASTA_PREP_AI / nome)
+    for s in sems:
+        for modo in modos:
+            destino = (a.saida / s.pasta(modo).name) if a.saida else s.pasta(modo)
+            for p in gravar(s, destino, modo, a.schema):
+                print(p)
+        if not a.saida:
+            s.pasta_prep_ai.mkdir(parents=True, exist_ok=True)
+            for nome, texto in prep_ai(s).items():
+                (s.pasta_prep_ai / nome).write_text(texto, encoding="utf-8", newline="\n")
+                print(s.pasta_prep_ai / nome)
 
 
 if __name__ == "__main__":

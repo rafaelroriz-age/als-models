@@ -1,0 +1,73 @@
+/// calendário diário do 1º ao último mês das saídas; marcado como tabela de datas
+table dim_periodo
+	dataCategory: Time
+
+	/// dia
+	column data
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		isKey
+		summarizeBy: none
+		sourceColumn: data
+
+		annotation SummarizationSetBy = User
+
+	/// ano
+	column ano
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: ano
+
+		annotation SummarizationSetBy = User
+
+	/// trimestre do ano (1 a 4)
+	column trimestre
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: trimestre
+
+		annotation SummarizationSetBy = User
+
+	/// mês (1 a 12)
+	column mes_num
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: mes_num
+
+		annotation SummarizationSetBy = User
+
+	/// AAAA-MM
+	column ano_mes
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ano_mes
+
+		annotation SummarizationSetBy = User
+
+	/// 1º dia do mês
+	column inicio_mes
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: inicio_mes
+
+		annotation SummarizationSetBy = User
+
+	/// segunda-feira da semana (mesma convenção do contrato)
+	column inicio_semana
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: inicio_semana
+
+		annotation SummarizationSetBy = User
+
+	partition dim_periodo = entity
+		mode: directLake
+		source
+			entityName: als_fc_dim_periodo
+			schemaName: <schema_gold>
+			expressionSource: DatabaseQuery

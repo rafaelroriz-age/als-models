@@ -1,0 +1,68 @@
+/// classe de cliente × data de corte · contrato T28 (v_als_vendas_classes → Files/als_oilmodel/saida/vendas_classes.parquet)
+table vendas_classes
+
+	/// classe do cliente no Forecast 27 (recorrência)
+	column classe
+		dataType: string
+		summarizeBy: none
+		sourceColumn: classe
+
+		annotation SummarizationSetBy = User
+
+	/// clientes na classe
+	column clientes
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: clientes
+
+		annotation SummarizationSetBy = User
+
+	/// faturamento dos 12 meses até o corte, R$
+	column receita_12m
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: receita_12m
+
+		annotation SummarizationSetBy = User
+
+	/// receita_12m ÷ 12, R$
+	column receita_mensal
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: receita_mensal
+
+		annotation SummarizationSetBy = User
+
+	/// fatia da classe no faturamento de 12 meses (fração)
+	column pct_receita
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: pct_receita
+
+		annotation SummarizationSetBy = User
+
+	/// a classe entra na previsão (D3 deixa novos e reativados de fora)
+	column em_escopo
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: em_escopo
+
+		annotation SummarizationSetBy = User
+
+	/// data de corte da rodada (1º dia do mês; histórico < corte)
+	column data_corte
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: data_corte
+
+		annotation SummarizationSetBy = User
+
+	partition vendas_classes = m
+		mode: import
+		source =
+				base_vendas_classes

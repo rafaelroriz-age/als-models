@@ -1,0 +1,303 @@
+/// cliente × data de corte (uma linha por cliente) · contrato T28 (Gold als_fc_resumo_cliente)
+table resumo_cliente
+
+	/// id do cliente (raiz do CNPJ quando há; s360:<id> sem ponte com o Zoho)
+	column cliente_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cliente_id
+
+		annotation SummarizationSetBy = User
+
+	/// nome do cliente (razão social do Zoho)
+	column cliente_nome
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cliente_nome
+
+		annotation SummarizationSetBy = User
+
+	/// segmento do cliente; sem_segmento quando o cadastro não informa
+	column segmento
+		dataType: string
+		summarizeBy: none
+		sourceColumn: segmento
+
+		annotation SummarizationSetBy = User
+
+	/// faixa de porte por nº de equipamentos ativos
+	column porte
+		dataType: string
+		summarizeBy: none
+		sourceColumn: porte
+
+		annotation SummarizationSetBy = User
+
+	/// equipamentos com coleta nos 12 meses antes do corte
+	column n_equip
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: n_equip
+
+		annotation SummarizationSetBy = User
+
+	/// recorrência das amostras no corte: recorrente, nao_recorrente_ativo, novo, reativado, churn
+	column classe
+		dataType: string
+		summarizeBy: none
+		sourceColumn: classe
+
+		annotation SummarizationSetBy = User
+
+	/// laboratório que mais processou amostras do cliente em 12 meses
+	column laboratorio_principal
+		dataType: string
+		summarizeBy: none
+		sourceColumn: laboratorio_principal
+
+		annotation SummarizationSetBy = User
+
+	/// fração das amostras de 12 meses no laboratório principal
+	column pct_laboratorio_principal
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: pct_laboratorio_principal
+
+		annotation SummarizationSetBy = User
+
+	/// último mês fechado antes do corte
+	column ultimo_mes
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: ultimo_mes
+
+		annotation SummarizationSetBy = User
+
+	/// amostras no último mês fechado
+	column realizado_ultimo_mes
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: realizado_ultimo_mes
+
+		annotation SummarizationSetBy = User
+
+	/// amostras nos 12 meses antes do corte
+	column realizado_12m
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: realizado_12m
+
+		annotation SummarizationSetBy = User
+
+	/// amostras nos 12 meses anteriores a esses (vazio sem 24 meses)
+	column realizado_12m_anterior
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: realizado_12m_anterior
+
+		annotation SummarizationSetBy = User
+
+	/// realizado_12m ÷ realizado_12m_anterior − 1 (fração)
+	column variacao_12m
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: variacao_12m
+
+		annotation SummarizationSetBy = User
+
+	/// previsão de amostras nos 3 meses a partir do corte, soma dos p10 mensais
+	column prev_3m_p10
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_3m_p10
+
+		annotation SummarizationSetBy = User
+
+	/// previsão de amostras nos 3 meses a partir do corte, cenário central
+	column prev_3m_p50
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_3m_p50
+
+		annotation SummarizationSetBy = User
+
+	/// previsão de amostras nos 3 meses, soma dos p90 mensais
+	column prev_3m_p90
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_3m_p90
+
+		annotation SummarizationSetBy = User
+
+	/// amostras nos mesmos 3 meses do ano anterior
+	column realizado_3m_ano_anterior
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: realizado_3m_ano_anterior
+
+		annotation SummarizationSetBy = User
+
+	/// prev_3m_p50 ÷ realizado_3m_ano_anterior − 1 (fração)
+	column variacao_prev_3m
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: variacao_prev_3m
+
+		annotation SummarizationSetBy = User
+
+	/// previsão de amostras nos 12 meses a partir do corte, soma dos p10
+	column prev_12m_p10
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_12m_p10
+
+		annotation SummarizationSetBy = User
+
+	/// previsão de amostras nos 12 meses a partir do corte, cenário central
+	column prev_12m_p50
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_12m_p50
+
+		annotation SummarizationSetBy = User
+
+	/// previsão de amostras nos 12 meses, soma dos p90
+	column prev_12m_p90
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_12m_p90
+
+		annotation SummarizationSetBy = User
+
+	/// potencial anual de amostras da frota ativa (benchmark de similares)
+	column potencial_12m
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: potencial_12m
+
+		annotation SummarizationSetBy = User
+
+	/// realizado_12m ÷ potencial_12m (fração, pode passar de 1)
+	column pct_achieved
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: pct_achieved
+
+		annotation SummarizationSetBy = User
+
+	/// queda (> 20% sobre a base) | sem_envio (mês com até 1 amostra) | vazio
+	column alerta_tipo
+		dataType: string
+		summarizeBy: none
+		sourceColumn: alerta_tipo
+
+		annotation SummarizationSetBy = User
+
+	/// queda do último mês sobre a base (fração)
+	column alerta_variacao_pct
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: alerta_variacao_pct
+
+		annotation SummarizationSetBy = User
+
+	/// probabilidade calibrada de parar de mandar amostra em 3 meses (M4)
+	column prob_churn_3m
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prob_churn_3m
+
+		annotation SummarizationSetBy = User
+
+	/// baixo (< 20%) | medio (20–50%) | alto (≥ 50%)
+	column faixa_risco_churn
+		dataType: string
+		summarizeBy: none
+		sourceColumn: faixa_risco_churn
+
+		annotation SummarizationSetBy = User
+
+	/// 3 fatores que mais pesaram no risco de churn
+	column fatores_churn
+		dataType: string
+		summarizeBy: none
+		sourceColumn: fatores_churn
+
+		annotation SummarizationSetBy = User
+
+	/// frascos estimados em estoque no cliente (M6, aproximação)
+	column frascos_saldo_estimado
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: frascos_saldo_estimado
+
+		annotation SummarizationSetBy = User
+
+	/// dias até acabar os frascos pelo consumo previsto (M6)
+	column frascos_dias_ate_acabar
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: frascos_dias_ate_acabar
+
+		annotation SummarizationSetBy = User
+
+	/// ação recomendada pela regra do resumo (uma por cliente)
+	column acao_sugerida
+		dataType: string
+		summarizeBy: none
+		sourceColumn: acao_sugerida
+
+		annotation SummarizationSetBy = User
+
+	/// frase curta com os números do cliente, sempre comparados
+	column explicacao
+		dataType: string
+		summarizeBy: none
+		sourceColumn: explicacao
+
+		annotation SummarizationSetBy = User
+
+	/// data de corte da rodada
+	column data_corte
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: data_corte
+
+		annotation SummarizationSetBy = User
+
+	/// modelo de consumo + hash dos dados
+	column versao_modelo
+		dataType: string
+		summarizeBy: none
+		sourceColumn: versao_modelo
+
+		annotation SummarizationSetBy = User
+
+	partition resumo_cliente = entity
+		mode: directLake
+		source
+			entityName: als_fc_resumo_cliente
+			schemaName: <schema_gold>
+			expressionSource: DatabaseQuery

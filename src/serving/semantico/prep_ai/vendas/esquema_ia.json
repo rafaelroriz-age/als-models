@@ -1,0 +1,116 @@
+{
+  "tabelas": {
+    "forecast_vendas": [
+      "nivel",
+      "entidade_id",
+      "data_corte",
+      "periodo",
+      "h",
+      "recorrente_base",
+      "nao_recorrente",
+      "novos",
+      "reativados",
+      "churn",
+      "var_mercado",
+      "faturamento_p10",
+      "faturamento_p50",
+      "faturamento_p90",
+      "ebit_p10",
+      "ebit_p50",
+      "ebit_p90"
+    ],
+    "vendas_mensal": [
+      "periodo",
+      "amostras",
+      "faturamento",
+      "analise",
+      "kit",
+      "outros",
+      "clientes_com_amostras",
+      "clientes_com_faturamento",
+      "data_corte"
+    ],
+    "vendas_parametros": [
+      "alvo",
+      "linhas",
+      "entidades",
+      "amostras",
+      "receita",
+      "receita_por_amostra",
+      "mediana_por_entidade",
+      "data_corte"
+    ],
+    "vendas_classes": [
+      "classe",
+      "clientes",
+      "receita_12m",
+      "receita_mensal",
+      "pct_receita",
+      "em_escopo",
+      "data_corte"
+    ],
+    "backtest_metricas": [
+      "kpi",
+      "modelo",
+      "nivel",
+      "segmento",
+      "horizonte",
+      "data_corte",
+      "n",
+      "wape",
+      "mae",
+      "bias_pct",
+      "smape",
+      "cobertura"
+    ],
+    "dim_cliente": [
+      "cliente_id",
+      "cliente_nome",
+      "segmento"
+    ],
+    "dim_segmento": [
+      "segmento"
+    ],
+    "dim_periodo": [
+      "data",
+      "ano",
+      "trimestre",
+      "mes_num",
+      "ano_mes",
+      "inicio_mes",
+      "inicio_semana"
+    ]
+  },
+  "medidas": [
+    "Faturamento p10",
+    "Faturamento p50",
+    "Faturamento p90",
+    "Cobertura declarada",
+    "Rodada de vendas (data de corte)",
+    "Faturamento previsto 3 meses",
+    "Faturamento previsto 12 meses",
+    "Receita recorrente (base)",
+    "Receita não recorrente",
+    "Perda por churn (receita)",
+    "Faturamento realizado",
+    "Faturamento de análises",
+    "Faturamento de kits",
+    "Outros faturamentos",
+    "Amostras na base de vendas",
+    "R$ por amostra (faturamento)",
+    "R$ por amostra (análise)",
+    "Mediana de R$ por amostra (clientes)",
+    "Receita 12m por classe",
+    "Clientes por classe",
+    "% da receita 12m",
+    "WAPE do faturamento (backtest)",
+    "Viés do faturamento (backtest)",
+    "Cobertura p10-p90 do faturamento (backtest)"
+  ],
+  "fora": [
+    "versao_modelo",
+    "entidade_chave",
+    "cliente_chave",
+    "segmento_chave"
+  ]
+}

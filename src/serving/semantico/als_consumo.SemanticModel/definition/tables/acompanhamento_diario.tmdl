@@ -1,0 +1,206 @@
+/// entidade × mês acompanhado × data de leitura (uma gravação por dia) · contrato T28 (v_als_acompanhamento_diario → Files/als_oilmodel/saida/acompanhamento_diario.parquet)
+table acompanhamento_diario
+
+	/// total | segmento | cliente
+	column nivel
+		dataType: string
+		summarizeBy: none
+		sourceColumn: nivel
+
+		annotation SummarizationSetBy = User
+
+	/// 'total' no nível total; segmento; id do cliente (raiz do CNPJ)
+	column entidade_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: entidade_id
+
+		annotation SummarizationSetBy = User
+
+	/// rótulo exibido
+	column entidade_nome
+		dataType: string
+		summarizeBy: none
+		sourceColumn: entidade_nome
+
+		annotation SummarizationSetBy = User
+
+	/// cliente (vazio nos níveis total e segmento)
+	column cliente_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cliente_id
+
+		annotation SummarizationSetBy = User
+
+	/// segmento do cliente; 'todos' no nível total
+	column segmento
+		dataType: string
+		summarizeBy: none
+		sourceColumn: segmento
+
+		annotation SummarizationSetBy = User
+
+	/// mês acompanhado (1º dia), o mês da data de leitura
+	column periodo
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: periodo
+
+		annotation SummarizationSetBy = User
+
+	/// último dia com dado considerado (padrão: ontem); uma por gravação
+	column data_leitura
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: data_leitura
+
+		annotation SummarizationSetBy = User
+
+	/// dias do mês até a data de leitura, inclusive
+	column dias_decorridos
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: dias_decorridos
+
+		annotation SummarizationSetBy = User
+
+	/// dias do mês acompanhado
+	column dias_no_mes
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: dias_no_mes
+
+		annotation SummarizationSetBy = User
+
+	/// fração do mês que já devia ter chegado: (dias decorridos − defasagem) ÷ dias do mês
+	column fracao_esperada
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: fracao_esperada
+
+		annotation SummarizationSetBy = User
+
+	/// amostras coletadas no mês até a data de leitura (observado)
+	column realizado_mes
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: realizado_mes
+
+		annotation SummarizationSetBy = User
+
+	/// previsão do mês inteiro, percentil 10, da última rodada mensal
+	column prev_p10
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_p10
+
+		annotation SummarizationSetBy = User
+
+	/// previsão do mês inteiro, cenário central, da última rodada mensal
+	column prev_p50
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_p50
+
+		annotation SummarizationSetBy = User
+
+	/// previsão do mês inteiro, percentil 90
+	column prev_p90
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: prev_p90
+
+		annotation SummarizationSetBy = User
+
+	/// prev_p50 × fracao_esperada: quanto devia ter chegado até a leitura
+	column esperado_ate_hoje
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: esperado_ate_hoje
+
+		annotation SummarizationSetBy = User
+
+	/// realizado_mes ÷ prev_p50: fração do mês previsto já realizada
+	column pct_previsto
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: pct_previsto
+
+		annotation SummarizationSetBy = User
+
+	/// realizado_mes ÷ esperado_ate_hoje: 1 = no ritmo da previsão
+	column pct_ritmo
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: pct_ritmo
+
+		annotation SummarizationSetBy = User
+
+	/// realizado_mes ÷ fracao_esperada: fechamento do mês no ritmo atual
+	column projecao_mes
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: projecao_mes
+
+		annotation SummarizationSetBy = User
+
+	/// projeção do mês contra a faixa p10–p90: abaixo, dentro, acima ou sem_previsao
+	column situacao
+		dataType: string
+		summarizeBy: none
+		sourceColumn: situacao
+
+		annotation SummarizationSetBy = User
+
+	/// queda_no_mes (ritmo > 20% abaixo do previsto) | sem_envio_no_mes | vazio
+	column alerta_tipo
+		dataType: string
+		summarizeBy: none
+		sourceColumn: alerta_tipo
+
+		annotation SummarizationSetBy = User
+
+	/// 1 − pct_ritmo (fração abaixo do esperado até a leitura)
+	column alerta_variacao_pct
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: alerta_variacao_pct
+
+		annotation SummarizationSetBy = User
+
+	/// data de corte da rodada mensal de onde veio a previsão
+	column data_corte_previsao
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: data_corte_previsao
+
+		annotation SummarizationSetBy = User
+
+	/// modelo da rodada mensal usada (versao_modelo do forecast_consumo)
+	column versao_modelo
+		dataType: string
+		summarizeBy: none
+		sourceColumn: versao_modelo
+
+		annotation SummarizationSetBy = User
+
+	partition acompanhamento_diario = m
+		mode: import
+		source =
+				base_acompanhamento_diario

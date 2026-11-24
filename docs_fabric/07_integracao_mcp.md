@@ -125,6 +125,8 @@ Se o MCP for escolhido, adicionar à **Fase 5 — Entrega e handoff**:
 
 ## Modelo semântico H3b: definição TMDL (T34, 28/10)
 
+> **Desde 25/11/2026 (D35, T84) o modelo único `als_oilmodel` foi dividido em dois: `als_consumo` (KPI 1) e `als_vendas` (KPI 2)**, cada um nas variantes Import e DirectLake (`src/serving/semantico/als_consumo*.SemanticModel/`, `als_vendas*.SemanticModel/`). Fatos, dimensões, medidas e comandos no [README do semântico](../src/serving/semantico/README.md) e no [26](26_entrega_final_relatorios.md) §2. O texto abaixo descreve o modelo único da T34/T73 e fica como histórico; o Data Agent saiu do escopo.
+
 - **Onde:** `src/serving/semantico/als_oilmodel.SemanticModel/` (PBIP/TMDL, compatibilityLevel 1604), gerado de `src/serving/contrato.py` por `python -m src.serving.semantico.gerar`; detalhes em `src/serving/semantico/README.md`.
 - **Tabelas:** as 5 saídas do contrato T28 (`forecast_consumo`, `pct_achieved`, `alertas`, `forecast_vendas`, `backtest_metricas`) com as mesmas colunas e tipos, mais 3 chaves derivadas ocultas (`entidade_chave`, `cliente_chave`, `segmento_chave`); 4 dimensões (`dim_entidade`, `dim_cliente`, `dim_segmento`, `dim_periodo`) e a tabela `Medidas`.
 - **Relacionamentos:** 14, todos fato → dimensão (entidade, cliente, segmento, período), sem ligação entre dimensões.

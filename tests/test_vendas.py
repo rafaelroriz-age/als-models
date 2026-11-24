@@ -95,3 +95,33 @@ def test_relatorio_so_agregados_e_gravar(dados, tmp_path):
         if a.endswith(".parquet"):
             t = pd.read_parquet(a)
             assert not any(c in t.columns for c in ("nome", "razao_social", "entidade"))
+
+
+def test_saidas_no_contrato_do_semantico_de_vendas(dados, tmp_path):
+    """T85 (D35): o que o semântico als_vendas lê passa no G4 e vira parquet com o nome do contrato."""
+    from src.serving.contrato import CONTRATOS_VENDAS, aprovado, validar
+    r = vendas.montar(**dados, corte=CORTE)
+    s = vendas.saidas_contrato(r, CORTE)
+    assert set(s) == set(CONTRATOS_VENDAS)
+    for nome, df in s.items():
+        res = validar(nome, df)
+        assert aprovado(res), [g for g in res if not g["ok"]]
+        assert list(df.columns) == CONTRATOS_VENDAS[nome].nomes()
+        assert (pd.to_datetime(df["data_corte"]) == CORTE).all()
+    vm = s["vendas_mensal"]
+    assert vm["periodo"].max() < CORTE and len(vm) == len(MESES)
+    assert vm["faturamento"].iloc[-1] == pytest.approx(6400.0)
+    assert set(s["vendas_parametros"]["alvo"]) == {"faturamento", "analise"}
+    rel = vendas.gravar_saidas(s, tmp_path)
+    assert not rel["reprovadas"] and {g["arquivo"] for g in rel["gravadas"]} == {c.arquivo for c in CONTRATOS_VENDAS.values()}
+    lido = pd.read_parquet(tmp_path / "vendas_mensal.parquet")
+    assert not any(c in lido.columns for c in ("nome", "razao_social", "entidade", "cliente_id"))
+
+
+def test_saida_reprovada_no_g4_nao_e_gravada(dados, tmp_path):
+    r = vendas.montar(**dados, corte=CORTE)
+    s = vendas.saidas_contrato(r, CORTE)
+    s["vendas_mensal"] = s["vendas_mensal"].assign(analise=lambda d: d["analise"] + 500.0)   # componentes ≠ total
+    rel = vendas.gravar_saidas(s, tmp_path)
+    assert rel["reprovadas"] == ["vendas_mensal"] and not (tmp_path / "vendas_mensal.parquet").exists()
+    assert (tmp_path / "vendas_parametros.parquet").exists()

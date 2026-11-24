@@ -195,6 +195,56 @@ def relatorio_markdown(r: dict) -> str:
     return "\n".join(l)
 
 
+def saidas_contrato(r: dict, corte) -> dict[str, pd.DataFrame]:
+    """As tabelas de `montar` no contrato do semântico `als_vendas` (T85, D35): `vendas_mensal`, `vendas_parametros` e
+    `vendas_classes`, cada uma com a `data_corte` da rodada. Vazias ficam de fora (o G4 pede linhas)."""
+    corte = pd.Timestamp(corte)
+    out: dict[str, pd.DataFrame] = {}
+    m = r["mensal"]
+    if m is not None and len(m):
+        v = m[["periodo", "amostras", "faturamento", "analise", "kit", "outros", "clientes_com_amostras",
+               "clientes_com_faturamento"]].copy()
+        v["periodo"] = pd.to_datetime(v["periodo"])
+        v[["clientes_com_amostras", "clientes_com_faturamento"]] = v[["clientes_com_amostras",
+                                                                      "clientes_com_faturamento"]].astype("int64")
+        out["vendas_mensal"] = v.assign(data_corte=corte).reset_index(drop=True)
+    rpa = r["receita_por_amostra"]
+    if rpa is not None and len(rpa):
+        v = rpa[["alvo", "linhas", "entidades", "amostras", "receita", "receita_por_amostra",
+                 "mediana_por_entidade"]].copy()
+        v[["linhas"]] = v[["linhas"]].astype("int64")
+        v["entidades"] = v["entidades"].astype("Int64")
+        out["vendas_parametros"] = v.assign(data_corte=corte).reset_index(drop=True)
+    cl = r["classes"]
+    if cl is not None and len(cl):
+        v = cl[["classe", "clientes", "receita_12m", "receita_mensal", "pct_receita", "em_escopo"]].copy()
+        v["classe"] = v["classe"].astype(str)
+        v["clientes"] = v["clientes"].astype("int64")
+        v["em_escopo"] = v["em_escopo"].astype(bool)
+        out["vendas_classes"] = v.assign(data_corte=corte).reset_index(drop=True)
+    return out
+
+
+def gravar_saidas(saidas: dict[str, pd.DataFrame], pasta: Path) -> dict:
+    """Valida cada saída de `saidas_contrato` no G4 e grava `<nome>.parquet` em `pasta` (a raiz de
+    `Files/als_oilmodel/saida/`, de onde o semântico em Import lê) só das aprovadas. Devolve `gravadas`, `reprovadas`
+    e as falhas do G4."""
+    from src.serving.contrato import aprovado, contrato, validar
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    rel: dict = {"gravadas": [], "reprovadas": [], "falhas_g4": []}
+    for nome, df in saidas.items():
+        res = validar(nome, df)
+        rel["falhas_g4"] += [g for g in res if not g["ok"]]
+        if aprovado(res):
+            df.to_parquet(pasta / contrato(nome).arquivo, index=False, coerce_timestamps="us",
+                          allow_truncated_timestamps=True)
+            rel["gravadas"].append({"saida": nome, "arquivo": contrato(nome).arquivo, "linhas": len(df)})
+        else:
+            rel["reprovadas"].append(nome)
+    return rel
+
+
 def gravar(r: dict, pasta: Path) -> list[str]:
     """Parquet das tabelas agregadas, cobertura.json e relatorio_vendas.md em `pasta` (Files/als_oilmodel/saida/vendas)."""
     pasta = Path(pasta)

@@ -1,0 +1,15 @@
+relationship forecast_vendas_cliente_chave__dim_cliente
+	fromColumn: forecast_vendas.cliente_chave
+	toColumn: dim_cliente.cliente_id
+
+relationship forecast_vendas_segmento_chave__dim_segmento
+	fromColumn: forecast_vendas.segmento_chave
+	toColumn: dim_segmento.segmento
+
+relationship forecast_vendas_periodo__dim_periodo
+	fromColumn: forecast_vendas.periodo
+	toColumn: dim_periodo.data
+
+relationship vendas_mensal_periodo__dim_periodo
+	fromColumn: vendas_mensal.periodo
+	toColumn: dim_periodo.data

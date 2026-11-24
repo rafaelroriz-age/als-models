@@ -1,0 +1,1437 @@
+cultureInfo pt-BR
+
+	linguisticMetadata =
+			{
+			  "Version": "1.0.0",
+			  "Language": "pt-BR",
+			  "DynamicImprovement": "HighConfidence",
+			  "Entities": {
+			    "forecast_consumo": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_consumo"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "previsão de consumo": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "forecast de amostras": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "consumo de amostras": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "previsão de amostras": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_consumo.realizado": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_consumo",
+			          "ConceptualProperty": "realizado"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "amostras realizadas": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "consumo realizado": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "amostras coletadas": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_consumo.prev_p50": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_consumo",
+			          "ConceptualProperty": "prev_p50"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "previsão": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "cenário central": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "previsão central": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "mediana da previsão": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_consumo.prev_p10": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_consumo",
+			          "ConceptualProperty": "prev_p10"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "cenário pessimista": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "limite inferior": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "piso da previsão": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_consumo.prev_p90": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_consumo",
+			          "ConceptualProperty": "prev_p90"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "cenário otimista": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "limite superior": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "teto da previsão": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_consumo.potencial": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_consumo",
+			          "ConceptualProperty": "potencial"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "potencial": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "consumo potencial": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "potencial de amostras": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_consumo.periodo": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_consumo",
+			          "ConceptualProperty": "periodo"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "período": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "competência": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_consumo.data_corte": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_consumo",
+			          "ConceptualProperty": "data_corte"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "data de corte": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "rodada": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "data da previsão": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "pct_achieved": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "pct_achieved"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "percentual atingido": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "% atingido": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "aproveitamento do potencial": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "achieved": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "pct_achieved.pct_achieved": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "pct_achieved",
+			          "ConceptualProperty": "pct_achieved"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "% achieved": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "percentual do potencial": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "atingimento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "aproveitamento": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "pct_achieved.potencial_12m": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "pct_achieved",
+			          "ConceptualProperty": "potencial_12m"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "potencial anual": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "potencial de 12 meses": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "pct_achieved.realizado_12m": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "pct_achieved",
+			          "ConceptualProperty": "realizado_12m"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "realizado anual": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "amostras dos últimos 12 meses": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "alertas": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "alertas"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "alertas": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "quedas": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "clientes em queda": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "sinais de risco": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "alertas.variacao_pct": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "alertas",
+			          "ConceptualProperty": "variacao_pct"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "queda percentual": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "variação": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "tamanho da queda": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "alertas.tipo": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "alertas",
+			          "ConceptualProperty": "tipo"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "tipo de alerta": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "backtest_metricas": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "backtest_metricas"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "erro do modelo": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "qualidade da previsão": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "acurácia": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "backtest": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "backtest_metricas.wape": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "backtest_metricas",
+			          "ConceptualProperty": "wape"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "erro percentual": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "WAPE": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "erro médio": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "backtest_metricas.bias_pct": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "backtest_metricas",
+			          "ConceptualProperty": "bias_pct"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "viés": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "tendência do erro": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "backtest_metricas.cobertura": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "backtest_metricas",
+			          "ConceptualProperty": "cobertura"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "cobertura da faixa": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "acerto da faixa": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "resumo do cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "situação do cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "ficha do cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "visão do cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "como está o cliente": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.prev_3m_p50": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "prev_3m_p50"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "previsão do trimestre": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "previsão dos próximos 3 meses": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "próximo trimestre": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.prev_12m_p50": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "prev_12m_p50"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "previsão do ano": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "previsão dos próximos 12 meses": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "próximo ano": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.realizado_12m": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "realizado_12m"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "amostras do último ano": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "consumo dos últimos 12 meses": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.variacao_12m": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "variacao_12m"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "crescimento anual": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "variação anual": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.pct_achieved": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "pct_achieved"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "% do potencial": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "percentual do potencial": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.classe": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "classe"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "classe do cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "status do cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "recorrência": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.prob_churn_3m": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "prob_churn_3m"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "risco de churn": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "probabilidade de churn": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "chance de parar": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "risco de perder o cliente": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.faixa_risco_churn": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "faixa_risco_churn"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "nível de risco": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "faixa de risco": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.acao_sugerida": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "acao_sugerida"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "ação recomendada": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "próximo passo": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "o que fazer": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "recomendação": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.explicacao": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "explicacao"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "explicação": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "resumo em texto": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "por quê": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.laboratorio_principal": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "laboratorio_principal"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "laboratório": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "lab principal": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "resumo_cliente.frascos_dias_ate_acabar": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "resumo_cliente",
+			          "ConceptualProperty": "frascos_dias_ate_acabar"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "dias de frasco": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "quando acabam os frascos": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "estoque de frascos": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "cenarios": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "cenarios"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "cenários": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "e se": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "simulação": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "o que acontece se": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "cenário de frota": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "cenário de coletas": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "cenarios.variacao_pct": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "cenarios",
+			          "ConceptualProperty": "variacao_pct"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "variação": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "aumento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "redução": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "cenarios.delta_amostras": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "cenarios",
+			          "ConceptualProperty": "delta_amostras"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "diferença de amostras": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "efeito no consumo": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "cenarios.delta_faturamento": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "cenarios",
+			          "ConceptualProperty": "delta_faturamento"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "efeito no faturamento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "diferença de receita": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "acompanhamento_diario": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "acompanhamento_diario"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "acompanhamento do mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "mês corrente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "realizado do mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "leitura diária": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "acompanhamento_diario.realizado_mes": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "acompanhamento_diario",
+			          "ConceptualProperty": "realizado_mes"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "realizado no mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "amostras do mês até hoje": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "acompanhamento_diario.pct_previsto": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "acompanhamento_diario",
+			          "ConceptualProperty": "pct_previsto"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "% do previsto": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "quanto do previsto já chegou": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "acompanhamento_diario.pct_ritmo": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "acompanhamento_diario",
+			          "ConceptualProperty": "pct_ritmo"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "ritmo do mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "ritmo da previsão": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "acompanhamento_diario.projecao_mes": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "acompanhamento_diario",
+			          "ConceptualProperty": "projecao_mes"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "projeção do mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "fechamento projetado do mês": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "acompanhamento_diario.situacao": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "acompanhamento_diario",
+			          "ConceptualProperty": "situacao"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "situação do mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "dentro da faixa": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "acompanhamento_diario.data_leitura": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "acompanhamento_diario",
+			          "ConceptualProperty": "data_leitura"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "data da leitura": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "última leitura": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "atualizado em": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.realizado_no_mês": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Realizado no mês"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "amostras do mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "quanto já chegou no mês": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.pct_do_previsto_no_mês": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "% do previsto no mês"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "percentual do previsto": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "quanto falta para o previsto": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_cliente": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_cliente"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "clientes": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "conta": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "contas": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_cliente.cliente_nome": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_cliente",
+			          "ConceptualProperty": "cliente_nome"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "nome do cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "razão social": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "cliente": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_segmento": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_segmento"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "segmento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "segmentos": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "mercado": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "setor": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_periodo": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_periodo"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "calendário": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "data": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "ano": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_entidade": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_entidade"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "entidade": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "nível": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.consumo_real": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Consumo Real"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "consumo": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "amostras": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "volume de amostras": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.consumo_previsto_p50": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Consumo previsto p50"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "previsão de consumo": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "amostras previstas": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.pct_achieved": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "% Achieved"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "percentual atingido": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "aproveitamento do potencial": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "atingimento": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.alertas_de_queda": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Alertas de queda"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "quantos alertas de queda": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "número de quedas": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.clientes_em_queda": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Clientes em queda"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "clientes caindo": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "clientes com queda": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.previsão_3_meses_(clientes)": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Previsão 3 meses (clientes)"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "previsão do trimestre": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "amostras dos próximos 3 meses": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.clientes_em_risco_alto": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Clientes em risco alto"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "clientes em risco": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "clientes com risco alto de churn": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    }
+			  }
+			}
+		contentType: json

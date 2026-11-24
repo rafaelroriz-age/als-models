@@ -89,7 +89,8 @@ def dimensoes(saidas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
                      fv["segmento_chave"] if fv is not None else None)
     seg = pd.DataFrame({"segmento": pd.Series(seg, dtype=object)})
 
-    datas = pd.concat([pd.to_datetime(d["periodo"]) for d in (fc, al, fv) if d is not None], ignore_index=True)
+    vm, ad = saidas.get("vendas_mensal"), saidas.get("acompanhamento_diario")   # só alargam o calendário (D35)
+    datas = pd.concat([pd.to_datetime(d["periodo"]) for d in (fc, al, fv, vm, ad) if d is not None], ignore_index=True)
     if datas.dropna().empty:
         dias = pd.DatetimeIndex([])
     else:

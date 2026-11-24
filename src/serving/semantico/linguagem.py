@@ -49,6 +49,28 @@ SINONIMOS: dict[str, tuple[str, ...]] = {
     "cenarios.variacao_pct": ("variação", "aumento", "redução"),
     "cenarios.delta_amostras": ("diferença de amostras", "efeito no consumo"),
     "cenarios.delta_faturamento": ("efeito no faturamento", "diferença de receita"),
+    "acompanhamento_diario": ("acompanhamento do mês", "mês corrente", "realizado do mês", "leitura diária"),
+    "acompanhamento_diario.realizado_mes": ("realizado no mês", "amostras do mês até hoje"),
+    "acompanhamento_diario.pct_previsto": ("% do previsto", "quanto do previsto já chegou"),
+    "acompanhamento_diario.pct_ritmo": ("ritmo do mês", "ritmo da previsão"),
+    "acompanhamento_diario.projecao_mes": ("projeção do mês", "fechamento projetado do mês"),
+    "acompanhamento_diario.situacao": ("situação do mês", "dentro da faixa"),
+    "acompanhamento_diario.data_leitura": ("data da leitura", "última leitura", "atualizado em"),
+    "vendas_mensal": ("faturamento realizado", "vendas realizadas", "faturamento por mês", "histórico de faturamento"),
+    "vendas_mensal.faturamento": ("faturamento", "receita", "vendas em R$"),
+    "vendas_mensal.analise": ("faturamento de análises", "receita de análises"),
+    "vendas_mensal.kit": ("faturamento de kits", "receita de kits", "venda de frascos"),
+    "vendas_parametros": ("R$ por amostra", "receita por amostra", "preço médio por amostra", "ticket por amostra"),
+    "vendas_parametros.receita_por_amostra": ("valor por amostra", "faturamento por amostra"),
+    "vendas_classes": ("classes de cliente", "recorrência da receita", "receita por classe"),
+    "vendas_classes.classe": ("classe", "tipo de cliente", "recorrência"),
+    "vendas_classes.pct_receita": ("fatia da receita", "% da receita"),
+    "Medidas.Realizado no mês": ("amostras do mês", "quanto já chegou no mês"),
+    "Medidas.% do previsto no mês": ("percentual do previsto", "quanto falta para o previsto"),
+    "Medidas.Faturamento realizado": ("faturamento", "vendas", "receita realizada"),
+    "Medidas.Faturamento previsto 3 meses": ("faturamento do trimestre", "vendas dos próximos 3 meses"),
+    "Medidas.Faturamento previsto 12 meses": ("faturamento do ano", "vendas dos próximos 12 meses"),
+    "Medidas.R$ por amostra (faturamento)": ("valor por amostra", "receita por amostra"),
     "dim_cliente": ("cliente", "clientes", "conta", "contas"),
     "dim_cliente.cliente_nome": ("nome do cliente", "razão social", "cliente"),
     "dim_segmento": ("segmento", "segmentos", "mercado", "setor"),
@@ -124,6 +146,93 @@ RESPOSTAS_VERIFICADAS = (
      "tabela": "forecast_vendas", "campos": ["periodo", "faturamento_p10", "faturamento_p50", "faturamento_p90"],
      "filtro": "data_corte mais recente; nivel = total"},
 )
+
+INSTRUCOES_CONSUMO = """Você responde sobre a previsão de consumo de amostras de óleo (KPI 1) da ALS.
+
+Termos fixos:
+- "Consumo" é o número de amostras de óleo enviadas pelo cliente ao laboratório.
+- "Previsão" sem qualificador é o cenário central (p50). A faixa provável vai do p10 ao p90 (80% de chance).
+- "Potencial" é quanto a frota ativa do cliente comportaria, pelo benchmark de clientes parecidos.
+- "% Achieved" é o realizado dos últimos 12 meses dividido pelo potencial anual (pode passar de 100%).
+- "Queda" é um mês mais de 20% abaixo da base; "sem envio" é um mês com até 1 amostra.
+- "Mês corrente" (acompanhamento diário) compara o realizado do mês até a última leitura com a previsão do mês:
+  "ritmo" 100% quer dizer exatamente no ritmo da previsão. A previsão é mensal; só o realizado muda a cada dia.
+- "Churn" no resumo do cliente é a probabilidade de o cliente parar de mandar amostra nos próximos 3 meses.
+
+Como responder:
+- Pergunta sobre um cliente: use a tabela resumo_cliente (uma linha por cliente, última data_corte) e cite a coluna
+  explicacao e a acao_sugerida.
+- Sempre use a rodada mais recente (data_corte; data_leitura no acompanhamento diário), a menos que o usuário peça outra.
+- Nas tabelas forecast_consumo, pct_achieved e alertas há vários níveis empilhados (segmento, cliente, equipamento):
+  use sempre um nível só e nunca some níveis diferentes. As medidas já fazem isso.
+- Quantis (p10, p90) não se somam entre clientes ou meses: para totais use o p50; para faixa, diga que é aproximada.
+- Mostre todo número com uma comparação (ano anterior, potencial ou base) e diga o mês de referência.
+- Valores em amostras são inteiros; percentuais com no máximo uma casa decimal.
+
+O que não responder:
+- Prazos do laboratório (TAT): fora do escopo do projeto.
+- Faturamento: está no modelo de vendas (als_vendas), não aqui.
+- Dados individuais de pessoas; nunca exponha CNPJ completo.
+- Previsão de clientes novos ou reativados (fora do escopo, D3).
+- Se a coluna estiver vazia (por exemplo churn ou frascos ainda não calculados), diga que o modelo ainda não produziu
+  esse número em vez de estimar.
+"""
+
+INSTRUCOES_VENDAS = """Você responde sobre faturamento e vendas da ALS (KPI 2), derivados do consumo de amostras.
+
+Termos fixos:
+- "Faturamento" é o valor das notas de saída em R$, sem os CFOP excluídos da tabela-base.
+- "Análise" e "kit" são as duas partes do faturamento por CFOP (kit = frascos e materiais de coleta).
+- "R$ por amostra" é o faturamento dividido pelas amostras dos 12 meses antes do corte (razão das somas); a mediana
+  entre clientes é menos sensível a cliente grande.
+- "Previsão" sem qualificador é o cenário central (p50). A faixa vai do p10 ao p90.
+- A previsão tem componentes: receita recorrente (base), não recorrente e perda por churn (valor positivo, subtraído).
+  Clientes novos e reativados ficam fora do escopo (D3).
+- "Classe" é a recorrência do cliente no Forecast 27: recorrente, não recorrente ativo, novo, reativado e churn.
+- EBIT não tem fonte nesta fase: não responda EBIT.
+
+Como responder:
+- Sempre use a rodada mais recente (data_corte), a menos que o usuário peça outra.
+- Em forecast_vendas há três níveis (total, segmento, cliente): use um só e nunca some níveis diferentes. As medidas
+  já fazem isso: sem filtro de cliente ou segmento, o total.
+- Quantis (p10, p90) não se somam entre meses ou clientes: para totais use o p50.
+- Mostre todo número com uma comparação (mesmo mês do ano anterior ou realizado) e diga o mês de referência.
+- Faturamento em R$ sem casas decimais; R$ por amostra com 2 casas; percentuais com no máximo uma casa decimal.
+- A relação entre amostras e faturamento é uma aproximação: diga quando a resposta depender da defasagem
+  amostra → faturamento.
+
+O que não responder:
+- Prazos do laboratório (TAT): fora do escopo do projeto.
+- Consumo de amostras por cliente, equipamento ou potencial: está no modelo de consumo (als_consumo).
+- Dados individuais de pessoas; nunca exponha CNPJ completo.
+"""
+
+RESPOSTAS_VENDAS = (
+    {"pergunta": "Quanto vendemos nos últimos meses?",
+     "tabela": "vendas_mensal", "campos": ["periodo", "faturamento", "analise", "kit", "outros"],
+     "filtro": "data_corte mais recente; ordenar por periodo decrescente"},
+    {"pergunta": "Quanto a ALS fatura por amostra?",
+     "tabela": "vendas_parametros", "campos": ["alvo", "receita_por_amostra", "mediana_por_entidade", "amostras"],
+     "filtro": "data_corte mais recente"},
+    {"pergunta": "Quanto da receita vem de clientes recorrentes?",
+     "tabela": "vendas_classes", "campos": ["classe", "clientes", "receita_12m", "pct_receita"],
+     "filtro": "data_corte mais recente; ordenar por receita_12m decrescente"},
+    {"pergunta": "Quanto erra a previsão de faturamento?",
+     "tabela": "backtest_metricas", "campos": ["modelo", "nivel", "horizonte", "wape", "bias_pct", "cobertura"],
+     "filtro": "kpi = faturamento"},
+)
+
+
+def instrucoes_ia(modelo: str) -> str:
+    """Instruções de IA do semântico `consumo` ou `vendas` (o INSTRUCOES_IA completo segue no pacote do agente)."""
+    return {"consumo": INSTRUCOES_CONSUMO, "vendas": INSTRUCOES_VENDAS}[modelo]
+
+
+def respostas(modelo: str) -> tuple[dict, ...]:
+    """Respostas verificadas do semântico: as de consumo sem a de vendas, e as de vendas com as novas."""
+    antigas = [r for r in RESPOSTAS_VERIFICADAS if (r["tabela"] == "forecast_vendas") == (modelo == "vendas")]
+    return tuple(antigas) + (RESPOSTAS_VENDAS if modelo == "vendas" else ())
+
 
 # Colunas técnicas fora do esquema de IA (o agente não precisa delas e elas confundem a geração de consultas).
 FORA_DO_ESQUEMA_IA = ("versao_modelo", "entidade_chave", "cliente_chave", "segmento_chave")

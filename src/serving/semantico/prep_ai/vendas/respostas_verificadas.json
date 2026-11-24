@@ -1,0 +1,60 @@
+[
+  {
+    "pergunta": "Quanto vamos faturar nos próximos meses?",
+    "tabela": "forecast_vendas",
+    "campos": [
+      "periodo",
+      "faturamento_p10",
+      "faturamento_p50",
+      "faturamento_p90"
+    ],
+    "filtro": "data_corte mais recente; nivel = total"
+  },
+  {
+    "pergunta": "Quanto vendemos nos últimos meses?",
+    "tabela": "vendas_mensal",
+    "campos": [
+      "periodo",
+      "faturamento",
+      "analise",
+      "kit",
+      "outros"
+    ],
+    "filtro": "data_corte mais recente; ordenar por periodo decrescente"
+  },
+  {
+    "pergunta": "Quanto a ALS fatura por amostra?",
+    "tabela": "vendas_parametros",
+    "campos": [
+      "alvo",
+      "receita_por_amostra",
+      "mediana_por_entidade",
+      "amostras"
+    ],
+    "filtro": "data_corte mais recente"
+  },
+  {
+    "pergunta": "Quanto da receita vem de clientes recorrentes?",
+    "tabela": "vendas_classes",
+    "campos": [
+      "classe",
+      "clientes",
+      "receita_12m",
+      "pct_receita"
+    ],
+    "filtro": "data_corte mais recente; ordenar por receita_12m decrescente"
+  },
+  {
+    "pergunta": "Quanto erra a previsão de faturamento?",
+    "tabela": "backtest_metricas",
+    "campos": [
+      "modelo",
+      "nivel",
+      "horizonte",
+      "wape",
+      "bias_pct",
+      "cobertura"
+    ],
+    "filtro": "kpi = faturamento"
+  }
+]

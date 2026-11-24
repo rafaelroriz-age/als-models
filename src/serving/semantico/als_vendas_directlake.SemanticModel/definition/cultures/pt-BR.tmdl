@@ -1,0 +1,638 @@
+cultureInfo pt-BR
+
+	linguisticMetadata =
+			{
+			  "Version": "1.0.0",
+			  "Language": "pt-BR",
+			  "DynamicImprovement": "HighConfidence",
+			  "Entities": {
+			    "forecast_vendas": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_vendas"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "previsão de vendas": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "forecast de faturamento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "previsão de faturamento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "KPI 2": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_vendas.faturamento_p50": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_vendas",
+			          "ConceptualProperty": "faturamento_p50"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento previsto": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita prevista": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "vendas previstas": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "forecast_vendas.ebit_p50": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "forecast_vendas",
+			          "ConceptualProperty": "ebit_p50"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "EBIT previsto": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "resultado operacional previsto": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "backtest_metricas": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "backtest_metricas"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "erro do modelo": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "qualidade da previsão": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "acurácia": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "backtest": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "backtest_metricas.wape": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "backtest_metricas",
+			          "ConceptualProperty": "wape"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "erro percentual": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "WAPE": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "erro médio": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "backtest_metricas.bias_pct": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "backtest_metricas",
+			          "ConceptualProperty": "bias_pct"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "viés": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "tendência do erro": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "backtest_metricas.cobertura": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "backtest_metricas",
+			          "ConceptualProperty": "cobertura"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "cobertura da faixa": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "acerto da faixa": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_mensal": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_mensal"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento realizado": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "vendas realizadas": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "faturamento por mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "histórico de faturamento": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_mensal.faturamento": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_mensal",
+			          "ConceptualProperty": "faturamento"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "vendas em R$": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_mensal.analise": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_mensal",
+			          "ConceptualProperty": "analise"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento de análises": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita de análises": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_mensal.kit": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_mensal",
+			          "ConceptualProperty": "kit"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento de kits": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita de kits": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "venda de frascos": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_parametros": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_parametros"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "R$ por amostra": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita por amostra": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "preço médio por amostra": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "ticket por amostra": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_parametros.receita_por_amostra": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_parametros",
+			          "ConceptualProperty": "receita_por_amostra"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "valor por amostra": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "faturamento por amostra": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_classes": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_classes"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "classes de cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "recorrência da receita": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita por classe": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_classes.classe": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_classes",
+			          "ConceptualProperty": "classe"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "classe": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "tipo de cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "recorrência": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "vendas_classes.pct_receita": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "vendas_classes",
+			          "ConceptualProperty": "pct_receita"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "fatia da receita": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "% da receita": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.faturamento_realizado": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Faturamento realizado"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "vendas": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita realizada": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.faturamento_previsto_3_meses": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Faturamento previsto 3 meses"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento do trimestre": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "vendas dos próximos 3 meses": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.faturamento_previsto_12_meses": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Faturamento previsto 12 meses"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento do ano": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "vendas dos próximos 12 meses": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.r$_por_amostra_(faturamento)": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "R$ por amostra (faturamento)"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "valor por amostra": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita por amostra": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_cliente": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_cliente"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "clientes": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "conta": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "contas": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_cliente.cliente_nome": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_cliente",
+			          "ConceptualProperty": "cliente_nome"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "nome do cliente": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "razão social": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "cliente": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_segmento": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_segmento"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "segmento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "segmentos": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "mercado": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "setor": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "dim_periodo": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "dim_periodo"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "calendário": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "data": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "mês": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "ano": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "medidas.faturamento_p50": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Medidas",
+			          "ConceptualProperty": "Faturamento p50"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "faturamento previsto": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "receita prevista": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    }
+			  }
+			}
+		contentType: json

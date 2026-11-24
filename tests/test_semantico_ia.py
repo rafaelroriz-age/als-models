@@ -1,4 +1,4 @@
-"""T73: semântico DirectLake sobre als_fc_*, descrições, sinônimos, Prep data for AI e o que a Gold precisa gravar."""
+"""T73 + D35: semânticos DirectLake sobre als_fc_*, descrições, sinônimos, Prep data for AI e o que a Gold precisa gravar."""
 import json
 import re
 
@@ -6,14 +6,17 @@ import pandas as pd
 import pytest
 
 from src.serving import gold, gold_semantico as gsem
-from src.serving.contrato import CONTRATOS
+from src.serving.contrato import contrato
 from src.serving.semantico import gerar as gs, linguagem
 from tests.test_semantico import ler_modelo
 
+SEMS = list(gs.SEMANTICOS.values())
+IDS = [s.nome for s in SEMS]
 
-@pytest.fixture(scope="module")
-def dl():
-    return ler_modelo(gs.PASTA_DIRECTLAKE / "definition")
+
+@pytest.fixture(scope="module", params=SEMS, ids=IDS)
+def sem(request):
+    return request.param
 
 
 def _descricoes(texto):
@@ -27,46 +30,58 @@ def _descricoes(texto):
     return out
 
 
-@pytest.mark.parametrize("pasta", [gs.PASTA_MODELO, gs.PASTA_DIRECTLAKE])
-def test_tudo_tem_descricao(pasta):
-    for p in (pasta / "definition" / "tables").glob("*.tmdl"):
-        sem = [k for k, ok in _descricoes(p.read_text(encoding="utf-8")).items() if not ok and k[1] != "vazio"]
-        assert not sem, f"{p.name}: {sem}"
+@pytest.mark.parametrize("modo", ["import", "directlake"])
+def test_tudo_tem_descricao(sem, modo):
+    for p in (sem.pasta(modo) / "definition" / "tables").glob("*.tmdl"):
+        sem_desc = [k for k, ok in _descricoes(p.read_text(encoding="utf-8")).items() if not ok and k[1] != "vazio"]
+        assert not sem_desc, f"{p.name}: {sem_desc}"
 
 
-def test_directlake_versionado_le_als_fc_com_dimensoes(dl):
-    tabelas, rels, expr = dl
+def test_directlake_versionado_le_als_fc_com_dimensoes(sem):
+    tabelas, rels, expr = ler_modelo(sem.pasta_directlake / "definition")
     assert "Sql.Database(\"<endpoint-sql-do-lakehouse>\"" in expr
-    for nome in [*CONTRATOS, *(d.nome for d in gs.DIMENSOES)]:
+    for nome in [*sem.fatos, *sem.dimensoes]:
         part = tabelas[nome]["particoes"][nome]
         assert part["entityName"] == gold.PREFIXO + nome and part["schemaName"] == "<schema_gold>"
-    assert len(rels) == len(gs.RELACOES)
-    assert gs.arquivos("directlake") == {r: (gs.PASTA_DIRECTLAKE / r).read_text(encoding="utf-8")
-                                         for r in gs.arquivos("directlake")}
+    assert len(rels) == len(gs.relacoes(sem))
 
 
 def test_schema_preenchido_so_fora_do_git(tmp_path):
     with pytest.raises(SystemExit):
         gs.main(["--modo", "directlake", "--schema", "gold_als"])
     gs.main(["--modo", "directlake", "--schema", "gold_als", "--saida", str(tmp_path)])
-    t = (tmp_path / "definition/tables/resumo_cliente.tmdl").read_text(encoding="utf-8")
+    t = (tmp_path / "als_consumo_directlake.SemanticModel/definition/tables/resumo_cliente.tmdl").read_text(encoding="utf-8")
     assert "schemaName: gold_als" in t and "entityName: als_fc_resumo_cliente" in t
+    v = (tmp_path / "als_vendas_directlake.SemanticModel/definition/tables/vendas_mensal.tmdl").read_text(encoding="utf-8")
+    assert "schemaName: gold_als" in v and "entityName: als_fc_vendas_mensal" in v
+    assert not (tmp_path / "als_consumo.SemanticModel").exists()     # só o modo pedido
 
 
-def test_medidas_leem_so_o_corte_mais_recente():
-    for m in (m for m in gs.MEDIDAS if m.pasta != "Contexto"):   # medidas de contexto só leem filtros
-        tabelas = set(re.findall(r"\b(forecast_consumo|pct_achieved|forecast_vendas|backtest_metricas|resumo_cliente)\[",
-                                 m.dax))
-        for t in tabelas:
-            assert f"{t}[data_corte]" in m.dax, f"{m.nome}: sem filtro de data_corte em {t}"
+def test_so_um_modelo_quando_pedido(tmp_path):
+    gs.main(["--semantico", "vendas", "--modo", "directlake", "--saida", str(tmp_path)])
+    assert [p.name for p in tmp_path.iterdir()] == ["als_vendas_directlake.SemanticModel"]
 
 
-def test_cultura_pt_br_com_sinonimos_validos():
-    texto = (gs.PASTA_MODELO / "definition/cultures/pt-BR.tmdl").read_text(encoding="utf-8")
+def test_medidas_leem_so_o_corte_mais_recente(sem):
+    corte = {"forecast_consumo": "data_corte", "pct_achieved": "data_corte", "forecast_vendas": "data_corte",
+             "backtest_metricas": "data_corte", "resumo_cliente": "data_corte", "vendas_mensal": "data_corte",
+             "vendas_parametros": "data_corte", "vendas_classes": "data_corte",
+             "acompanhamento_diario": "data_leitura"}
+    for m in (m for m in gs.medidas(sem) if m.pasta != "Contexto"):   # medidas de contexto só leem filtros
+        for t in set(re.findall(r"\b(" + "|".join(corte) + r")\[", m.dax)):
+            assert f"{t}[{corte[t]}]" in m.dax, f"{m.nome}: sem filtro de {corte[t]} em {t}"
+
+
+def _entidades(sem):
+    texto = (sem.pasta_import / "definition/cultures/pt-BR.tmdl").read_text(encoding="utf-8")
     assert texto.startswith("cultureInfo pt-BR") and "contentType: json" in texto
-    js = json.loads(texto.split("linguisticMetadata =", 1)[1].split("contentType", 1)[0])
-    cols, meds = gs.colunas_do_modelo(), [m.nome for m in gs.MEDIDAS]
-    assert js["Language"] == "pt-BR" and len(js["Entities"]) >= 40
+    return json.loads(texto.split("linguisticMetadata =", 1)[1].split("contentType", 1)[0])
+
+
+def test_cultura_pt_br_com_sinonimos_validos(sem):
+    js = _entidades(sem)
+    cols, meds = gs.colunas_do_modelo(sem), [m.nome for m in gs.medidas(sem)]
+    assert js["Language"] == "pt-BR" and len(js["Entities"]) >= 20
     for ent in js["Entities"].values():
         b = ent["Definition"]["Binding"]
         if b["ConceptualEntity"] == "Medidas":
@@ -75,20 +90,41 @@ def test_cultura_pt_br_com_sinonimos_validos():
             assert b["ConceptualEntity"] in cols
             assert b.get("ConceptualProperty") is None or b["ConceptualProperty"] in cols[b["ConceptualEntity"]]
         assert ent["Terms"]
-    assert "ref cultureInfo pt-BR" in (gs.PASTA_MODELO / "definition/model.tmdl").read_text(encoding="utf-8")
-    # todo sinônimo declarado aponta para um objeto existente (nenhum some calado)
-    assert len(js["Entities"]) == len(linguagem.SINONIMOS)
+    assert "ref cultureInfo pt-BR" in (sem.pasta_import / "definition/model.tmdl").read_text(encoding="utf-8")
 
 
-def test_prep_ai_versionado_e_coerente():
-    for nome, texto in gs.prep_ai().items():
-        assert (gs.PASTA_PREP_AI / nome).read_text(encoding="utf-8") == texto, nome
-    cols = gs.colunas_do_modelo()
-    for r in linguagem.RESPOSTAS_VERIFICADAS:
+def test_todo_sinonimo_declarado_cai_em_algum_modelo():
+    """Nenhum sinônimo some calado: cada chave de SINONIMOS existe em ao menos um dos dois modelos."""
+    vivos = set()
+    for s in SEMS:
+        for ent in _entidades(s)["Entities"].values():
+            b = ent["Definition"]["Binding"]
+            vivos.add((b["ConceptualEntity"], b.get("ConceptualProperty")))
+    for alvo in linguagem.SINONIMOS:
+        tabela, _, prop = alvo.partition(".")
+        assert (tabela, prop or None) in vivos, alvo
+
+
+def test_prep_ai_versionado_e_coerente(sem):
+    for nome, texto in gs.prep_ai(sem).items():
+        assert (sem.pasta_prep_ai / nome).read_text(encoding="utf-8") == texto, nome
+    cols = gs.colunas_do_modelo(sem)
+    resp = linguagem.respostas(sem.nome)
+    assert resp
+    for r in resp:
         assert r["tabela"] in cols and set(r["campos"]) <= set(cols[r["tabela"]]), r["pergunta"]
-    esq = json.loads((gs.PASTA_PREP_AI / "esquema_ia.json").read_text(encoding="utf-8"))
+    esq = json.loads((sem.pasta_prep_ai / "esquema_ia.json").read_text(encoding="utf-8"))
     assert all("versao_modelo" not in c and "entidade_chave" not in c for c in esq["tabelas"].values())
-    assert "TAT" in linguagem.INSTRUCOES_IA and len(linguagem.INSTRUCOES_IA) < 10_000
+    instrucoes = linguagem.instrucoes_ia(sem.nome)
+    assert "TAT" in instrucoes and len(instrucoes) < 10_000
+
+
+def test_instrucoes_nao_misturam_os_kpis():
+    assert "EBIT" in linguagem.instrucoes_ia("vendas") and "Faturamento" not in linguagem.instrucoes_ia("consumo").replace(
+        "Faturamento: está no modelo de vendas", "")
+    assert "als_consumo" in linguagem.instrucoes_ia("vendas") and "als_vendas" in linguagem.instrucoes_ia("consumo")
+    assert not any(r["tabela"] == "forecast_vendas" for r in linguagem.respostas("consumo"))
+    assert {r["tabela"] for r in linguagem.respostas("vendas")} >= {"forecast_vendas", "vendas_mensal"}
 
 
 def _saidas():
@@ -111,6 +147,9 @@ def test_chaves_derivadas_iguais_as_formulas_m():
     assert list(fc["cliente_chave"]) == [None, "c1", "c1"]      # if nivel = cliente then entidade_id else cliente_id
     for nome, derivadas in gsem.DERIVADAS_GOLD.items():
         assert [n for n, _ in derivadas] == [c.nome for c in gs.DERIVADAS[nome]], nome
+    # fato do modelo sem chave derivada não pode aparecer na Gold com coluna a mais
+    for nome in {n for s_ in SEMS for n in s_.fatos} - set(gsem.DERIVADAS_GOLD):
+        assert not gs.DERIVADAS.get(nome), nome
 
 
 def test_dimensoes_e_plano_da_gold():
@@ -128,3 +167,17 @@ def test_dimensoes_e_plano_da_gold():
     p = gold.especificar("forecast_consumo", prep["forecast_consumo"], "gold")
     assert [c[0] for c in p.colunas][-2:] == ["entidade_chave", "cliente_chave"]
     assert gold.especificar("forecast_consumo", s["forecast_consumo"], "gold").colunas[-1][0] == "versao_modelo"
+
+
+def test_dimensoes_cobrem_o_periodo_do_faturamento_realizado():
+    """O calendário da Gold vai do 1º mês de qualquer saída presente (consumo, diário e vendas)."""
+    s = _saidas()
+    s["vendas_mensal"] = pd.DataFrame({"periodo": [pd.Timestamp("2026-07-01")]})
+    assert gsem.dimensoes(s)["dim_periodo"]["data"].min() == pd.Timestamp("2026-07-01")
+
+
+def test_gold_de_vendas_nao_regrava_as_dimensoes():
+    """As dimensões saem só da rodada de consumo: a rodada de vendas não pode substituí-las por uma versão menor."""
+    vm = pd.DataFrame({"periodo": [pd.Timestamp("2026-07-01")]})
+    assert set(gsem.preparar({"vendas_mensal": vm})) == {"vendas_mensal"}
+    assert contrato("vendas_mensal").coluna_particao == "data_corte"

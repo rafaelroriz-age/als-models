@@ -338,6 +338,74 @@ ACOMPANHAMENTO_DIARIO = Contrato(
 CONTRATOS_ACOMPANHAMENTO: dict[str, Contrato] = {ACOMPANHAMENTO_DIARIO.nome: ACOMPANHAMENTO_DIARIO}
 
 
+# T85 (D35): saídas do KPI 2 que o semântico `als_vendas` lê, fora de CONTRATOS (o G4 do pipeline mensal de consumo,
+# a conferência e o semântico `als_consumo` não mudam). Gravadas pelo `als_kpi_vendas` (`src/pipeline/vendas.py`).
+_CORTE_VENDAS = _c("data_corte", "date", descricao="data de corte da rodada (1º dia do mês; histórico < corte)")
+
+VENDAS_MENSAL = Contrato(
+    nome="vendas_mensal",
+    pre_consulta="v_als_vendas_mensal",
+    arquivo="vendas_mensal.parquet",
+    colunas=(
+        _c("periodo", "date", descricao="mês realizado (1º dia)"),
+        _c("amostras", "float", descricao="amostras coletadas no mês, dos clientes ligados à ponte S360 ↔ Protheus"),
+        _c("faturamento", "float", descricao="faturamento do mês em R$ (notas de saída, sem os CFOP excluídos)"),
+        _c("analise", "float", descricao="faturamento de análises (CFOP de análise) em R$"),
+        _c("kit", "float", descricao="faturamento de kits/frascos (CFOP de kit) em R$"),
+        _c("outros", "float", descricao="faturamento dos demais CFOP em R$"),
+        _c("clientes_com_amostras", "int", descricao="clientes com amostra no mês"),
+        _c("clientes_com_faturamento", "int", descricao="clientes com faturamento no mês"),
+        _CORTE_VENDAS,
+    ),
+    chave=("periodo", "data_corte"),
+    granularidade="mês realizado × data de corte (total da ALS)",
+    corte="uma data_corte por arquivo (a última rodada)",
+    nao_negativas=("amostras", "clientes_com_amostras", "clientes_com_faturamento"),
+)
+
+VENDAS_PARAMETROS = Contrato(
+    nome="vendas_parametros",
+    pre_consulta="v_als_vendas_parametros",
+    arquivo="vendas_parametros.parquet",
+    colunas=(
+        _c("alvo", "str", dominio=("faturamento", "analise"),
+           descricao="receita usada na razão: faturamento (tudo) ou analise (só CFOP de análise)"),
+        _c("linhas", "int", descricao="cliente × mês com amostra e receita nos 12 meses antes do corte"),
+        _c("entidades", "int", True, "clientes nessas linhas"),
+        _c("amostras", "float", descricao="amostras nessas linhas"),
+        _c("receita", "float", descricao="receita nessas linhas, R$"),
+        _c("receita_por_amostra", "float", True, "R$ por amostra: razão das somas (receita ÷ amostras)"),
+        _c("mediana_por_entidade", "float", True, "mediana do R$ por amostra entre os clientes"),
+        _CORTE_VENDAS,
+    ),
+    chave=("alvo", "data_corte"),
+    granularidade="alvo da receita × data de corte (janela de 12 meses)",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("linhas", "amostras", "receita"),
+)
+
+VENDAS_CLASSES = Contrato(
+    nome="vendas_classes",
+    pre_consulta="v_als_vendas_classes",
+    arquivo="vendas_classes.parquet",
+    colunas=(
+        _c("classe", "str", descricao="classe do cliente no Forecast 27 (recorrente, não recorrente ativo, churn, ...)"),
+        _c("clientes", "int", descricao="clientes na classe"),
+        _c("receita_12m", "float", descricao="faturamento dos 12 meses até o corte, R$"),
+        _c("receita_mensal", "float", descricao="receita_12m ÷ 12, R$"),
+        _c("pct_receita", "float", True, "fatia da classe no faturamento de 12 meses (fração)"),
+        _c("em_escopo", "bool", descricao="a classe entra na previsão (D3 deixa novos e reativados de fora)"),
+        _CORTE_VENDAS,
+    ),
+    chave=("classe", "data_corte"),
+    granularidade="classe de cliente × data de corte",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("clientes",),
+)
+
+CONTRATOS_VENDAS: dict[str, Contrato] = {c.nome: c for c in (VENDAS_MENSAL, VENDAS_PARAMETROS, VENDAS_CLASSES)}
+
+
 def contrato(nome: str) -> Contrato:
     """Contrato pelo nome: saídas do pipeline (CONTRATOS) ou artefatos do backtest (contrato_backtest, import tardio
     para não pesar o pacote colado no Fabric nem criar import circular)."""
@@ -348,6 +416,8 @@ def contrato(nome: str) -> Contrato:
         return CONTRATOS_DIM[nome]
     if nome in CONTRATOS_ACOMPANHAMENTO:
         return CONTRATOS_ACOMPANHAMENTO[nome]
+    if nome in CONTRATOS_VENDAS:
+        return CONTRATOS_VENDAS[nome]
     from src.serving.contrato_backtest import CONTRATOS_BACKTEST
     return CONTRATOS_BACKTEST[nome]
 
@@ -515,6 +585,15 @@ def _regras_especificas(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.Dat
         calc = df["consumo_base_p50"] * (1 + df["variacao_pct"])
         dif = int((~np.isclose(df["consumo_cenario_p50"], calc, rtol=1e-6)).sum())
         reg("G4", "cenario_igual_base_vezes_variacao", "consumo_cenario_p50", dif == 0, f"{dif} linhas divergentes")
+    elif nome == "vendas_mensal":
+        soma = df["analise"] + df["kit"] + df["outros"]
+        dif = int((~np.isclose(soma, df["faturamento"], rtol=1e-6, atol=0.01)).sum())
+        reg("G4", "componentes_somam_faturamento", "faturamento", dif == 0, f"{dif} meses em que análise + kit + outros ≠ total")
+        meses = _datas(df["periodo"])
+        reg("G4", "periodo_inicio_de_mes", "periodo", bool((meses.dt.day == 1).all()), "1º dia do mês")
+        reg("G4", "periodo_antes_do_corte", "periodo", bool((meses < _datas(df["data_corte"])).all()), "periodo < corte")
+    elif nome in CONTRATOS_VENDAS:
+        pass   # só o contrato (colunas, tipos, domínio, chave) vale para vendas_parametros e vendas_classes
     elif nome not in CONTRATOS:
         from src.serving.contrato_backtest import regras
         out.extend(regras(nome, df))

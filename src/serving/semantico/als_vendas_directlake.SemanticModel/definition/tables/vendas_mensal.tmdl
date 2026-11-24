@@ -1,0 +1,90 @@
+/// mês realizado × data de corte (total da ALS) · contrato T28 (Gold als_fc_vendas_mensal)
+table vendas_mensal
+
+	/// mês realizado (1º dia)
+	column periodo
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: periodo
+
+		annotation SummarizationSetBy = User
+
+	/// amostras coletadas no mês, dos clientes ligados à ponte S360 ↔ Protheus
+	column amostras
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: amostras
+
+		annotation SummarizationSetBy = User
+
+	/// faturamento do mês em R$ (notas de saída, sem os CFOP excluídos)
+	column faturamento
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: faturamento
+
+		annotation SummarizationSetBy = User
+
+	/// faturamento de análises (CFOP de análise) em R$
+	column analise
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: analise
+
+		annotation SummarizationSetBy = User
+
+	/// faturamento de kits/frascos (CFOP de kit) em R$
+	column kit
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: kit
+
+		annotation SummarizationSetBy = User
+
+	/// faturamento dos demais CFOP em R$
+	column outros
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: outros
+
+		annotation SummarizationSetBy = User
+
+	/// clientes com amostra no mês
+	column clientes_com_amostras
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: clientes_com_amostras
+
+		annotation SummarizationSetBy = User
+
+	/// clientes com faturamento no mês
+	column clientes_com_faturamento
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: clientes_com_faturamento
+
+		annotation SummarizationSetBy = User
+
+	/// data de corte da rodada (1º dia do mês; histórico < corte)
+	column data_corte
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: data_corte
+
+		annotation SummarizationSetBy = User
+
+	partition vendas_mensal = entity
+		mode: directLake
+		source
+			entityName: als_fc_vendas_mensal
+			schemaName: <schema_gold>
+			expressionSource: DatabaseQuery

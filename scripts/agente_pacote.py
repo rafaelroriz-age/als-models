@@ -99,10 +99,10 @@ def roteiro(schema: str) -> str:
 
 Pré-requisitos: schema Gold `{schema}` criado (D31), notebook `als_kpi_completo` rodado com `gravar_gold` ligado
 (tabelas `{schema}.{PREFIXO}*`, inclusive as dimensões `{PREFIXO}dim_*`), e o modelo semântico DirectLake criado a
-partir de `src/serving/semantico/als_oilmodel_directlake.SemanticModel/` (D32).
+partir de `src/serving/semantico/als_consumo_directlake.SemanticModel/` e `als_vendas_directlake.SemanticModel/` (D32, D35).
 
 1. No workspace, criar (ou abrir) o item **Data agent**.
-2. **Fontes**: adicionar o modelo semântico `als_oilmodel` e o lakehouse, marcando só as tabelas
+2. **Fontes**: adicionar os modelos semânticos `als_consumo` e `als_vendas` e o lakehouse, marcando só as tabelas
    `{schema}.{PREFIXO}*`. Não adicionar Bronze, Silver nem a Gold do agente atual (doc 25 §2).
 3. **Agent instructions**: colar `instrucoes_agente.md`.
 4. Em cada fonte, **Data source instructions**: colar a seção correspondente de `instrucoes_fontes.md`.

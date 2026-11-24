@@ -4,7 +4,8 @@ Lê o lakehouse do parâmetro `lakehouse` só com SELECT (temp views `v_als_src_
 para a ponte), S360 (amostras por cliente e mês) e Zoho (contas e oportunidades). Monta a receita por tipo de CFOP,
 R$/amostra, a defasagem amostras → faturamento, as classes do Forecast 27 e a previsão de faturamento com as
 oportunidades do Zoho (quatro variantes). Grava só agregados em Files/als_oilmodel/saida/vendas/ e mostra o relatório.
-Nenhuma tabela permanente.
+Com `gravar_gold` ligado e `schema_gold` informado (D31), grava também as saídas do contrato do semântico `als_vendas`
+(vendas_mensal, vendas_parametros, vendas_classes; T85) como Delta `<schema_gold>.als_fc_*`; fora isso, nenhuma tabela.
 """
 # %% [parameters]
 import os
@@ -14,6 +15,8 @@ data_corte = os.environ.get("ALS_DATA_CORTE", "")     # vazio = 1º dia do mês 
 meses_historico = int(os.environ.get("ALS_MESES_VENDAS", "36"))
 horizonte_vendas = int(os.environ.get("ALS_HORIZONTE_VENDAS", "3"))
 limiar_oportunidade = float(os.environ.get("ALS_LIMIAR_OPP", "80"))
+gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava as tabelas als_fc_vendas_* (T85, D27)
+schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "")      # schema Gold (D31); sem valor, nada é gravado
 
 # %%
 # Etapa V1: sessão, lakehouse e janela
@@ -65,6 +68,21 @@ res = vendas.montar(amostras, clientes, accounts, faturamento, deals, CORTE, nom
 gravados = vendas.gravar(res, SAIDA_VENDAS)
 print("gravados:", [Path(g).name for g in gravados])
 print({k: v for k, v in res["cobertura"].items() if k != "dupla_contagem"})
+
+# Saídas do contrato do semântico als_vendas (T85, D35): G4 + parquet na raiz de saida/ e, se ligado, a Gold als_fc_*
+SAIDA_RAIZ = pasta_dados(RAIZ) / "saida"
+saidas_vendas = vendas.saidas_contrato(res, CORTE)
+rel_vendas = vendas.gravar_saidas(saidas_vendas, SAIDA_RAIZ)
+rel_vendas["gold"] = []
+if str(gravar_gold).strip().lower() in ("1", "true", "sim") and rel_vendas["gravadas"]:
+    from src.serving import gold  # noqa: E402
+    rel_vendas["gold"] = gold.gravar(spark, saidas_vendas, schema_gold,
+                                     aprovadas=[g["saida"] for g in rel_vendas["gravadas"]])
+else:
+    print("gold: não gravado (gravar_gold desligado)")
+print({k: v for k, v in rel_vendas.items() if k != "falhas_g4"})
+if rel_vendas["reprovadas"]:
+    raise RuntimeError(f"saídas de vendas reprovadas no G4: {rel_vendas['falhas_g4'][:5]}")
 print(f"tempo total: {time.perf_counter() - T0:.0f} s")
 
 # %%
