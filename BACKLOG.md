@@ -735,7 +735,7 @@ Tarefa T47 do BACKLOG.md. O Rafael cola o als_kpi_completo novo, roda e traz o r
 Aberto em 12/11/2026. Plano em [20](docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md). Três frentes: (1) checklist do Caio (notebooks, 2 modelos semânticos, ordem de compra, tabelas no lakehouse, linguagem didática); (2) o modelo reconhecer os laboratórios do Brasil e de fora (Chile, México, Tchéquia, Turquia e 4 do Brasil); (3) investigar os clientes `sem_segmento` (17,1% das amostras de 12 meses, 45,5% dos clientes). Laboratório entra só como dimensão; TAT segue fora (D1). Nomes de clientes e listas ficam em `data/` e nas telas do notebook, nunca no git (repositório público).
 
 ### T48 · Investigar o `sem_segmento` na base local (funil de causas)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -861,7 +861,7 @@ Tarefa T56 do BACKLOG.md (reescrita em 18/11, D27). A T71 respondeu (D31): schem
 ```
 
 ### T57 · Guia didático para o time e caixa "Como ler" no relatório
-- **Status:** todo
+- **Status:** done
 - **Papel:** @organizador
 - **Depende:** —
 - **Ambiente:** offline
@@ -881,7 +881,7 @@ Tarefa T57 do BACKLOG.md. Leia AGENTS.md, docs_fabric/02_glossario.md, docs_fabr
 Aberto em 12/11/2026 com a reformulação do plano ([06](docs_fabric/06_plano_execucao.md) §1–§9, [13](docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md) D24/D25). Valem todas as regras do Bloco F: sem API, sem tabela permanente, o Caio cria os itens, o Rafael cola o pacote gerado por `scripts/fabric_colar.py` e lê o relatório na tela. O KPI 2 vai para o Fabric porque a máquina local não tem memória para o cross-check (H1). A execução é agrupada por **rodada** (06 §6): cada tarefa `humano` entra na primeira rodada disponível.
 
 ### T58 · Notebook `als_kpi_vendas`: receita por componente, consumo → receita e cross-check do Zoho
-- **Status:** todo
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1203,7 +1203,7 @@ Tarefa T79 do BACKLOG.md. Orquestrador é o Azure AI Foundry (D30); MLflow/UDF/e
 ```
 
 ### T80 · Descobrir a tabela de "ordem de compra" no S360 (M6)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** fabric
