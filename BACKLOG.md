@@ -791,7 +791,8 @@ Tarefa T51 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4 e a saída da T48 (
 ```
 
 ### T52 · Mapear os laboratórios e os países
-- **Status:** todo
+- **Status:** doing
+- **Nota:** 24/11: notebook `als_53` (laboratórios e países) pronto e no pacote de colagem; falta rodar no Fabric (docs_fabric/27)
 - **Papel:** @analista-dados
 - **Depende:** T40
 - **Ambiente:** humano

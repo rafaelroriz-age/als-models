@@ -13,7 +13,7 @@ from fabric_guard import violacoes  # noqa: E402
 
 
 def test_cada_celula_de_codigo_compila_e_passa_na_barreira():
-    for nb in (fabric_colar._nb_diagnostico(), fabric_bundle.construir(dividir=True), fabric_bundle.construir_vendas()):
+    for nb in (fabric_colar._nb_diagnostico(), fabric_colar._nb_paises(), fabric_bundle.construir(dividir=True), fabric_bundle.construir_vendas()):
         for c in nb["cells"]:
             if c["cell_type"] == "code":
                 txt = "".join(c["source"])
@@ -40,7 +40,7 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
 
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
     res = fabric_colar.main(["--saida", str(tmp_path)])
-    assert set(res) == {"als_49_diagnostico", "als_kpi_completo", "als_kpi_backtest", "als_kpi_diario",
+    assert set(res) == {"als_49_diagnostico", "als_53_diagnostico_segmento_lab", "als_kpi_completo", "als_kpi_backtest", "als_kpi_diario",
                         "als_kpi_avaliacao_agente", "als_kpi_vendas",
                         "als_kpi_registro_cenario"}
     for nome, linhas in res.items():

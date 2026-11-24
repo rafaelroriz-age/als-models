@@ -39,6 +39,8 @@ T48 e T57 não dependem de nada e podem andar hoje. T52 e T49 precisam de uma ro
 
 **Atualização 24/11/2026:** a lacuna era só de projeção (nenhuma decisão contra). `laboratorio_id` entrou na `v_als_src_amostra` e no agrupamento da `v_als_amostras_mes` (coluna `laboratorio`), sem mudar o total por cliente/equipamento × mês (teste `test_laboratorio_abre_a_contagem_sem_mudar_a_serie`). O `als_kpi_completo` grava `saida/mix_laboratorio.parquet` (cliente × laboratório, 12 meses: amostras, participação, principal; nulo vira `sem_laboratorio`), função `src/pipeline/laboratorio.py` (`dev.mix_laboratorio`). O laboratório principal vai para o `als_fc_resumo_cliente` (T72). Nome e país continuam na T52/T53; o contrato das outras tabelas Gold não muda até a T53. **Exige colar o pacote de novo** (`python scripts/fabric_colar.py`).
 
+**24/11/2026:** só o Brasil está visível para o usuário. Investigação e diagnóstico `als_53` (parte de laboratórios e países) no [27](27_investigacao_paises.md).
+
 **Risco principal:** a ponte entre as fontes é o CNPJ e o código do ERP, que existem para clientes do Brasil. Cliente do Chile, México, Tchéquia ou Turquia pode não casar com o Zoho nem com o Protheus. Isso pode estar **dentro do `sem_segmento`** (ver §4, hipótese S1) e, no KPI 2, o faturamento pode estar em outra moeda ou em outro sistema.
 
 **Campos principais que as saídas devem ter** (proposta, a validar no T52):

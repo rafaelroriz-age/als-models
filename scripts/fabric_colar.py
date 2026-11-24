@@ -27,19 +27,32 @@ from fabric_guard import violacoes  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[1]
 DIAG = RAIZ / "notebooks/50_dev/als_49_diagnostico.py"
+PAISES = RAIZ / "notebooks/50_dev/als_53_diagnostico_segmento_lab.py"
+
+
+def _nb_autocontido(py: Path, doc: str) -> dict:
+    """Notebook que não usa `src/`: um texto de abertura e as células do próprio .py, depois da barreira."""
+    fonte = py.read_text(encoding="utf-8")
+    achados = violacoes(fonte)
+    if achados:
+        sys.exit(f"{py.name} bloqueado pela barreira do Fabric ({', '.join(achados)})")
+    meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
+            "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
+    cels = [fabric_bundle._celula("markdown", doc), *celulas_codigo(fonte)]
+    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
+
+
+def _nb_paises() -> dict:
+    doc = ("# als_53_diagnostico_segmento_lab\n\nPor que só aparece o Brasil? Só leitura: laboratórios, funil por país e "
+           "CRM/ERP. Grava um JSON em `Files/als_oilmodel/saida/`. Não cria tabela (docs_fabric/27).")
+    return _nb_autocontido(PAISES, doc)
 
 
 def _nb_diagnostico() -> dict:
-    achados = violacoes(DIAG.read_text(encoding="utf-8"))
-    if achados:
-        sys.exit(f"{DIAG.name} bloqueado pela barreira do Fabric ({', '.join(achados)})")
     doc = ("# als_49_diagnostico\n\nRodar PRIMEIRO. Lê 5 tabelas de origem (LIMIT 5), confere bibliotecas e lakehouse "
            "anexado, varre o catálogo atrás de pedido/kit/frasco (T80) e grava arquivos pequenos em "
            "`Files/als_oilmodel/saida/`. Não cria tabela.")
-    meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
-            "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
-    cels = [fabric_bundle._celula("markdown", doc), *celulas_codigo(DIAG.read_text(encoding="utf-8"))]
-    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
+    return _nb_autocontido(DIAG, doc)
 
 
 def _texto(c: dict) -> str:
@@ -111,7 +124,8 @@ def main(argv: list[str] | None = None) -> dict[str, list]:
     ap.add_argument("--saida", default=str(RAIZ / "dist/colar"))
     a = ap.parse_args(argv)
     destino = Path(a.saida)
-    pacotes = {"als_49_diagnostico": _nb_diagnostico(), "als_kpi_completo": fabric_bundle.construir(dividir=True),
+    pacotes = {"als_49_diagnostico": _nb_diagnostico(), "als_53_diagnostico_segmento_lab": _nb_paises(),
+               "als_kpi_completo": fabric_bundle.construir(dividir=True),
                "als_kpi_backtest": fabric_bundle.construir_backtest(),
                "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente(),
                "als_kpi_diario": fabric_bundle.construir_diario(), "als_kpi_vendas": fabric_bundle.construir_vendas(),
