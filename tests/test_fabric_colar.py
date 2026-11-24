@@ -94,4 +94,5 @@ def test_notebook_diario_leve_e_so_grava_o_acompanhamento(tmp_path):
     assert "acompanhamento.acompanhamento_diario(" in codigo
     assert 'gold.gravar(spark, {"acompanhamento_diario": diario}' in codigo
     assert "dev.gerar(" not in codigo   # não roda modelo nem regrava as saídas mensais
+    assert "src/serving/relatorio_forecast.py" in codigo and "relatorio_forecast.gerar(" in codigo   # T82
     assert sum(c["metadata"].get("tags") == ["parameters"] for c in nb["cells"]) == 1

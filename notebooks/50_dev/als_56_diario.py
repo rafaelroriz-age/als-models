@@ -8,6 +8,8 @@ projeção do mês e os alertas do mês parcial (src/pipeline/acompanhamento.py)
 Grava em Files/als_oilmodel/saida/: acompanhamento_diario.parquet (a leitura do dia) e relatorio_diario.json. Com
 `gravar_gold` ligado e `schema_gold` informado, grava também a Delta `<schema_gold>.als_fc_acompanhamento_diario`
 com replaceWhere por `data_leitura` (só o dia lido é substituído). Não toca nas tabelas da rodada mensal.
+No fim (T82) regrava Files/als_oilmodel/saida/relatorio_forecast.html a partir das tabelas `als_fc_*` (Gold com
+`gravar_gold` ligado; senão os parquets da saída), para o fluxo do SharePoint (T83) publicar.
 """
 # %% [parameters]
 import os
@@ -80,3 +82,11 @@ print({k: v for k, v in rel_diario.items() if k != "falhas_g4"})
 dev.criar_view(spark, diario, "v_als_acompanhamento_diario")
 if not rel_diario["aprovado"]:
     raise RuntimeError(f"acompanhamento_diario reprovado no G4: {rel_diario['falhas_g4'][:5]}")
+
+# %%
+# Etapa D4 (T82): relatório HTML de forecast a partir das tabelas als_fc_* (Gold, ou os parquets da saída)
+from src.serving import relatorio_forecast  # noqa: E402
+
+_html = relatorio_forecast.gerar(SAIDA / relatorio_forecast.ARQUIVO_HTML, spark=spark if GOLD else None,
+                                 schema_gold=schema_gold if GOLD else None, pasta=None if GOLD else SAIDA)
+print(f"relatório: {_html} ({_html.stat().st_size // 1024} KB)")
