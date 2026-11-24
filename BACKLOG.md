@@ -1133,7 +1133,7 @@ Tarefa T74 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3, docs_fabric/02_glo
 ```
 
 ### T75 · Perguntas-ouro e gate G6 (avaliação do Data Agent)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T74
 - **Ambiente:** offline

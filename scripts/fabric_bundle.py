@@ -24,6 +24,7 @@ NB50 = RAIZ / "notebooks/50_dev/als_50_pre_consultas.py"
 NB51 = RAIZ / "notebooks/50_dev/als_51_views_saida.py"
 NB52 = RAIZ / "notebooks/relatorio/relatorio_saidas.py"
 NB_BT = RAIZ / "notebooks/50_dev/als_52_backtest.py"
+NB_G6 = RAIZ / "notebooks/50_dev/als_57_avaliacao_agente.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -168,6 +169,32 @@ def construir_backtest() -> dict:
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta,
             "cells": [_celula("markdown", doc), *param, *celulas_fontes(fontes), *corpo]}
+
+
+def construir_simples(nb_py: Path, raizes: list[str], doc: str) -> dict:
+    """Notebook autocontido genérico: documentação, parâmetros, fontes de src/ embutidas (fecho de `raizes`) e o
+    corpo de `nb_py`, com a mesma barreira de escrita."""
+    fontes = fecho(raizes)
+    for nome, txt in [*fontes.items(), (nb_py.name, nb_py.read_text(encoding="utf-8"))]:
+        achados = violacoes(txt)
+        if achados:
+            sys.exit(f"{nome} bloqueado pela barreira do Fabric ({', '.join(achados)})")
+    cels = _codigo(nb_py)
+    param = [c for c in cels if c["metadata"].get("tags") == ["parameters"]]
+    corpo = [c for c in cels if c not in param]
+    meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
+            "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
+    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta,
+            "cells": [_celula("markdown", doc), *param, *celulas_fontes(fontes), *corpo]}
+
+
+def construir_avaliacao_agente() -> dict:
+    """Notebook `als_kpi_avaliacao_agente` (T75): perguntas-ouro contra o Data Agent e o gate G6."""
+    doc = ("# als_kpi_avaliacao_agente\n\nAvaliação do Data Agent (G6, meta ≥ 80%): calcula a resposta esperada de "
+           "cada pergunta-ouro nas tabelas Gold `als_fc_*`, pergunta ao agente e compara. Preencha `schema_gold` e "
+           "`data_agent`; na 1ª vez rode `%pip install fabric-data-agent-sdk`. Grava só em "
+           "`Files/als_oilmodel/saida/g6/`.")
+    return construir_simples(NB_G6, ["src.gates.agente", "src.serving.gold", "src.pipeline.fabric"], doc)
 
 
 def publicar(nb: dict, workspace: str | None, lakehouse: str, pasta: str) -> None:
