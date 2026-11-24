@@ -75,6 +75,18 @@ O que precisa de ação:
 
 ## 6. Próximos passos
 
-- **T70:** a mesma auditoria como célula final do `als_kpi_completo`, lendo os parquet completos de `saida/`. Assim saem os inconclusivos e o problema do limite de 1.000 linhas. Vai na próxima rodada, junto com o resto (L6).
+- ~~**T70**~~ feito (24/11): ver §7. Roda na próxima rodada, junto com o resto (L6).
 - Reexportar `erro_por_mes` (já previsto no [23](23_resultados_rodada_2.md) §8).
 - Depois da resposta do Luis: incluir `data_corte` e `versao_modelo` nas tabelas que não têm, e ligar a persistência à T56, se o Caio autorizar.
+
+## 7. Auditoria no próprio notebook (T70, 24/11/2026)
+
+A última etapa do `als_kpi_completo` (Etapa 4, `notebooks/relatorio/auditoria_saidas.py`) chama `auditoria.auditar_saida(Files/als_oilmodel/saida/)`:
+
+- `ler_pasta` lê, além de CSV, todos os **parquet** de `saida/` e de `saida/backtest/`, inteiros e sem limite de linhas. `PARQUET_NO_CATALOGO` traduz os nomes para o catálogo: `forecast_consumo.parquet` → `forecast_consumo_v2.csv`, `pct_achieved` → `potencial_alcancado_v2`, `alertas` → `alertas_v2`, `backtest_metricas` → `back_metricas`, `backtest/g3` → `g3_contrato`. Os outros mantêm o nome, com `.csv` no lugar de `.parquet`. A ficha mostra de onde cada tabela foi lida (`lido de`).
+- Ficam fora: checkpoints (nome começando com `_`, por exemplo `_prev_*.parquet`) e a própria `auditoria.html`. Quando o mesmo nome existe nas duas pastas, vale o de `saida/` (caso de `backtest_metricas` e `completude`).
+- Parquet lido inteiro conta como tabela completa. O `relatorio_dev.json` gravado pelo `dev.gravar` (formato `{gravadas, reprovadas, gates}`) dá as linhas reais e os gates. Com isso as checagens **XT deixam de ser inconclusivas**: contenção de chaves e Σ segmentos = Σ clientes. A impressão digital para achar arquivo duplicado passou a usar `hash_pandas_object`, porque serializar 3,7 mi de linhas em CSV não cabe no Fabric.
+- O catálogo ganhou **`resumo_cliente`** (Gold · fato, contrato T72, com a checagem XT de clientes contidos no `forecast_consumo`) e `forecast_vendas`. Também entraram `erro_snapshots` e `mix_laboratorio` (diagnóstico), `relatorio.md` e `relatorio_backtest.md`.
+- A célula mostra a página com `displayHTML`, imprime o resumo por gate e grava só `saida/auditoria.html`. Nenhuma tabela.
+- Teste local com os parquet de `data/serving/` (forecast 247.920 linhas, `resumo_cliente` 5.629): G4 180 ok; XT 5 ok e nenhum inconclusivo; EXP 4 ok; MED 19 ok e 8 avisos de linhagem e rótulo.
+- Testes: `tests/test_auditoria.py` (3 novos: leitura de parquet e backtest, nada inconclusivo, grava só o HTML) e `tests/test_fabric_colar.py::test_auditoria_e_a_celula_final_do_kpi_completo`.

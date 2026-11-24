@@ -140,6 +140,34 @@ def test_falso_positivo_dos_alertas():
     assert fp.loc["sem_envio", "alertas"] == 1 and fp.loc["sem_envio", "recuperaram"] == 1
 
 
+def test_falso_positivo_com_confirmacao_em_2_meses():
+    """T67: com confirmar=2 o alerta de jul/25 exige queda também em jun/25; a queda isolada sai da conta."""
+    per = pd.date_range("2024-01-01", "2025-12-01", freq="MS")
+    y = {k: [100.0] * 24 for k in "abcd"}
+    y["a"][18] = 50                                       # queda isolada em jul/25: não confirma
+    y["b"][17:22] = [60, 50, 40, 30, 30]                  # jun e jul em queda, se sustenta
+    y["c"][17], y["c"][18], y["c"][19] = 70, 50, 100      # jun e jul em queda, volta em ago -> falso positivo
+    y["d"][18] = 0                                        # sem envio: não muda com a confirmação
+    cli = pd.concat([pd.DataFrame({"id": k, "periodo": per, "y": v}) for k, v in y.items()], ignore_index=True)
+    um = bf.falso_positivo_alertas(cli, [pd.Timestamp("2025-07-01")]).set_index("tipo")
+    dois = bf.falso_positivo_alertas(cli, [pd.Timestamp("2025-07-01")], confirmar=2).set_index("tipo")
+    assert um.loc["queda", "alertas"] == 3 and um.loc["queda", "recuperaram"] == 2
+    assert dois.loc["queda", "alertas"] == 2 and dois.loc["queda", "taxa_falso_positivo"] == 0.5
+    assert dois.loc["sem_envio", "alertas"] == 1 and dois.loc["sem_envio", "recuperaram"] == 1
+    assert (dois["confirmar"] == 2).all()
+
+
+def test_frases_do_relatorio_separam_a_confirmacao():
+    from src.serving import relatorio_backtest
+    fp = pd.DataFrame({"mes": pd.Timestamp("2026-05-01"), "tipo": ["queda", "sem_envio", "queda", "sem_envio"],
+                       "alertas": [100, 10, 40, 10], "recuperaram": [35, 1, 7, 1],
+                       "taxa_falso_positivo": [0.35, 0.1, 0.175, 0.1], "confirmar": [1, 1, 3, 3]})
+    s = relatorio_backtest.frases({"vencedores": pd.DataFrame(columns=["nivel", "modelo"]), "falso_positivo_alertas": fp})
+    assert any("`queda` no passado" in x and "100" in x for x in s)
+    assert any("confirmada em 3 meses" in x and "40" in x for x in s)
+    assert sum("sem_envio" in x for x in s) == 1
+
+
 @pytest.fixture(scope="module")
 def resultado_baselines():
     """6 origens só com baselines (rápido): pares suficientes para calibrar o total e as faixas do cliente."""

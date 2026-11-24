@@ -14,7 +14,7 @@ def saidas():
     lab = amostras.assign(laboratorio=np.where(amostras["cliente_id"] == 2, 7, 3))
     serie = dev.series_mensais(lab, clientes, accounts, DESDE, CORTE)
     mix = dev.mix_laboratorio(lab, clientes, accounts, CORTE)
-    return dev.gerar(serie, CORTE, h=12, base_min_alerta=0, n_boot=20, mix_lab=mix)
+    return dev.gerar(serie, CORTE, h=12, base_min_alerta=0, confirmar_alerta=1, n_boot=20, mix_lab=mix)
 
 
 def test_uma_linha_por_cliente_e_passa_no_g4(saidas):

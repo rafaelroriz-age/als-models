@@ -103,6 +103,7 @@ def _ficha(f: dict) -> str:
     meta = [("camada proposta", f["camada_titulo"]), ("papel", f.get("papel")), ("origem no código", f.get("origem")),
             ("grão", f.get("grao")), ("chave", ", ".join(f.get("chave") or ()) or None),
             ("contrato", f.get("contrato")), ("versão", f.get("versao")),
+            ("lido de", f.get("lido_de") if f.get("lido_de") != f["arquivo"] else None),
             ("substituído por", f.get("substituido_por"))]
     dl = "".join(f"<dt>{_e(k)}</dt><dd>{_e(v)}</dd>" for k, v in meta if v)
     if f.get("linhas") is not None:
@@ -172,7 +173,7 @@ def html(aud: dict, titulo: str = "Auditoria do medalhão") -> str:
     corpo = f"""<header class="top"><span class="eyebrow">Validação das tabelas exportadas do Fabric</span>
 <h1>{_e(titulo)} · ALS OilModel</h1>
 <p class="mut">Camada proposta de cada tabela. Pasta: <code>{_e(aud['pasta'])}</code>.
-Gerado por <code>python scripts/auditar_resultados.py</code> (código em <code>src/serving/auditoria.py</code>).</p>
+Gerado por <code>{_e(aud.get('gerado_por') or 'python scripts/auditar_resultados.py')}</code> (código em <code>src/serving/auditoria.py</code>).</p>
 {cards}<p><b>{_e(veredito)}</b> Avisos e inconclusivos não bloqueiam; estão abaixo, um a um.</p></header>
 <section><h2>1. Arquitetura proposta</h2>{_fluxo(aud)}</section>
 <section><h2>2. Como cada tabela é validada</h2><div class="wrap"><table><tr><th>gate</th><th>o que confere</th></tr>{gates}</table></div>

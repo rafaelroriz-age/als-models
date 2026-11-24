@@ -107,3 +107,89 @@ def test_script_gera_html_e_anonimiza(tmp_path):
     assert "Auditoria do medalhão" in pagina and "forecast_consumo_v2.csv" in pagina
     assert "Cliente Um" not in pagina and "cli_" in pagina
     assert (saida / "checagens.csv").exists() and json.loads((saida / "auditoria.json").read_text(encoding="utf-8"))
+
+
+# --- T70: auditoria sobre os parquet completos de Files/als_oilmodel/saida/ (célula final do als_kpi_completo) --------
+
+def _forecast_completo():
+    """1.000 linhas (o limite de exibição) com segmento e cliente: na leitura de CSV seria 'amostra truncada'."""
+    cli = pd.concat([_forecast()] * 249, ignore_index=True)
+    cli["entidade_id"] = np.repeat([f"{i:08d}" for i in range(249)], 4)
+    cli["cliente_id"] = cli["entidade_id"]
+    seg = cli.groupby(["segmento", "periodo"], as_index=False)["realizado"].sum(min_count=1)
+    seg = seg.assign(nivel="segmento", entidade_id="Mining", entidade_nome="Mining", cliente_id=None,
+                     granularidade="mes", data_corte="2026-11-01", versao_modelo=cli["versao_modelo"].iat[0])
+    seg = seg.merge(cli.drop_duplicates("periodo")[["periodo", "prev_p10", "prev_p50", "prev_p90", "potencial",
+                                                    "potencial_p10", "potencial_p90"]], on="periodo")
+    f = pd.concat([cli, seg[cli.columns]], ignore_index=True)
+    assert len(f) == 1000
+    f["periodo"] = pd.to_datetime(f["periodo"])
+    f["data_corte"] = pd.to_datetime(f["data_corte"])
+    return f
+
+
+def _saida_parquet(tmp_path):
+    saida, bt = tmp_path / "saida", tmp_path / "saida" / "backtest"
+    bt.mkdir(parents=True)
+    fc = _forecast_completo()
+    fc.to_parquet(saida / "forecast_consumo.parquet", index=False)
+    alertas = pd.DataFrame({"tipo": ["queda"], "nivel": "cliente", "entidade_id": ["00000001"],
+                            "entidade_nome": "Cliente Um", "cliente_id": ["00000001"], "segmento": "Mining",
+                            "periodo": pd.Timestamp("2026-10-01"), "valor_atual": 5.0, "valor_base": 10.0,
+                            "variacao_pct": 0.5, "detalhe": "base=ano_anterior"})
+    alertas.to_parquet(saida / "alertas.parquet", index=False)
+    pd.DataFrame({"cliente_id": ["00000001", "99999999"], "data_corte": pd.Timestamp("2026-11-01")}).to_parquet(
+        saida / "resumo_cliente.parquet", index=False)
+    rel = {"gravadas": [{"saida": "forecast_consumo", "arquivo": "forecast_consumo.parquet", "linhas": len(fc)},
+                        {"saida": "alertas", "arquivo": "alertas.parquet", "linhas": 1}],
+           "reprovadas": [], "gates": [{"gate": "G4", "checagem": "nao_vazia", "alvo": "alertas", "ok": True,
+                                         "detalhe": ""}]}
+    (saida / "relatorio_dev.json").write_text(json.dumps(rel), encoding="utf-8")
+    (saida / "auditoria.html").write_text("<html>rodada anterior</html>", encoding="utf-8")
+    g = _g3()
+    g["bate"] = g["bate"].fillna(0).astype(bool)
+    g.to_parquet(bt / "g3.parquet", index=False)
+    pd.read_csv(_pasta(tmp_path / "csv")/"resumo_g3.csv").to_parquet(bt / "resumo_g3.parquet", index=False)
+    pd.read_csv(tmp_path / "csv" / "vencedores.csv").to_parquet(bt / "vencedores.parquet", index=False)
+    (bt / "vencedores.json").write_text(json.dumps({"cliente": "media_movel_3", "segmento": "theta"}))
+    pd.DataFrame({"x": [1]}).to_parquet(bt / "_prev_segmento_cliente_202611.parquet", index=False)   # checkpoint
+    (bt / "relatorio_backtest.md").write_text("# backtest", encoding="utf-8")
+    return saida
+
+
+def test_ler_pasta_le_parquet_de_saida_e_backtest_com_nomes_do_catalogo(tmp_path):
+    (tmp_path / "csv").mkdir()
+    dados = au.ler_pasta(_saida_parquet(tmp_path))
+    assert {"forecast_consumo_v2.csv", "alertas_v2.csv", "resumo_cliente.csv", "g3_contrato.csv", "resumo_g3.csv",
+            "vencedores.csv", "vencedores.json", "relatorio_dev.json"} <= set(dados)
+    assert not any(k.startswith("_") or k == "auditoria.html" for k in dados)   # checkpoint e a própria saída ficam fora
+    fc = dados["forecast_consumo_v2.csv"]
+    assert fc.attrs["lido_de"] == "forecast_consumo.parquet" and fc.attrs["completa"]
+    assert dados["g3_contrato.csv"].attrs["lido_de"] == "backtest/g3.parquet"
+    assert au.linhas_fabric(dados) == {"forecast_consumo": 1000, "alertas": 1}   # relatorio_dev.json do pipeline
+    assert len(au.gates_fabric(dados)) == 1
+
+
+def test_auditoria_sobre_parquet_completo_nao_fica_inconclusiva(tmp_path):
+    (tmp_path / "csv").mkdir()
+    aud = au.auditar(_saida_parquet(tmp_path))
+    assert _status(aud, "forecast_consumo_v2.csv", "tabela_completa") == ["ok"]          # 1.000 linhas, mas completa
+    xt = [c for c in aud["checagens"] if c["gate"] == "XT"]
+    assert xt and not [c for c in xt if c["status"] == "inconclusivo"]
+    assert _status(aud, "forecast_consumo_v2.csv", "soma_segmentos_igual_clientes") == ["ok"]
+    assert _status(aud, "alertas_v2.csv", "clientes_no_forecast") == ["ok"]
+    assert _status(aud, "resumo_cliente.csv", "clientes_no_forecast") == ["falha"]       # 99999999 não está no forecast
+    assert "resumo_cliente.csv" in au.POR_ARQUIVO and au.POR_ARQUIVO["resumo_cliente.csv"].camada == "gold_fato"
+    ficha = next(f for f in aud["fichas"] if f["arquivo"] == "forecast_consumo_v2.csv")
+    assert ficha["lido_de"] == "forecast_consumo.parquet"
+
+
+def test_auditar_saida_grava_html_so_na_pasta_de_saida(tmp_path):
+    (tmp_path / "csv").mkdir()
+    saida = _saida_parquet(tmp_path)
+    antes = {p.relative_to(tmp_path) for p in tmp_path.rglob("*")}
+    aud, pagina = au.auditar_saida(saida)
+    depois = {p.relative_to(tmp_path) for p in tmp_path.rglob("*")}
+    assert depois == antes and (saida / "auditoria.html").read_text(encoding="utf-8") == pagina
+    assert "forecast_consumo_v2.csv" in pagina and "forecast_consumo.parquet" in pagina
+    assert isinstance(aud["aprovado"], bool)

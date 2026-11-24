@@ -27,7 +27,7 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
     cel = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and "_gravar(" in "".join(c["source"])]
     # T43: o pipeline mensal embute o backtest/modelos (lgbm, theta, calibração) -> ~12 células de fonte (15 com a T66)
     # arquivo maior que a célula vai em pedaços (`_gravar(..., anexar=True)`): nenhuma célula passa de 25 KB
-    assert 2 <= len(cel) <= 20 and all(len(c) < 25_000 for c in cel)
+    assert 2 <= len(cel) <= 28 and all(len(c) < 25_000 for c in cel)
     ns = {}
     for txt in cel:  # as células rodam em sequência, na mesma sessão; só trocamos o destino e o chdir
         exec(txt.replace("/tmp/als_bundle", base.as_posix()).replace("os.chdir(str(_B))", "pass"), ns)  # noqa: S102
@@ -97,3 +97,12 @@ def test_notebook_diario_leve_e_so_grava_o_acompanhamento(tmp_path):
     assert "dev.gerar(" not in codigo   # não roda modelo nem regrava as saídas mensais
     assert "src/serving/relatorio_forecast.py" in codigo and "relatorio_forecast.gerar(" in codigo   # T82
     assert sum(c["metadata"].get("tags") == ["parameters"] for c in nb["cells"]) == 1
+
+
+def test_auditoria_e_a_celula_final_do_kpi_completo():
+    """T70: a última célula de código do als_kpi_completo audita os parquet completos e mostra o HTML."""
+    nb = fabric_bundle.construir(dividir=True)
+    codigo = [("".join(c["source"])) for c in nb["cells"] if c["cell_type"] == "code"]
+    assert "auditoria.auditar_saida(" in codigo[-1] and "displayHTML" in codigo[-1]
+    tudo = chr(10).join(codigo)
+    assert "src/serving/auditoria.py" in tudo and "src/serving/auditoria_html.py" in tudo

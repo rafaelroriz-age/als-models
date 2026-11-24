@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.features.alertas import ParametrosChurnCompartimento, alertar_queda, compartimento_churn
+from src.features.alertas import ParametrosChurnCompartimento, alertar_queda, compartimento_churn, confirmar_queda
 
 
 def _mensal(valores, inicio="2025-01-01", cliente="A"):
@@ -163,3 +163,36 @@ def test_churn_usa_ultima_coleta_do_compartimento():
     out = compartimento_churn(df)
     assert out["horimetro"].iloc[0] == 900.0
     assert not out["compartimento_churn"].iloc[0]
+
+
+# --- T67: queda confirmada em meses consecutivos ------------------------------------------------
+
+def _confirmada(valores, meses=2):
+    out = alertar_queda(_mensal(valores))
+    return out.assign(c=confirmar_queda(out, meses)).set_index("periodo")["c"]
+
+
+def test_confirmar_queda_exige_meses_consecutivos_em_queda():
+    c = _confirmada([1000.0] * 24 + [500.0, 500.0])         # quedas em jan/27 e fev/27
+    assert not c[pd.Timestamp("2027-01-01")] and c[pd.Timestamp("2027-02-01")]
+    assert c.sum() == 1
+
+
+def test_queda_isolada_que_volta_nao_confirma():
+    c = _confirmada([1000.0] * 24 + [500.0, 1000.0])
+    assert not c.any()
+
+
+def test_confirmar_1_mes_e_o_alerta_simples():
+    out = alertar_queda(_mensal([1000.0] * 24 + [500.0, 1000.0]))
+    assert (confirmar_queda(out, 1) == out["alerta_queda"]).all()
+
+
+def test_mes_sem_coleta_quebra_a_confirmacao():
+    c = _confirmada([1000.0] * 24 + [None, 500.0])          # mês anterior sem linha: não confirma
+    assert not c.any()
+
+
+def test_mes_anterior_zerado_conta_como_queda():
+    c = _confirmada([1000.0] * 24 + [0.0, 500.0])
+    assert c[pd.Timestamp("2027-02-01")]

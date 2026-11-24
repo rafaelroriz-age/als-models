@@ -24,7 +24,7 @@ import pandas as pd
 
 from src.backtest.comparacao import rotular_segmento
 from src.backtest.snapshot import versao_dados
-from src.features.alertas import alertar_queda
+from src.features.alertas import CONFIRMAR_MESES, alertar_queda, confirmar_queda
 from src.features.base import ParametrosBase, mapa_zoho, mapear_s360
 from src.features.regras import inicio_mes
 from src.models import churn, hierarquia
@@ -315,17 +315,19 @@ def _base_sem_envio(cli: pd.DataFrame, mes: pd.Timestamp, base: str) -> pd.Serie
 
 
 def alertas(serie: pd.DataFrame, corte: pd.Timestamp, base: str = "ano_anterior",
-            base_min: float = BASE_MIN_ALERTA) -> pd.DataFrame:
+            base_min: float = BASE_MIN_ALERTA, confirmar: int = 1) -> pd.DataFrame:
     """Sinais do último mês fechado por cliente (RN-05, base configurável), só com base ≥ `base_min` amostras.
-    `queda`: mês com coleta (> 1 amostra) mais de 20% abaixo da base. `sem_envio`: mês com 0 ou 1 amostra (atraso
-    de envio, troca de cadastro ou perda; checar antes de tratar como queda). Churn de compartimento (RN-06)
-    depende de horímetro e fica fora desta versão."""
+    `queda`: mês com coleta (> 1 amostra) mais de 20% abaixo da base e, com `confirmar` = n > 1, também nos n − 1
+    meses anteriores (T67). `sem_envio`: mês com 0 ou 1 amostra (atraso de envio, troca de cadastro ou perda;
+    checar antes de tratar como queda). Churn de compartimento (RN-06) depende de horímetro e fica fora."""
     mes = corte - pd.DateOffset(months=1)
     cli = serie[serie["nivel"] == "cliente"]
     dim = serie.drop_duplicates(_CHAVE)[_DIM].query("nivel == 'cliente'")
-    q = alertar_queda(cli[cli["y"] > 1], base=base, chave="entidade_id", valor="y")
-    q = q[(q["periodo"] == mes) & q["alerta_queda"] & (q["base_valor"] >= base_min)]
-    q = q[["entidade_id", "periodo", "y", "base_valor", "queda"]].assign(tipo="queda", detalhe=f"base={base}")
+    q = alertar_queda(cli, base=base, chave="entidade_id", valor="y")
+    q = q.assign(alerta_queda=confirmar_queda(q, confirmar, chave="entidade_id"))
+    q = q[(q["periodo"] == mes) & (q["y"] > 1) & q["alerta_queda"] & (q["base_valor"] >= base_min)]
+    det = f"base={base}" + (f"; confirmada em {confirmar} meses" if confirmar > 1 else "")
+    q = q[["entidade_id", "periodo", "y", "base_valor", "queda"]].assign(tipo="queda", detalhe=det)
     se = cli[(cli["periodo"] == mes) & (cli["y"] <= 1)][["entidade_id", "periodo", "y"]]
     se = se.assign(base_valor=se["entidade_id"].map(_base_sem_envio(cli, mes, base)))
     se = se[se["base_valor"] >= base_min]
@@ -348,19 +350,22 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
           n_boot: int = N_BOOT, modelos: dict[str, str] | None = None, calibracao: pd.DataFrame | None = None,
           backtest_metricas: pd.DataFrame | None = None, base_min_alerta: float = BASE_MIN_ALERTA,
           completude: pd.DataFrame | None = None, leitura: pd.Timestamp | None = None,
-          mix_lab: pd.DataFrame | None = None, churn_modelo: str | None = churn.PADRAO) -> dict:
+          mix_lab: pd.DataFrame | None = None, churn_modelo: str | None = churn.PADRAO,
+          confirmar_alerta: int = CONFIRMAR_MESES) -> dict:
     """Saídas do contrato. `modelos`, `calibracao` e `backtest_metricas` vêm da última rodada do backtest (als_52,
     `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`.
     `completude` (curva de `acompanhamento.completude`, T63): completa os meses ainda chegando antes dos modelos e
-    dos alertas; o realizado, o potencial e o % Achieved usam o observado.
-    `churn_modelo` (T76, M4): lightgbm | logistica | None (sem churn); histórico curto deixa o churn vazio."""
+    dos alertas; o realizado, o potencial e o % Achieved usam o observado. `confirmar_alerta`: meses seguidos
+    em queda para alertar (T67). `churn_modelo` (T76, M4): lightgbm | logistica | None; histórico curto deixa o
+    churn vazio."""
     serie = so_equipamento_ativo(serie, corte)
     modelo_in = acompanhamento.completar(serie, corte, completude, leitura)
     pot = potencial(serie, corte, n_boot)
     out = {"forecast_consumo": forecast_consumo(serie, corte, h, potencial=pot, modelos=modelos,
                                                 calibracao=calibracao, serie_modelo=modelo_in),
            "pct_achieved": pct_achieved(serie, corte, pot),
-           "alertas": acompanhamento.alertas_observados(alertas(modelo_in, corte, base_alerta, base_min_alerta),
+           "alertas": acompanhamento.alertas_observados(alertas(modelo_in, corte, base_alerta, base_min_alerta,
+                                                                confirmar_alerta),
                                                         serie, corte)}
     risco = churn.prever(churn.de_serie(modelo_in), corte, modelo=churn_modelo) if churn_modelo else None
     out["resumo_cliente"] = resumo_cliente.montar(out, corte, mix_lab, churn=risco)   # T72; T76 (churn)

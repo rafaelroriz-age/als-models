@@ -82,7 +82,7 @@ def test_series_niveis_ponte_e_grade(serie):
 
 
 def test_saidas_passam_no_contrato(serie):
-    saidas = dev.gerar(serie, CORTE, h=6, base_min_alerta=0)
+    saidas = dev.gerar(serie, CORTE, h=6, base_min_alerta=0, confirmar_alerta=1)
     for nome, df in saidas.items():
         res = validar(nome, df)
         assert aprovado(res), [r for r in res if not r["ok"]]
@@ -124,7 +124,7 @@ def test_potencial_por_nivel_soma_e_vai_para_as_saidas(serie):
     por = pot.groupby("nivel")["potencial_12m"].sum()
     assert np.isclose(por["cliente"], por["equipamento"]) and np.isclose(por["cliente"], por["segmento"])
     assert pot.loc[pot["nivel"] == "cliente", "porte"].notna().all()
-    saidas = dev.gerar(serie, CORTE, h=3, n_boot=20, base_min_alerta=0)
+    saidas = dev.gerar(serie, CORTE, h=3, n_boot=20, base_min_alerta=0, confirmar_alerta=1)
     pa = saidas["pct_achieved"]
     assert pa.loc[pa["nivel"] == "cliente", "pct_achieved"].notna().all()
     fc = saidas["forecast_consumo"]
@@ -154,12 +154,35 @@ def test_alerta_de_queda_com_coleta(serie):
     assert list(al["tipo"]) == ["queda"] and abs(al["variacao_pct"].iat[0] - 0.5) < 0.05
 
 
+def test_alerta_de_queda_confirmado_em_2_meses(serie):
+    """T67: com confirmar=2, a queda só alerta se o mês anterior também caiu mais de 20% contra a própria base."""
+    s = serie.copy()
+    cli = (s["nivel"] == "cliente") & (s["entidade_id"] == "11111111")
+    ult, pen = CORTE - pd.DateOffset(months=1), CORTE - pd.DateOffset(months=2)
+    for m in (ult, pen):
+        base = s.loc[cli & (s["periodo"] == m - pd.DateOffset(months=12)), "y"].iat[0]
+        s.loc[cli & (s["periodo"] == m), "y"] = round(base * (0.5 if m == ult else 1.0))
+    assert list(dev.alertas(s, CORTE, base_min=0)["tipo"]) == ["queda"]
+    assert dev.alertas(s, CORTE, base_min=0, confirmar=2).empty            # queda isolada: espera o 2º mês
+    base = s.loc[cli & (s["periodo"] == pen - pd.DateOffset(months=12)), "y"].iat[0]
+    s.loc[cli & (s["periodo"] == pen), "y"] = round(base * 0.6)
+    al = dev.alertas(s, CORTE, base_min=0, confirmar=2)
+    assert list(al["tipo"]) == ["queda"] and "confirmada em 2 meses" in al["detalhe"].iat[0]
+    assert aprovado(validar("alertas", al))
+
+
+def test_sem_envio_nao_depende_da_confirmacao(serie):
+    s = serie.copy()
+    s.loc[(s["entidade_id"] == "11111111") & (s["periodo"] == CORTE - pd.DateOffset(months=1)), "y"] = 1
+    assert list(dev.alertas(s, CORTE, base_min=0, confirmar=2)["tipo"]) == ["sem_envio"]
+
+
 def test_equipamento_ativo_historico_curto_e_modelo_escolhido(serie):
     """T43: equipamento parado sai, histórico do equipamento fica em 13 meses e o nível listado usa o modelo dado."""
     s = serie.copy()
     parado = (s["nivel"] == "equipamento") & (s["entidade_id"] == "20") & (s["periodo"] >= CORTE - pd.DateOffset(months=12))
     s.loc[parado, "y"] = 0
-    out = dev.gerar(s, CORTE, h=3, n_boot=10, base_min_alerta=0, modelos={"cliente": "media_movel_3"})
+    out = dev.gerar(s, CORTE, h=3, n_boot=10, base_min_alerta=0, confirmar_alerta=1, modelos={"cliente": "media_movel_3"})
     fc = out["forecast_consumo"]
     eq = fc[fc["nivel"] == "equipamento"]
     assert "20" not in set(eq["entidade_id"])
@@ -173,7 +196,7 @@ def test_equipamento_ativo_historico_curto_e_modelo_escolhido(serie):
 def test_snapshot_e_erro_do_corte_anterior(serie, tmp_path):
     antes = CORTE - pd.DateOffset(months=3)
     s_antes = serie[serie["periodo"] < antes]
-    fc = dev.gerar(s_antes, antes, h=6, n_boot=10, base_min_alerta=0)["forecast_consumo"]
+    fc = dev.gerar(s_antes, antes, h=6, n_boot=10, base_min_alerta=0, confirmar_alerta=1)["forecast_consumo"]
     acompanhamento.gravar_snapshot(fc, tmp_path)
     assert (tmp_path / f"corte={antes:%Y-%m-%d}" / "snapshot.parquet").exists()
     err = acompanhamento.erro_snapshots(tmp_path, serie, CORTE)
@@ -200,7 +223,7 @@ def test_familia_e_completude():
 
 
 def test_gravar_so_aprovadas(serie, tmp_path):
-    saidas = dev.gerar(serie, CORTE, h=3, base_min_alerta=0)
+    saidas = dev.gerar(serie, CORTE, h=3, base_min_alerta=0, confirmar_alerta=1)
     saidas["alertas"] = saidas["alertas"].iloc[0:0]   # vazia → reprovada no G4 (nao_vazia)
     rel = dev.gravar(saidas, tmp_path)
     assert rel["reprovadas"] == ["alertas"] and not (tmp_path / "alertas.parquet").exists()
@@ -212,7 +235,7 @@ def test_gravar_so_aprovadas(serie, tmp_path):
 def test_gravar_timestamps_em_microssegundos(serie, tmp_path):
     """Spark não lê TIMESTAMP(NANOS) (Illegal Parquet type INT64) — as datas saem em µs."""
     import pyarrow.parquet as pq
-    dev.gravar(dev.gerar(serie, CORTE, h=3, base_min_alerta=0), tmp_path)
+    dev.gravar(dev.gerar(serie, CORTE, h=3, base_min_alerta=0, confirmar_alerta=1), tmp_path)
     tipos = {str(f.type) for a in tmp_path.glob("*.parquet") for f in pq.read_schema(a) if "timestamp" in str(f.type)}
     assert tipos == {"timestamp[us]"}
 
@@ -256,7 +279,7 @@ def test_gerar_com_completude_muda_modelo_e_alertas_nao_o_realizado(serie):
     base = s.loc[cli & (s["periodo"] == ult - pd.DateOffset(months=12)), "y"].iat[0]
     s.loc[cli & (s["periodo"] == ult), "y"] = round(base * 0.7)        # 30% abaixo: queda só pelo atraso
     leitura = CORTE + pd.Timedelta(days=-1)                                 # 0 dias → 55% lançado
-    kw = dict(h=3, n_boot=10, base_min_alerta=0, modelos={"cliente": "media_movel_3"})
+    kw = dict(h=3, n_boot=10, base_min_alerta=0, confirmar_alerta=1, modelos={"cliente": "media_movel_3"})
     cru = dev.gerar(s, CORTE, **kw)
     comp = dev.gerar(s, CORTE, completude=_curva(), leitura=leitura, **kw)
     assert "11111111" in set(cru["alertas"]["entidade_id"])
@@ -275,7 +298,7 @@ def test_gerar_com_completude_muda_modelo_e_alertas_nao_o_realizado(serie):
 
 def test_reconciliar_clientes_somam_o_segmento(serie):
     """T65: com modelo no segmento, Σ p50 dos clientes = p50 do segmento em cada mês; p10 ≤ p50 ≤ p90 mantidos."""
-    kw = dict(h=3, n_boot=10, base_min_alerta=0, modelos={"cliente": "media_movel_3", "segmento": "media_movel_12"})
+    kw = dict(h=3, n_boot=10, base_min_alerta=0, confirmar_alerta=1, modelos={"cliente": "media_movel_3", "segmento": "media_movel_12"})
     fc = dev.gerar(serie, CORTE, **kw)["forecast_consumo"]
     fut = fc[fc["prev_p50"].notna()]
     seg = fut[fut["nivel"] == "segmento"].set_index(["entidade_id", "periodo"])["prev_p50"]

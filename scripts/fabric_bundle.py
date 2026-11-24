@@ -1,6 +1,6 @@
 """Gera UM notebook autocontido (KPIs 1 e 2 em desenvolvimento) para importar pela interface do Fabric.
 
-Junta als_50_pre_consultas + als_51_views_saida e embute o código de `src/` necessário (fecho transitivo dos
+Junta als_50_pre_consultas + als_51_views_saida (+ relatório e auditoria das saídas) e embute o código de `src/` necessário (fecho transitivo dos
 imports `src.*`), sem wheel e sem subir nada ao OneLake. Mesma barreira de escrita do fabric_deploy.
 Uso: python scripts/fabric_bundle.py [--saida dist/fabric/als_kpi_completo.ipynb]
 Depois: Fabric > Importar notebook > anexar o lakehouse > Executar tudo (ou colar as células no notebook do Caio).
@@ -28,6 +28,7 @@ NB_G6 = RAIZ / "notebooks/50_dev/als_57_avaliacao_agente.py"
 NB_DIARIO = RAIZ / "notebooks/50_dev/als_56_diario.py"
 FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
                  "src.serving.gold", "src.serving.relatorio_forecast"]
+NB53 = RAIZ / "notebooks/relatorio/auditoria_saidas.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -116,12 +117,12 @@ def celulas_fontes(fontes: dict[str, str]) -> list[dict]:
 
 def construir(dividir: bool = False) -> dict:
     fontes = {**fecho(["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold",
-                         "src.serving.relatorio"])}
+                         "src.serving.relatorio", "src.serving.auditoria"])}
     for caminho, txt in fontes.items():
         achados = violacoes(txt)
         if achados:
             sys.exit(f"{caminho} bloqueado pela barreira do Fabric ({', '.join(achados)})")
-    for py in (NB50, NB51, NB52):
+    for py in (NB50, NB51, NB52, NB53):
         achados = violacoes(py.read_text(encoding="utf-8"))
         if achados:
             sys.exit(f"{py.name} bloqueado pela barreira do Fabric ({', '.join(achados)})")
@@ -130,7 +131,7 @@ def construir(dividir: bool = False) -> dict:
                "for _rel, _txt in _FONTES.items():\n    _p = _B / _rel\n    _p.parent.mkdir(parents=True, exist_ok=True)\n"
                "    _p.write_text(_txt, encoding='utf-8')\n_B.mkdir(parents=True, exist_ok=True)\nsys.path.insert(0, str(_B))\n"
                "import os\nos.chdir(str(_B))  # RAIZ = cwd nas células dos notebooks")
-    c50, c51, c52 = _codigo(NB50), _codigo(NB51), _codigo(NB52)
+    c50, c51, c52, c53 = _codigo(NB50), _codigo(NB51), _codigo(NB52), _codigo(NB53)
     param50 = [c for c in c50 if c["metadata"].get("tags") == ["parameters"]]
     param51 = [c for c in c51 if c["metadata"].get("tags") == ["parameters"]]
     corpo50 = [c for c in c50 if c not in param50]
@@ -138,7 +139,7 @@ def construir(dividir: bool = False) -> dict:
     # a célula de parâmetros precisa vir antes do chdir; RAIZ nos corpos usa cwd -> pasta_dados(RAIZ) tem de achar o Files
     doc = ("# als_kpi_completo\n\nKPI 1 (consumo de amostras) e KPI 2 (vendas derivadas) em desenvolvimento, num notebook só: "
            "pré-consultas `v_als_*` em temp views, saídas do contrato em `Files/als_oilmodel/saida/` e revalidação G4/G5 "
-           "(ex-als_50 + als_51). Autocontido: o código de `src/` vai embutido, sem wheel. Anexe o lakehouse e use "
+           "(ex-als_50 + als_51), relatório e, no fim, a auditoria dos parquet completos em `saida/auditoria.html` (T70). Autocontido: o código de `src/` vai embutido, sem wheel. Anexe o lakehouse e use "
            "*Executar tudo*. Tabelas permanentes só `als_fc_*` e só com `gravar_gold` ligado e `schema_gold` informado (T56, D27/D31).")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
@@ -149,7 +150,8 @@ def construir(dividir: bool = False) -> dict:
             *(celulas_fontes(fontes) if dividir else [_celula("code", escrita)]),
             _celula("markdown", "## Etapa 1: pré-consultas e saídas (ex-als_50)"), *corpo50,
             _celula("markdown", "## Etapa 2: recarrega as saídas e revalida G4/G5 (ex-als_51)"), *corpo51,
-            _celula("markdown", "## Etapa 3: relatório para ver aqui e copiar (Teams/e-mail)"), *c52]
+            _celula("markdown", "## Etapa 3: relatório para ver aqui e copiar (Teams/e-mail)"), *c52,
+            _celula("markdown", "## Etapa 4: auditoria das saídas sobre os dados completos (T70)"), *c53]
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
 
 
