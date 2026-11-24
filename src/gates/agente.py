@@ -112,7 +112,7 @@ def perguntas_ouro(saidas: dict[str, pd.DataFrame], n: int = N_PERGUNTAS) -> lis
     """Perguntas com resposta esperada; só entram as que têm dado (tema sem dado fica fora, não vira erro)."""
     ps: list[Pergunta] = []
     rc, fc, pa = (_ultima(saidas.get(k)) for k in ("resumo_cliente", "forecast_consumo", "pct_achieved"))
-    fv, bt = (_ultima(saidas.get(k)) for k in ("forecast_vendas", "backtest_metricas"))
+    fv, bt, ce = (_ultima(saidas.get(k)) for k in ("forecast_vendas", "backtest_metricas", "cenarios"))
 
     def add(tema, pergunta, tipo, esperado, fonte, sin=()):
         if esperado is None or (isinstance(esperado, float) and not np.isfinite(esperado)):
@@ -233,6 +233,14 @@ def perguntas_ouro(saidas: dict[str, pd.DataFrame], n: int = N_PERGUNTAS) -> lis
             add("backtest", f"Qual o erro (WAPE) da previsão de 1 mês no nível {r['nivel']}?", "fracao",
                 float(r["wape"]), "backtest_metricas wape h1 (melhor modelo)")
 
+    if ce is not None and len(ce):
+        for h, tipo, v, txt in ((12, "coletas", -0.2, "as coletas por equipamento caírem 20%"),
+                                (6, "frota", 0.1, "a frota ativa crescer 10%")):
+            r = ce[(ce["nivel"] == "total") & (ce["horizonte_meses"] == h) & (ce["tipo_variacao"] == tipo)
+                   & np.isclose(ce["variacao_pct"], v)]
+            if len(r):
+                add("cenarios", f"Se {txt}, quantas amostras a ALS terá nos próximos {h} meses?", "numero",
+                    float(r["consumo_cenario_p50"].iat[0]), "cenarios total")
     return ps[:n]
 
 

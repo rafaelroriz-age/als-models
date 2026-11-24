@@ -110,6 +110,20 @@
       "explicacao",
       "data_corte"
     ],
+    "cenarios": [
+      "nivel",
+      "segmento",
+      "horizonte_meses",
+      "tipo_variacao",
+      "variacao_pct",
+      "consumo_base_p50",
+      "consumo_cenario_p50",
+      "delta_amostras",
+      "receita_por_amostra",
+      "delta_faturamento",
+      "descricao",
+      "data_corte"
+    ],
     "dim_entidade": [
       "nivel",
       "entidade_id",

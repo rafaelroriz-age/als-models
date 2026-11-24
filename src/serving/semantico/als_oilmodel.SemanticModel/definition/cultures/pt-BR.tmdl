@@ -905,6 +905,114 @@ cultureInfo pt-BR
 			        }
 			      ]
 			    },
+			    "cenarios": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "cenarios"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "cenários": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "e se": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "simulação": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "o que acontece se": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "cenário de frota": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "cenário de coletas": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "cenarios.variacao_pct": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "cenarios",
+			          "ConceptualProperty": "variacao_pct"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "variação": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "aumento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "redução": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "cenarios.delta_amostras": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "cenarios",
+			          "ConceptualProperty": "delta_amostras"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "diferença de amostras": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "efeito no consumo": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "cenarios.delta_faturamento": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "cenarios",
+			          "ConceptualProperty": "delta_faturamento"
+			        }
+			      },
+			      "State": "Authored",
+			      "Terms": [
+			        {
+			          "efeito no faturamento": {
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "diferença de receita": {
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
 			    "dim_cliente": {
 			      "Definition": {
 			        "Binding": {

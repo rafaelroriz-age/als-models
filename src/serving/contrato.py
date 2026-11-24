@@ -260,8 +260,34 @@ RESUMO_CLIENTE = Contrato(
     quantis=(("prev_3m_p10", "prev_3m_p50", "prev_3m_p90"), ("prev_12m_p10", "prev_12m_p50", "prev_12m_p90")),
 )
 
+CENARIOS = Contrato(
+    nome="cenarios",
+    pre_consulta="v_als_cenarios",
+    arquivo="cenarios.parquet",
+    colunas=(
+        _c("nivel", "str", dominio=("total", "segmento"), descricao="total | segmento"),
+        _c("segmento", "str", descricao="segmento; 'total' no nível total"),
+        _c("horizonte_meses", "int", descricao="meses a partir do corte somados no cenário (3, 6 ou 12)"),
+        _c("tipo_variacao", "str", dominio=("frota", "coletas"),
+           descricao="frota (equipamentos ativos) | coletas (coletas por equipamento)"),
+        _c("variacao_pct", "float", descricao="variação aplicada (fração: -0,2 = −20%)"),
+        _c("consumo_base_p50", "float", descricao="amostras previstas no horizonte, cenário central sem variação"),
+        _c("consumo_cenario_p50", "float", descricao="amostras previstas no horizonte com a variação"),
+        _c("delta_amostras", "float", descricao="consumo_cenario_p50 − consumo_base_p50"),
+        _c("receita_por_amostra", "float", True, "R$ por amostra do segmento (KPI 2, T58); vazio sem a taxa"),
+        _c("delta_faturamento", "float", True, "efeito aproximado no faturamento (R$) = delta_amostras × R$/amostra"),
+        _c("descricao", "str", descricao="frase do cenário com os números"),
+        _c("data_corte", "date", descricao="data de corte da rodada"),
+        _c("versao_modelo", "str", descricao="modelo de consumo + hash dos dados"),
+    ),
+    chave=("nivel", "segmento", "horizonte_meses", "tipo_variacao", "variacao_pct", "data_corte"),
+    granularidade="segmento (ou total) × horizonte × tipo × variação × data de corte",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("consumo_base_p50", "consumo_cenario_p50", "receita_por_amostra"),
+)
+
 CONTRATOS: dict[str, Contrato] = {c.nome: c for c in (
-    FORECAST_CONSUMO, PCT_ACHIEVED, ALERTAS, FORECAST_VENDAS, BACKTEST_METRICAS, RESUMO_CLIENTE)}
+    FORECAST_CONSUMO, PCT_ACHIEVED, ALERTAS, FORECAST_VENDAS, BACKTEST_METRICAS, RESUMO_CLIENTE, CENARIOS)}
 
 NIVEIS_DIARIO = ("total", "segmento", "cliente")
 SITUACOES_DIARIO = ("abaixo", "dentro", "acima", "sem_previsao")
@@ -485,6 +511,10 @@ def _regras_especificas(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.Dat
         reg("G4", "periodo_mes_da_leitura", "periodo", fora == 0, f"{fora} linhas com período fora do mês lido")
         sem = int((df["prev_p50"].isna() != (df["situacao"] == "sem_previsao")).sum())
         reg("G4", "situacao_sem_previsao", "situacao", sem == 0, f"{sem} linhas com situação incoerente")
+    elif nome == "cenarios":
+        calc = df["consumo_base_p50"] * (1 + df["variacao_pct"])
+        dif = int((~np.isclose(df["consumo_cenario_p50"], calc, rtol=1e-6)).sum())
+        reg("G4", "cenario_igual_base_vezes_variacao", "consumo_cenario_p50", dif == 0, f"{dif} linhas divergentes")
     elif nome not in CONTRATOS:
         from src.serving.contrato_backtest import regras
         out.extend(regras(nome, df))

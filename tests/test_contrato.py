@@ -64,7 +64,9 @@ def resumo():
 
 
 FABRICAS = {"forecast_consumo": forecast, "pct_achieved": pct, "alertas": alertas,
-            "forecast_vendas": vendas, "backtest_metricas": backtest, "resumo_cliente": resumo}
+            "forecast_vendas": vendas, "backtest_metricas": backtest, "resumo_cliente": resumo,
+            "cenarios": lambda: __import__("src.models.cenarios", fromlist=["gerar"]).gerar(
+                forecast().assign(nivel="segmento"), pd.Timestamp(CORTE), horizontes=(1, 2))}
 
 
 @pytest.mark.parametrize("nome", list(FABRICAS))

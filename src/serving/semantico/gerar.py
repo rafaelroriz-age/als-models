@@ -60,6 +60,7 @@ DERIVADAS: dict[str, tuple[Col, ...]] = {
                                      'if [nivel] = "segmento" then [entidade_id] else null')),
     "backtest_metricas": (),
     "resumo_cliente": (),
+    "cenarios": (),
 }
 
 

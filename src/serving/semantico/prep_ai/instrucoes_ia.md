@@ -6,6 +6,8 @@ Termos fixos:
 - "Potencial" é quanto a frota ativa do cliente comportaria, pelo benchmark de clientes parecidos.
 - "% Achieved" é o realizado dos últimos 12 meses dividido pelo potencial anual (pode passar de 100%).
 - "Queda" é um mês mais de 20% abaixo da base; "sem envio" é um mês com até 1 amostra.
+- "Cenário" (e se) vem da tabela cenarios: variação de frota ou de coletas de ±10% e ±20% sobre a previsão central,
+  por segmento ou total, em 3, 6 ou 12 meses. Variação fora da grade: diga que só há essas e use a mais próxima.
 - "Churn" no resumo do cliente é a probabilidade de o cliente parar de mandar amostra nos próximos 3 meses.
 
 Como responder:

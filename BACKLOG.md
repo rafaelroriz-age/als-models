@@ -1175,7 +1175,7 @@ Tarefa T77 do BACKLOG.md. Leia AGENTS.md, a tabela de "ordem de compra" achada n
 ```
 
 ### T78 · Cenários pré-calculados `als_fc_cenarios` (sob demanda, degrau 1)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T75
 - **Ambiente:** offline

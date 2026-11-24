@@ -27,7 +27,7 @@ from src.backtest.snapshot import versao_dados
 from src.features.alertas import CONFIRMAR_MESES, alertar_queda, confirmar_queda
 from src.features.base import ParametrosBase, mapa_zoho, mapear_s360
 from src.features.regras import inicio_mes
-from src.models import churn, hierarquia
+from src.models import cenarios, churn, hierarquia
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
 from src.pipeline import acompanhamento, backtest_fabric
 from src.pipeline.laboratorio import mapa_entidade, mix_laboratorio  # noqa: F401
@@ -368,6 +368,7 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
                                                                 confirmar_alerta),
                                                         serie, corte)}
     risco = churn.prever(churn.de_serie(modelo_in), corte, modelo=churn_modelo) if churn_modelo else None
+    out["cenarios"] = cenarios.gerar(out["forecast_consumo"], corte)   # T78 (sem R$/amostra: vendas é à parte)
     out["resumo_cliente"] = resumo_cliente.montar(out, corte, mix_lab, churn=risco)   # T72; T76 (churn)
     if backtest_metricas is not None and len(backtest_metricas):
         out["backtest_metricas"] = backtest_metricas

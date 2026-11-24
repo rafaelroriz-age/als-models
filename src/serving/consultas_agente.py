@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from src.serving.gold import PREFIXO
 
-TABELAS = ("forecast_consumo", "pct_achieved", "alertas", "forecast_vendas", "backtest_metricas", "resumo_cliente")
+TABELAS = ("forecast_consumo", "pct_achieved", "alertas", "forecast_vendas", "backtest_metricas", "resumo_cliente",
+           "cenarios")
 
 
 def _top(sql_interno: str, ordem: str, n: int, colunas: str) -> str:
@@ -23,8 +24,8 @@ def _ult(t: str) -> str:
 def exemplos(schema: str) -> list[dict]:
     """[{pergunta, tabela, sql}] com as tabelas qualificadas por `schema`."""
     t = {n: f"{schema}.{PREFIXO}{n}" for n in TABELAS}
-    rc, fc, pa, al, fv, bt = (t[n] for n in ("resumo_cliente", "forecast_consumo", "pct_achieved", "alertas",
-                                             "forecast_vendas", "backtest_metricas"))
+    rc, fc, pa, al, fv, bt, ce = (t[n] for n in ("resumo_cliente", "forecast_consumo", "pct_achieved", "alertas",
+                                                 "forecast_vendas", "backtest_metricas", "cenarios"))
     ex = [
         ("Quanto o cliente NOME DO CLIENTE vai mandar de amostras nos próximos 3 meses?", "resumo_cliente",
          f"SELECT cliente_nome, prev_3m_p10, prev_3m_p50, prev_3m_p90, realizado_3m_ano_anterior, variacao_prev_3m\n"
@@ -116,5 +117,13 @@ def exemplos(schema: str) -> list[dict]:
         ("Quanto da receita prevista vem de clientes recorrentes e quanto se perde com churn?", "forecast_vendas",
          f"SELECT periodo, recorrente_base, nao_recorrente, churn, faturamento_p50\nFROM {fv}\n"
          f"WHERE {_ult(fv)} AND nivel = 'total'\nORDER BY periodo"),
+        ("O que acontece com o consumo se a frota de Mineração crescer 10% nos próximos 6 meses?", "cenarios",
+         f"SELECT segmento, consumo_base_p50, consumo_cenario_p50, delta_amostras, delta_faturamento, descricao\n"
+         f"FROM {ce}\nWHERE {_ult(ce)} AND nivel = 'segmento' AND segmento = 'Mineração' AND horizonte_meses = 6\n"
+         f"  AND tipo_variacao = 'frota' AND variacao_pct = 0.1"),
+        ("Se as coletas por equipamento caírem 20%, quanto perdemos de amostras em 12 meses?", "cenarios",
+         f"SELECT consumo_base_p50, consumo_cenario_p50, delta_amostras, delta_faturamento, descricao\nFROM {ce}\n"
+         f"WHERE {_ult(ce)} AND nivel = 'total' AND horizonte_meses = 12 AND tipo_variacao = 'coletas'\n"
+         f"  AND variacao_pct = -0.2"),
     ]
     return [{"pergunta": p, "tabela": tab, "sql": sql} for p, tab, sql in ex]

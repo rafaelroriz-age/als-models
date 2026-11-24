@@ -45,6 +45,10 @@ SINONIMOS: dict[str, tuple[str, ...]] = {
     "resumo_cliente.explicacao": ("explicação", "resumo em texto", "por quê"),
     "resumo_cliente.laboratorio_principal": ("laboratório", "lab principal"),
     "resumo_cliente.frascos_dias_ate_acabar": ("dias de frasco", "quando acabam os frascos", "estoque de frascos"),
+    "cenarios": ("cenários", "e se", "simulação", "o que acontece se", "cenário de frota", "cenário de coletas"),
+    "cenarios.variacao_pct": ("variação", "aumento", "redução"),
+    "cenarios.delta_amostras": ("diferença de amostras", "efeito no consumo"),
+    "cenarios.delta_faturamento": ("efeito no faturamento", "diferença de receita"),
     "dim_cliente": ("cliente", "clientes", "conta", "contas"),
     "dim_cliente.cliente_nome": ("nome do cliente", "razão social", "cliente"),
     "dim_segmento": ("segmento", "segmentos", "mercado", "setor"),
@@ -68,6 +72,8 @@ Termos fixos:
 - "Potencial" é quanto a frota ativa do cliente comportaria, pelo benchmark de clientes parecidos.
 - "% Achieved" é o realizado dos últimos 12 meses dividido pelo potencial anual (pode passar de 100%).
 - "Queda" é um mês mais de 20% abaixo da base; "sem envio" é um mês com até 1 amostra.
+- "Cenário" (e se) vem da tabela cenarios: variação de frota ou de coletas de ±10% e ±20% sobre a previsão central,
+  por segmento ou total, em 3, 6 ou 12 meses. Variação fora da grade: diga que só há essas e use a mais próxima.
 - "Churn" no resumo do cliente é a probabilidade de o cliente parar de mandar amostra nos próximos 3 meses.
 
 Como responder:
