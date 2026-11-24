@@ -80,3 +80,12 @@ def test_relatorio_no_notebook_resume_saidas_e_vai_no_pacote():
     codigo = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert "src/serving/relatorio.py" in codigo and "relatorio.markdown(" in codigo
     assert isinstance(relatorio.resumo(s)["tabelas"], pd.DataFrame)
+
+
+def test_auditoria_e_a_celula_final_do_kpi_completo():
+    """T70: a última célula de código do als_kpi_completo audita os parquet completos e mostra o HTML."""
+    nb = fabric_bundle.construir(dividir=True)
+    codigo = [("".join(c["source"])) for c in nb["cells"] if c["cell_type"] == "code"]
+    assert "auditoria.auditar_saida(" in codigo[-1] and "displayHTML" in codigo[-1]
+    tudo = chr(10).join(codigo)
+    assert "src/serving/auditoria.py" in tudo and "src/serving/auditoria_html.py" in tudo

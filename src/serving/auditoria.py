@@ -14,6 +14,11 @@ grão, chave, camada **proposta** (a decisão é do engenheiro de dados) e o res
 
 Pandas puro (roda local e no Fabric). Nada é gravado em tabela: a camada é proposta, não executada (D13/D25).
 Status de cada checagem: ok | falha | aviso | inconclusivo (amostra truncada não permite concluir).
+
+Duas entradas (T70): os CSV exportados à mão (`data/resultados/`, nomes do catálogo) ou a própria pasta
+`Files/als_oilmodel/saida/` com os parquet completos e a subpasta `backtest/` (`PARQUET_NO_CATALOGO` traduz os nomes).
+Parquet lido inteiro conta como tabela completa: as checagens XT deixam de ser inconclusivas. `auditar_saida` é a
+célula final do `als_kpi_completo` (grava só `auditoria.html` na mesma pasta).
 """
 from __future__ import annotations
 
@@ -89,6 +94,13 @@ CATALOGO: tuple[Item, ...] = (
          origem=f"{_ORIG_PIPE} · src/models/alertas.py (base mínima, T45)", grao=_K["alertas"].granularidade,
          chave=_K["alertas"].chave, saida_fabric="alertas", par_v1="alertas_als.csv",
          papel="Eventos de queda > 20% e sem envio; fato de evento, sem data_corte única."),
+    Item("resumo_cliente.csv", "resumo_cliente", "gold_fato", contrato="resumo_cliente",
+         origem=f"{_ORIG_PIPE} · src/serving/resumo_cliente.py (T72)", grao=_K["resumo_cliente"].granularidade,
+         chave=_K["resumo_cliente"].chave, saida_fabric="resumo_cliente",
+         papel="Tabela larga por cliente para o Data Agent: realizado, previsão 3/12 meses, potencial, alerta e ação."),
+    Item("forecast_vendas.csv", "forecast_vendas", "gold_fato", contrato="forecast_vendas",
+         origem=f"{_ORIG_PIPE} (KPI 2)", grao=_K["forecast_vendas"].granularidade, chave=_K["forecast_vendas"].chave,
+         saida_fabric="forecast_vendas", papel="Vendas/faturamento derivados do consumo (KPI 2), quando existir."),
     Item("back_metricas.csv", "backtest_metricas", "gold_modelo", contrato="backtest_metricas",
          origem=f"{_ORIG_BT} · backtest_metricas()", grao=_K["backtest_metricas"].granularidade,
          chave=_K["backtest_metricas"].chave, saida_fabric="backtest_metricas",
@@ -131,6 +143,13 @@ CATALOGO: tuple[Item, ...] = (
          origem="backtest_fabric.falso_positivo_alertas()", grao="mês × tipo de alerta × meses de confirmação", chave=("mes", "tipo", "confirmar"),
          colunas_esperadas=("mes", "tipo", "alertas", "recuperaram", "taxa_falso_positivo"),
          papel="Alertas que se recuperaram em até 2 meses (taxa de falso positivo), sem e com confirmação (T67)."),
+    Item("erro_snapshots.csv", "erro_snapshots", "diagnostico", origem="acompanhamento.erro_snapshots()",
+         grao="corte × nível × horizonte", chave=("corte", "nivel", "horizonte"),
+         papel="Erro das previsões congeladas em cortes anteriores contra o realizado (doc 05)."),
+    Item("mix_laboratorio.csv", "mix_laboratorio", "diagnostico",
+         origem=f"{_ORIG_PIPE} · laboratorio.mix_laboratorio()", grao="cliente × laboratório",
+         chave=("cliente_id", "laboratorio_id"),
+         papel="Participação de cada laboratório nas amostras do cliente (12 meses); insumo do resumo_cliente."),
     Item("consumo_als.csv", "forecast_consumo", "obsoleta", contrato="forecast_consumo", versao="v1",
          substituido_por="forecast_consumo_v2.csv", origem=f"{_ORIG_PIPE} (ingênuo sazonal)",
          chave=_K["forecast_consumo"].chave, papel="1ª rodada, antes do backtest escolher o modelo."),
@@ -153,8 +172,18 @@ CATALOGO: tuple[Item, ...] = (
          origem="scripts/extrair_relatorio.py"),
     Item("relatorio_backtest.html", "relatório do backtest", "relatorio", tipo="html",
          origem="src/serving/relatorio_backtest.py"),
+    Item("relatorio.md", "relatório das saídas (texto)", "relatorio", tipo="md", origem="src/serving/relatorio.py"),
+    Item("relatorio_backtest.md", "relatório do backtest (texto)", "relatorio", tipo="md",
+         origem="src/serving/relatorio_backtest.py"),
 )
 POR_ARQUIVO = {i.arquivo: i for i in CATALOGO}
+
+# T70: parquet de Files/als_oilmodel/saida/ (e de saida/backtest/) -> nome no catálogo; os demais viram <nome>.csv
+PARQUET_NO_CATALOGO = {"forecast_consumo.parquet": "forecast_consumo_v2.csv",
+                       "pct_achieved.parquet": "potencial_alcancado_v2.csv", "alertas.parquet": "alertas_v2.csv",
+                       "backtest_metricas.parquet": "back_metricas.csv", "g3.parquet": "g3_contrato.csv"}
+SUBPASTAS = ("backtest",)
+IGNORAR = ("auditoria.html", "auditoria.json")   # a própria saída da auditoria; nome com "_" no início = checkpoint
 
 
 # ------------------------------------------------------------------------------------------------ leitura
@@ -176,24 +205,48 @@ def _ler_csv(caminho: Path, item: Item | None) -> pd.DataFrame:
     return df
 
 
+def _ler_parquet(caminho: Path, rel: str) -> pd.DataFrame:
+    df = pd.read_parquet(caminho)
+    for c in COLS_TEXTO:
+        if c in df and not pd.api.types.is_string_dtype(df[c]) and df[c].notna().any():
+            df[c] = df[c].astype("string").astype(object)
+    df.attrs.update(lido_de=rel, completa=True)
+    return df
+
+
 def ler_pasta(pasta: Path) -> dict[str, object]:
-    """{arquivo: DataFrame | objeto JSON desembrulhado | bytes (html)} para todo arquivo da pasta."""
+    """{arquivo do catálogo: DataFrame | objeto JSON desembrulhado | bytes (html/md)} para todo arquivo da pasta e das
+    `SUBPASTAS` (saida/backtest/). Parquet é lido inteiro e marcado como completo (`attrs['completa']`); o nome vem de
+    `PARQUET_NO_CATALOGO` ou vira <nome>.csv. Se o mesmo nome aparecer duas vezes, vale o da pasta principal."""
+    pasta = Path(pasta)
     out: dict[str, object] = {}
-    for p in sorted(Path(pasta).iterdir()):
-        if not p.is_file():
+    arquivos = [p for p in sorted(pasta.iterdir()) if p.is_file()]
+    for sub in SUBPASTAS:
+        if (pasta / sub).is_dir():
+            arquivos += [p for p in sorted((pasta / sub).iterdir()) if p.is_file()]
+    for p in arquivos:
+        rel = p.relative_to(pasta).as_posix()
+        if p.name.startswith("_") or p.name in IGNORAR:
             continue
-        if p.suffix == ".csv":
-            out[p.name] = _ler_csv(p, POR_ARQUIVO.get(p.name))
+        nome = PARQUET_NO_CATALOGO.get(p.name, p.stem + ".csv") if p.suffix == ".parquet" else p.name
+        if nome in out:
+            continue
+        if p.suffix == ".parquet":
+            out[nome] = _ler_parquet(p, rel)
+        elif p.suffix == ".csv":
+            out[nome] = _ler_csv(p, POR_ARQUIVO.get(p.name))
         elif p.suffix == ".json":
-            out[p.name] = desembrulhar(json.loads(p.read_text(encoding="utf-8", errors="replace")))
+            out[nome] = desembrulhar(json.loads(p.read_text(encoding="utf-8", errors="replace")))
         else:
-            out[p.name] = p.read_bytes()
+            out[nome] = p.read_bytes()
     return out
 
 
 def linhas_fabric(dados: dict[str, object]) -> dict[str, int]:
     """Linhas reais de cada saída no Fabric, do relatorio_dev.json (1º bloco: saida, arquivo, linhas)."""
     rel = dados.get("relatorio_dev.json")
+    if isinstance(rel, dict):                       # arquivo gravado pelo dev.gravar (T70)
+        rel = [rel.get("gravadas") or []]
     if not isinstance(rel, list) or not rel or not isinstance(rel[0], list):
         return {}
     return {r["saida"]: int(r["linhas"]) for r in rel[0] if isinstance(r, dict) and "saida" in r}
@@ -202,6 +255,8 @@ def linhas_fabric(dados: dict[str, object]) -> dict[str, int]:
 def gates_fabric(dados: dict[str, object]) -> list[dict]:
     """Gates G4/G5 rodados no Fabric sobre os dados completos (3º bloco do relatorio_dev.json)."""
     rel = dados.get("relatorio_dev.json")
+    if isinstance(rel, dict):
+        rel = [None, None, rel.get("gates") or []]
     if isinstance(rel, list) and len(rel) >= 3 and isinstance(rel[2], list):
         return [r for r in rel[2] if isinstance(r, dict) and "gate" in r]
     return []
@@ -223,17 +278,25 @@ class Checagens:
 def truncada(df: pd.DataFrame, real: int | None = None) -> bool:
     if real is not None:
         return len(df) < real
-    return len(df) == LIMITE_EXIBICAO
+    return len(df) == LIMITE_EXIBICAO and not df.attrs.get("completa")
+
+
+def _hash(df: pd.DataFrame) -> str:
+    """Impressão digital do conteúdo sem serializar em CSV (forecast_consumo tem milhões de linhas no Fabric)."""
+    try:
+        h = pd.util.hash_pandas_object(df, index=False).to_numpy().tobytes()
+        return hashlib.sha1(h + "|".join(map(str, df.columns)).encode()).hexdigest()
+    except TypeError:
+        return hashlib.sha1(df.to_csv(index=False).encode()).hexdigest()
 
 
 def _exportacao(ck: Checagens, dados: dict, reais: dict[str, int]) -> None:
     hashes: dict[str, list[str]] = {}
     for arq, obj in dados.items():
-        bruto = obj if isinstance(obj, bytes) else None
         if isinstance(obj, pd.DataFrame):
-            bruto = obj.to_csv(index=False).encode()
-        if bruto is not None:
-            hashes.setdefault(hashlib.sha1(bruto).hexdigest(), []).append(arq)
+            hashes.setdefault(_hash(obj), []).append(arq)
+        elif isinstance(obj, bytes):
+            hashes.setdefault(hashlib.sha1(obj).hexdigest(), []).append(arq)
     for grupo in hashes.values():
         if len(grupo) > 1:
             for arq in grupo:
@@ -297,6 +360,10 @@ def _consistencia(ck: Checagens, dados: dict, reais: dict[str, int]) -> None:
                         g["entidade_id"], fc.loc[fc["nivel"] == nv, "entidade_id"], fc_trunc)
         if df_(al):
             _contem(ck, "alertas_v2.csv", "clientes_no_forecast", "alertas.cliente_id", al["cliente_id"],
+                    fc.loc[fc["nivel"] == "cliente", "entidade_id"], fc_trunc)
+        rc = dados.get("resumo_cliente.csv")
+        if df_(rc) and "cliente_id" in rc:
+            _contem(ck, "resumo_cliente.csv", "clientes_no_forecast", "resumo_cliente.cliente_id", rc["cliente_id"],
                     fc.loc[fc["nivel"] == "cliente", "entidade_id"], fc_trunc)
         if df_(venc):
             versoes = set(fc["versao_modelo"].dropna())
@@ -455,7 +522,8 @@ def auditar(pasta: Path) -> dict:
     for arq, obj in dados.items():
         it = POR_ARQUIVO.get(arq) or Item(arq, arq, "relatorio", tipo=Path(arq).suffix.lstrip("."))
         f = {**asdict(it), "camada_titulo": CAMADAS[it.camada][0], "presente": True,
-             "checagens": [c for c in ck.linhas if c["arquivo"] == arq]}
+             "checagens": [c for c in ck.linhas if c["arquivo"] == arq],
+             "lido_de": obj.attrs.get("lido_de", arq) if isinstance(obj, pd.DataFrame) else arq}
         if isinstance(obj, pd.DataFrame):
             f.update(linhas=len(obj), linhas_fabric=reais.get(it.saida_fabric) if it.versao != "v1" else None,
                      esquema=esquema(it, obj), exemplo=obj.head(5).astype(object).where(obj.head(5).notna(), None)
@@ -491,3 +559,15 @@ def anonimizar(aud: dict, colunas=("entidade_nome",)) -> dict:
             if e["coluna"] in colunas and e["exemplo"]:
                 e["exemplo"] = "cli_" + hashlib.sha1(e["exemplo"].encode()).hexdigest()[:8]
     return aud
+
+
+def auditar_saida(pasta: Path, titulo: str = "Auditoria das saídas (dados completos)") -> tuple[dict, str]:
+    """Célula final do `als_kpi_completo` (T70): audita os parquet completos de `pasta` (Files/als_oilmodel/saida/,
+    com backtest/) e grava só `pasta/auditoria.html`. Devolve (auditoria, html) para o `displayHTML`."""
+    from src.serving.auditoria_html import html
+
+    aud = auditar(Path(pasta))
+    aud["gerado_por"] = "célula final do notebook als_kpi_completo (auditoria.auditar_saida)"
+    pagina = html(aud, titulo)
+    (Path(pasta) / "auditoria.html").write_text(pagina, encoding="utf-8")
+    return aud, pagina
