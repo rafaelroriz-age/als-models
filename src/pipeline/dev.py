@@ -30,6 +30,7 @@ from src.features.regras import inicio_mes
 from src.models import hierarquia
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
 from src.pipeline import acompanhamento, backtest_fabric
+from src.pipeline.laboratorio import mapa_entidade, mix_laboratorio  # noqa: F401
 from src.pipeline.views import criar_view, tipos_spark  # noqa: F401  (usados como dev.criar_view nos notebooks)
 from src.serving.contrato import CONTRATOS, aprovado, validar
 
@@ -86,8 +87,7 @@ def janela(data_corte: str | pd.Timestamp | None = None, meses: int = 36) -> tup
 
 def sql_amostras_mes(desde: pd.Timestamp, corte: pd.Timestamp, p: ParametrosBase = ParametrosBase()) -> str:
     """Amostras por cliente S360 × equipamento × laboratório × mês sobre as temp views; mesmas regras de data e
-    exclusão da T14, sem avulsas (D9: só amostra com compartimento e equipamento no cadastro). O laboratório
-    (`laboratorio_id` da amostra) só abre a contagem: somar por cliente/equipamento × mês dá o mesmo total de antes."""
+    exclusão da T14, sem avulsas (D9). O laboratório só abre a contagem (mesmo total por cliente × mês)."""
     lim = corte.strftime("%Y-%m-%d")
     plaus = "{c} >= '" + p.data_min + "' AND {c} < '" + lim + "'"
     data = (f"CASE WHEN {plaus.format(c='a.data_coleta')} THEN a.data_coleta "
@@ -104,46 +104,13 @@ def sql_amostras_mes(desde: pd.Timestamp, corte: pd.Timestamp, p: ParametrosBase
 
 
 # ---------------------------------------------------------------- séries
-def _mapa_entidade(clientes: pd.DataFrame, z: pd.DataFrame) -> pd.Series:
-    """cliente_id do S360 → entidade cliente (ponte S360 → Zoho da T14)."""
-    cli = clientes.assign(cliente_id=lambda x: pd.to_numeric(x["cliente_id"]).astype("int64"))
-    return mapear_s360(cli, z).set_index("cliente_id")["entidade"]
-
-
-def mix_laboratorio(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.DataFrame,
-                    corte: pd.Timestamp, meses: int = JANELA_POTENCIAL) -> pd.DataFrame:
-    """Amostras dos `meses` meses antes do corte por cliente (entidade) × laboratório, com a participação de cada
-    laboratório no cliente e o laboratório principal (maior participação; empate → menor id).
-    [cliente_id, laboratorio_id, amostras_12m, participacao, principal]. Amostra sem laboratório vira
-    `sem_laboratorio`. Nome e país do laboratório entram na T52/T53 (mapa da tabela `laboratorio`)."""
-    cols = ["cliente_id", "laboratorio_id", "amostras_12m", "participacao", "principal"]
-    if "laboratorio" not in amostras_mes:
-        return pd.DataFrame({c: pd.Series(dtype=t) for c, t in zip(cols, (object, object, float, float, bool))})
-    a = amostras_mes.dropna(subset=["ano", "mes"]).copy()
-    a["periodo"] = pd.to_datetime(dict(year=a["ano"].astype(int), month=a["mes"].astype(int), day=1))
-    a = a[(a["periodo"] >= corte - pd.DateOffset(months=meses)) & (a["periodo"] < corte)]
-    a["cliente_id"] = pd.to_numeric(a["cliente_id"]).astype("int64").map(_mapa_entidade(clientes, mapa_zoho(accounts)))
-    a = a.dropna(subset=["cliente_id"])
-    lab = pd.to_numeric(a["laboratorio"], errors="coerce")
-    a["laboratorio_id"] = np.where(lab.notna(), lab.fillna(0).astype("int64").astype(str), "sem_laboratorio")
-    m = a.groupby(["cliente_id", "laboratorio_id"], as_index=False)["amostras"].sum()
-    m = m.rename(columns={"amostras": "amostras_12m"})
-    m["amostras_12m"] = m["amostras_12m"].astype(float)
-    m["cliente_id"] = m["cliente_id"].astype(str)
-    tot = m.groupby("cliente_id")["amostras_12m"].transform("sum")
-    m["participacao"] = m["amostras_12m"] / tot.where(tot > 0)
-    m = m.sort_values(["cliente_id", "amostras_12m", "laboratorio_id"], ascending=[True, False, True])
-    m["principal"] = ~m.duplicated("cliente_id")
-    return m[cols].reset_index(drop=True)
-
-
 def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.DataFrame,
                    desde: pd.Timestamp, corte: pd.Timestamp) -> pd.DataFrame:
     """[nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, y] mensal contínuo (zeros) de
     max(desde, 1ª coleta da entidade) até o mês anterior ao corte, nos níveis segmento, cliente e equipamento.
     Cliente = entidade da ponte S360 → Zoho da T14 (raiz do CNPJ quando há)."""
     z = mapa_zoho(accounts)
-    mapa = _mapa_entidade(clientes, z)
+    mapa = mapa_entidade(clientes, z)
     seg = z.dropna(subset=["segmento"]).groupby("entidade")["segmento"].agg(lambda s: s.value_counts().idxmax())
     nome = z.dropna(subset=["nome"]).groupby("entidade")["nome"].agg(lambda s: s.value_counts().idxmax())
 
