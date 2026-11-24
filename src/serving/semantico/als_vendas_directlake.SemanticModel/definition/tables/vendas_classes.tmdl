@@ -1,7 +1,7 @@
 /// classe de cliente × data de corte · contrato T28 (Gold als_fc_vendas_classes)
 table vendas_classes
 
-	/// classe do cliente no Forecast 27 (recorrência)
+	/// classe do cliente no Forecast 27 (recorrente, não recorrente ativo, churn, ...)
 	column classe
 		dataType: string
 		summarizeBy: none
