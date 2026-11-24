@@ -24,6 +24,7 @@ NB50 = RAIZ / "notebooks/50_dev/als_50_pre_consultas.py"
 NB51 = RAIZ / "notebooks/50_dev/als_51_views_saida.py"
 NB52 = RAIZ / "notebooks/relatorio/relatorio_saidas.py"
 NB_BT = RAIZ / "notebooks/50_dev/als_52_backtest.py"
+NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -164,6 +165,25 @@ def construir_backtest() -> dict:
            "com o que aconteceu; escolhe o modelo por nível (G3 + viés), calibra a faixa p10–p90 e grava em "
            "`Files/als_oilmodel/saida/backtest/`. Rodar primeiro com `niveis = \"segmento,cliente\"` e depois com "
            "`\"equipamento\"`. Nenhuma tabela permanente.")
+    meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
+            "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
+    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta,
+            "cells": [_celula("markdown", doc), *param, *celulas_fontes(fontes), *corpo]}
+
+
+def construir_vendas() -> dict:
+    """Notebook `als_kpi_vendas` (T58): parâmetros, fontes de src/ embutidas e as etapas V1–V4 do als_54 (só leitura)."""
+    fontes = fecho(["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric"])
+    for nome, txt in [*fontes.items(), (NB_VENDAS.name, NB_VENDAS.read_text(encoding="utf-8"))]:
+        achados = violacoes(txt)
+        if achados:
+            sys.exit(f"{nome} bloqueado pela barreira do Fabric ({', '.join(achados)})")
+    cels = _codigo(NB_VENDAS)
+    param = [c for c in cels if c["metadata"].get("tags") == ["parameters"]]
+    corpo = [c for c in cels if c not in param]
+    doc = ("# als_kpi_vendas\n\nKPI 2 (vendas derivadas do consumo), só leitura: Protheus (faturamento), S360 (amostras) "
+           "e Zoho (oportunidades) em temp views; receita por tipo, R$ por amostra, classes do Forecast 27 e previsão "
+           "com as oportunidades. Grava só agregados em `Files/als_oilmodel/saida/vendas/`. Nenhuma tabela permanente.")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta,

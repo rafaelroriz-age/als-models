@@ -61,6 +61,7 @@ dist/colar/als_49_diagnostico/        7 células + MANIFESTO.md     ← rodar pr
 dist/colar/als_49_diagnostico.ipynb
 dist/colar/als_kpi_completo/          21 células + MANIFESTO.md    ← o pipeline (227 KB, maior célula 24 KB)
 dist/colar/als_kpi_backtest/          20 células + MANIFESTO.md    ← o backtest (214 KB, maior célula 24 KB)
+dist/colar/als_kpi_vendas/            19 células + MANIFESTO.md    ← KPI 2 vendas, só leitura (249 KB, maior célula 22 KB)
 dist/colar/als_kpi_completo.ipynb
 dist/colar/als_kpi_backtest.ipynb
 ```
@@ -131,6 +132,10 @@ Mede quanto cada modelo teria errado no passado e escolhe o de cada nível (doc 
 4. Copie o texto depois de `COPIE DAQUI` (célula 20, B5) e mande ao Claude: decisão por nível, erro por horizonte, cobertura da faixa (cliente por faixa de volume e total no próprio total, T66), segmentos onde erra mais, falso positivo dos alertas e defasagem de lançamento.
 
 Grava só em `Files/als_oilmodel/saida/backtest/`. Depois rode o **Passo 5** (o pipeline lê `vencedores.json` e `calibracao.parquet` sozinho).
+
+## Passo 5c · KPI 2 vendas (`als_kpi_vendas`) (T58, 10 min)
+
+Só leitura: lê Protheus, S360 e Zoho por temp view e grava só agregados em `Files/als_oilmodel/saida/vendas/`. Precisa de um notebook `als_kpi_vendas` criado pelo Caio. Importe `dist/colar/als_kpi_vendas.ipynb` (ou cole as 19 células na ordem), anexe o `LakehouseOel` e rode tudo. Copie o texto depois de `COPIE DAQUI` (última célula) e mande ao Claude. Na base local levou cerca de 3 minutos.
 
 ---
 

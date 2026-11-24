@@ -70,7 +70,7 @@ def _titulo(c: dict, i: int) -> str:
         return f"grava {n} arquivos de src/" + (" e prepara /tmp/als_bundle (rodar primeiro)" if "def _gravar" in _texto(c) else "")
     dicas = {"import sys": "Etapa 1: cria spark, LH, DESDE, CORTE (lê o lakehouse)", "# pré-consultas": "Etapa 1: lê as tabelas (toPandas) e cria `amostras`",
              "serie = dev": "Etapa 1: gera forecast/potencial/alertas e GRAVA a saída", "import json": "Etapa 2: recarrega a saída e revalida G4"}
-    if primeira.startswith("# Etapa B"):
+    if primeira.startswith(("# Etapa B", "# Etapa V")):
         return primeira[2:72]
     if "relatorio.markdown(" in _texto(c):
         return "Etapa 3: RELATÓRIO na tela (tabelas + texto para copiar no Teams/e-mail)"
@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> dict[str, list]:
     a = ap.parse_args(argv)
     destino = Path(a.saida)
     pacotes = {"als_49_diagnostico": _nb_diagnostico(), "als_kpi_completo": fabric_bundle.construir(dividir=True),
-               "als_kpi_backtest": fabric_bundle.construir_backtest()}
+               "als_kpi_backtest": fabric_bundle.construir_backtest(), "als_kpi_vendas": fabric_bundle.construir_vendas()}
     res = {}
     for nome, nb in pacotes.items():
         res[nome] = escrever(nome, nb, destino)

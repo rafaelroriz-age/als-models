@@ -13,7 +13,7 @@ from fabric_guard import violacoes  # noqa: E402
 
 
 def test_cada_celula_de_codigo_compila_e_passa_na_barreira():
-    for nb in (fabric_colar._nb_diagnostico(), fabric_bundle.construir(dividir=True)):
+    for nb in (fabric_colar._nb_diagnostico(), fabric_bundle.construir(dividir=True), fabric_bundle.construir_vendas()):
         for c in nb["cells"]:
             if c["cell_type"] == "code":
                 txt = "".join(c["source"])
@@ -39,7 +39,7 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
 
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
     res = fabric_colar.main(["--saida", str(tmp_path)])
-    assert set(res) == {"als_49_diagnostico", "als_kpi_completo", "als_kpi_backtest"}
+    assert set(res) == {"als_49_diagnostico", "als_kpi_completo", "als_kpi_backtest", "als_kpi_vendas"}
     for nome, linhas in res.items():
         pasta = tmp_path / nome
         assert (pasta / "MANIFESTO.md").exists()
@@ -80,3 +80,13 @@ def test_relatorio_no_notebook_resume_saidas_e_vai_no_pacote():
     codigo = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert "src/serving/relatorio.py" in codigo and "relatorio.markdown(" in codigo
     assert isinstance(relatorio.resumo(s)["tabelas"], pd.DataFrame)
+
+
+def test_pacote_vendas_so_leitura_e_grava_em_saida_vendas():
+    """T58: als_kpi_vendas embute src/pipeline/vendas.py, lê por temp view e grava só em saida/vendas."""
+    nb = fabric_bundle.construir_vendas()
+    codigo = chr(10).join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    assert "src/pipeline/vendas.py" in codigo and "src/features/crosscheck.py" in codigo
+    assert "vendas.sql_fontes(LH)" in codigo and "createOrReplaceTempView" in codigo
+    assert '"saida" / "vendas"' in codigo and "saveAsTable" not in codigo and "gravar_gold" not in codigo
+    assert all(len("".join(c["source"])) < 25_000 for c in nb["cells"])
