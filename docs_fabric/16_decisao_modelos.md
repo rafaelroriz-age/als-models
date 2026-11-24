@@ -86,6 +86,8 @@ Consolida o rascunho de [12](12_plano_trabalho_esboco.md) com o que o harness j�
 11. **KPI 2:** mesmo esqueleto (rolling origin por corte), erro de faturamento e de EBIT reportados separados (D2), novos e reativados fora do realizado em escopo (D3).
 12. **Custo:** reportar tempo e, quando houver acesso, CU por modelo (T22); sem acesso, tempo × núcleos dizendo que é proxy.
 
+**T64 (18/11/2026):** candidatos `lgbm_cv` (fator de viés por horizonte, estimado só com alvos já realizados) e `lgbm_mm3` (média LGBM+MM3) entram no backtest do cliente e seguem a mesma regra G3 + viés; `lgbm_cv` não é adotável em produção sem fator persistido. Números reais pendentes (ver [23](23_resultados_rodada_2.md) §8, J2).
+
 ## 4. Próximos experimentos (prioridade)
 
 | # | Experimento | Por que nessa ordem | Critério de sucesso |

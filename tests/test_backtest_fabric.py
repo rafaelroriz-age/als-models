@@ -177,3 +177,66 @@ def test_relatorio_usa_a_faixa_calibrada_do_total():
     p = novo["previsao_mensal"]
     assert np.allclose(p["prev_p10"], p["prev_p50"] * 0.9) and np.allclose(p["prev_p90"], p["prev_p50"] * 1.1)
     assert not np.allclose(base["previsao_mensal"]["prev_p90"], p["prev_p90"])
+
+
+# ---------------------------------------------------------------- T64: LightGBM do cliente com correção de viés
+def _prev_lgbm(vies=0.8, n_orig=5, h=3, ids=("a", "b")):
+    """Previsões longas sintéticas: lgbm subprevê por `vies`; a MM3 superprevê 10%."""
+    linhas = []
+    for o in pd.date_range("2025-11-01", periods=n_orig, freq="MS"):
+        for i in ids:
+            for k in range(1, h + 1):
+                y = 100.0 + 10 * (i == "b")
+                base = dict(nivel="cliente", origem=o, id=i, horizonte=k, y=y, segmento="S",
+                            periodo=o + pd.DateOffset(months=k))
+                linhas.append({**base, "modelo": "lgbm", "yhat": y * vies, "yhat_lo": y * vies * .5, "yhat_hi": y * vies * 1.5})
+                linhas.append({**base, "modelo": "media_movel_3", "yhat": y * 1.1})
+    return pd.DataFrame(linhas)
+
+
+def test_fator_vies_so_usa_origens_anteriores():
+    prev = _prev_lgbm()
+    f = bf.fatores_vies(prev[prev["modelo"] == "lgbm"])
+    o0 = prev["origem"].min()
+    assert (f[f["origem"] == o0]["fator"] == 1.0).all()                      # sem histórico: não corrige
+    o2 = sorted(prev["origem"].unique())[2]
+    alt = prev.copy()
+    alt.loc[alt["periodo"] > o2, "y"] *= 10                                  # alvos ainda não realizados na origem 2
+    f2 = bf.fatores_vies(alt[alt["modelo"] == "lgbm"])
+    a = f[f["origem"] == o2].set_index("horizonte")["fator"]
+    b = f2[f2["origem"] == o2].set_index("horizonte")["fator"]
+    assert np.allclose(a, b)
+
+
+def test_lgbm_cv_remove_o_vies_e_lgbm_mm3_e_a_media():
+    prev = _prev_lgbm(vies=0.8)
+    ext = bf.adicionar_candidatos_vies(prev)
+    assert {"lgbm_cv", "lgbm_mm3"} <= set(ext["modelo"])
+    cv = ext[ext["modelo"] == "lgbm_cv"]
+    tardio = cv[cv["origem"] == cv["origem"].max()]
+    assert np.allclose(tardio["yhat"] / tardio["y"], 1.0, atol=1e-6)         # 0,8 × (1/0,8)
+    assert (tardio["yhat_lo"] < tardio["yhat"]).all()                        # faixa escalada junto
+    mm = ext[ext["modelo"] == "lgbm_mm3"]
+    assert np.allclose(mm["yhat"] / mm["y"], (0.8 + 1.1) / 2)
+    assert len(cv) == len(prev[prev["modelo"] == "lgbm"])                    # mesmas linhas do lgbm
+
+
+def test_adicionar_candidatos_sem_lgbm_nao_muda_nada():
+    prev = _prev_lgbm()
+    prev = prev[prev["modelo"] != "lgbm"]
+    assert len(bf.adicionar_candidatos_vies(prev)) == len(prev)
+
+
+def test_modelo_lgbm_mm3_existe_e_lgbm_cv_so_backtest():
+    assert callable(bf.modelo("lgbm_mm3"))
+    assert "lgbm_cv" in bf.DERIVADOS_SO_BACKTEST
+
+
+def test_vencedor_nao_adota_derivado_so_backtest():
+    from src.backtest.comparacao import avaliar_g3, resumo_g3
+    tab = pd.DataFrame({"nivel": "cliente", "segmento": TODOS, "horizonte": [1, 1, 2, 2],
+                        "modelo": ["media_movel_3", "lgbm_cv"] * 2, "wape": [0.5, 0.3, 0.5, 0.3],
+                        "bias_pct": [-0.07, -0.01, -0.07, -0.01], "cobertura": np.nan, "mae": 1.0, "n": 10, "smape": 0.1})
+    g3 = avaliar_g3(tab)
+    v = bf.vencedores(tab, g3, resumo_g3(g3))
+    assert v["modelo"].iat[0] == "media_movel_3"

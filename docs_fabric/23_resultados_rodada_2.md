@@ -84,6 +84,13 @@ WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 5
 - O falso positivo de 33% foi medido em meses maduros (mai–ago/26), então não vem da defasagem: o T67 precisa da confirmação em 2 meses, não só do mês completado.
 - Testes: `tests/test_dev.py::test_completar_ultimo_mes_pela_defasagem` e `::test_gerar_com_completude_muda_modelo_e_alertas_nao_o_realizado`. Pacote regerado (células de fonte do `src/` e a célula do `gerar` do `als_kpi_completo`; o `als_kpi_backtest` também embute o `acompanhamento.py`).
 
+### J2 / T64 · código e testes prontos; backtest em dados reais pendente (18/11/2026)
+
+- `backtest_fabric.fatores_vies`: fator = Σy ÷ Σyhat por (nível, origem, horizonte), usando só pares cujo alvo já estava realizado na origem (`periodo ≤ origem`); sem par no horizonte usa todos os horizontes; sem nenhum par, 1,0; limitado a [0,5; 2,0]. Com 6 origens mensais, h5–h6 quase nunca têm par do mesmo horizonte nas primeiras origens, por isso o fallback agregado, e a 1ª origem não é corrigida.
+- `adicionar_candidatos_vies` acrescenta, no nível cliente e sem retreinar, `lgbm_cv` (lgbm × fator, faixa escalada junto) e `lgbm_mm3` (média do p50 do lgbm e da MM3). `rodar` já os inclui; passam pelo G3 + viés (`vencedores`). `lgbm_mm3` também existe em `modelo()` (adotável em produção); `lgbm_cv` depende do histórico do backtest e fica em `DERIVADOS_SO_BACKTEST` (nunca adotado em produção até o fator ser persistido).
+- Testes: `tests/test_backtest_fabric.py` (5 novos, incluindo ausência de vazamento); o arquivo inteiro passa (16).
+- **Resultado em dados reais: não obtido.** O backtest local (clientes, lgbm + Theta + régua, 6 origens, h6) foi encerrado pelo sistema por falta de memória (máquina de 16 GB com outros jobs). Não foi repetido. Para rodar: `ALS_PASTA_DADOS=<data>` e `rodar` com `modelos_por_nivel={"cliente": BASELINES + ("lgbm",)}` sobre `base_cliente_mes.parquet` (desde nov/23), com menos memória livre ou lote menor (`TREINO_MAX_SERIES_LGBM`).
+
 ### J3 / T65 · feito (17/11/2026)
 
 - `estatisticos._theta`: `use_test=False, method="additive"` (sazonalidade sempre que há 24+ meses).
