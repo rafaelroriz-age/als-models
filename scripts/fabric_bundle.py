@@ -24,6 +24,9 @@ NB50 = RAIZ / "notebooks/50_dev/als_50_pre_consultas.py"
 NB51 = RAIZ / "notebooks/50_dev/als_51_views_saida.py"
 NB52 = RAIZ / "notebooks/relatorio/relatorio_saidas.py"
 NB_BT = RAIZ / "notebooks/50_dev/als_52_backtest.py"
+NB_DIARIO = RAIZ / "notebooks/50_dev/als_56_diario.py"
+FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
+                 "src.serving.gold"]
 PASTA = "/tmp/als_bundle"
 
 
@@ -164,6 +167,28 @@ def construir_backtest() -> dict:
            "com o que aconteceu; escolhe o modelo por nível (G3 + viés), calibra a faixa p10–p90 e grava em "
            "`Files/als_oilmodel/saida/backtest/`. Rodar primeiro com `niveis = \"segmento,cliente\"` e depois com "
            "`\"equipamento\"`. Nenhuma tabela permanente.")
+    meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
+            "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
+    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta,
+            "cells": [_celula("markdown", doc), *param, *celulas_fontes(fontes), *corpo]}
+
+
+def construir_diario() -> dict:
+    """Notebook `als_kpi_diario` (T81, D34): parâmetros, fontes de src/ embutidas e as etapas D1–D3 do als_56.
+    Leve: só o mês da leitura, sem modelo; grava só `acompanhamento_diario` (Files e, se ligado, a Gold)."""
+    fontes = fecho(FONTES_DIARIO)
+    for nome, txt in [*fontes.items(), (NB_DIARIO.name, NB_DIARIO.read_text(encoding="utf-8"))]:
+        achados = violacoes(txt)
+        if achados:
+            sys.exit(f"{nome} bloqueado pela barreira do Fabric ({', '.join(achados)})")
+    cels = _codigo(NB_DIARIO)
+    param = [c for c in cels if c["metadata"].get("tags") == ["parameters"]]
+    corpo = [c for c in cels if c not in param]
+    doc = ("# als_kpi_diario\n\nAcompanhamento diário do mês corrente (T81, D34), sem retreinar: realizado até ontem, "
+           "% da previsão mensal, ritmo, projeção do mês e alertas do mês parcial. Grava "
+           "`Files/als_oilmodel/saida/acompanhamento_diario.parquet` e, com `gravar_gold` ligado e `schema_gold` "
+           "informado, a Delta `als_fc_acompanhamento_diario` (replaceWhere por `data_leitura`). Agendar depois da "
+           "carga diária da Silver; precisa de uma rodada mensal (`als_kpi_completo`) antes.")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta,

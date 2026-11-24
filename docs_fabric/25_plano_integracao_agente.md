@@ -113,6 +113,16 @@ Uma reunião ou mensagem. Absorve o que falta da T55.
 
 Retreinar o modelo em tempo real não faz sentido com dado mensal; o que fica "near real time" é o realizado, os alertas e a resposta do agente.
 
+**Acompanhamento diário implementado (T81, 24/11/2026, D34).** Notebook `als_kpi_diario` (fonte `notebooks/50_dev/als_56_diario.py`; cálculo em `src/pipeline/acompanhamento.py`), agendado pelo Caio depois da carga diária da Silver, sem modelo e sem retreino:
+
+1. lê só o mês da leitura (padrão: ontem; no dia 1 fecha o mês anterior inteiro) com as mesmas pré-consultas do mensal;
+2. pega a previsão do mês inteiro da **última rodada mensal que previu o mês** (`als_fc_forecast_consumo` filtrada por SQL no mês e nos níveis segmento/cliente; sem `schema_gold`, o parquet da saída);
+3. calcula por total, segmento e cliente: realizado do mês, % do previsto (realizado ÷ p50), ritmo (realizado ÷ p50 × fração do mês decorrida, com `dias_defasagem` para descontar o que ainda não entrou), projeção do mês e situação contra p10–p90;
+4. alertas do mês parcial, só no cliente com p50 ≥ 50: `sem_envio_no_mes` (até 1 amostra depois da metade do mês) e `queda_no_mes` (ritmo > 20% abaixo, depois de 1/3 do mês). Churn continua mensal (M4 no `als_fc_resumo_cliente`);
+5. valida no G4 e grava `Files/als_oilmodel/saida/acompanhamento_diario.parquet` e, com `gravar_gold` ligado, a Delta **`als_fc_acompanhamento_diario`**.
+
+**Por que tabela nova, e não regravar colunas das tabelas mensais.** É o caminho mais seguro: (a) a previsão mensal (`als_fc_forecast_consumo`, `als_fc_resumo_cliente`, `als_fc_alertas`) só é escrita pelo `als_kpi_completo`, então uma falha ou um dado parcial do diário nunca altera o que o agente responde sobre previsão; (b) o Delta não tem "regravar só algumas colunas" sem MERGE/UPDATE, que a barreira (`scripts/fabric_guard.py`) bloqueia; (c) a chave é nivel × entidade × mês × `data_leitura` e o `replaceWhere` é por `data_leitura` (`Contrato.coluna_particao`), então rodar duas vezes no mesmo dia substitui só aquele dia e o histórico diário fica para responder "como estava o mês no dia 10"; (d) prefixo `als_fc_` mantido (D27), o guard aceita sem exceção nova. O contrato fica em `CONTRATOS_ACOMPANHAMENTO`, fora de `CONTRATOS`, para não mudar o G4 do mensal, a conferência nem o TMDL atual; entrar no semântico e no pacote do agente fica para a T73/T74. Pendências do Caio: agendar o notebook depois da carga da Silver e confirmar o `schema_gold` (o mesmo da T56). O relatório HTML lê esta tabela (T82).
+
 **Fica fora:** forecast semanal, novos e reativados (D3), EBIT sem fonte, API própria ou FastMCP (o Data Agent já é a porta de acesso).
 
 ## 6. Dependências

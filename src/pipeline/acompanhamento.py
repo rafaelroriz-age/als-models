@@ -8,6 +8,7 @@ Pandas puro (o SQL roda nas temp views do als_50/als_52).
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -135,3 +136,143 @@ def erro_snapshots(raiz: Path, serie: pd.DataFrame, corte: pd.Timestamp) -> pd.D
     real = serie[serie["nivel"].isin(NIVEIS_SNAPSHOT)]
     real = pd.DataFrame({"id": real["nivel"] + ":" + real["entidade_id"], "periodo": real["periodo"], "y": real["y"]})
     return erro_por(snap, real, ["corte", "nivel", "horizonte"])
+
+
+# ---------------------------------------------------------------- acompanhamento diário (T81, D34)
+# Caminho leve, sem retreinar: o realizado do mês corrente (parcial) contra a previsão do mês inteiro feita na última
+# rodada mensal. Grava `acompanhamento_diario` (Gold `als_fc_acompanhamento_diario`, replaceWhere por data_leitura);
+# não toca nas tabelas da rodada mensal (forecast, resumo, alertas), que só o als_kpi_completo regrava.
+NIVEIS_DIARIO = ("segmento", "cliente")         # o total é a soma dos segmentos; equipamento fica no mensal
+FRACAO_MIN_ALERTA = 1 / 3                      # antes de ~10 dias o ritmo do mês é ruído: sem alerta
+FRACAO_MIN_SEM_ENVIO = 0.5                     # "nada no mês" só alerta a partir da metade do mês
+LIMIAR_QUEDA_RITMO = 0.20                      # RN-05: mais de 20% abaixo do esperado até a leitura
+BASE_MIN_DIARIO = 50.0                         # previsão do mês mínima para alertar (mesma base mínima da T45)
+_IDENT_TABELA = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*){0,2}$")
+
+
+def janela_diaria(data_leitura=None, hoje: pd.Timestamp | None = None):
+    """(início do mês acompanhado, limite exclusivo do SQL, corte da série, data de leitura).
+    Leitura = último dia com dado (padrão: ontem, porque a Silver carrega de madrugada). No dia 1 a leitura cai no
+    último dia do mês anterior, que fecha o acompanhamento dele com o mês inteiro."""
+    if data_leitura:
+        leitura = pd.Timestamp(data_leitura).normalize()
+    else:
+        leitura = (pd.Timestamp.now() if hoje is None else pd.Timestamp(hoje)).normalize() - pd.Timedelta(days=1)
+    mes = leitura.replace(day=1)
+    return mes, leitura + pd.Timedelta(days=1), mes + pd.DateOffset(months=1), leitura
+
+
+def sql_previsao_mes(tabela: str, mes: pd.Timestamp) -> str:
+    """Previsão do mês `mes` nos níveis do diário, de todas as rodadas gravadas na Gold (append por data_corte);
+    `previsao_do_mes` escolhe a última. Só lê as linhas do mês (o forecast inteiro tem ~250 mil linhas)."""
+    t = tabela.strip()
+    if not _IDENT_TABELA.match(t):
+        raise ValueError(f"nome de tabela inválido: {tabela!r}")
+    niveis = ", ".join(f"'{n}'" for n in NIVEIS_DIARIO)
+    return (f"SELECT * FROM {t} WHERE periodo = DATE'{pd.Timestamp(mes):%Y-%m-%d}' AND nivel IN ({niveis}) "
+            "AND granularidade = 'mes' AND prev_p50 IS NOT NULL")
+
+
+def previsao_do_mes(previsao: pd.DataFrame, mes: pd.Timestamp) -> pd.DataFrame:
+    """Linhas de `forecast_consumo` com a previsão do mês `mes`, só da última rodada que o previu."""
+    f = previsao[(previsao["nivel"].isin(NIVEIS_DIARIO)) & previsao["prev_p50"].notna()].copy()
+    if "granularidade" in f:
+        f = f[f["granularidade"] == "mes"]
+    f["periodo"] = pd.to_datetime(f["periodo"])
+    f = f[f["periodo"] == pd.Timestamp(mes)]
+    if f.empty:
+        raise ValueError(f"nenhuma previsão para {pd.Timestamp(mes):%Y-%m} no forecast_consumo: rode a rodada mensal "
+                         "(als_kpi_completo) antes do diário")
+    f["data_corte"] = pd.to_datetime(f["data_corte"])
+    return f[f["data_corte"] == f["data_corte"].max()]
+
+
+def acompanhamento_diario(serie: pd.DataFrame, previsao: pd.DataFrame, data_leitura, dias_defasagem: int = 0,
+                          base_min: float = BASE_MIN_DIARIO) -> pd.DataFrame:
+    """Realizado do mês corrente até `data_leitura` × previsão do mês inteiro (p50 da última rodada mensal).
+
+    `serie`: [nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, y] (dev.series_mensais com o mês
+    parcial; só o mês da leitura é usado). `previsao`: forecast_consumo (Gold ou parquet) com o mês da leitura.
+    Esperado até hoje = p50 × (dias decorridos − `dias_defasagem`) ÷ dias do mês (pro rata em dias corridos; a
+    defasagem desconta o que foi coletado e ainda não entrou na base). Alertas só no nível cliente, com previsão do
+    mês ≥ `base_min`: `sem_envio_no_mes` (até 1 amostra e metade do mês passada) e `queda_no_mes` (ritmo mais de 20%
+    abaixo do esperado, depois de 1/3 do mês). Churn continua no mensal (M4, `resumo_cliente`)."""
+    from src.serving.contrato import CONTRATOS_ACOMPANHAMENTO
+    cols = CONTRATOS_ACOMPANHAMENTO["acompanhamento_diario"].nomes()
+    leitura = pd.Timestamp(data_leitura).normalize()
+    mes = leitura.replace(day=1)
+    prev = previsao_do_mes(previsao, mes)
+    dim = ["nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento"]
+
+    s = serie[serie["nivel"].isin(NIVEIS_DIARIO)].copy()
+    s = s[pd.to_datetime(s["periodo"]) == mes]
+    real = s.groupby(["nivel", "entidade_id"], as_index=False)["y"].sum().rename(columns={"y": "realizado_mes"})
+    p = prev[dim + ["prev_p10", "prev_p50", "prev_p90"]].drop_duplicates(["nivel", "entidade_id"])
+    d = p.merge(real, on=["nivel", "entidade_id"], how="outer")
+    rotulo = s.drop_duplicates(["nivel", "entidade_id"]).set_index(["nivel", "entidade_id"])[dim[2:]]
+    falta = d["entidade_nome"].isna()
+    if falta.any():   # entidade com coleta e sem previsão: rótulo vem da série
+        idx = pd.MultiIndex.from_frame(d.loc[falta, ["nivel", "entidade_id"]])
+        for c in dim[2:]:
+            d.loc[falta, c] = rotulo[c].reindex(idx).to_numpy()
+    d["realizado_mes"] = d["realizado_mes"].fillna(0.0).astype(float)
+
+    seg = d[d["nivel"] == "segmento"]
+    tot = pd.DataFrame([{"nivel": "total", "entidade_id": "total", "entidade_nome": "Total", "cliente_id": None,
+                         "segmento": "todos", "realizado_mes": float(seg["realizado_mes"].sum()),
+                         **{c: seg[c].sum(min_count=1) for c in ("prev_p10", "prev_p50", "prev_p90")}}])
+    d = pd.concat([tot, d], ignore_index=True)
+
+    dias_mes = int(mes.days_in_month)
+    dias = int(leitura.day)
+    fr = max(dias - int(dias_defasagem), 0) / dias_mes
+    p50 = d["prev_p50"].astype(float)
+    d["periodo"], d["data_leitura"] = mes, leitura
+    d["dias_decorridos"], d["dias_no_mes"], d["fracao_esperada"] = dias, dias_mes, fr
+    d["esperado_ate_hoje"] = p50 * fr
+    d["pct_previsto"] = d["realizado_mes"] / p50.where(p50 > 0)
+    d["pct_ritmo"] = d["realizado_mes"] / d["esperado_ate_hoje"].where(d["esperado_ate_hoje"] > 0)
+    d["projecao_mes"] = d["realizado_mes"] / fr if fr > 0 else np.nan
+    proj = d["projecao_mes"]
+    d["situacao"] = np.select([p50.isna(), proj < d["prev_p10"], proj > d["prev_p90"]],
+                              ["sem_previsao", "abaixo", "acima"], "dentro")
+
+    pode = (d["nivel"] == "cliente") & (p50 >= base_min) & (fr >= FRACAO_MIN_ALERTA)
+    sem_envio = pode & (fr >= FRACAO_MIN_SEM_ENVIO) & (d["realizado_mes"] <= 1)
+    queda = pode & ~sem_envio & (d["pct_ritmo"] < 1 - LIMIAR_QUEDA_RITMO)
+    tipo = pd.Series(None, index=d.index, dtype=object)
+    tipo[queda] = "queda_no_mes"
+    tipo[sem_envio] = "sem_envio_no_mes"
+    d["alerta_tipo"] = tipo
+    d["alerta_variacao_pct"] = (1 - d["pct_ritmo"]).where(sem_envio | queda)
+    d["data_corte_previsao"] = pd.Series(prev["data_corte"].iat[0], index=d.index).where(p50.notna())
+    d["versao_modelo"] = str(prev["versao_modelo"].iat[0])
+    d["cliente_id"] = d["cliente_id"].astype(object).where(d["cliente_id"].notna(), None)
+    d["_o"] = d["nivel"].map({"total": 0, "segmento": 1, "cliente": 2})
+    d = d.sort_values(["_o", "entidade_id"])
+    return d[cols].reset_index(drop=True)
+
+
+def gravar_diario(diario: pd.DataFrame, pasta: Path) -> dict:
+    """Valida no contrato (G4) e grava `acompanhamento_diario.parquet` (só a leitura de hoje) e
+    `relatorio_diario.json` em `pasta`. Reprovado no G4: não grava o parquet e devolve `aprovado=False`."""
+    import json
+
+    from src.serving.contrato import CONTRATOS_ACOMPANHAMENTO, aprovado, validar
+    k = CONTRATOS_ACOMPANHAMENTO["acompanhamento_diario"]
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    res = validar(k.nome, diario)
+    ok = aprovado(res)
+    if ok:
+        diario.to_parquet(pasta / k.arquivo, index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
+    cli = diario[diario["nivel"] == "cliente"]
+    tot = diario[diario["nivel"] == "total"]
+    rel = {"saida": k.nome, "aprovado": ok, "linhas": len(diario),
+           "data_leitura": str(pd.Timestamp(diario["data_leitura"].iat[0]).date()) if len(diario) else None,
+           "realizado_total": float(tot["realizado_mes"].sum()), "previsto_total_p50": float(tot["prev_p50"].sum()),
+           "alertas": {str(a): int(n) for a, n in cli["alerta_tipo"].value_counts().items()},
+           "falhas_g4": [r for r in res if not r["ok"]]}
+    (pasta / "relatorio_diario.json").write_text(json.dumps(rel, indent=2, ensure_ascii=False, default=str),
+                                                 encoding="utf-8")
+    return rel

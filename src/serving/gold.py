@@ -4,7 +4,8 @@ Regras (docs_fabric/25 §3, 13 D27 e D31):
 - só tabelas com prefixo `als_fc_` (o guard de scripts/fabric_guard.py aceita só esse prefixo);
 - o schema Gold é parâmetro obrigatório do notebook (`schema_gold`, sem valor padrão): sem ele nada é gravado, e o
   schema precisa existir (quem o cria é o Caio; este código não cria schema);
-- política: append por `data_corte`; regravar o mesmo corte substitui só as linhas dele (`replaceWhere`). Saída sem
+- política: append por `data_corte` (no acompanhamento diário da T81, por `data_leitura`: `coluna_particao` do
+  contrato); regravar o mesmo corte substitui só as linhas dele (`replaceWhere`). Saída sem
   `data_corte` (alertas) é o retrato atual e substitui a tabela inteira;
 - só entra saída que passou no G4 (quem chama passa só as aprovadas);
 - descrição de coluna vai nos metadados do schema (`comment`), que o Delta grava como comentário da coluna e o
@@ -39,7 +40,7 @@ class Plano:
     condicao: str | None              # replaceWhere; None = substitui a tabela inteira
     colunas: tuple[tuple[str, str, bool, str], ...]   # (nome, tipo SQL, anulável, descrição)
     linhas: int
-    data_corte: str | None
+    data_corte: str | None            # valor da coluna de partição (data_corte; data_leitura no diário)
 
 
 def validar_schema(schema_gold: str | None) -> str:
@@ -56,12 +57,14 @@ def nome_tabela(saida: str) -> str:
 
 
 def _condicao(k: Contrato, df: pd.DataFrame) -> tuple[str | None, str | None]:
-    if "data_corte" not in k.nomes():
+    """replaceWhere pela coluna de partição do contrato (`data_corte`; `data_leitura` no diário, T81)."""
+    col = k.coluna_particao
+    if col not in k.nomes():
         return None, None
-    cortes = pd.to_datetime(df["data_corte"]).dt.strftime("%Y-%m-%d").unique()
+    cortes = pd.to_datetime(df[col]).dt.strftime("%Y-%m-%d").unique()
     if len(cortes) != 1:
-        raise GoldNaoConfigurado(f"{k.nome}: esperava uma data_corte por saída, achei {len(cortes)}")
-    return f"data_corte = DATE'{cortes[0]}'", str(cortes[0])
+        raise GoldNaoConfigurado(f"{k.nome}: esperava uma {col} por saída, achei {len(cortes)}")
+    return f"{col} = DATE'{cortes[0]}'", str(cortes[0])
 
 
 def especificar(saida: str, df: pd.DataFrame, schema_gold: str) -> Plano:
