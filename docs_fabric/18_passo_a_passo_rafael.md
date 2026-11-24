@@ -57,7 +57,7 @@ python scripts/fabric_colar.py
 Gera `dist/colar/` (fora do git):
 
 ```text
-dist/colar/als_49_diagnostico/        7 células + MANIFESTO.md     ← rodar primeiro (3 KB)
+dist/colar/als_49_diagnostico/        8 células + MANIFESTO.md     ← rodar primeiro (6 KB)
 dist/colar/als_49_diagnostico.ipynb
 dist/colar/als_kpi_completo/          21 células + MANIFESTO.md    ← o pipeline (227 KB, maior célula 24 KB)
 dist/colar/als_kpi_backtest/          20 células + MANIFESTO.md    ← o backtest (214 KB, maior célula 24 KB)
@@ -84,7 +84,7 @@ Objetivo: descobrir, em segundos e sem custo, se o ambiente lê as tabelas, tem 
 
 **Executar:** cenário A: kernel *Microsoft Fabric Runtime* → *Run All*. Cenário B/C: peça ao Caio "Executar tudo" no `als_49_diagnostico`.
 
-**Ler o resultado:** a última célula imprime `RESUMO: n OK, m FALHA` e cada falha. Tudo foi gravado também em `Files/als_oilmodel/saida/_diagnostico.json` (baixável, passo 6).
+**Ler o resultado:** a última célula imprime `RESUMO: n OK, m FALHA` e cada falha. Tudo foi gravado também em `Files/als_oilmodel/saida/_diagnostico.json` (baixável, passo 6). A célula 7 (T80) só lê o catálogo: procura tabelas e colunas com pedido, ordem, compra, order, purchase, kit, frasco ou bottle (base do modelo de frascos, M6) e grava `_catalogo_pedidos.json` (tabela, colunas casadas, linhas, primeira e última data). Copie as linhas impressas por ela junto com o `RESUMO`.
 
 | Falha | Causa provável | O que fazer |
 |---|---|---|

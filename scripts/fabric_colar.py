@@ -34,7 +34,8 @@ def _nb_diagnostico() -> dict:
     if achados:
         sys.exit(f"{DIAG.name} bloqueado pela barreira do Fabric ({', '.join(achados)})")
     doc = ("# als_49_diagnostico\n\nRodar PRIMEIRO. Lê 5 tabelas de origem (LIMIT 5), confere bibliotecas e lakehouse "
-           "anexado e grava um arquivo pequeno em `Files/als_oilmodel/saida/`. Não cria tabela.")
+           "anexado, varre o catálogo atrás de pedido/kit/frasco (T80) e grava arquivos pequenos em "
+           "`Files/als_oilmodel/saida/`. Não cria tabela.")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
     cels = [fabric_bundle._celula("markdown", doc), *celulas_codigo(DIAG.read_text(encoding="utf-8"))]

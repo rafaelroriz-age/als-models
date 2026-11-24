@@ -90,3 +90,50 @@ def test_pacote_vendas_so_leitura_e_grava_em_saida_vendas():
     assert "vendas.sql_fontes(LH)" in codigo and "createOrReplaceTempView" in codigo
     assert '"saida" / "vendas"' in codigo and "saveAsTable" not in codigo and "gravar_gold" not in codigo
     assert all(len("".join(c["source"])) < 25_000 for c in nb["cells"])
+
+
+def test_diagnostico_varre_catalogo_so_lendo(tmp_path):
+    """T80: a célula do catálogo só usa SHOW/SELECT/schema, grava o resumo em saida/ e acha coluna e nome casados."""
+    from types import SimpleNamespace as NS
+
+    from fabric_deploy import celulas_codigo
+    txt = next("".join(c["source"]) for c in celulas_codigo(fabric_colar.DIAG.read_text(encoding="utf-8"))
+               if "varrer_catalogo" in "".join(c["source"]))
+    assert not violacoes(txt)
+    sqls = []
+
+    class Row(dict):
+        def __getitem__(self, k):
+            return list(self.values())[k] if isinstance(k, int) else dict.__getitem__(self, k)
+
+    def campo(nome, tipo="string"):
+        return NS(name=nome, dataType=NS(typeName=lambda tipo=tipo: tipo))
+
+    tabelas = {"bronze_s360": ["amostra", "kit_envio"], "silver_protheus": ["pedidovenda", "notassaida"]}
+    campos = {"amostra": [campo("id"), campo("ordem_servico_id"), campo("data_coleta", "timestamp")],
+              "kit_envio": [campo("id"), campo("data", "date")], "pedidovenda": [campo("num")]}
+
+    def sql(q):
+        sqls.append(q)
+        if q.startswith("SHOW SCHEMAS"):
+            rows = [Row(namespace=s) for s in tabelas]
+        elif q.startswith("SHOW TABLES"):
+            sch = q.split("`.`")[-1].strip("`")
+            rows = [Row(namespace=sch, tableName=t, isTemporary=False) for t in tabelas[sch]]
+        elif "COUNT(*)" in q:
+            rows = [Row(n=10)]
+        else:
+            rows = [Row(mi="2020-01-01", ma="2026-10-31")]
+        return NS(collect=lambda: rows)
+
+    spark = NS(sql=sql, table=lambda nome: NS(schema=NS(fields=campos.get(nome.split(".")[-1].strip("`"), []))))
+    res = []
+    ns = {"spark": spark, "lakehouse": "LakehouseOel", "saida": str(tmp_path), "json": json, "os": __import__("os"),
+          "checar": lambda nome, fn: res.append(fn())}
+    exec(txt, ns)  # noqa: S102
+    assert all(q.startswith(("SHOW", "SELECT")) for q in sqls)
+    out = json.loads((tmp_path / "_catalogo_pedidos.json").read_text(encoding="utf-8"))
+    achados = {a["tabela"]: a for a in out["achados"]}
+    assert set(achados) == {"amostra", "kit_envio", "pedidovenda"}   # notassaida não casa
+    assert achados["amostra"]["colunas_casadas"] == ["ordem_servico_id"] and achados["amostra"]["linhas"] == 10
+    assert achados["kit_envio"]["min_data"] == "2020-01-01"
