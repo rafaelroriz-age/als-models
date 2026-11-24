@@ -25,6 +25,9 @@ NB51 = RAIZ / "notebooks/50_dev/als_51_views_saida.py"
 NB52 = RAIZ / "notebooks/relatorio/relatorio_saidas.py"
 NB_BT = RAIZ / "notebooks/50_dev/als_52_backtest.py"
 NB_G6 = RAIZ / "notebooks/50_dev/als_57_avaliacao_agente.py"
+NB_DIARIO = RAIZ / "notebooks/50_dev/als_56_diario.py"
+FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
+                 "src.serving.gold", "src.serving.relatorio_forecast"]
 PASTA = "/tmp/als_bundle"
 
 
@@ -186,6 +189,18 @@ def construir_simples(nb_py: Path, raizes: list[str], doc: str) -> dict:
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta,
             "cells": [_celula("markdown", doc), *param, *celulas_fontes(fontes), *corpo]}
+
+
+def construir_diario() -> dict:
+    """Notebook `als_kpi_diario` (T81, D34): parâmetros, fontes de src/ embutidas e as etapas D1–D3 do als_56.
+    Leve: só o mês da leitura, sem modelo; grava só `acompanhamento_diario` (Files e, se ligado, a Gold)."""
+    doc = ("# als_kpi_diario\n\nAcompanhamento diário do mês corrente (T81, D34), sem retreinar: realizado até ontem, "
+           "% da previsão mensal, ritmo, projeção do mês e alertas do mês parcial. Grava "
+           "`Files/als_oilmodel/saida/acompanhamento_diario.parquet` e, com `gravar_gold` ligado e `schema_gold` "
+           "informado, a Delta `als_fc_acompanhamento_diario` (replaceWhere por `data_leitura`). Agendar depois da "
+           "carga diária da Silver; precisa de uma rodada mensal (`als_kpi_completo`) antes. No fim regrava "
+           "`Files/als_oilmodel/saida/relatorio_forecast.html` (T82) a partir das tabelas `als_fc_*`.")
+    return construir_simples(NB_DIARIO, FONTES_DIARIO, doc)
 
 
 def construir_avaliacao_agente() -> dict:

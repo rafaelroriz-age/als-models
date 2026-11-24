@@ -112,7 +112,8 @@ def main(argv: list[str] | None = None) -> dict[str, list]:
     destino = Path(a.saida)
     pacotes = {"als_49_diagnostico": _nb_diagnostico(), "als_kpi_completo": fabric_bundle.construir(dividir=True),
                "als_kpi_backtest": fabric_bundle.construir_backtest(),
-               "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente()}
+               "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente(),
+               "als_kpi_diario": fabric_bundle.construir_diario()}
     res = {}
     for nome, nb in pacotes.items():
         res[nome] = escrever(nome, nb, destino)

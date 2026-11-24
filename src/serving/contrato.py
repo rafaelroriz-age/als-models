@@ -55,6 +55,8 @@ class Contrato:
     so_futuro: tuple[str, ...] = ()
     coluna_periodo: str = "periodo"
     corte_unico: bool = True
+    # coluna que particiona a gravação na Gold (replaceWhere, src/serving/gold.py) e que precisa ser única por arquivo
+    coluna_particao: str = "data_corte"
 
     @property
     def caminho(self) -> str:
@@ -261,6 +263,54 @@ RESUMO_CLIENTE = Contrato(
 CONTRATOS: dict[str, Contrato] = {c.nome: c for c in (
     FORECAST_CONSUMO, PCT_ACHIEVED, ALERTAS, FORECAST_VENDAS, BACKTEST_METRICAS, RESUMO_CLIENTE)}
 
+NIVEIS_DIARIO = ("total", "segmento", "cliente")
+SITUACOES_DIARIO = ("abaixo", "dentro", "acima", "sem_previsao")
+ALERTAS_DIARIO = ("queda_no_mes", "sem_envio_no_mes")
+
+ACOMPANHAMENTO_DIARIO = Contrato(
+    nome="acompanhamento_diario",
+    pre_consulta="v_als_acompanhamento_diario",
+    arquivo="acompanhamento_diario.parquet",
+    colunas=(
+        _c("nivel", "str", dominio=NIVEIS_DIARIO, descricao="total | segmento | cliente"),
+        _c("entidade_id", "str", descricao="'total' no nível total; segmento; id do cliente (raiz do CNPJ)"),
+        _c("entidade_nome", "str", descricao="rótulo exibido"),
+        _c("cliente_id", "str", True, "cliente (vazio nos níveis total e segmento)"),
+        _c("segmento", "str", descricao="segmento do cliente; 'todos' no nível total"),
+        _c("periodo", "date", descricao="mês acompanhado (1º dia), o mês da data de leitura"),
+        _c("data_leitura", "date", descricao="último dia com dado considerado (padrão: ontem); uma por gravação"),
+        _c("dias_decorridos", "int", descricao="dias do mês até a data de leitura, inclusive"),
+        _c("dias_no_mes", "int", descricao="dias do mês acompanhado"),
+        _c("fracao_esperada", "float",
+           descricao="fração do mês que já devia ter chegado: (dias decorridos − defasagem) ÷ dias do mês"),
+        _c("realizado_mes", "float", descricao="amostras coletadas no mês até a data de leitura (observado)"),
+        _c("prev_p10", "float", True, "previsão do mês inteiro, percentil 10, da última rodada mensal"),
+        _c("prev_p50", "float", True, "previsão do mês inteiro, cenário central, da última rodada mensal"),
+        _c("prev_p90", "float", True, "previsão do mês inteiro, percentil 90"),
+        _c("esperado_ate_hoje", "float", True, "prev_p50 × fracao_esperada: quanto devia ter chegado até a leitura"),
+        _c("pct_previsto", "float", True, "realizado_mes ÷ prev_p50: fração do mês previsto já realizada"),
+        _c("pct_ritmo", "float", True, "realizado_mes ÷ esperado_ate_hoje: 1 = no ritmo da previsão"),
+        _c("projecao_mes", "float", True, "realizado_mes ÷ fracao_esperada: fechamento do mês no ritmo atual"),
+        _c("situacao", "str", dominio=SITUACOES_DIARIO,
+           descricao="projeção do mês contra a faixa p10–p90: abaixo, dentro, acima ou sem_previsao"),
+        _c("alerta_tipo", "str", True, "queda_no_mes (ritmo > 20% abaixo do previsto) | sem_envio_no_mes | vazio",
+           dominio=ALERTAS_DIARIO),
+        _c("alerta_variacao_pct", "float", True, "1 − pct_ritmo (fração abaixo do esperado até a leitura)"),
+        _c("data_corte_previsao", "date", True, "data de corte da rodada mensal de onde veio a previsão"),
+        _c("versao_modelo", "str", descricao="modelo da rodada mensal usada (versao_modelo do forecast_consumo)"),
+    ),
+    chave=("nivel", "entidade_id", "periodo", "data_leitura"),
+    granularidade="entidade × mês acompanhado × data de leitura (uma gravação por dia)",
+    corte="uma data_leitura por arquivo; a Gold acumula os dias (replaceWhere por data_leitura)",
+    nao_negativas=("realizado_mes", "prev_p10", "prev_p50", "prev_p90", "esperado_ate_hoje", "pct_previsto",
+                   "pct_ritmo", "projecao_mes", "dias_decorridos", "dias_no_mes", "fracao_esperada"),
+    quantis=(("prev_p10", "prev_p50", "prev_p90"),),
+    coluna_particao="data_leitura",
+)
+
+# T81: saídas do caminho diário, fora de CONTRATOS (o G4 do pipeline mensal, o semântico e a conferência não mudam)
+CONTRATOS_ACOMPANHAMENTO: dict[str, Contrato] = {ACOMPANHAMENTO_DIARIO.nome: ACOMPANHAMENTO_DIARIO}
+
 
 def contrato(nome: str) -> Contrato:
     """Contrato pelo nome: saídas do pipeline (CONTRATOS) ou artefatos do backtest (contrato_backtest, import tardio
@@ -270,6 +320,8 @@ def contrato(nome: str) -> Contrato:
     if nome.startswith("dim_"):   # dimensões do semântico DirectLake gravadas na Gold (T73)
         from src.serving.gold_semantico import CONTRATOS_DIM
         return CONTRATOS_DIM[nome]
+    if nome in CONTRATOS_ACOMPANHAMENTO:
+        return CONTRATOS_ACOMPANHAMENTO[nome]
     from src.serving.contrato_backtest import CONTRATOS_BACKTEST
     return CONTRATOS_BACKTEST[nome]
 
@@ -358,6 +410,9 @@ def validar(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.DataFrame | Non
                 fut = per >= c0
                 n = int((fut & df[k.so_futuro[1]].isna()).sum())
                 reg("G4", "horizonte_completo", k.so_futuro[1], n == 0, f"{n} períodos futuros sem previsão")
+    if k.coluna_particao != "data_corte" and k.coluna_particao in k.nomes() and k.corte_unico:
+        n = _datas(df[k.coluna_particao]).nunique()
+        reg("G4", "corte_unico", k.coluna_particao, n == 1, f"{n} valores de {k.coluna_particao}")
 
     out.extend(_regras_especificas(nome, df, cobertura_calibrada))
     return [asdict(r) for r in out]
@@ -417,6 +472,19 @@ def _regras_especificas(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.Dat
         reg("G4", "faixa_com_probabilidade", "faixa_risco_churn", sem == 0, f"{sem} probabilidades sem faixa")
         vazia = int(df["explicacao"].fillna("").str.contains("nan|None").sum())
         reg("G4", "explicacao_sem_vazio", "explicacao", vazia == 0, f"{vazia} frases com valor vazio")
+    elif nome == "acompanhamento_diario":
+        calc = df["realizado_mes"] / df["prev_p50"].where(df["prev_p50"] > 0)
+        ambos = df["pct_previsto"].notna() | calc.notna()
+        dif = int((ambos & ~np.isclose(df["pct_previsto"], calc, rtol=1e-6, atol=1e-9, equal_nan=False)).sum())
+        reg("G4", "pct_igual_realizado_sobre_previsto", "pct_previsto", dif == 0, f"{dif} linhas divergentes")
+        fr = df["fracao_esperada"]
+        reg("G4", "fracao_entre_0_e_1", "fracao_esperada", bool(((fr >= 0) & (fr <= 1)).all()),
+            f"{int(((fr < 0) | (fr > 1)).sum())} fora de [0,1]")
+        per, lei = _datas(df["periodo"]), _datas(df["data_leitura"])
+        fora = int(((per.dt.year != lei.dt.year) | (per.dt.month != lei.dt.month) | (per.dt.day != 1)).sum())
+        reg("G4", "periodo_mes_da_leitura", "periodo", fora == 0, f"{fora} linhas com período fora do mês lido")
+        sem = int((df["prev_p50"].isna() != (df["situacao"] == "sem_previsao")).sum())
+        reg("G4", "situacao_sem_previsao", "situacao", sem == 0, f"{sem} linhas com situação incoerente")
     elif nome not in CONTRATOS:
         from src.serving.contrato_backtest import regras
         out.extend(regras(nome, df))

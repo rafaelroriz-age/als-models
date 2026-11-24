@@ -39,7 +39,8 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
 
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
     res = fabric_colar.main(["--saida", str(tmp_path)])
-    assert set(res) == {"als_49_diagnostico", "als_kpi_completo", "als_kpi_backtest"}
+    assert set(res) == {"als_49_diagnostico", "als_kpi_completo", "als_kpi_backtest", "als_kpi_diario",
+                        "als_kpi_avaliacao_agente"}
     for nome, linhas in res.items():
         pasta = tmp_path / nome
         assert (pasta / "MANIFESTO.md").exists()
@@ -80,3 +81,19 @@ def test_relatorio_no_notebook_resume_saidas_e_vai_no_pacote():
     codigo = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert "src/serving/relatorio.py" in codigo and "relatorio.markdown(" in codigo
     assert isinstance(relatorio.resumo(s)["tabelas"], pd.DataFrame)
+
+
+def test_notebook_diario_leve_e_so_grava_o_acompanhamento(tmp_path):
+    """T81: als_kpi_diario embute só o necessário (sem backtest/relatório) e só grava acompanhamento_diario."""
+    nb = fabric_bundle.construir_diario()
+    codigo = chr(10).join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    assert not violacoes(codigo)
+    for c in nb["cells"]:
+        if c["cell_type"] == "code":
+            ast.parse("".join(c["source"]))
+    assert "src/pipeline/acompanhamento.py" in codigo and "src/serving/gold.py" in codigo
+    assert "acompanhamento.acompanhamento_diario(" in codigo
+    assert 'gold.gravar(spark, {"acompanhamento_diario": diario}' in codigo
+    assert "dev.gerar(" not in codigo   # não roda modelo nem regrava as saídas mensais
+    assert "src/serving/relatorio_forecast.py" in codigo and "relatorio_forecast.gerar(" in codigo   # T82
+    assert sum(c["metadata"].get("tags") == ["parameters"] for c in nb["cells"]) == 1
