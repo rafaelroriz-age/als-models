@@ -148,3 +148,8 @@ Estimativa, não medição. O prazo depende sobretudo da agenda do Caio.
 | Sem orquestrador ou sem UDF habilitada | Degrau 2 do sob demanda não sai | Degrau 1 (cenários pré-calculados) cobre as perguntas mais comuns |
 | Rodada manual continua lenta | Iteração lenta | Agrupar por rodada; T62 (código como arquivo) |
 | M6 sem fonte de "ordem de compra" | Frascos estimados só por CFOP | Começar pelo estoque estimado por kit e marcar como aproximação |
+
+## 9. Pacote do Data Agent (T74, 24/11/2026)
+
+`python scripts/agente_pacote.py [--schema <nome>] [--validar <pasta de parquet>]` gera `dist/agente/` (fora do git): `instrucoes_agente.md` (papel, fontes, termos fixos, o que não responder; reaproveita `src/serving/semantico/linguagem.py`), `instrucoes_fontes.md` (semântico e uma tabela por `als_fc_*`, com colunas e descrições do contrato), `consultas_exemplo.json` (27 pares pergunta → SQL de `src/serving/consultas_agente.py`, dialeto comum T-SQL/DuckDB, sempre na `data_corte` mais recente; "top N" por `ROW_NUMBER`), `glossario.md` e `roteiro_caio.md`. As 27 consultas rodam no DuckDB sobre saídas sintéticas (teste) e sobre a referência local `data/serving` (27/27 ok em 24/11). Testes: `tests/test_agente_pacote.py`.
+

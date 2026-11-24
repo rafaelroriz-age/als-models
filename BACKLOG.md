@@ -1119,7 +1119,7 @@ Tarefa T73 do BACKLOG.md. Leia AGENTS.md, docs_fabric/07 (T34), docs_fabric/25 �
 ```
 
 ### T74 · Pacote de configuração do Data Agent (`scripts/agente_pacote.py`)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-ia
 - **Depende:** T73
 - **Ambiente:** offline

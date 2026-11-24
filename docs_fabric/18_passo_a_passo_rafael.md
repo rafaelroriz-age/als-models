@@ -211,6 +211,12 @@ Quem lê o relatório precisa de licença Power BI conforme a capacidade (F8, ab
 
 ---
 
+## Passo 10b · Data Agent com o Caio (T74)
+
+1. Local: `python scripts/agente_pacote.py --schema <nome_do_schema>` gera `dist/agente/` (instruções do agente, instruções por fonte, 27 consultas-exemplo SQL sobre `als_fc_*`, glossário e `roteiro_caio.md`). Com saídas baixadas, `--validar data/saida` roda cada consulta no DuckDB.
+2. Mande a pasta `dist/agente/` e `src/serving/semantico/prep_ai/` ao Caio; ele segue o `roteiro_caio.md` (fontes só `als_fc_*` e o semântico DirectLake, instruções, consultas-exemplo, Prep data for AI).
+3. Depois que ele publicar o agente, rode o notebook de avaliação (G6, T75).
+
 ## Passo 11 · Registrar (obrigatório, regra de pronto do AGENTS.md)
 
 Preencha e me envie (ou cole em [09](09_conexao_e_consumo_fabric.md) §0). O Claude passa para 09, 13 e BACKLOG.
