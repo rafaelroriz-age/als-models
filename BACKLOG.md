@@ -1147,7 +1147,7 @@ Tarefa T75 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, docs_fabric/25 §3 e s
 ```
 
 ### T76 · Modelo M4: risco de churn por cliente
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T72
 - **Ambiente:** offline
