@@ -324,25 +324,37 @@ def prever(s: pd.DataFrame, nome: str, h: int, calib: pd.DataFrame | None = None
 
 # ---------------------------------------------------------------- alertas: taxa de falso positivo (T45)
 def falso_positivo_alertas(cli: pd.DataFrame, meses: list, limiar: float = 0.20, base_min: float = 50.0,
-                           recupera: float = 0.80, janela: int = 2) -> pd.DataFrame:
+                           recupera: float = 0.80, janela: int = 2, confirmar: int = 1) -> pd.DataFrame:
     """Para cada mês passado em `meses`, os clientes que teriam alerta de queda (> `limiar` contra o mesmo mês do ano
     anterior, base ≥ `base_min`) e quantos voltaram a ≥ `recupera` × base em até `janela` meses (falso positivo:
-    a queda não se sustentou). `cli`: [id, periodo, y] do nível cliente. Uma linha por mês e tipo (queda/sem_envio)."""
+    a queda não se sustentou). `confirmar` = n > 1 (T67): a queda só conta se os n − 1 meses anteriores também
+    estiveram > `limiar` abaixo do próprio mês do ano anterior (mês sem linha não confirma; o sem envio não muda).
+    `cli`: [id, periodo, y] do nível cliente. Uma linha por mês e tipo (queda/sem_envio)."""
     s = cli.set_index(["id", "periodo"])["y"]
     linhas = []
+
+    def caiu(i, m):
+        y, b = s.get((i, m), np.nan), s.get((i, m - pd.DateOffset(months=12)), np.nan)
+        return bool(pd.notna(y) and pd.notna(b) and b > 0 and 1 - y / b > limiar)
+
     for m in pd.to_datetime(meses):
         atual = cli[cli["periodo"] == m].set_index("id")["y"]
         base = atual.index.to_series().map(lambda i: s.get((i, m - pd.DateOffset(months=12)), np.nan))
         ok = base >= base_min
         queda = 1 - atual / base
-        for tipo, sel in (("queda", ok & (atual > 1) & (queda > limiar)), ("sem_envio", ok & (atual <= 1))):
+        sel_q = ok & (atual > 1) & (queda > limiar)
+        if confirmar > 1:
+            conf = [all(caiu(i, m - pd.DateOffset(months=j)) for j in range(1, confirmar)) for i in atual.index]
+            sel_q = sel_q & pd.Series(conf, index=atual.index, dtype=bool)
+        for tipo, sel in (("queda", sel_q), ("sem_envio", ok & (atual <= 1))):
             ids = atual.index[sel]
             if not len(ids):
-                linhas.append({"mes": m, "tipo": tipo, "alertas": 0, "recuperaram": 0, "taxa_falso_positivo": np.nan})
+                linhas.append({"mes": m, "tipo": tipo, "alertas": 0, "recuperaram": 0, "taxa_falso_positivo": np.nan,
+                               "confirmar": confirmar})
                 continue
             depois = [cli[(cli["id"] == i) & (cli["periodo"] > m) & (cli["periodo"] <= m + pd.DateOffset(months=janela))]
                       ["y"].max() for i in ids]
             rec = int(sum((pd.notna(d) and d >= recupera * b) for d, b in zip(depois, base[ids], strict=True)))
             linhas.append({"mes": m, "tipo": tipo, "alertas": len(ids), "recuperaram": rec,
-                           "taxa_falso_positivo": rec / len(ids)})
+                           "taxa_falso_positivo": rec / len(ids), "confirmar": confirmar})
     return pd.DataFrame(linhas)

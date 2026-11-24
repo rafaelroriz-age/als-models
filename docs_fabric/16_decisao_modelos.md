@@ -67,7 +67,7 @@ EBIT não tem fonte na tabela-base: sem avaliação possível até haver fonte.
 ### Alertas (queda >20%, compartimento churn)
 1. **Regra** (RN-05 e RN-06, `src/features/alertas.py`): é o ponto de partida e já existe.
 2. **Regra com limiar calibrado pela previsão** (alerta quando o realizado cai abaixo do p10 do LightGBM): só depois de o intervalo estar calibrado.
-3. **Classificador/sobrevivência** (vida útil por segmento, proposta de 21/10) só se a taxa de falso positivo da regra for alta; essa taxa **não foi medida**. A base de comparação da RN-05 segue decisão pendente com o negócio.
+3. **Classificador/sobrevivência** (vida útil por segmento, proposta de 21/10) só se a taxa de falso positivo da regra for alta; a taxa da RN-05 foi medida (T45/T67): 33–35% com 1 mês e **18,8% com a queda confirmada em 3 meses seguidos** (adotado, `CONFIRMAR_MESES = 3`, meta < 20%; detalhes em [23](23_resultados_rodada_2.md) §8 J5). Com a confirmação a regra fica dentro da meta e o classificador não se justifica por ora. A base de comparação da RN-05 segue decisão pendente com o negócio.
 
 ## 3. Protocolo de avaliação fechado
 
@@ -97,7 +97,7 @@ Consolida o rascunho de [12](12_plano_trabalho_esboco.md) com o que o harness j�
 | 3 | **KPI 2: rodar correlação defasada consumo × receita e o erro do Forecast 27** (notebook 30_kpi2_vendas) | Define se a receita é derivada do consumo (H2) ou modelada direto | Correlação por lag e erro do baseline registrados; escolha entre candidatos 2 e 3 do KPI 2 |
 | 4 | **Medir CU por candidato** (T22) e fixar a janela da F8 | Custo é critério do doc 12 sem medida real; ETS é o mais caro | Custo × acurácia por modelo |
 | 5 | **Potencial: registrar % Achieved por segmento e sensibilidade a "similar"** (T16) e levar ao negócio | Critério de "similar" é decisão do negócio | Decisão registrada em [13](13_revisao_alinhamento_reuniao_2026-10-21.md) |
-| 6 | **Medir falso positivo das regras RN-05/RN-06** no histórico | Só se justifica classificador de alertas com falso positivo alto | Taxa de falso positivo por regra |
+| 6 | ~~**Medir falso positivo das regras RN-05/RN-06** no histórico~~ (RN-05 feito: T45/T67, 35% → 18,8% com 3 meses; RN-06 sem horímetro) | Só se justifica classificador de alertas com falso positivo alto | Taxa de falso positivo por regra |
 | 7 | **Cross-check Zoho >80% (T18)** somando vs descontando no erro do KPI 2 | Decide H1 | Erro das duas variantes |
 | 8 | Reconciliação MinT e changepoint de receita (PELT) | Só após 1 e 3, se os níveis não somarem bem ou houver mudança de regime | Ganho de WAPE sobre bottom-up |
 | 9 | Deep learning / foundation models | Só se os candidatos acima não baterem as metas (metas numéricas ainda em aberto) | Ganho que justifique custo e perda de explicabilidade |

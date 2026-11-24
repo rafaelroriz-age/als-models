@@ -19,6 +19,7 @@ import pandas as pd
 
 BASES = ("ano_anterior", "mm3", "mm12")
 LIMIAR_QUEDA = 0.20   # "queda maior que 20%": 20,0% exatos não alertam
+CONFIRMAR_MESES = 3   # T67: queda só alerta após 3 meses seguidos em queda (falso positivo 35% → 19%, doc 23 §8)
 _TOL = 1e-9           # tolerância de ponto flutuante para o limiar
 
 
@@ -64,6 +65,24 @@ def alertar_queda(mensal: pd.DataFrame, base: str = "ano_anterior", limiar: floa
     out["queda"] = 1 - out[valor] / out["base_valor"].where(out["base_valor"] > 0)
     out["alerta_queda"] = out["queda"] > limiar + _TOL
     return out
+
+
+def confirmar_queda(q: pd.DataFrame, meses: int = CONFIRMAR_MESES, chave: str = "cliente",
+                    periodo: str = "periodo") -> pd.Series:
+    """True no mês em que `alerta_queda` vale nele e nos `meses − 1` meses imediatamente anteriores (T67).
+
+    `q` é a saída de `alertar_queda` (grade mensal contínua por chave). Mês sem coleta (NaN) não alerta e por isso
+    quebra a sequência; mês com 0 amostras conta como queda. `meses=1` devolve o próprio `alerta_queda`.
+    """
+    if meses < 1:
+        raise ValueError(f"meses deve ser ≥ 1: {meses}")
+    a = q["alerta_queda"].fillna(False).astype(int)
+    if meses == 1:
+        return a.astype(bool)
+    ordem = q.sort_values([chave, periodo]).index
+    seq = (a.loc[ordem].groupby(q.loc[ordem, chave], sort=False)
+           .rolling(meses, min_periods=meses).sum().reset_index(level=0, drop=True))
+    return (seq.reindex(q.index) == meses).fillna(False).astype(bool)
 
 
 def compartimento_churn(coletas: pd.DataFrame, p: ParametrosChurnCompartimento = ParametrosChurnCompartimento(),

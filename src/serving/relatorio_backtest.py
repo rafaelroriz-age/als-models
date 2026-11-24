@@ -81,10 +81,14 @@ def frases(res: dict) -> list[str]:
                  "(alvo 80%).")
     fp = res.get("falso_positivo_alertas")
     if fp is not None and len(fp) and fp["alertas"].sum():
-        for tipo, g in fp.groupby("tipo"):
-            if g["alertas"].sum():
-                s.append(f"**Alertas `{tipo}` no passado:** {_pct(g['recuperaram'].sum() / g['alertas'].sum())} dos "
-                         f"{int(g['alertas'].sum())} clientes voltaram a ≥ 80% da base em até 2 meses (falso positivo).")
+        chaves = ["tipo", "confirmar"] if "confirmar" in fp else ["tipo"]
+        for k, g in fp.groupby(chaves):
+            tipo, conf = (k[0], k[1]) if len(chaves) == 2 else (k[0] if isinstance(k, tuple) else k, 1)
+            if g["alertas"].sum() and not (tipo == "sem_envio" and conf > 1):   # sem envio não usa confirmação
+                rot = f" confirmada em {int(conf)} meses" if conf > 1 else ""
+                s.append(f"**Alertas `{tipo}`{rot} no passado:** {_pct(g['recuperaram'].sum() / g['alertas'].sum())} "
+                         f"dos {int(g['alertas'].sum())} clientes voltaram a ≥ 80% da base em até 2 meses "
+                         "(falso positivo).")
     comp = res.get("completude")
     if comp is not None and len(comp):
         d0 = comp.loc[comp["dias"] == comp["dias"].min(), "fracao"].iat[0]

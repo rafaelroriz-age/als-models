@@ -22,6 +22,7 @@ data_corte = os.environ.get("ALS_DATA_CORTE", "")      # vazio = 1º dia do mês
 horizonte = int(os.environ.get("ALS_HORIZONTE", "12"))
 meses_historico = int(os.environ.get("ALS_MESES_HISTORICO", "36"))
 base_alerta = os.environ.get("ALS_BASE_ALERTA", "ano_anterior")
+confirmar_alerta = os.environ.get("ALS_CONFIRMAR_ALERTA", "")   # meses seguidos em queda (T67); vazio = padrão (3)
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava as tabelas als_fc_* (T56, D27); padrão: não grava
 schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "")      # schema Gold novo (D31); sem valor, nada é gravado
 
@@ -95,7 +96,8 @@ print("fator de completude (últimos 3 meses):", {f"{k:%Y-%m}": round(v, 3) for 
 MIX_LAB = dev.mix_laboratorio(amostras, clientes, accounts, CORTE)
 print(f"mix_laboratorio: {MIX_LAB['laboratorio_id'].nunique()} laboratórios, {MIX_LAB['cliente_id'].nunique()} clientes")
 saidas = dev.gerar(serie, CORTE, H, base_alerta, modelos=MODELOS or None, calibracao=CALIB, backtest_metricas=BT,
-                   completude=COMPLETUDE, mix_lab=MIX_LAB)   # inclui resumo_cliente (T72)
+                   completude=COMPLETUDE, mix_lab=MIX_LAB,   # inclui resumo_cliente (T72)
+                   confirmar_alerta=int(confirmar_alerta or dev.CONFIRMAR_MESES))   # T67
 rel = dev.gravar(saidas, SAIDA, COB_CAL)   # grava primeiro: a view é só conveniência
 # snapshot desta previsão e erro das previsões dos meses anteriores (doc 05); completude do último mês
 acompanhamento.gravar_snapshot(saidas["forecast_consumo"], SAIDA / "snapshots")

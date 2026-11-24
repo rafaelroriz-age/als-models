@@ -247,6 +247,8 @@ def analisar(d: dict) -> dict:
     a["alertas_v1_n"], a["alertas_v2_n"] = len(a1), len(a2)
     a["alertas_v2_tipo"] = a2["tipo"].value_counts().to_dict()
     fp = d["fp"]
+    if "confirmar" in fp:   # T67: o painel mostra o alerta sem confirmação (comparável às rodadas anteriores)
+        fp = fp[fp["confirmar"] == fp["confirmar"].min()]
     a["fp_tipo"] = fp.groupby("tipo")[["alertas", "recuperaram"]].sum().assign(
         taxa=lambda x: x["recuperaram"] / x["alertas"])
     # potencial

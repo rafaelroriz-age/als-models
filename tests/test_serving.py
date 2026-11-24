@@ -131,7 +131,7 @@ def _saidas_locais(tmp_path):
     base.loc[(base.entidade == "00000000") & (base.periodo == "2025-09-01"), "amostras"] = 20.0
     arq = tmp_path / "base.parquet"
     base.to_parquet(arq)
-    gerar_da_base(arq, tmp_path / "saida", base_min_alerta=0)   # base sintética pequena (< 50 amostras/mês)
+    gerar_da_base(arq, tmp_path / "saida", base_min_alerta=0, confirmar_alerta=1)   # base sintética pequena (< 50 amostras/mês)
     return tmp_path / "saida"
 
 

@@ -100,8 +100,9 @@ prev.to_parquet(anterior, index=False, coerce_timestamps="us", allow_truncated_t
 res = bf.avaliar(prev, CORTE, h=int(horizonte_bt))
 res["completude"] = acompanhamento.completude(defasagem, CORTE)
 if "cliente" in SERIES:   # T45: quantos alertas de meses passados não se sustentaram (cliente voltou em 2 meses)
-    res["falso_positivo_alertas"] = bf.falso_positivo_alertas(
-        SERIES["cliente"], [o + pd.DateOffset(months=k) for o in ORIGENS[-1:] for k in range(1, 5)])
+    _meses_fp = [o + pd.DateOffset(months=k) for o in ORIGENS[-1:] for k in range(1, 5)]
+    res["falso_positivo_alertas"] = pd.concat([bf.falso_positivo_alertas(SERIES["cliente"], _meses_fp, confirmar=k)
+                                               for k in sorted({1, dev.CONFIRMAR_MESES})], ignore_index=True)  # T67
 gravados = bf.gravar(res, SAIDA_BT)
 print("gravados:", gravados)
 print(res["vencedores"].to_string(index=False))

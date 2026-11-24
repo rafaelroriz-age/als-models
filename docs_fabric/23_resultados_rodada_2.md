@@ -135,6 +135,26 @@ WAPE por horizonte (h1 → h6): cliente LightGBM 34,7 → 45,2; Theta 32,8 → 5
 
 Depois: regerar o pacote (`python scripts/fabric_colar.py`) e uma nova rodada no Fabric (backtest segmento+cliente, depois equipamento, e o completo), reexportando `erro_por_mes`.
 
+### J5 / T67 · feito (24/11/2026)
+
+- **Mês completado:** já vale desde o T63. `dev.gerar` passa a série completada (`acompanhamento.completar`) aos alertas e `alertas_observados` devolve o observado. Como o falso positivo foi medido em meses maduros, o completado não muda o número abaixo; ele evita o alerta falso do último mês ainda chegando.
+- **Confirmação em meses seguidos** (`features.alertas.confirmar_queda`, `CONFIRMAR_MESES = 3`): a queda só alerta se o mês avaliado e os n − 1 meses anteriores estiveram > 20% abaixo do próprio mês do ano anterior. Mês sem linha quebra a sequência; mês zerado conta como queda. O `sem_envio` não muda (já tinha 5–12% de falso positivo).
+  - `dev.alertas(..., confirmar=1)` e `dev.gerar(..., confirmar_alerta=CONFIRMAR_MESES)`. No notebook `als_kpi_completo` é o parâmetro `ALS_CONFIRMAR_ALERTA` (vazio = 3). O `detalhe` do alerta registra "confirmada em n meses".
+  - `backtest_fabric.falso_positivo_alertas(..., confirmar=n)` ganhou a coluna `confirmar`. O `als_kpi_backtest` grava as linhas com 1 e com 3 meses, e o relatório do backtest mostra as duas.
+- **Backtest local** (`data/base/base_cliente_mes.parquet` desde jan/24, 2.910 clientes com amostra, base ≥ 50, falso positivo = voltou a ≥ 80% da base em até 2 meses):
+
+| Período avaliado | 1 mês (antes) | 2 meses | **3 meses (adotado)** |
+|---|---|---|---|
+| mai–ago/26 (mesmo recorte da Rodada 2; ago só tem set depois) | 30,6% (112/366) | 22,4% (49/219) | **18,6% (29/156)** |
+| mai–jul/26 (janela de 2 meses completa) | 32,0% (85/266) | 23,1% (39/169) | **17,1% (21/123)** |
+| jul/25–jul/26 (13 meses) | 35,2% (409/1.163) | 26,2% (177/675) | **18,8% (88/467)** |
+
+  O recorte de 1 mês reproduz o Fabric (33%, 122/365). Mês a mês, 3 meses ficam entre 10% e 31% (set/25 é o pior). Em média, cerca de 36 quedas por mês em vez de 90.
+- **Por que 3 meses:** só 3 meses ficam abaixo da meta de 20% nos três recortes. Com 2 meses fica entre 22% e 26%. Variantes testadas e não adotadas (mai–jul/26 · 13 meses): 2 meses com limiar 25% (20,0% · 24,1%); 2 meses com limiar 30% (16,7% · 20,4%, mas muda a RN-05, que é regra do negócio); 2 meses somando a queda contra a MM3 (20,7% · 26,1%).
+- **Custo:** o alerta de queda sai 2 meses depois do início da queda. O `sem_envio` continua no 1º mês. Se o negócio preferir o aviso mais cedo, usar `ALS_CONFIRMAR_ALERTA=2`: cerca de 23–26% de falso positivo.
+- Testes: `tests/test_alertas.py` (5 de `confirmar_queda`), `tests/test_dev.py::test_alerta_de_queda_confirmado_em_2_meses` e `::test_sem_envio_nao_depende_da_confirmacao`, `tests/test_backtest_fabric.py::test_falso_positivo_com_confirmacao_em_2_meses` e `::test_frases_do_relatorio_separam_a_confirmacao`. Os testes antigos de `gerar` com série sintética fixam `confirmar_alerta=1`.
+- Na próxima rodada do Fabric, confirmar o número com `falso_positivo_alertas.parquet` (linhas `confirmar = 3`) e conferir se `alertas` continua com linhas (o G4 exige `alertas` não vazia).
+
 ### J6 / T68 · feito (18/11/2026)
 
 - `potencial.normalizar_segmento`: unifica grafias pela chave sem pontuação/espaço (`Mid Stream` → `Mid-stream`; `Extraction Up Stream` → `Extraction (Up-stream)`); nulo ou vazio vira `sem_segmento`. `taxas_cliente` passa a usá-la.
