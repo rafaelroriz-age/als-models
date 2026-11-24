@@ -1,6 +1,8 @@
 # 25 · Plano de integração com o Fabric Data Agent (18/11/2026)
 
-> **Plano vigente desde 18/11/2026** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D26–D29). Substitui a definição de entrega do [06](06_plano_execucao.md) §6 de 12/11 (relatório + dashboard + semântico em Import). As restrições de operação por colagem (D15–D19) continuam valendo, exceto a proibição de tabela permanente, que caiu (D27).
+> **Substituído em 24/11/2026 pelo [26](26_entrega_final_relatorios.md) (D35):** a entrega final passa a ser 4 relatórios HTML (técnico e executivo × KPI) gerados por 2 semânticos (`als_consumo`, `als_vendas`), atualizados diariamente; o Data Agent sai do escopo. Este doc fica como referência técnica da Gold `als_fc_*`, dos modelos M1–M6, do diário (T81) e do HTML (T82).
+>
+> Plano vigente de 18/11 a 24/11/2026 ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D26–D29). Substitui a definição de entrega do [06](06_plano_execucao.md) §6 de 12/11 (relatório + dashboard + semântico em Import). As restrições de operação por colagem (D15–D19) continuam valendo, exceto a proibição de tabela permanente, que caiu (D27).
 
 ## 1. Por que o plano mudou
 

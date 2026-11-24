@@ -4,13 +4,14 @@ Engajamento de ciência de dados. Índice da documentação (novo escopo, ecossi
 
 > **Hierarquia de fontes:** `documentacao-tecnica.md` e a transcrição da reunião de 21/10/2026 são a referência; em caso de divergência vale o mais novo. Decisões e hipóteses: [13](13_revisao_alinhamento_reuniao_2026-10-21.md).
 
-## Comece por aqui (plano replanejado em 18/11/2026)
+## Comece por aqui (entrega final definida em 24/11/2026)
 
-1. **[25 · Plano de integração com o Fabric Data Agent](25_plano_integracao_agente.md)**: a entrega final são modelos que alimentam o Data Agent da ALS (tabelas Gold `als_fc_*`, semântico DirectLake, pacote do agente, G6); modelos M1–M6; Rodadas 0, 3, 4 e 5.
+1. **[26 · Entrega final: 4 relatórios de 2 semânticos](26_entrega_final_relatorios.md)**: semânticos `als_consumo` (KPI 1) e `als_vendas` (KPI 2); relatório técnico e executivo para cada KPI, em HTML, atualizados diariamente e publicados no SharePoint; passo a passo até **qui 03/12/2026** (T84–T91). O Data Agent saiu do escopo (D35).
+1. [25 · Plano de integração com o Fabric Data Agent](25_plano_integracao_agente.md): referência técnica da Gold `als_fc_*`, dos modelos M1–M6, do diário (T81) e do HTML (T82); a definição de entrega dele foi substituída pelo 26.
 2. [06 · Plano de execução](06_plano_execucao.md) §1–§5: restrições L1–L9, como uma rodada funciona e onde estamos. A §6 aponta para o 25.
-3. [13 · Decisões](13_revisao_alinhamento_reuniao_2026-10-21.md) §1 (D13–D29) e §5 (perguntas abertas).
+3. [13 · Decisões](13_revisao_alinhamento_reuniao_2026-10-21.md) §1 (D13–D35) e §5 (perguntas abertas).
 4. [22 · Próximos passos da Rodada 2](22_proximos_passos_rodada_2.md) e [23](23_resultados_rodada_2.md) (último resultado no Fabric); [18 · Passo a passo](18_passo_a_passo_rafael.md) para o detalhe de cada clique; [20](20_plano_checklist_caio_labs_e_sem_segmento.md) para segmento e laboratórios.
-5. [BACKLOG](../BACKLOG.md): `python scripts/backlog.py next` (Bloco L = integração com o agente, começa pela T71).
+5. [BACKLOG](../BACKLOG.md): `python scripts/backlog.py next` (Bloco M = entrega final, T84–T91).
 
 **Históricos (não são plano):** [12](12_plano_trabalho_esboco.md) (Etapas 1–4 originais), o fim do [06](06_plano_execucao.md) (plano de 27/10), as §1–§3 do [09](09_conexao_e_consumo_fabric.md) (`lh_forecast`) e as partes de MCP do [07](07_integracao_mcp.md).
 
@@ -42,7 +43,8 @@ Engajamento de ciência de dados. Índice da documentação (novo escopo, ecossi
 | [22_proximos_passos_rodada_2.md](22_proximos_passos_rodada_2.md) | 16/11: leitura dos resultados de 11/11 (export de 1.000 linhas, potencial vazio), uso dos 2 notebooks (Notebook_1 = pipeline, 2º = backtest), passos A–F da Rodada 2 e relatório em duas partes (laboratório × técnico, T57) |
 | [23_resultados_rodada_2.md](23_resultados_rodada_2.md) | 17/11: resultados da Rodada 2 (diagnóstico, backtest segmento/cliente, pipeline com Theta/MM3), metas, problemas dos arquivos e Bloco J (T63–T68). Relatórios HTML técnico e executivo por `scripts/relatorio_rodada.py` |
 | [24_validacao_medalhao.md](24_validacao_medalhao.md) | 17/11: como cada tabela de `data/resultados/` é validada (gates EXP, G4/G5, XT, DIAG, MED), camada do medalhão **proposta** para auditoria do Luis, resultado da Rodada 2 e perguntas; pacote `scripts/auditar_resultados.py` → `auditoria.html` (T69) |
-| [25_plano_integracao_agente.md](25_plano_integracao_agente.md) | **Plano vigente (18/11)**: entrega = modelos integrados ao Fabric Data Agent (D26–D29); Gold Delta `als_fc_*`, semântico DirectLake preparado para IA, pacote do agente, perguntas-ouro (G6), cenários sob demanda; catálogo M1–M6 (inclui churn e frascos); Rodadas 0, 3, 4 e 5; tarefas T71–T79 |
+| [26_entrega_final_relatorios.md](26_entrega_final_relatorios.md) | **Plano vigente (24/11, D35)**: entrega final = 2 semânticos (`als_consumo`, `als_vendas`) e 4 relatórios HTML (técnico e executivo × KPI) atualizados diariamente e publicados no SharePoint; Data Agent fora; tarefas T84–T91; passo a passo e encontros com o Caio até qui 03/12/2026; aceite e riscos |
+| [25_plano_integracao_agente.md](25_plano_integracao_agente.md) | Plano de 18/11 a 24/11 (substituído pelo 26; vale como referência técnica): entrega = modelos integrados ao Fabric Data Agent (D26–D29); Gold Delta `als_fc_*`, semântico DirectLake preparado para IA, pacote do agente, perguntas-ouro (G6), cenários sob demanda; catálogo M1–M6 (inclui churn e frascos); Rodadas 0, 3, 4 e 5; tarefas T71–T79 |
 | [20_plano_checklist_caio_labs_e_sem_segmento.md](20_plano_checklist_caio_labs_e_sem_segmento.md) | Fase 5d (12/11): checklist do Caio item por item, laboratórios do Brasil e de fora (Chile, México, Tchéquia, Turquia, 4 do Brasil) como dimensão, investigação do `sem_segmento` (funil de causas, fontes, meta) e linguagem didática; tarefas T48–T57 |
 | [21_guia_didatico_para_o_time.md](21_guia_didatico_para_o_time.md) | T57 (24/11): guia de uma página para quem não é de dados (o que o projeto entrega, como ler cada número com comparação, o que não mostra, perguntas frequentes sobre repetir o ano anterior, `sem_segmento`, "N/A" e laboratórios de fora) e a caixa "Como ler" de 5 linhas no topo do relatório |
 | [18_passo_a_passo_rafael.md](18_passo_a_passo_rafael.md) | Roteiro executável: extensão, diagnóstico de acesso, colar, rodar, baixar, conferir, dashboard, semântico com o Caio |
@@ -58,8 +60,8 @@ Engajamento de ciência de dados. Índice da documentação (novo escopo, ecossi
 
 - **Objetivo:** previsibilidade comercial — consumo de amostras (KPI 1) e vendas/faturamento derivado (KPI 2).
 - **Ecossistema:** Azure / Microsoft Fabric (lakehouse OneLake, capacidade F8).
-- **Entregável (desde 18/11, D26):** modelos de ciência de dados integrados ao **Fabric Data Agent** da ALS: tabelas Gold Delta `als_fc_*` (inclui `als_fc_resumo_cliente`), semântico DirectLake preparado para IA, pacote de configuração do agente e avaliação G6; sob demanda por cenários pré-calculados e, se habilitado, função `prever_cenario` ([25](25_plano_integracao_agente.md)). O relatório na tela fica como conferência.
+- **Entregável (desde 24/11, D35):** 2 modelos semânticos (`als_consumo` para KPI 1, `als_vendas` para KPI 2) sobre a Gold `als_fc_*` e 4 relatórios HTML gerados a partir deles (técnico e executivo para cada KPI), atualizados diariamente e publicados no SharePoint; previsão regravada mensalmente. Data Agent fora do escopo. Prazo: qui 03/12/2026 ([26](26_entrega_final_relatorios.md)).
 - **Como roda (desde 05/11; tabelas desde 18/11):** só o workspace de produção, leitura por SELECT, escrita em `Files/als_oilmodel/` e em tabelas `als_fc_*` no lakehouse autorizado (D27, detalhes na T71), sem API. O Caio cria os notebooks; o código é colado a partir de `scripts/fabric_colar.py`. O trabalho é planejado em **rodadas** ([06](06_plano_execucao.md) §3, D24).
 - **Ponto de partida:** 3 planilhas (Calculadora, Customer Status, Forecast) + dicionário de dados; medallion bronze/silver já existente no `LakehouseOel`.
 - **Sucesso:** WAPE/MAPE por mês/segmento/cliente via snapshot mensal + reconstrução retroativa; gates G0–G5 em pytest; uma virada de mês operada pelo roteiro (T61).
-- **Esforço restante (estimativa, 18/11):** ≈ 18–25 dias a 4–6 h/dia, 3 rodadas no Fabric e a Rodada 0 com o Caio; o prazo depende da agenda do Caio ([25](25_plano_integracao_agente.md) §7).
+- **Esforço restante (24/11):** 7 dias úteis até 03/12, com 3 encontros com o Caio (26/11, 01/12, 02/12); calendário no [26](26_entrega_final_relatorios.md) §6.
