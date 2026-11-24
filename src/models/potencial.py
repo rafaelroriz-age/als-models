@@ -10,15 +10,29 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import re
+
 import numpy as np
 import pandas as pd
+
+SEM_SEGMENTO = "sem_segmento"
+# chave = rótulo sem acento/pontuação/espaço, em minúsculas; valor = grafia canônica (T68, doc 23 §2)
+_GRAFIAS = {"midstream": "Mid-stream", "extractionupstream": "Extraction (Up-stream)"}
+
+
+def normalizar_segmento(valor) -> str:
+    """Unifica grafias do mesmo segmento; nulo ou vazio vira `sem_segmento`."""
+    if valor is None or (isinstance(valor, float) and np.isnan(valor)) or not str(valor).strip():
+        return SEM_SEGMENTO
+    v = " ".join(str(valor).split())
+    return _GRAFIAS.get(re.sub(r"[^a-z0-9]", "", v.lower()), v)
 
 
 @dataclass(frozen=True)
 class ParametrosPotencial:
     dimensoes: tuple[str, ...] = ("segmento", "familia", "porte")
     quantil: float = 0.75
-    min_clientes: int = 5
+    min_clientes: int = 10   # tamanho mínimo do grupo de similares (nº de clientes); abaixo disso sobe um nível
     faixas_porte: tuple[int, ...] = (5, 20, 100)   # nº de equipamentos ativos do cliente: 1–5, 6–20, 21–100, >100
 
 
@@ -39,7 +53,7 @@ def taxas_cliente(frota: pd.DataFrame, realizado: pd.DataFrame, segmentos: pd.Da
     t = t[t["n_equip"] > 0].copy()
     t["taxa"] = t["amostras_12m"] / t["n_equip"]
     seg = segmentos.drop_duplicates("entidade").set_index("entidade")["segmento"]
-    t["segmento"] = t["entidade"].map(seg).fillna("sem_segmento").astype(str)
+    t["segmento"] = t["entidade"].map(seg).map(normalizar_segmento)
     t["porte"] = t["entidade"].map(porte(t.groupby("entidade")["n_equip"].sum(), p.faixas_porte))
     return t
 
@@ -48,11 +62,13 @@ def benchmark(taxas: pd.DataFrame, p: ParametrosPotencial = ParametrosPotencial(
               ref: pd.DataFrame | None = None) -> pd.DataFrame:
     """Taxa de benchmark por linha de `taxas`, com o nível de similaridade usado (fallback hierárquico).
 
-    Só clientes que coletaram na família (taxa > 0) entram no benchmark, para não puxá-lo para zero.
+    Só clientes que coletaram na família (taxa > 0) entram no benchmark, para não puxá-lo para zero, e
+    `sem_segmento` fica fora da população de similares (seus clientes caem no nível global).
+    Grupo com menos de `min_clientes` clientes sobe: segmento×família×porte → segmento×família → segmento → global.
     `ref` (padrão: a própria `taxas`) é a população de similares; o bootstrap passa uma reamostra dela.
     """
     ref = taxas if ref is None else ref
-    ref = ref[ref["taxa"] > 0]
+    ref = ref[(ref["taxa"] > 0) & (ref["segmento"] != SEM_SEGMENTO)]   # T68: sem_segmento não é similar de ninguém
     out = taxas.copy()
     out["taxa_bench"] = np.nan
     out["nivel"] = pd.NA

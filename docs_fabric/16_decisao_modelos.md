@@ -204,3 +204,7 @@ O `relatorio.json` gerado traz:
 - `tempos_s`: tempo de cada etapa.
 
 Esses números entram nesta seção quando a execução terminar.
+
+### Ajuste T68 no potencial (18/11/2026)
+
+`src/models/potencial.py`: `min_clientes` padrão 5 → 10, `sem_segmento` fora da população de similares e grafias de segmento normalizadas (`normalizar_segmento`). Detalhes e pendência de medir o efeito nos dados reais: [23 §8 J6](23_resultados_rodada_2.md).
