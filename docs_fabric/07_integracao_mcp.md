@@ -134,3 +134,12 @@ Se o MCP for escolhido, adicionar à **Fase 5 — Entrega e handoff**:
 - **Testes:** `tests/test_semantico.py` (11 testes, verdes; a suíte completa tem 1 falha pré-existente, `tests/test_comparacao.py::test_g3_oraculo_bate_baselines_e_tem_cobertura`, que já falha no `main` f8a4c12 sem a T34): tabelas e colunas do TMDL = contrato, tipos, partições lendo o parquet certo, parâmetros sem valor real, relacionamentos entre colunas existentes, medidas referenciando só colunas e medidas existentes, drift gerador × arquivos versionados e variante DirectLake.
 - **Não validado:** o modelo não foi aberto no Power BI Desktop nem publicado (sem acesso e sem confirmação; D13), e as saídas reais em `saida/` ainda não existem. Validação no serviço, refresh, CU e latência ficam para a T35.
 - **Limitações:** `pct_achieved` no nível equipamento não tem `cliente_id` (o filtro de cliente só pega as linhas de nível cliente); `forecast_vendas` no nível cliente não tem segmento (filtrar segmento e cliente juntos zera as vendas por cliente). As duas se resolvem acrescentando a coluna no contrato.
+
+## Semântico DirectLake preparado para IA (T73, 24/11/2026)
+
+- `python -m src.serving.semantico.gerar` regrava as duas definições versionadas: Import (`als_oilmodel.SemanticModel/`, parquet de `Files/`) e **DirectLake** (`als_oilmodel_directlake.SemanticModel/`, tabelas Gold `<schema_gold>.als_fc_*`, entrega E2 do [25](25_plano_integracao_agente.md)). Schema e endpoint ficam como `<...>` no git; a cópia preenchida sai com `--modo directlake --schema <nome> --saida <pasta fora do git>`.
+- A Gold grava o que o DirectLake não calcula (`src/serving/gold_semantico.py`): chaves derivadas nas fatos e as dimensões `als_fc_dim_entidade`, `als_fc_dim_cliente`, `als_fc_dim_segmento`, `als_fc_dim_periodo`. 6 fatos (com `resumo_cliente`), 4 dimensões, 16 relacionamentos.
+- Medidas leem só a rodada mais recente (a Gold acumula rodadas por `data_corte`); 7 medidas novas na pasta "Resumo por cliente" (clientes no resumo, previsão 3 e 12 meses, realizado 12m, clientes em risco alto, com alerta e abaixo de 50% do potencial).
+- Linguagem para IA: cultura `pt-BR` com sinônimos (48 objetos), descrição em toda tabela/coluna/medida e `src/serving/semantico/prep_ai/` (instruções de IA, 8 respostas verificadas, esquema de IA sem colunas técnicas), gerados de `linguagem.py`.
+- O Caio cria o item a partir da pasta DirectLake (D32) e cola o `prep_ai/` no *Prep data for AI*; nada é publicado por este repositório. Testes: `tests/test_semantico.py`, `tests/test_semantico_ia.py`.
+

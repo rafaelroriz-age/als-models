@@ -1,0 +1,59 @@
+/// uma linha por nível × entidade presente em forecast_consumo, alertas ou pct_achieved
+table dim_entidade
+
+	/// nivel|entidade_id
+	column entidade_chave
+		dataType: string
+		isKey
+		isHidden
+		summarizeBy: none
+		sourceColumn: entidade_chave
+
+		annotation SummarizationSetBy = User
+
+	/// segmento | cliente | equipamento
+	column nivel
+		dataType: string
+		summarizeBy: none
+		sourceColumn: nivel
+
+		annotation SummarizationSetBy = User
+
+	/// id no nível (raiz do CNPJ no cliente; id do equipamento)
+	column entidade_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: entidade_id
+
+		annotation SummarizationSetBy = User
+
+	/// rótulo exibido
+	column entidade_nome
+		dataType: string
+		summarizeBy: none
+		sourceColumn: entidade_nome
+
+		annotation SummarizationSetBy = User
+
+	/// cliente dono (vazio no nível segmento)
+	column cliente_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cliente_id
+
+		annotation SummarizationSetBy = User
+
+	/// segmento do cliente
+	column segmento
+		dataType: string
+		summarizeBy: none
+		sourceColumn: segmento
+
+		annotation SummarizationSetBy = User
+
+	partition dim_entidade = entity
+		mode: directLake
+		source
+			entityName: als_fc_dim_entidade
+			schemaName: <schema_gold>
+			expressionSource: DatabaseQuery

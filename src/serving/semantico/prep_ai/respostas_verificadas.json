@@ -1,0 +1,95 @@
+[
+  {
+    "pergunta": "Quanto o cliente X vai mandar de amostras nos próximos 3 meses?",
+    "tabela": "resumo_cliente",
+    "campos": [
+      "cliente_nome",
+      "prev_3m_p10",
+      "prev_3m_p50",
+      "prev_3m_p90",
+      "variacao_prev_3m",
+      "explicacao"
+    ],
+    "filtro": "data_corte mais recente; cliente_nome = X"
+  },
+  {
+    "pergunta": "Quais clientes estão mais abaixo do potencial?",
+    "tabela": "resumo_cliente",
+    "campos": [
+      "cliente_nome",
+      "segmento",
+      "pct_achieved",
+      "potencial_12m",
+      "realizado_12m"
+    ],
+    "filtro": "data_corte mais recente; potencial_12m > 0; ordenar por pct_achieved crescente"
+  },
+  {
+    "pergunta": "Quem caiu mais de 20% no último mês?",
+    "tabela": "resumo_cliente",
+    "campos": [
+      "cliente_nome",
+      "alerta_variacao_pct",
+      "ultimo_mes",
+      "acao_sugerida"
+    ],
+    "filtro": "data_corte mais recente; alerta_tipo = queda; ordenar por alerta_variacao_pct decrescente"
+  },
+  {
+    "pergunta": "Qual a previsão de consumo do segmento Y para os próximos meses?",
+    "tabela": "forecast_consumo",
+    "campos": [
+      "periodo",
+      "prev_p10",
+      "prev_p50",
+      "prev_p90"
+    ],
+    "filtro": "data_corte mais recente; nivel = segmento; entidade_id = Y; periodo >= data_corte"
+  },
+  {
+    "pergunta": "Qual o % Achieved por segmento?",
+    "tabela": "pct_achieved",
+    "campos": [
+      "entidade_nome",
+      "realizado_12m",
+      "potencial_12m",
+      "pct_achieved"
+    ],
+    "filtro": "data_corte mais recente; nivel = segmento"
+  },
+  {
+    "pergunta": "Quais clientes têm risco alto de parar de mandar amostra?",
+    "tabela": "resumo_cliente",
+    "campos": [
+      "cliente_nome",
+      "prob_churn_3m",
+      "fatores_churn",
+      "acao_sugerida"
+    ],
+    "filtro": "data_corte mais recente; faixa_risco_churn = alto; ordenar por prob_churn_3m decrescente"
+  },
+  {
+    "pergunta": "Quanto erra a previsão de consumo?",
+    "tabela": "backtest_metricas",
+    "campos": [
+      "modelo",
+      "nivel",
+      "horizonte",
+      "wape",
+      "bias_pct",
+      "cobertura"
+    ],
+    "filtro": "kpi = consumo_real"
+  },
+  {
+    "pergunta": "Quanto vamos faturar nos próximos meses?",
+    "tabela": "forecast_vendas",
+    "campos": [
+      "periodo",
+      "faturamento_p10",
+      "faturamento_p50",
+      "faturamento_p90"
+    ],
+    "filtro": "data_corte mais recente; nivel = total"
+  }
+]

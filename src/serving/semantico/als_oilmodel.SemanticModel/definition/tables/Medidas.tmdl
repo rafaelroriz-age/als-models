@@ -26,26 +26,30 @@ table Medidas
 
 	/// amostras coletadas (períodos antes do corte)
 	measure 'Consumo realizado' =
+			VAR _corte = CALCULATE ( MAX ( forecast_consumo[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			VAR _gran = [Granularidade ativa]
 			RETURN
 			    CALCULATE (
 			        SUM ( forecast_consumo[realizado] ),
 			        KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
-			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran )
+			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+			        KEEPFILTERS ( forecast_consumo[data_corte] = _corte )
 			    )
 		formatString: #,##0
 		displayFolder: Consumo Real
 
 	/// forecast Real, mediana (períodos a partir do corte)
 	measure 'Consumo previsto p50' =
+			VAR _corte = CALCULATE ( MAX ( forecast_consumo[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			VAR _gran = [Granularidade ativa]
 			RETURN
 			    CALCULATE (
 			        SUM ( forecast_consumo[prev_p50] ),
 			        KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
-			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran )
+			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+			        KEEPFILTERS ( forecast_consumo[data_corte] = _corte )
 			    )
 		formatString: #,##0
 		displayFolder: Consumo Real
@@ -57,6 +61,7 @@ table Medidas
 
 	/// forecast Real, percentil 10; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
 	measure 'Consumo previsto p10' =
+			VAR _corte = CALCULATE ( MAX ( forecast_consumo[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			VAR _gran = [Granularidade ativa]
 			VAR _linhas =
@@ -64,6 +69,7 @@ table Medidas
 			        forecast_consumo,
 			        KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
 			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+			        KEEPFILTERS ( forecast_consumo[data_corte] = _corte ),
 			        NOT ISBLANK ( forecast_consumo[prev_p10] )
 			    )
 			RETURN
@@ -73,6 +79,7 @@ table Medidas
 
 	/// forecast Real, percentil 90; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
 	measure 'Consumo previsto p90' =
+			VAR _corte = CALCULATE ( MAX ( forecast_consumo[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			VAR _gran = [Granularidade ativa]
 			VAR _linhas =
@@ -80,6 +87,7 @@ table Medidas
 			        forecast_consumo,
 			        KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
 			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+			        KEEPFILTERS ( forecast_consumo[data_corte] = _corte ),
 			        NOT ISBLANK ( forecast_consumo[prev_p90] )
 			    )
 			RETURN
@@ -94,19 +102,22 @@ table Medidas
 
 	/// potencial do período, valor central (benchmark T16)
 	measure 'Consumo potencial' =
+			VAR _corte = CALCULATE ( MAX ( forecast_consumo[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			VAR _gran = [Granularidade ativa]
 			RETURN
 			    CALCULATE (
 			        SUM ( forecast_consumo[potencial] ),
 			        KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
-			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran )
+			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+			        KEEPFILTERS ( forecast_consumo[data_corte] = _corte )
 			    )
 		formatString: #,##0
 		displayFolder: Potencial
 
 	/// potencial, percentil 10; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
 	measure 'Potencial p10' =
+			VAR _corte = CALCULATE ( MAX ( forecast_consumo[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			VAR _gran = [Granularidade ativa]
 			VAR _linhas =
@@ -114,6 +125,7 @@ table Medidas
 			        forecast_consumo,
 			        KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
 			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+			        KEEPFILTERS ( forecast_consumo[data_corte] = _corte ),
 			        NOT ISBLANK ( forecast_consumo[potencial_p10] )
 			    )
 			RETURN
@@ -123,6 +135,7 @@ table Medidas
 
 	/// potencial, percentil 90; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
 	measure 'Potencial p90' =
+			VAR _corte = CALCULATE ( MAX ( forecast_consumo[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			VAR _gran = [Granularidade ativa]
 			VAR _linhas =
@@ -130,6 +143,7 @@ table Medidas
 			        forecast_consumo,
 			        KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
 			        KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+			        KEEPFILTERS ( forecast_consumo[data_corte] = _corte ),
 			        NOT ISBLANK ( forecast_consumo[potencial_p90] )
 			    )
 			RETURN
@@ -144,27 +158,39 @@ table Medidas
 
 	/// amostras dos 12 meses até o corte (pct_achieved)
 	measure 'Realizado 12m' =
+			VAR _corte = CALCULATE ( MAX ( pct_achieved[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			RETURN
-			    CALCULATE ( SUM ( pct_achieved[realizado_12m] ), KEEPFILTERS ( pct_achieved[nivel] = _nivel ) )
+			    CALCULATE (
+			        SUM ( pct_achieved[realizado_12m] ),
+			        KEEPFILTERS ( pct_achieved[nivel] = _nivel ),
+			        KEEPFILTERS ( pct_achieved[data_corte] = _corte )
+			    )
 		formatString: #,##0
 		displayFolder: % Achieved
 
 	/// potencial anual (benchmark)
 	measure 'Potencial 12m' =
+			VAR _corte = CALCULATE ( MAX ( pct_achieved[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			RETURN
-			    CALCULATE ( SUM ( pct_achieved[potencial_12m] ), KEEPFILTERS ( pct_achieved[nivel] = _nivel ) )
+			    CALCULATE (
+			        SUM ( pct_achieved[potencial_12m] ),
+			        KEEPFILTERS ( pct_achieved[nivel] = _nivel ),
+			        KEEPFILTERS ( pct_achieved[data_corte] = _corte )
+			    )
 		formatString: #,##0
 		displayFolder: % Achieved
 
 	/// D6: realizado 12m ÷ potencial anual, só entidades com potencial > 0; acima de uma entidade é a razão das somas (não a média dos %)
 	measure '% Achieved' =
+			VAR _corte = CALCULATE ( MAX ( pct_achieved[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível ativo]
 			VAR _base =
 			    CALCULATETABLE (
 			        pct_achieved,
 			        KEEPFILTERS ( pct_achieved[nivel] = _nivel ),
+			        KEEPFILTERS ( pct_achieved[data_corte] = _corte ),
 			        KEEPFILTERS ( pct_achieved[potencial_12m] > 0 )
 			    )
 			RETURN
@@ -204,11 +230,13 @@ table Medidas
 
 	/// Faturamento, p10; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
 	measure 'Faturamento p10' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível vendas ativo]
 			VAR _linhas =
 			    CALCULATETABLE (
 			        forecast_vendas,
 			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
 			        NOT ISBLANK ( forecast_vendas[faturamento_p10] )
 			    )
 			RETURN
@@ -218,19 +246,26 @@ table Medidas
 
 	/// Faturamento, p50
 	measure 'Faturamento p50' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível vendas ativo]
 			RETURN
-			    CALCULATE ( SUM ( forecast_vendas[faturamento_p50] ), KEEPFILTERS ( forecast_vendas[nivel] = _nivel ) )
+			    CALCULATE (
+			        SUM ( forecast_vendas[faturamento_p50] ),
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte )
+			    )
 		formatString: R$ #,##0
 		displayFolder: Vendas (KPI 2)
 
 	/// Faturamento, p90; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
 	measure 'Faturamento p90' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível vendas ativo]
 			VAR _linhas =
 			    CALCULATETABLE (
 			        forecast_vendas,
 			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
 			        NOT ISBLANK ( forecast_vendas[faturamento_p90] )
 			    )
 			RETURN
@@ -240,11 +275,13 @@ table Medidas
 
 	/// EBIT, p10; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
 	measure 'EBIT p10' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível vendas ativo]
 			VAR _linhas =
 			    CALCULATETABLE (
 			        forecast_vendas,
 			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
 			        NOT ISBLANK ( forecast_vendas[ebit_p10] )
 			    )
 			RETURN
@@ -254,19 +291,26 @@ table Medidas
 
 	/// EBIT, p50
 	measure 'EBIT p50' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível vendas ativo]
 			RETURN
-			    CALCULATE ( SUM ( forecast_vendas[ebit_p50] ), KEEPFILTERS ( forecast_vendas[nivel] = _nivel ) )
+			    CALCULATE (
+			        SUM ( forecast_vendas[ebit_p50] ),
+			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte )
+			    )
 		formatString: R$ #,##0
 		displayFolder: Vendas (KPI 2)
 
 	/// EBIT, p90; fora do total: só tem valor com uma entidade e um período no contexto (quantis não somam)
 	measure 'EBIT p90' =
+			VAR _corte = CALCULATE ( MAX ( forecast_vendas[data_corte] ), ALLSELECTED () )
 			VAR _nivel = [Nível vendas ativo]
 			VAR _linhas =
 			    CALCULATETABLE (
 			        forecast_vendas,
 			        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+			        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
 			        NOT ISBLANK ( forecast_vendas[ebit_p90] )
 			    )
 			RETURN
@@ -276,7 +320,12 @@ table Medidas
 
 	/// WAPE ponderado pelo nº de pares
 	measure 'WAPE (backtest)' =
-			VAR _t = FILTER ( backtest_metricas, NOT ISBLANK ( backtest_metricas[wape] ) )
+			VAR _corte = CALCULATE ( MAX ( backtest_metricas[data_corte] ), ALLSELECTED () )
+			VAR _t =
+			    FILTER (
+			        backtest_metricas,
+			        NOT ISBLANK ( backtest_metricas[wape] ) && backtest_metricas[data_corte] = _corte
+			    )
 			RETURN
 			    DIVIDE ( SUMX ( _t, backtest_metricas[wape] * backtest_metricas[n] ), SUMX ( _t, backtest_metricas[n] ) )
 		formatString: 0.0%
@@ -284,7 +333,12 @@ table Medidas
 
 	/// bias_pct ponderado pelo nº de pares
 	measure 'Viés (backtest)' =
-			VAR _t = FILTER ( backtest_metricas, NOT ISBLANK ( backtest_metricas[bias_pct] ) )
+			VAR _corte = CALCULATE ( MAX ( backtest_metricas[data_corte] ), ALLSELECTED () )
+			VAR _t =
+			    FILTER (
+			        backtest_metricas,
+			        NOT ISBLANK ( backtest_metricas[bias_pct] ) && backtest_metricas[data_corte] = _corte
+			    )
 			RETURN
 			    DIVIDE ( SUMX ( _t, backtest_metricas[bias_pct] * backtest_metricas[n] ), SUMX ( _t, backtest_metricas[n] ) )
 		formatString: 0.0%
@@ -292,7 +346,12 @@ table Medidas
 
 	/// fração do realizado dentro de [p10, p90]
 	measure 'Cobertura p10-p90 (backtest)' =
-			VAR _t = FILTER ( backtest_metricas, NOT ISBLANK ( backtest_metricas[cobertura] ) )
+			VAR _corte = CALCULATE ( MAX ( backtest_metricas[data_corte] ), ALLSELECTED () )
+			VAR _t =
+			    FILTER (
+			        backtest_metricas,
+			        NOT ISBLANK ( backtest_metricas[cobertura] ) && backtest_metricas[data_corte] = _corte
+			    )
 			RETURN
 			    DIVIDE ( SUMX ( _t, backtest_metricas[cobertura] * backtest_metricas[n] ), SUMX ( _t, backtest_metricas[n] ) )
 		formatString: 0.0%
@@ -302,6 +361,62 @@ table Medidas
 	measure 'Cobertura declarada' = 0.8
 		formatString: 0.0%
 		displayFolder: Backtest
+
+	/// clientes com linha no resumo da rodada mais recente
+	measure 'Clientes no resumo' =
+			VAR _corte = CALCULATE ( MAX ( resumo_cliente[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( COUNTROWS ( resumo_cliente ), KEEPFILTERS ( resumo_cliente[data_corte] = _corte ) )
+		formatString: #,##0
+		displayFolder: Resumo por cliente
+
+	/// soma do cenário central dos próximos 3 meses dos clientes
+	measure 'Previsão 3 meses (clientes)' =
+			VAR _corte = CALCULATE ( MAX ( resumo_cliente[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( SUM ( resumo_cliente[prev_3m_p50] ), KEEPFILTERS ( resumo_cliente[data_corte] = _corte ) )
+		formatString: #,##0
+		displayFolder: Resumo por cliente
+
+	/// soma do cenário central dos próximos 12 meses dos clientes
+	measure 'Previsão 12 meses (clientes)' =
+			VAR _corte = CALCULATE ( MAX ( resumo_cliente[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( SUM ( resumo_cliente[prev_12m_p50] ), KEEPFILTERS ( resumo_cliente[data_corte] = _corte ) )
+		formatString: #,##0
+		displayFolder: Resumo por cliente
+
+	/// amostras dos 12 meses antes do corte, soma dos clientes
+	measure 'Realizado 12m (clientes)' =
+			VAR _corte = CALCULATE ( MAX ( resumo_cliente[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( SUM ( resumo_cliente[realizado_12m] ), KEEPFILTERS ( resumo_cliente[data_corte] = _corte ) )
+		formatString: #,##0
+		displayFolder: Resumo por cliente
+
+	/// clientes com probabilidade de churn em 3 meses de 50% ou mais (M4)
+	measure 'Clientes em risco alto' =
+			VAR _corte = CALCULATE ( MAX ( resumo_cliente[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( COUNTROWS ( resumo_cliente ), KEEPFILTERS ( resumo_cliente[data_corte] = _corte ), KEEPFILTERS ( resumo_cliente[faixa_risco_churn] = "alto" ) )
+		formatString: #,##0
+		displayFolder: Resumo por cliente
+
+	/// clientes com queda acima de 20% ou sem envio no último mês
+	measure 'Clientes com alerta' =
+			VAR _corte = CALCULATE ( MAX ( resumo_cliente[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( COUNTROWS ( resumo_cliente ), KEEPFILTERS ( resumo_cliente[data_corte] = _corte ), KEEPFILTERS ( NOT ISBLANK ( resumo_cliente[alerta_tipo] ) ) )
+		formatString: #,##0
+		displayFolder: Resumo por cliente
+
+	/// clientes com % Achieved abaixo de 50%
+	measure 'Clientes abaixo de 50% do potencial' =
+			VAR _corte = CALCULATE ( MAX ( resumo_cliente[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( COUNTROWS ( resumo_cliente ), KEEPFILTERS ( resumo_cliente[data_corte] = _corte ), KEEPFILTERS ( resumo_cliente[pct_achieved] < 0.5 ) )
+		formatString: #,##0
+		displayFolder: Resumo por cliente
 
 	column vazio
 		dataType: string

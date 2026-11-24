@@ -3,11 +3,14 @@
 Uma fonte só: as tabelas fato são as de `src.serving.contrato.CONTRATOS`, com as mesmas colunas e tipos.
 Modo `import` (padrão, versionado em `als_oilmodel.SemanticModel/`): Power Query lê os parquet de
 `Files/als_oilmodel/saida/` no OneLake, parametrizado por workspace e lakehouse (sem ids no repositório).
-Modo `directlake`: gera a variante sobre tabelas Delta `als_dev_*` (só se o Caio autorizar, T26); grava fora
-do git por padrão porque exige o endpoint SQL do lakehouse.
+Modo `directlake` (T73, entrega E2 do doc 25): variante sobre as tabelas Gold Delta `als_fc_*` (D27), com as chaves
+derivadas e as dimensões gravadas na Gold (`src/serving/gold_semantico.py`). Versionada em
+`als_oilmodel_directlake.SemanticModel/` com o schema e o endpoint como marcadores `<...>` (preenchidos só na cópia
+que o Caio cria, D31/D32). As duas variantes levam a cultura `pt-BR` com sinônimos, e a pasta `prep_ai/` traz as
+instruções de IA, as respostas verificadas e o esquema de IA do *Prep data for AI*, gerados de `linguagem.py`.
 
-    python -m src.serving.semantico.gerar                     # regrava a definição Import versionada
-    python -m src.serving.semantico.gerar --modo directlake   # variante em data/semantico_directlake/
+    python -m src.serving.semantico.gerar                     # regrava as definições versionadas (Import e DirectLake)
+    python -m src.serving.semantico.gerar --modo directlake --schema gold_als --saida <pasta>   # cópia preenchida
 """
 from __future__ import annotations
 
@@ -16,11 +19,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.serving.contrato import CONTRATOS, PASTA_SAIDA
+from src.serving.gold import PREFIXO as PREFIXO_GOLD
+from src.serving.semantico import linguagem
 
 AQUI = Path(__file__).resolve().parent
 PASTA_MODELO = AQUI / "als_oilmodel.SemanticModel"
+PASTA_DIRECTLAKE = AQUI / "als_oilmodel_directlake.SemanticModel"
+PASTA_PREP_AI = AQUI / "prep_ai"
 RAIZ = AQUI.parents[2]
-PREFIXO_DEV = "als_dev_"            # tabelas Delta descartáveis (T26), só no modo directlake
+SCHEMA_GOLD = "<schema_gold>"       # D31: nome ainda não informado; preencher só na cópia do Caio
 
 TIPO_TMDL = {"str": "string", "int": "int64", "float": "double", "date": "dateTime", "bool": "boolean"}
 TIPO_M = {"str": "type text", "int": "Int64.Type", "float": "type number", "date": "type date",
@@ -70,8 +77,9 @@ DIMENSOES = (
     Dim("dim_entidade", "entidade_chave", (
         Col("entidade_chave", "str", "nivel|entidade_id"),
         Col("nivel", "str", "segmento | cliente | equipamento"),
-        Col("entidade_id", "str"), Col("entidade_nome", "str"),
-        Col("cliente_id", "str", "cliente dono (vazio no nível segmento)"), Col("segmento", "str")),
+        Col("entidade_id", "str", "id no nível (raiz do CNPJ no cliente; id do equipamento)"),
+        Col("entidade_nome", "str", "rótulo exibido"),
+        Col("cliente_id", "str", "cliente dono (vazio no nível segmento)"), Col("segmento", "str", "segmento do cliente")),
      """let
     campos = {"entidade_chave", "nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento"},
     fc = Table.SelectColumns(base_forecast_consumo, campos),
@@ -83,7 +91,8 @@ DIMENSOES = (
 in
     tipos""", "uma linha por nível × entidade presente em forecast_consumo, alertas ou pct_achieved"),
     Dim("dim_cliente", "cliente_id", (
-        Col("cliente_id", "str", "raiz do CNPJ"), Col("cliente_nome", "str"), Col("segmento", "str")),
+        Col("cliente_id", "str", "raiz do CNPJ"), Col("cliente_nome", "str", "nome do cliente"),
+        Col("segmento", "str", "segmento do cliente")),
      """let
     nomeados = Table.Combine({
         Table.SelectColumns(Table.SelectRows(base_forecast_consumo, each [nivel] = "cliente"), {"entidade_id", "entidade_nome", "segmento"}),
@@ -101,7 +110,7 @@ in
     tipos = Table.TransformColumnTypes(unicas, {{"cliente_id", type text}, {"cliente_nome", type text}, {"segmento", type text}})
 in
     tipos""", "clientes com nome (linhas de nível cliente) e donos citados nas demais linhas"),
-    Dim("dim_segmento", "segmento", (Col("segmento", "str"),),
+    Dim("dim_segmento", "segmento", (Col("segmento", "str", "segmento de mercado do cliente"),),
      """let
     listas = List.Combine({base_forecast_consumo[segmento], base_pct_achieved[segmento], base_alertas[segmento], base_forecast_vendas[segmento_chave], base_resumo_cliente[segmento]}),
     unicos = List.Distinct(List.Select(listas, each _ <> null and _ <> "")),
@@ -109,8 +118,8 @@ in
 in
     tabela""", "segmentos citados nas saídas"),
     Dim("dim_periodo", "data", (
-        Col("data", "date"), Col("ano", "int"), Col("trimestre", "int"), Col("mes_num", "int"),
-        Col("ano_mes", "str", "AAAA-MM"), Col("inicio_mes", "date"),
+        Col("data", "date", "dia"), Col("ano", "int", "ano"), Col("trimestre", "int", "trimestre do ano (1 a 4)"),
+        Col("mes_num", "int", "mês (1 a 12)"), Col("ano_mes", "str", "AAAA-MM"), Col("inicio_mes", "date", "1º dia do mês"),
         Col("inicio_semana", "date", "segunda-feira da semana (mesma convenção do contrato)")),
      """let
     datas = List.Combine({base_forecast_consumo[periodo], base_alertas[periodo], base_forecast_vendas[periodo]}),
@@ -160,26 +169,33 @@ class Medida:
     oculta: bool = False
 
 
+def _corte(t: str) -> str:
+    # a Gold acumula rodadas (append por data_corte): cada medida lê só a rodada mais recente do que está selecionado
+    return f"VAR _corte = CALCULATE ( MAX ( {t}[data_corte] ), ALLSELECTED () )\n"
+
+
 def _soma_consumo(col: str) -> str:
-    return f"""VAR _nivel = [Nível ativo]
+    return _corte("forecast_consumo") + f"""VAR _nivel = [Nível ativo]
 VAR _gran = [Granularidade ativa]
 RETURN
     CALCULATE (
         SUM ( forecast_consumo[{col}] ),
         KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
-        KEEPFILTERS ( forecast_consumo[granularidade] = _gran )
+        KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+        KEEPFILTERS ( forecast_consumo[data_corte] = _corte )
     )"""
 
 
 def _quantil_consumo(col: str) -> str:
     # quantis não somam: só existe valor quando o contexto cai em exatamente uma linha (entidade × período)
-    return f"""VAR _nivel = [Nível ativo]
+    return _corte("forecast_consumo") + f"""VAR _nivel = [Nível ativo]
 VAR _gran = [Granularidade ativa]
 VAR _linhas =
     CALCULATETABLE (
         forecast_consumo,
         KEEPFILTERS ( forecast_consumo[nivel] = _nivel ),
         KEEPFILTERS ( forecast_consumo[granularidade] = _gran ),
+        KEEPFILTERS ( forecast_consumo[data_corte] = _corte ),
         NOT ISBLANK ( forecast_consumo[{col}] )
     )
 RETURN
@@ -187,17 +203,22 @@ RETURN
 
 
 def _soma_vendas(col: str) -> str:
-    return f"""VAR _nivel = [Nível vendas ativo]
+    return _corte("forecast_vendas") + f"""VAR _nivel = [Nível vendas ativo]
 RETURN
-    CALCULATE ( SUM ( forecast_vendas[{col}] ), KEEPFILTERS ( forecast_vendas[nivel] = _nivel ) )"""
+    CALCULATE (
+        SUM ( forecast_vendas[{col}] ),
+        KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+        KEEPFILTERS ( forecast_vendas[data_corte] = _corte )
+    )"""
 
 
 def _quantil_vendas(col: str) -> str:
-    return f"""VAR _nivel = [Nível vendas ativo]
+    return _corte("forecast_vendas") + f"""VAR _nivel = [Nível vendas ativo]
 VAR _linhas =
     CALCULATETABLE (
         forecast_vendas,
         KEEPFILTERS ( forecast_vendas[nivel] = _nivel ),
+        KEEPFILTERS ( forecast_vendas[data_corte] = _corte ),
         NOT ISBLANK ( forecast_vendas[{col}] )
     )
 RETURN
@@ -205,7 +226,11 @@ RETURN
 
 
 def _ponderada_backtest(col: str) -> str:
-    return f"""VAR _t = FILTER ( backtest_metricas, NOT ISBLANK ( backtest_metricas[{col}] ) )
+    return _corte("backtest_metricas") + f"""VAR _t =
+    FILTER (
+        backtest_metricas,
+        NOT ISBLANK ( backtest_metricas[{col}] ) && backtest_metricas[data_corte] = _corte
+    )
 RETURN
     DIVIDE ( SUMX ( _t, backtest_metricas[{col}] * backtest_metricas[n] ), SUMX ( _t, backtest_metricas[n] ) )"""
 
@@ -247,18 +272,28 @@ RETURN
     Medida("Potencial p90", "Potencial", _N, f"potencial, percentil 90; {_Q}", _quantil_consumo("potencial_p90")),
     Medida("Gap para o potencial", "Potencial", _N, "potencial − consumo Real no período",
            "[Consumo potencial] - [Consumo Real]"),
-    Medida("Realizado 12m", "% Achieved", _N, "amostras dos 12 meses até o corte (pct_achieved)", """VAR _nivel = [Nível ativo]
+    Medida("Realizado 12m", "% Achieved", _N, "amostras dos 12 meses até o corte (pct_achieved)",
+           _corte("pct_achieved") + """VAR _nivel = [Nível ativo]
 RETURN
-    CALCULATE ( SUM ( pct_achieved[realizado_12m] ), KEEPFILTERS ( pct_achieved[nivel] = _nivel ) )"""),
-    Medida("Potencial 12m", "% Achieved", _N, "potencial anual (benchmark)", """VAR _nivel = [Nível ativo]
+    CALCULATE (
+        SUM ( pct_achieved[realizado_12m] ),
+        KEEPFILTERS ( pct_achieved[nivel] = _nivel ),
+        KEEPFILTERS ( pct_achieved[data_corte] = _corte )
+    )"""),
+    Medida("Potencial 12m", "% Achieved", _N, "potencial anual (benchmark)", _corte("pct_achieved") + """VAR _nivel = [Nível ativo]
 RETURN
-    CALCULATE ( SUM ( pct_achieved[potencial_12m] ), KEEPFILTERS ( pct_achieved[nivel] = _nivel ) )"""),
+    CALCULATE (
+        SUM ( pct_achieved[potencial_12m] ),
+        KEEPFILTERS ( pct_achieved[nivel] = _nivel ),
+        KEEPFILTERS ( pct_achieved[data_corte] = _corte )
+    )"""),
     Medida("% Achieved", "% Achieved", _P, "D6: realizado 12m ÷ potencial anual, só entidades com potencial > 0; "
-           "acima de uma entidade é a razão das somas (não a média dos %)", """VAR _nivel = [Nível ativo]
+           "acima de uma entidade é a razão das somas (não a média dos %)", _corte("pct_achieved") + """VAR _nivel = [Nível ativo]
 VAR _base =
     CALCULATETABLE (
         pct_achieved,
         KEEPFILTERS ( pct_achieved[nivel] = _nivel ),
+        KEEPFILTERS ( pct_achieved[data_corte] = _corte ),
         KEEPFILTERS ( pct_achieved[potencial_12m] > 0 )
     )
 RETURN
@@ -282,6 +317,24 @@ RETURN
     Medida("Cobertura p10-p90 (backtest)", "Backtest", _P, "fração do realizado dentro de [p10, p90]",
            _ponderada_backtest("cobertura")),
     Medida("Cobertura declarada", "Backtest", _P, "cobertura nominal do intervalo (contrato T28)", "0.8"),
+    *(Medida(nome, "Resumo por cliente", fmt, desc, _corte("resumo_cliente") + f"""RETURN
+    CALCULATE ( {expr}, KEEPFILTERS ( resumo_cliente[data_corte] = _corte ){filtro} )""")
+      for nome, fmt, desc, expr, filtro in (
+          ("Clientes no resumo", _N, "clientes com linha no resumo da rodada mais recente",
+           "COUNTROWS ( resumo_cliente )", ""),
+          ("Previsão 3 meses (clientes)", _N, "soma do cenário central dos próximos 3 meses dos clientes",
+           "SUM ( resumo_cliente[prev_3m_p50] )", ""),
+          ("Previsão 12 meses (clientes)", _N, "soma do cenário central dos próximos 12 meses dos clientes",
+           "SUM ( resumo_cliente[prev_12m_p50] )", ""),
+          ("Realizado 12m (clientes)", _N, "amostras dos 12 meses antes do corte, soma dos clientes",
+           "SUM ( resumo_cliente[realizado_12m] )", ""),
+          ("Clientes em risco alto", _N, "clientes com probabilidade de churn em 3 meses de 50% ou mais (M4)",
+           "COUNTROWS ( resumo_cliente )", ', KEEPFILTERS ( resumo_cliente[faixa_risco_churn] = "alto" )'),
+          ("Clientes com alerta", _N, "clientes com queda acima de 20% ou sem envio no último mês",
+           "COUNTROWS ( resumo_cliente )", ", KEEPFILTERS ( NOT ISBLANK ( resumo_cliente[alerta_tipo] ) )"),
+          ("Clientes abaixo de 50% do potencial", _N, "clientes com % Achieved abaixo de 50%",
+           "COUNTROWS ( resumo_cliente )", ", KEEPFILTERS ( resumo_cliente[pct_achieved] < 0.5 )"),
+      )),
 )
 
 
@@ -316,31 +369,33 @@ def _colunas_fato(nome: str) -> tuple[Col, ...]:
     return tuple(Col(c.nome, c.tipo, c.descricao) for c in k.colunas) + DERIVADAS[nome]
 
 
-def _particao(nome: str, modo: str, m: str | None = None, entidade: str | None = None) -> list[str]:
+def _particao(nome: str, modo: str, m: str | None = None, entidade: str | None = None,
+              schema: str = SCHEMA_GOLD) -> list[str]:
     if modo == "directlake":
         return [f"{T}partition {_nome(nome)} = entity", f"{T * 2}mode: directLake", f"{T * 2}source",
-                f"{T * 3}entityName: {entidade}", f"{T * 3}schemaName: dbo", f"{T * 3}expressionSource: DatabaseQuery",
-                ""]
+                f"{T * 3}entityName: {entidade}", f"{T * 3}schemaName: {schema}",
+                f"{T * 3}expressionSource: DatabaseQuery", ""]
     return [f"{T}partition {_nome(nome)} = m", f"{T * 2}mode: import", f"{T * 2}source ="] + _bloco(m, 4) + [""]
 
 
-def tabela_fato(nome: str, modo: str = "import") -> str:
+def tabela_fato(nome: str, modo: str = "import", schema: str = SCHEMA_GOLD) -> str:
     k = CONTRATOS[nome]
-    linhas = [f"/// {k.granularidade} · contrato T28 ({k.pre_consulta} → {k.caminho})", f"table {_nome(nome)}", ""]
+    origem = f"Gold {PREFIXO_GOLD}{nome}" if modo == "directlake" else f"{k.pre_consulta} → {k.caminho}"
+    linhas = [f"/// {k.granularidade} · contrato T28 ({origem})", f"table {_nome(nome)}", ""]
     for c in _colunas_fato(nome):
         linhas += _coluna(c)
-    linhas += _particao(nome, modo, f"base_{nome}", PREFIXO_DEV + nome)
+    linhas += _particao(nome, modo, f"base_{nome}", PREFIXO_GOLD + nome, schema)
     return "\n".join(linhas)
 
 
-def tabela_dim(d: Dim, modo: str = "import") -> str:
+def tabela_dim(d: Dim, modo: str = "import", schema: str = SCHEMA_GOLD) -> str:
     linhas = [f"/// {d.descricao}", f"table {_nome(d.nome)}"]
     if d.data:
         linhas.append(f"{T}dataCategory: Time")
     linhas.append("")
     for c in d.colunas:
         linhas += _coluna(c, chave=c.nome == d.chave)
-    linhas += _particao(d.nome, modo, d.m, PREFIXO_DEV + d.nome)
+    linhas += _particao(d.nome, modo, d.m, PREFIXO_GOLD + d.nome, schema)
     return "\n".join(linhas)
 
 
@@ -437,10 +492,27 @@ def modelo() -> str:
     return "\n".join([
         "model Model", f"{T}culture: pt-BR", f"{T}defaultPowerBIDataSourceVersion: powerBI_V3",
         f"{T}discourageImplicitMeasures", f"{T}sourceQueryCulture: pt-BR", "",
-        *(f"ref table {_nome(t)}" for t in tabelas), ""])
+        *(f"ref table {_nome(t)}" for t in tabelas), "", "ref cultureInfo pt-BR", ""])
 
 
-def arquivos(modo: str = "import") -> dict[str, str]:
+def colunas_do_modelo() -> dict[str, list[str]]:
+    """tabela → colunas visíveis e ocultas do modelo (fatos com derivadas e dimensões)."""
+    out = {n: [c.nome for c in _colunas_fato(n)] for n in CONTRATOS}
+    out.update({d.nome: [c.nome for c in d.colunas] for d in DIMENSOES})
+    return out
+
+
+def prep_ai() -> dict[str, str]:
+    """Arquivos do *Prep data for AI* (pasta `prep_ai/`): o Caio cola as instruções e cria as respostas verificadas."""
+    import json
+    cols, meds = colunas_do_modelo(), [m.nome for m in MEDIDAS if not m.oculta]
+    return {"instrucoes_ia.md": linguagem.INSTRUCOES_IA,
+            "respostas_verificadas.json": json.dumps(list(linguagem.RESPOSTAS_VERIFICADAS), ensure_ascii=False,
+                                                     indent=2) + "\n",
+            "esquema_ia.json": json.dumps(linguagem.esquema_ia(cols, meds), ensure_ascii=False, indent=2) + "\n"}
+
+
+def arquivos(modo: str = "import", schema: str = SCHEMA_GOLD) -> dict[str, str]:
     """Caminho relativo à pasta do modelo → conteúdo."""
     if modo not in ("import", "directlake"):
         raise ValueError(f"modo desconhecido: {modo}")
@@ -451,17 +523,18 @@ def arquivos(modo: str = "import") -> dict[str, str]:
         "definition/expressions.tmdl": expressoes(modo),
         "definition/relationships.tmdl": relacionamentos(),
         "definition/tables/Medidas.tmdl": tabela_medidas(modo),
+        "definition/cultures/pt-BR.tmdl": linguagem.cultura(colunas_do_modelo(), [m.nome for m in MEDIDAS]),
     }
     for nome in CONTRATOS:
-        out[f"definition/tables/{nome}.tmdl"] = tabela_fato(nome, modo)
+        out[f"definition/tables/{nome}.tmdl"] = tabela_fato(nome, modo, schema)
     for d in DIMENSOES:
-        out[f"definition/tables/{d.nome}.tmdl"] = tabela_dim(d, modo)
+        out[f"definition/tables/{d.nome}.tmdl"] = tabela_dim(d, modo, schema)
     return out
 
 
-def gravar(destino: Path, modo: str = "import") -> list[Path]:
+def gravar(destino: Path, modo: str = "import", schema: str = SCHEMA_GOLD) -> list[Path]:
     escritos = []
-    for rel, texto in arquivos(modo).items():
+    for rel, texto in arquivos(modo, schema).items():
         p = destino / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(texto, encoding="utf-8", newline="\n")
@@ -471,13 +544,22 @@ def gravar(destino: Path, modo: str = "import") -> list[Path]:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--modo", choices=("import", "directlake"), default="import")
-    ap.add_argument("--saida", type=Path, help="pasta destino (padrão: versionada no Import, data/ no DirectLake)")
+    ap.add_argument("--modo", choices=("import", "directlake", "todos"), default="todos")
+    ap.add_argument("--schema", default=SCHEMA_GOLD, help="schema Gold (D31); só numa cópia fora do git")
+    ap.add_argument("--saida", type=Path, help="pasta destino (padrão: as definições versionadas)")
     a = ap.parse_args(argv)
-    destino = a.saida or (PASTA_MODELO if a.modo == "import" else RAIZ / "data" / "semantico_directlake"
-                          / PASTA_MODELO.name)
-    for p in gravar(destino, a.modo):
-        print(p)
+    if a.schema != SCHEMA_GOLD and not a.saida:
+        ap.error("com --schema preenchido, informe --saida fora do git (o versionado fica com o marcador)")
+    modos = ("import", "directlake") if a.modo == "todos" else (a.modo,)
+    for modo in modos:
+        destino = a.saida or (PASTA_MODELO if modo == "import" else PASTA_DIRECTLAKE)
+        for p in gravar(destino, modo, a.schema):
+            print(p)
+    if not a.saida:
+        PASTA_PREP_AI.mkdir(exist_ok=True)
+        for nome, texto in prep_ai().items():
+            (PASTA_PREP_AI / nome).write_text(texto, encoding="utf-8", newline="\n")
+            print(PASTA_PREP_AI / nome)
 
 
 if __name__ == "__main__":

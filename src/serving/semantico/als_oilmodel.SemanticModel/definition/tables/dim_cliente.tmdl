@@ -10,6 +10,7 @@ table dim_cliente
 
 		annotation SummarizationSetBy = User
 
+	/// nome do cliente
 	column cliente_nome
 		dataType: string
 		summarizeBy: none
@@ -17,6 +18,7 @@ table dim_cliente
 
 		annotation SummarizationSetBy = User
 
+	/// segmento do cliente
 	column segmento
 		dataType: string
 		summarizeBy: none

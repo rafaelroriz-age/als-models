@@ -15,3 +15,5 @@ ref table dim_cliente
 ref table dim_segmento
 ref table dim_periodo
 ref table Medidas
+
+ref cultureInfo pt-BR

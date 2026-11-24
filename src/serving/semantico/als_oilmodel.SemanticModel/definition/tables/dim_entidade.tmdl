@@ -19,6 +19,7 @@ table dim_entidade
 
 		annotation SummarizationSetBy = User
 
+	/// id no nível (raiz do CNPJ no cliente; id do equipamento)
 	column entidade_id
 		dataType: string
 		summarizeBy: none
@@ -26,6 +27,7 @@ table dim_entidade
 
 		annotation SummarizationSetBy = User
 
+	/// rótulo exibido
 	column entidade_nome
 		dataType: string
 		summarizeBy: none
@@ -41,6 +43,7 @@ table dim_entidade
 
 		annotation SummarizationSetBy = User
 
+	/// segmento do cliente
 	column segmento
 		dataType: string
 		summarizeBy: none

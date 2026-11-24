@@ -1,6 +1,7 @@
 /// segmentos citados nas saídas
 table dim_segmento
 
+	/// segmento de mercado do cliente
 	column segmento
 		dataType: string
 		isKey

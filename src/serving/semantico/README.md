@@ -16,8 +16,9 @@ als_oilmodel.SemanticModel/
     database.tmdl            compatibilityLevel 1604
     model.tmdl               pt-BR, discourageImplicitMeasures
     expressions.tmdl         parâmetros, LerSaida e uma consulta base_* por saída
-    relationships.tmdl       14 relacionamentos fato → dimensão
-    tables/*.tmdl            5 fatos do contrato, 4 dimensões, Medidas
+    relationships.tmdl       16 relacionamentos fato → dimensão
+    cultures/pt-BR.tmdl      sinônimos em português (T73)
+    tables/*.tmdl            6 fatos do contrato, 4 dimensões, Medidas
 ```
 
 | Tabela | Origem | Chave |
@@ -52,13 +53,20 @@ Parâmetros em `expressions.tmdl`: `OneLake` (host público), `Workspace`, `Lake
 
 Para abrir: Power BI Desktop com o recurso PBIP/TMDL habilitado (criar um `.pbip` apontando para esta pasta) ou Tabular Editor. Publicar no workspace exige confirmação explícita do usuário (AGENTS.md); este repositório não publica nada.
 
-## Trocar para DirectLake (só se o Caio autorizar `als_dev_*`, T26)
+## DirectLake sobre a Gold `als_fc_*` (T73, entrega E2 do doc 25)
 
-DirectLake só lê tabelas Delta persistidas, que D13 não permite hoje. Se a T26 liberar tabelas descartáveis `als_dev_*` num lakehouse existente:
+`als_oilmodel_directlake.SemanticModel/` (versionado) é a variante que o Data Agent usa. Partições `entity` em modo `directLake` sobre `<schema_gold>.als_fc_<tabela>`; o schema (D31) e o endpoint SQL ficam como marcadores `<...>` no git. Para a cópia que o Caio cria (D32):
 
-1. No notebook de saída, gravar cada saída também como Delta `als_dev_<nome>` (com `ALS_FABRIC_DEV=1`, que a barreira `scripts/fabric_guard.py` exige), **já com as colunas derivadas** (`entidade_chave`, `cliente_chave`, `segmento_chave`, regras em `DERIVADAS` de `gerar.py`): DirectLake não aceita transformação Power Query nem coluna calculada.
-2. Materializar também as dimensões `als_dev_dim_entidade`, `als_dev_dim_cliente`, `als_dev_dim_segmento` e `als_dev_dim_periodo`, com as mesmas regras das consultas M de `DIMENSOES`.
-3. Gerar a variante fora do git: `python -m src.serving.semantico.gerar --modo directlake` (grava em `data/semantico_directlake/`). Ela troca os parâmetros e `LerSaida` por `DatabaseQuery` (`Sql.Database` do endpoint SQL do lakehouse) e as partições por `entity` + `mode: directLake` apontando para `als_dev_*`; a tabela `Medidas` vira tabela calculada.
-4. Preencher `<endpoint-sql-do-lakehouse>` e `<id-do-lakehouse>` só na cópia local (o repositório é público) e publicar após confirmação.
+```bash
+python -m src.serving.semantico.gerar --modo directlake --schema <nome_do_schema> --saida <pasta fora do git>
+```
 
-Tabelas, colunas, relacionamentos e medidas são os mesmos nos dois modos; o teste `test_variante_directlake` garante isso.
+DirectLake não aceita Power Query nem coluna calculada, então o que o Import deriva em M é gravado pronto na Gold por `src/serving/gold_semantico.py` (chamado por `gold.gravar`): as fatos levam `entidade_chave`, `cliente_chave` e `segmento_chave`, e as dimensões viram tabelas `als_fc_dim_entidade`, `als_fc_dim_cliente`, `als_fc_dim_segmento` e `als_fc_dim_periodo` (substituídas inteiras a cada rodada). Um teste garante que as chaves derivadas da Gold têm os mesmos nomes e regras das fórmulas M.
+
+**Rodadas acumuladas.** A Gold guarda todas as rodadas (append por `data_corte`). Toda medida que lê uma fato com `data_corte` filtra a rodada mais recente do que está selecionado (`CALCULATE ( MAX ( t[data_corte] ), ALLSELECTED () )`); no Import, com uma rodada só, o filtro não muda nada.
+
+## Linguagem para IA (T73)
+
+- **Cultura `pt-BR`** (`definition/cultures/pt-BR.tmdl`, nas duas variantes): esquema linguístico com sinônimos em português para tabelas, colunas e medidas (`linguagem.SINONIMOS`), lido pelo Copilot e pelo Data Agent. Conferir no Desktop ao criar o item (o formato do JSON é o do Q&A).
+- **`prep_ai/`** (versionado): `instrucoes_ia.md` (cola no campo de instruções de IA do *Prep data for AI* e serve de base às instruções do Data Agent, T74), `respostas_verificadas.json` (pergunta → tabela, campos e filtro; o Caio cria cada resposta verificada a partir de um visual com esses campos) e `esquema_ia.json` (o que entra no esquema de IA; colunas técnicas como `versao_modelo` e as chaves derivadas ficam fora).
+- Descrição em toda tabela, coluna e medida (teste `tests/test_semantico_ia.py::test_tudo_tem_descricao`).

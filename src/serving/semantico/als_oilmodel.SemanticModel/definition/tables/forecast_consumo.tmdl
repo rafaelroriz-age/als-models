@@ -41,6 +41,7 @@ table forecast_consumo
 
 		annotation SummarizationSetBy = User
 
+	/// mes | semana
 	column granularidade
 		dataType: string
 		summarizeBy: none

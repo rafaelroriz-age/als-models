@@ -2,6 +2,7 @@
 table dim_periodo
 	dataCategory: Time
 
+	/// dia
 	column data
 		dataType: dateTime
 		formatString: yyyy-mm-dd
@@ -11,6 +12,7 @@ table dim_periodo
 
 		annotation SummarizationSetBy = User
 
+	/// ano
 	column ano
 		dataType: int64
 		formatString: 0
@@ -19,6 +21,7 @@ table dim_periodo
 
 		annotation SummarizationSetBy = User
 
+	/// trimestre do ano (1 a 4)
 	column trimestre
 		dataType: int64
 		formatString: 0
@@ -27,6 +30,7 @@ table dim_periodo
 
 		annotation SummarizationSetBy = User
 
+	/// mês (1 a 12)
 	column mes_num
 		dataType: int64
 		formatString: 0
@@ -43,6 +47,7 @@ table dim_periodo
 
 		annotation SummarizationSetBy = User
 
+	/// 1º dia do mês
 	column inicio_mes
 		dataType: dateTime
 		formatString: yyyy-mm-dd

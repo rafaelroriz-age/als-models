@@ -7,6 +7,8 @@ Regras (docs_fabric/25 §3, 13 D27 e D31):
 - política: append por `data_corte`; regravar o mesmo corte substitui só as linhas dele (`replaceWhere`). Saída sem
   `data_corte` (alertas) é o retrato atual e substitui a tabela inteira;
 - só entra saída que passou no G4 (quem chama passa só as aprovadas);
+- para o semântico DirectLake (T73), as fatos levam as chaves derivadas e as dimensões `als_fc_dim_*` são gravadas
+  junto (`gold_semantico.preparar`), substituídas inteiras a cada rodada;
 - descrição de coluna vai nos metadados do schema (`comment`), que o Delta grava como comentário da coluna e o
   Data Agent/semântico lê.
 
@@ -20,6 +22,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from src.serving import gold_semantico
 from src.serving.contrato import Contrato, contrato
 
 PREFIXO = "als_fc_"
@@ -76,6 +79,8 @@ def especificar(saida: str, df: pd.DataFrame, schema_gold: str) -> Plano:
     condicao, corte = _condicao(k, df)
     tabela = f"{schema}.{nome_tabela(saida)}"
     cols = tuple((c.nome, TIPO_SQL[c.tipo], c.anulavel, c.descricao) for c in k.colunas)
+    # chaves derivadas do semântico DirectLake (T73), quando a saída já vem com elas (gold_semantico.preparar)
+    cols += tuple((n, "STRING", True, d) for n, d in gold_semantico.DERIVADAS_GOLD.get(saida, ()) if n in df.columns)
     return Plano(saida, tabela, "overwrite", condicao, cols, len(df), corte)
 
 
@@ -116,6 +121,9 @@ def gravar(spark, saidas: dict[str, pd.DataFrame], schema_gold: str | None, apro
     if not spark.catalog.databaseExists(schema):
         raise GoldNaoConfigurado(f"schema {schema!r} não existe no lakehouse; o Caio precisa criá-lo (D31). Nada gravado")
     nomes = [n for n in saidas if aprovadas is None or n in aprovadas]
+    # fatos com as chaves derivadas + dimensões do semântico DirectLake (T73); dimensões só com forecast_consumo
+    saidas = gold_semantico.preparar({n: saidas[n] for n in nomes})
+    nomes = list(saidas)
     planos = {n: especificar(n, saidas[n], schema) for n in nomes}   # valida tudo antes de gravar a primeira
     rel = []
     for n, plano in planos.items():
@@ -123,7 +131,7 @@ def gravar(spark, saidas: dict[str, pd.DataFrame], schema_gold: str | None, apro
         als_fc_tabela = plano.tabela
         w = sdf.write.format("delta").mode(plano.modo)
         if plano.condicao:
-            w = w.option("replaceWhere", plano.condicao)
+            w = w.option("replaceWhere", plano.condicao).option("mergeSchema", "true")
         else:
             w = w.option("overwriteSchema", "true")
         w.saveAsTable(als_fc_tabela)

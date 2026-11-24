@@ -1,6 +1,7 @@
 /// entidade × mês projetado × data de corte · contrato T28 (v_als_forecast_vendas → Files/als_oilmodel/saida/forecast_vendas.parquet)
 table forecast_vendas
 
+	/// total | segmento | cliente
 	column nivel
 		dataType: string
 		summarizeBy: none
@@ -16,6 +17,7 @@ table forecast_vendas
 
 		annotation SummarizationSetBy = User
 
+	/// data de corte da rodada
 	column data_corte
 		dataType: dateTime
 		formatString: yyyy-mm-dd
@@ -105,6 +107,7 @@ table forecast_vendas
 
 		annotation SummarizationSetBy = User
 
+	/// KPI 2: faturamento, cenário central (R$)
 	column faturamento_p50
 		dataType: double
 		formatString: #,##0.00
@@ -113,6 +116,7 @@ table forecast_vendas
 
 		annotation SummarizationSetBy = User
 
+	/// KPI 2: faturamento, percentil 90 (R$)
 	column faturamento_p90
 		dataType: double
 		formatString: #,##0.00
@@ -130,6 +134,7 @@ table forecast_vendas
 
 		annotation SummarizationSetBy = User
 
+	/// KPI 2: EBIT, cenário central (R$)
 	column ebit_p50
 		dataType: double
 		formatString: #,##0.00
@@ -138,6 +143,7 @@ table forecast_vendas
 
 		annotation SummarizationSetBy = User
 
+	/// KPI 2: EBIT, percentil 90 (R$)
 	column ebit_p90
 		dataType: double
 		formatString: #,##0.00
@@ -146,6 +152,7 @@ table forecast_vendas
 
 		annotation SummarizationSetBy = User
 
+	/// modelo + hash dos dados
 	column versao_modelo
 		dataType: string
 		summarizeBy: none

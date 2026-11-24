@@ -1,6 +1,7 @@
 /// entidade × data de corte (janela de 12 meses) · contrato T28 (v_als_pct_achieved → Files/als_oilmodel/saida/pct_achieved.parquet)
 table pct_achieved
 
+	/// segmento | cliente | equipamento
 	column nivel
 		dataType: string
 		summarizeBy: none
@@ -8,6 +9,7 @@ table pct_achieved
 
 		annotation SummarizationSetBy = User
 
+	/// id no nível (raiz do CNPJ no cliente)
 	column entidade_id
 		dataType: string
 		summarizeBy: none
@@ -15,6 +17,7 @@ table pct_achieved
 
 		annotation SummarizationSetBy = User
 
+	/// rótulo exibido
 	column entidade_nome
 		dataType: string
 		summarizeBy: none
@@ -22,6 +25,7 @@ table pct_achieved
 
 		annotation SummarizationSetBy = User
 
+	/// segmento do cliente
 	column segmento
 		dataType: string
 		summarizeBy: none
@@ -37,6 +41,7 @@ table pct_achieved
 
 		annotation SummarizationSetBy = User
 
+	/// equipamentos com coleta nos 12 meses antes do corte
 	column n_equip
 		dataType: int64
 		formatString: 0
@@ -45,6 +50,7 @@ table pct_achieved
 
 		annotation SummarizationSetBy = User
 
+	/// data de corte da rodada
 	column data_corte
 		dataType: dateTime
 		formatString: yyyy-mm-dd

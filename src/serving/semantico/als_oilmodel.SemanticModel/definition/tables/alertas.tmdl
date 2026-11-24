@@ -1,6 +1,7 @@
 /// um alerta aberto por entidade × período (× compartimento no churn) · contrato T28 (v_als_alertas → Files/als_oilmodel/saida/alertas.parquet)
 table alertas
 
+	/// queda | sem_envio | churn
 	column tipo
 		dataType: string
 		summarizeBy: none
@@ -16,6 +17,7 @@ table alertas
 
 		annotation SummarizationSetBy = User
 
+	/// id do cliente ou do equipamento
 	column entidade_id
 		dataType: string
 		summarizeBy: none
@@ -23,6 +25,7 @@ table alertas
 
 		annotation SummarizationSetBy = User
 
+	/// rótulo exibido
 	column entidade_nome
 		dataType: string
 		summarizeBy: none
@@ -30,6 +33,7 @@ table alertas
 
 		annotation SummarizationSetBy = User
 
+	/// cliente dono
 	column cliente_id
 		dataType: string
 		summarizeBy: none
@@ -37,6 +41,7 @@ table alertas
 
 		annotation SummarizationSetBy = User
 
+	/// segmento do cliente
 	column segmento
 		dataType: string
 		summarizeBy: none

@@ -197,7 +197,7 @@ def test_variante_directlake(tmp_path):
             continue
         part = t["particoes"][nome]
         assert part["tipo"] == "entity" and part["mode"] == "directLake"
-        assert part["entityName"] == gs.PREFIXO_DEV + nome
+        assert part["entityName"] == "als_fc_" + nome and part["schemaName"] == gs.SCHEMA_GOLD
     for nome, k in CONTRATOS.items():
         assert set(k.nomes()) <= set(tabelas[nome]["colunas"])
     assert len(rels) == len(gs.RELACOES)

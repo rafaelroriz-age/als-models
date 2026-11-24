@@ -1105,7 +1105,7 @@ Tarefa T72 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3–§4, src/serving/
 ```
 
 ### T73 · Semântico DirectLake preparado para IA (descrições, sinônimos, Prep data for AI)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-ia
 - **Depende:** T72
 - **Ambiente:** offline
