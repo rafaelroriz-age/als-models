@@ -86,8 +86,10 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 
 - [x] **T71** Rodada 0 com o Caio (18/11, D30–D33): Foundry, schema Gold novo (nome a definir), Rafael constrói o semântico, habilitações ok, carga diária.
 - [ ] **T80** Descobrir no S360 a tabela de "ordem de compra" (M6).
-- [x] **T56** Gold Delta `als_fc_*` (local, 19/11; só grava com `schema_gold`) · [ ] **T72** `als_fc_resumo_cliente` · [ ] **T73** semântico DirectLake para IA · [ ] **T74** pacote do Data Agent · [ ] **T75** perguntas-ouro e G6.
-- [ ] **T76** churn (M4) · [ ] **T77** frascos (M6) · [ ] **T78** cenários · [ ] **T79** função `prever_cenario` (se habilitada).
+- [x] **T56** Gold Delta `als_fc_*` (local, 19/11; só grava com `schema_gold`) · [x] **T72** `als_fc_resumo_cliente` (24/11) · [x] **T73** semântico DirectLake para IA (24/11) · [x] **T74** pacote do Data Agent (24/11) · [x] **T75** perguntas-ouro e G6 (24/11).
+- [x] **T76** churn (M4, 24/11: AUC 0,893 local) · [ ] **T77** frascos (M6, espera a T80 no Fabric) · [x] **T78** cenários (24/11) · [x] **T79** função `prever_cenario` (24/11).
+- [x] **T81** notebook diário `als_kpi_diario` (24/11) · [x] **T82** relatório HTML a partir da Gold (24/11) · [ ] **T83** publicação no SharePoint (Caio).
+- [x] **T67** alerta de queda confirmado em 3 meses (24/11, falso positivo 35% → 18,8% local) · [x] **T68** benchmark do potencial (18/11, integrada 24/11) · [ ] **T64** (código integrado; resultado real pendente).
 
 ### Rodada 2: KPI 1 com modelo de verdade (executada em 16–17/11; resultado em [23](23_resultados_rodada_2.md))
 
@@ -117,7 +119,7 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 - **T35:** semântico de consumo em Import. Publicar depois da rodada 2, com o nível equipamento já reduzido.
 - **T56:** tabelas `als_dev_*`, só com autorização por escrito.
 - **T61:** rotina mensal: roteiro de uma página, quem roda, quando colar de novo, o que conferir, e agendamento do notebook pelo Caio, se ele aceitar.
-- [x] **T69:** validador e pacote de auditoria das tabelas para o medalhão (camada proposta, gates EXP/G4/G5/XT/DIAG/MED), para o Luis auditar ([24](24_validacao_medalhao.md)). [ ] **T70:** a mesma auditoria como célula final do `als_kpi_completo`, sobre os dados completos.
+- [x] **T69:** validador e pacote de auditoria das tabelas para o medalhão (camada proposta, gates EXP/G4/G5/XT/DIAG/MED), para o Luis auditar ([24](24_validacao_medalhao.md)). [x] **T70 (24/11):** a mesma auditoria como célula final do `als_kpi_completo`, sobre os dados completos.
 - **T62:** reduzir a colagem, subindo o código como arquivo em `Files/` (opcional, depende da T55).
 - **Pronta quando:** semântico publicado com refresh medido, rotina mensal executada em uma virada de mês e CU informado pelo Caio.
 
@@ -290,7 +292,7 @@ O Rafael perde licença e ambiente próprio no Fabric; o Caio cria os itens e o 
 Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md); tarefas T48–T57, Bloco H do [BACKLOG](../BACKLOG.md); decisões D21–D23 em [13](13_revisao_alinhamento_reuniao_2026-10-21.md).
 
 - [ ] **T55** Fechar o checklist com o Caio (notebooks, 2 semânticos, ordem de compra, tabelas no lakehouse, 8 laboratórios).
-- [ ] **T48** Funil de causas do `sem_segmento` na base local (17,1% das amostras; 50 maiores = 78% do grupo).
+- [x] **T48** (24/11) Funil de causas do `sem_segmento` na base local (17,1% das amostras; 50 maiores = 78% do grupo).
 - [ ] **T49** Diagnóstico de segmento no Fabric (campos S360/Zoho, cruzamento com laboratório).
 - [ ] **T50** `segmento_final` + `segmento_origem`, com antes e depois (meta proposta ≤ 5%).
 - [ ] **T51** Lista dos maiores sem segmento ao comercial e pauta com o negócio.
@@ -298,13 +300,13 @@ Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md
 - [ ] **T53** Campos de laboratório e país no contrato, relatório, dashboard e semântico.
 - [ ] **T54** Previsão e backtest por laboratório; Brasil × exterior (KPI 1).
 - [ ] **T56** Persistência opcional de tabelas `als_dev_*` (desligada até o Caio confirmar por escrito; hoje contraria D13).
-- [ ] **T57** Guia didático para o time e caixa "Como ler" no relatório.
+- [x] **T57** (24/11) Guia didático para o time e caixa "Como ler" no relatório.
 
 #### Bloco I: KPI 2 e operação no plano reformulado (aberto em 12/11/2026)
 
 Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BACKLOG.md), Bloco I.
 
-- [ ] **T58** Notebook `als_kpi_vendas` (receita por componente, consumo → receita, kit × análise, cross-check do Zoho), só leitura.
+- [x] **T58** (24/11) Notebook `als_kpi_vendas` (receita por componente, consumo → receita, kit × análise, cross-check do Zoho), só leitura.
 - [ ] **T59** Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2 com número.
 - [ ] **T60** `forecast_vendas` mensal por componente, com backtest, contrato, relatório e TMDL de vendas.
 - [ ] **T61** Rotina mensal de operação: roteiro de uma página e agendamento com o Caio.

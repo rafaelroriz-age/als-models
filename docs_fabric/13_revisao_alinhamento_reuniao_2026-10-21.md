@@ -210,6 +210,16 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 - **v1 × v2:** `realizado` muda em 6/1.000 linhas cliente×mês e `realizado_12m` em 131/1.000: dado vivo pela defasagem de lançamento, não erro.
 - **Hipótese (para o Luis decidir):** camadas propostas no [24](24_validacao_medalhao.md) §2 (Silver do projeto: base agregada e `previsoes`; Gold: fatos de consumo e qualidade do modelo; diagnósticos fora). Não muda D13/D25: nada é persistido.
 
+### Lote local de 24/11/2026 (T48, T67, T72–T82)
+
+- **Laboratório lido:** `laboratorio_id` entrou na projeção da amostra (lacuna de projeção, não restrição); mix por cliente em `saida/mix_laboratorio.parquet` e laboratório principal no `resumo_cliente`. Nome e país seguem na T52.
+- **`sem_segmento` (T48, base local, 12m até set/26):** 908 de 1.996 clientes e 154,9 mil de 907,0 mil amostras (17,1%). Com a planilha Customer Status como 2ª fonte: C1 sem conta no Zoho 571 clientes (4,3% do total de amostras), C2 vazio/traço 96, C3 texto fora da lista (quase tudo "N/A") 66, C4 0, C5 segmento na planilha 175 (60,2% das amostras do grupo). "N/A" no Zoho é, na prática, "Services and Consulting" (137 de 161 casos cobertos). Usar a planilha leva o `sem_segmento` de 17,1% para 6,8%; a meta de 5% depende dos 76 maiores C1/C2 (T51) ou da T49/T50. Concordância Zoho × planilha: 90,8%.
+- **Falso positivo do alerta de queda (T67):** 35,2% com 1 mês (jul/25–jul/26), 26,2% exigindo 2 meses seguidos, **18,8% com 3 meses** (padrão adotado, `CONFIRMAR_MESES = 3`); custo: o alerta sai 2 meses depois e cai de ~90 para ~36 por mês. **Decisão do negócio pendente:** 3 meses (cumpre a meta < 20%) ou 2 meses (avisa antes, ~23–26%).
+- **Churn em 3 meses (T76):** taxa-base ≈ 35% dos clientes ativos por corte (507–617 positivos em ~1.630). LightGBM calibrado: AUC 0,893, Brier 0,128, precisão top-50 0,925, F1 0,73 no limiar 0,5 fixado antes do backtest; ganho sobre a regra de recência é modesto (AUC +0,02).
+- **Gold acumula rodadas:** as medidas do semântico passaram a filtrar a `data_corte` mais recente; DirectLake exige as chaves derivadas e as dimensões gravadas na Gold (`als_fc_dim_*`, T73).
+- **Diário (T81):** grava em tabela própria `als_fc_acompanhamento_diario` (replaceWhere por `data_leitura`), nunca sobre a previsão mensal.
+- **KPI 2 local (T58):** faturamento 12m R$ 84,2 mi; R$ 127 por amostra (mediana por cliente R$ 280); correlação amostras × faturamento ≈ 0,2; recorrentes 70% do faturamento; somar oportunidades > 80% sobe o trimestre 13%, com 63% delas já projetadas (risco de dupla contagem). H1/H2 só fecham no Fabric (T59).
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |

@@ -19,6 +19,7 @@
 
 - Status em 12/11/2026: **Fase 5d aberta** (Bloco H, T48–T57, [20](20_plano_checklist_caio_labs_e_sem_segmento.md)): checklist do Caio (2 notebooks ✅; 2 modelos semânticos, ordem de compra e tabelas no lakehouse a confirmar), laboratórios do Brasil e de fora no modelo (D21) e investigação do `sem_segmento` (17,1% das amostras; D22). Nenhuma tarefa executada ainda; T48, T55 e T57 podem começar sem Fabric.
 - Status em 12/11/2026 (tarde): **plano reformulado** ([06](06_plano_execucao.md) §1–§9, D24/D25). O trabalho passa a ser organizado em rodadas no Fabric. Próxima: rodada 2 (T41 backtest → T47 pipeline → diagnóstico de segmento e laboratório). Bloco I aberto (T58–T62: KPI 2 no Fabric, rotina mensal, colagem reduzida). T38 e T39 marcadas como concluídas (a T40 rodou; os 2 notebooks existem). Este documento passa a ser histórico.
+- Status em 24/11/2026: lote local concluído (doc histórico; plano vigente no [25](25_plano_integracao_agente.md)). Feitas: laboratório na leitura, T48, T57, T58, T67, T68, T70, T72, T73, T74, T75, T76, T78, T79, T81, T82. Abertas e dependentes de Fabric/Caio: T41, T49, T52–T54, T59–T61, T64 (resultado real), T77/T80, T83, T33, T35.
 - Status em 17/11/2026: Rodada 2 executada (T47 done, T41 parcial sem equipamento); resultados e Bloco J (T63–T68) em [23](23_resultados_rodada_2.md).
 
 ---
