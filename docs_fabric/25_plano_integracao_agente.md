@@ -41,7 +41,7 @@ O Data Agent recebe como fonte **só** o semântico e as tabelas `als_fc_*`, nun
 
 | # | Entregável | Consumidor | Tarefa |
 |---|---|---|---|
-| E1 | **Tabelas Gold Delta** `als_fc_*` com o contrato G4, descrições de coluna em português e a tabela larga `als_fc_resumo_cliente` (1 linha por cliente: previsão de 3 e 12 meses, potencial, % Achieved, risco de churn, alerta, frascos, ação sugerida, explicação em texto) | Data Agent (SQL), Power BI, SQL da Keli | T56, T72 |
+| E1 | **Tabelas Gold Delta** (resumo por cliente feito na T72, 24/11) `als_fc_*` com o contrato G4, descrições de coluna em português e a tabela larga `als_fc_resumo_cliente` (1 linha por cliente: previsão de 3 e 12 meses, potencial, % Achieved, risco de churn, alerta, frascos, ação sugerida, explicação em texto) | Data Agent (SQL), Power BI, SQL da Keli | T56, T72 |
 | E2 | **Semântico DirectLake** sobre E1 (o TMDL da T34 já gera `--modo directlake`), com sinônimos, descrições e *Prep data for AI* (instruções de IA, respostas verificadas) | Data Agent (DAX), Power BI | T35, T73 |
 | E3 | **Pacote de configuração do Data Agent**: instruções do agente, instruções por fonte, 20–30 consultas-exemplo SQL/DAX e glossário, gerados do contrato por script e colados pelo Caio | Caio | T74 |
 | E4 | **Perguntas-ouro e avaliação (gate G6)**: perguntas de negócio com resposta esperada calculada das tabelas, rodadas contra o agente num notebook | aceite do agente | T75 |

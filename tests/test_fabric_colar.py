@@ -26,7 +26,8 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
     base = tmp_path / "als_bundle"
     cel = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and "_gravar(" in "".join(c["source"])]
     # T43: o pipeline mensal embute o backtest/modelos (lgbm, theta, calibração) -> ~12 células de fonte (15 com a T66)
-    assert 2 <= len(cel) <= 15 and all(len(c) < 25_000 for c in cel)
+    # arquivo maior que a célula vai em pedaços (`_gravar(..., anexar=True)`): nenhuma célula passa de 25 KB
+    assert 2 <= len(cel) <= 20 and all(len(c) < 25_000 for c in cel)
     ns = {}
     for txt in cel:  # as células rodam em sequência, na mesma sessão; só trocamos o destino e o chdir
         exec(txt.replace("/tmp/als_bundle", base.as_posix()).replace("os.chdir(str(_B))", "pass"), ns)  # noqa: S102

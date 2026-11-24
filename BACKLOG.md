@@ -1091,7 +1091,7 @@ Tarefa T71 do BACKLOG.md. É do Rafael enviar; o Claude redige e registra. Leia 
 ```
 
 ### T72 · Tabela larga `als_fc_resumo_cliente` com explicação em texto
-- **Status:** todo
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T56
 - **Ambiente:** offline

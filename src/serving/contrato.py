@@ -23,6 +23,8 @@ NIVEIS_CONSUMO = ("segmento", "cliente", "equipamento")
 NIVEIS_VENDAS = ("total", "segmento", "cliente")
 GRANULARIDADES = ("mes", "semana")
 TIPOS_ALERTA = ("queda", "sem_envio", "churn")
+CLASSES_CLIENTE = ("recorrente", "nao_recorrente_ativo", "novo", "reativado", "churn")
+FAIXAS_RISCO = ("baixo", "medio", "alto")
 COBERTURA_DECLARADA = 0.80      # intervalo p10–p90
 TOLERANCIA_COBERTURA = 0.10     # G5: cobertura empírica dentro de ±10 pp da declarada
 
@@ -203,8 +205,60 @@ BACKTEST_METRICAS = Contrato(
     nao_negativas=("n", "wape", "mae", "smape"),
 )
 
+RESUMO_CLIENTE = Contrato(
+    nome="resumo_cliente",
+    pre_consulta="v_als_resumo_cliente",
+    arquivo="resumo_cliente.parquet",
+    colunas=(
+        _c("cliente_id", "str", descricao="id do cliente (raiz do CNPJ quando há; s360:<id> sem ponte com o Zoho)"),
+        _c("cliente_nome", "str", descricao="nome do cliente (razão social do Zoho)"),
+        _c("segmento", "str", descricao="segmento do cliente; sem_segmento quando o cadastro não informa"),
+        _c("porte", "str", True, "faixa de porte por nº de equipamentos ativos"),
+        _c("n_equip", "int", True, "equipamentos com coleta nos 12 meses antes do corte"),
+        _c("classe", "str", dominio=CLASSES_CLIENTE,
+           descricao="recorrência das amostras no corte: recorrente, nao_recorrente_ativo, novo, reativado, churn"),
+        _c("laboratorio_principal", "str", True, "laboratório que mais processou amostras do cliente em 12 meses"),
+        _c("pct_laboratorio_principal", "float", True, "fração das amostras de 12 meses no laboratório principal"),
+        _c("ultimo_mes", "date", descricao="último mês fechado antes do corte"),
+        _c("realizado_ultimo_mes", "float", descricao="amostras no último mês fechado"),
+        _c("realizado_12m", "float", descricao="amostras nos 12 meses antes do corte"),
+        _c("realizado_12m_anterior", "float", True, "amostras nos 12 meses anteriores a esses (vazio sem 24 meses)"),
+        _c("variacao_12m", "float", True, "realizado_12m ÷ realizado_12m_anterior − 1 (fração)"),
+        _c("prev_3m_p10", "float", True, "previsão de amostras nos 3 meses a partir do corte, soma dos p10 mensais"),
+        _c("prev_3m_p50", "float", True, "previsão de amostras nos 3 meses a partir do corte, cenário central"),
+        _c("prev_3m_p90", "float", True, "previsão de amostras nos 3 meses, soma dos p90 mensais"),
+        _c("realizado_3m_ano_anterior", "float", True, "amostras nos mesmos 3 meses do ano anterior"),
+        _c("variacao_prev_3m", "float", True, "prev_3m_p50 ÷ realizado_3m_ano_anterior − 1 (fração)"),
+        _c("prev_12m_p10", "float", True, "previsão de amostras nos 12 meses a partir do corte, soma dos p10"),
+        _c("prev_12m_p50", "float", True, "previsão de amostras nos 12 meses a partir do corte, cenário central"),
+        _c("prev_12m_p90", "float", True, "previsão de amostras nos 12 meses, soma dos p90"),
+        _c("potencial_12m", "float", True, "potencial anual de amostras da frota ativa (benchmark de similares)"),
+        _c("pct_achieved", "float", True, "realizado_12m ÷ potencial_12m (fração, pode passar de 1)"),
+        _c("alerta_tipo", "str", True, "queda (> 20% sobre a base) | sem_envio (mês com até 1 amostra) | vazio",
+           dominio=("queda", "sem_envio")),
+        _c("alerta_variacao_pct", "float", True, "queda do último mês sobre a base (fração)"),
+        _c("prob_churn_3m", "float", True, "probabilidade calibrada de parar de mandar amostra em 3 meses (M4)"),
+        _c("faixa_risco_churn", "str", True, "baixo (< 20%) | medio (20–50%) | alto (≥ 50%)", dominio=FAIXAS_RISCO),
+        _c("fatores_churn", "str", True, "3 fatores que mais pesaram no risco de churn"),
+        _c("frascos_saldo_estimado", "float", True, "frascos estimados em estoque no cliente (M6, aproximação)"),
+        _c("frascos_dias_ate_acabar", "float", True, "dias até acabar os frascos pelo consumo previsto (M6)"),
+        _c("acao_sugerida", "str", descricao="ação recomendada pela regra do resumo (uma por cliente)"),
+        _c("explicacao", "str", descricao="frase curta com os números do cliente, sempre comparados"),
+        _c("data_corte", "date", descricao="data de corte da rodada"),
+        _c("versao_modelo", "str", descricao="modelo de consumo + hash dos dados"),
+    ),
+    chave=("cliente_id", "data_corte"),
+    granularidade="cliente × data de corte (uma linha por cliente)",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("realizado_ultimo_mes", "realizado_12m", "realizado_12m_anterior", "prev_3m_p10", "prev_3m_p50",
+                   "prev_3m_p90", "realizado_3m_ano_anterior", "prev_12m_p10", "prev_12m_p50", "prev_12m_p90",
+                   "potencial_12m", "pct_achieved", "prob_churn_3m", "pct_laboratorio_principal",
+                   "frascos_dias_ate_acabar"),
+    quantis=(("prev_3m_p10", "prev_3m_p50", "prev_3m_p90"), ("prev_12m_p10", "prev_12m_p50", "prev_12m_p90")),
+)
+
 CONTRATOS: dict[str, Contrato] = {c.nome: c for c in (
-    FORECAST_CONSUMO, PCT_ACHIEVED, ALERTAS, FORECAST_VENDAS, BACKTEST_METRICAS)}
+    FORECAST_CONSUMO, PCT_ACHIEVED, ALERTAS, FORECAST_VENDAS, BACKTEST_METRICAS, RESUMO_CLIENTE)}
 
 
 def contrato(nome: str) -> Contrato:
@@ -347,6 +401,18 @@ def _regras_especificas(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.Dat
             mal = int((desvio > TOLERANCIA_COBERTURA).sum())
             reg("G5", "calibracao_intervalo", "cobertura", mal == 0,
                 f"{mal}/{len(com)} linhas a mais de {TOLERANCIA_COBERTURA:.0%} da declarada {COBERTURA_DECLARADA:.0%}")
+    elif nome == "resumo_cliente":
+        calc = df["realizado_12m"] / df["potencial_12m"].where(df["potencial_12m"] > 0)
+        ambos = df["pct_achieved"].notna() | calc.notna()
+        dif = int((ambos & ~np.isclose(df["pct_achieved"], calc, rtol=1e-6, atol=1e-9, equal_nan=False)).sum())
+        reg("G4", "pct_igual_realizado_sobre_potencial", "pct_achieved", dif == 0, f"{dif} linhas divergentes (D6)")
+        p = df["prob_churn_3m"].dropna()
+        reg("G4", "probabilidade_entre_0_e_1", "prob_churn_3m", bool(((p >= 0) & (p <= 1)).all()),
+            f"{int(((p < 0) | (p > 1)).sum())} fora de [0,1]")
+        sem = int((df["prob_churn_3m"].notna() & df["faixa_risco_churn"].isna()).sum())
+        reg("G4", "faixa_com_probabilidade", "faixa_risco_churn", sem == 0, f"{sem} probabilidades sem faixa")
+        vazia = int(df["explicacao"].fillna("").str.contains("nan|None").sum())
+        reg("G4", "explicacao_sem_vazio", "explicacao", vazia == 0, f"{vazia} frases com valor vazio")
     elif nome not in CONTRATOS:
         from src.serving.contrato_backtest import regras
         out.extend(regras(nome, df))

@@ -74,22 +74,38 @@ def _literal(txt: str) -> str:
 LIMITE_CELULA = 22_000  # caracteres por célula de fontes: poucas células para colar, nenhuma gigante
 
 
+def _partes(txt: str, limite: int = LIMITE_CELULA - 2_000) -> list[str]:
+    """Texto em pedaços de até `limite` caracteres, cortando só em fim de linha (concatenar devolve o original)."""
+    if len(txt) <= limite:
+        return [txt]
+    partes, atual = [], ""
+    for linha in txt.splitlines(keepends=True):
+        if atual and len(atual) + len(linha) > limite:
+            partes.append(atual)
+            atual = ""
+        atual += linha
+    return partes + ([atual] if atual else [])
+
+
 def celulas_fontes(fontes: dict[str, str]) -> list[dict]:
     """Fontes de src/ agrupadas em poucas células (até ~22 KB cada); a primeira também define `_gravar` e o sys.path."""
     cab = "\n".join([
         f"# código de src/ embutido (sem wheel): {len(fontes)} arquivos em poucas células (rodar todas, nesta ordem)",
         "import os", "import sys", "from pathlib import Path", f"_B = Path('{PASTA}')", "",
-        "", "def _gravar(rel, txt):", "    p = _B / rel", "    p.parent.mkdir(parents=True, exist_ok=True)",
-        "    p.write_text(txt, encoding='utf-8')", "", "", "_B.mkdir(parents=True, exist_ok=True)", "sys.path.insert(0, str(_B))",
+        "", "def _gravar(rel, txt, anexar=False):", "    p = _B / rel", "    p.parent.mkdir(parents=True, exist_ok=True)",
+        "    with open(p, 'a' if anexar else 'w', encoding='utf-8', newline='') as f:", "        f.write(txt)", "", "",
+        "_B.mkdir(parents=True, exist_ok=True)", "sys.path.insert(0, str(_B))",
         "os.chdir(str(_B))  # RAIZ = cwd nas células dos notebooks", ""])
     grupos, atual, tam = [], [cab], len(cab)
     for rel, txt in sorted(fontes.items()):
-        bloco = f"_gravar({rel!r}, {_literal(txt)})\nprint({rel!r})\n"
-        if tam + len(bloco) > LIMITE_CELULA and atual and atual != [cab]:
-            grupos.append(atual)
-            atual, tam = [], 0
-        atual.append(bloco)
-        tam += len(bloco)
+        for i, parte in enumerate(_partes(txt)):   # arquivo grande vai em pedaços (do 2º em diante, anexa)
+            extra = (", anexar=True", f", {f'(parte {i + 1})'!r}") if i else ("", "")
+            bloco = f"_gravar({rel!r}, {_literal(parte)}{extra[0]})\nprint({rel!r}{extra[1]})\n"
+            if tam + len(bloco) > LIMITE_CELULA and atual and atual != [cab]:
+                grupos.append(atual)
+                atual, tam = [], 0
+            atual.append(bloco)
+            tam += len(bloco)
     grupos.append(atual)
     return [_celula("code", "\n".join(g).rstrip("\n") + "\n") for g in grupos]
 

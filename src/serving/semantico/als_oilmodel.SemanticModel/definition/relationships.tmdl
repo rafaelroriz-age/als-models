@@ -53,3 +53,11 @@ relationship forecast_vendas_segmento_chave__dim_segmento
 relationship forecast_vendas_periodo__dim_periodo
 	fromColumn: forecast_vendas.periodo
 	toColumn: dim_periodo.data
+
+relationship resumo_cliente_cliente_id__dim_cliente
+	fromColumn: resumo_cliente.cliente_id
+	toColumn: dim_cliente.cliente_id
+
+relationship resumo_cliente_segmento__dim_segmento
+	fromColumn: resumo_cliente.segmento
+	toColumn: dim_segmento.segmento

@@ -52,6 +52,7 @@ DERIVADAS: dict[str, tuple[Col, ...]] = {
     "forecast_vendas": (_CLI_SO, Col("segmento_chave", "str", "derivada: entidade_id no nível segmento, senão vazio",
                                      'if [nivel] = "segmento" then [entidade_id] else null')),
     "backtest_metricas": (),
+    "resumo_cliente": (),
 }
 
 
@@ -93,7 +94,8 @@ in
         Table.SelectColumns(base_alertas, {"cliente_chave", "segmento"}),
         Table.SelectColumns(base_forecast_vendas, {"cliente_chave"})}),
     sem_nome = Table.AddColumn(Table.RenameColumns(donos, {{"cliente_chave", "cliente_id"}}), "cliente_nome", each [cliente_id], type text),
-    todas = Table.Buffer(Table.Combine({renomeados, sem_nome})),
+    resumo = Table.SelectColumns(base_resumo_cliente, {"cliente_id", "cliente_nome", "segmento"}),
+    todas = Table.Buffer(Table.Combine({resumo, renomeados, sem_nome})),
     validas = Table.SelectRows(todas, each [cliente_id] <> null and [cliente_id] <> ""),
     unicas = Table.Distinct(validas, {"cliente_id"}),
     tipos = Table.TransformColumnTypes(unicas, {{"cliente_id", type text}, {"cliente_nome", type text}, {"segmento", type text}})
@@ -101,7 +103,7 @@ in
     tipos""", "clientes com nome (linhas de nível cliente) e donos citados nas demais linhas"),
     Dim("dim_segmento", "segmento", (Col("segmento", "str"),),
      """let
-    listas = List.Combine({base_forecast_consumo[segmento], base_pct_achieved[segmento], base_alertas[segmento], base_forecast_vendas[segmento_chave]}),
+    listas = List.Combine({base_forecast_consumo[segmento], base_pct_achieved[segmento], base_alertas[segmento], base_forecast_vendas[segmento_chave], base_resumo_cliente[segmento]}),
     unicos = List.Distinct(List.Select(listas, each _ <> null and _ <> "")),
     tabela = Table.FromList(unicos, Splitter.SplitByNothing(), type table [segmento = text])
 in
@@ -142,6 +144,8 @@ RELACOES = (
     ("forecast_vendas", "cliente_chave", "dim_cliente", "cliente_id"),
     ("forecast_vendas", "segmento_chave", "dim_segmento", "segmento"),
     ("forecast_vendas", "periodo", "dim_periodo", "data"),
+    ("resumo_cliente", "cliente_id", "dim_cliente", "cliente_id"),
+    ("resumo_cliente", "segmento", "dim_segmento", "segmento"),
 )
 
 

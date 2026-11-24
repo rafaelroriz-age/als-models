@@ -135,8 +135,11 @@ Implementado em `src/serving/contrato.py` (`CONTRATOS`, `validar`, `validar_toda
 | Alertas de queda >20% e churn de compartimento | `v_als_alertas` | `alertas.parquet` | tipo, entidade_id, periodo, detalhe | um alerta aberto |
 | Forecast de vendas (6 componentes, faturamento e EBIT) | `v_als_forecast_vendas` | `forecast_vendas.parquet` | nivel, entidade_id, data_corte, periodo | total/segmento/cliente × mês projetado |
 | Métricas de backtest | `v_als_backtest_metricas` | `backtest_metricas.parquet` | kpi, modelo, nivel, segmento, horizonte, data_corte | modelo × nível × segmento × horizonte |
+| Resumo por cliente (T72, Gold `als_fc_resumo_cliente`) | `v_als_resumo_cliente` | `resumo_cliente.parquet` | cliente_id, data_corte | cliente × corte (tabela larga do Data Agent) |
 
 **Validação (G4/G5):** `validar(nome, df)` devolve `list[dict]` no formato dos gates (`dq_resultados`). G4 bloqueia a publicação: colunas exatas, tipos (`str/int/float/date`), nulos só nas colunas anuláveis, domínios (nível, granularidade, tipo de alerta), chave única, não negativos, `p10 ≤ p50 ≤ p90` (e `potencial_p10 ≤ potencial ≤ potencial_p90`; EBIT idem) com os três preenchidos juntos, `realizado` só antes do corte e previsão só a partir dele, horizonte futuro sem buracos, uma `data_corte`. Regras por saída: `pct_achieved = realizado_12m ÷ potencial_12m` (nulo se potencial ≤ 0); queda com `variacao_pct > 0,20` e churn com horas > intervalo e sem variação; vendas com total (recorrente + não recorrente + novos + reativados − churn) ≥ 0, `periodo > data_corte`, 1º dia do mês. G5 avisa (não bloqueia) quando a `cobertura` do backtest foge mais de 10 pp dos 80% declarados do intervalo p10–p90; `aprovado(res, bloqueantes=("G4","G5"))` o torna bloqueante.
+
+**Resumo por cliente (T72, 24/11/2026).** `src/serving/resumo_cliente.py` (`montar`) monta a tabela larga a partir do nível cliente de `forecast_consumo`, `pct_achieved` e `alertas`, mais o laboratório principal (`mix_laboratorio`) e as colunas reservadas para churn (M4, T76) e frascos (M6, T77), que ficam nulas até esses modelos existirem. Gerada em `dev.gerar` (entra no G4 e na Gold como `als_fc_resumo_cliente`, append por `data_corte`). Regras: faixas de 3 e 12 meses = soma dos p10/p90 mensais (conservadora); classe = recorrência das amostras (`regras.classificar_clientes` com valor = amostras, no dia anterior ao corte); ação sugerida = primeira regra que vale entre sem envio → queda > 20% → parado há mais de 6 meses (classe `churn`) → risco de churn alto (≥ 50%) → abaixo de 50% do potencial → previsão 3m mais de 20% abaixo do ano anterior → manter acompanhamento; frase de explicação com todo número comparado (ano anterior, potencial ou base do alerta), sem valor vazio. G4 específico: % = realizado ÷ potencial, probabilidade em [0,1], faixa preenchida quando há probabilidade, frase sem `nan`. Na referência local (`data/serving`, corte out/26, ingênuo sazonal, sem potencial): 5.629 clientes; 3.954 `churn` (parados há > 6 meses dentro da janela de 36 meses), 767 não recorrentes ativos, 722 recorrentes, 148 novos, 38 reativados; 203 com alerta de queda. Testes: `tests/test_resumo_cliente.py` (8).
 
 **Divergência de nomes (doc 09 §1 × SQL da T20), resolvida:**
 
@@ -244,6 +247,45 @@ Decisão: `fct_*` e `backtest_metrics` são nomes de **tabela Delta do alvo de p
 | `bias_pct` | float | sim |  |
 | `smape` | float | sim |  |
 | `cobertura` | float | sim | fração do realizado dentro de [p10, p90]; declarada = 0,80 |
+
+**resumo_cliente** — `v_als_resumo_cliente` → `Files/als_oilmodel/saida/resumo_cliente.parquet` · chave `cliente_id, data_corte`
+
+| coluna | tipo | nulo | descrição |
+|---|---|---|---|
+| `cliente_id` | str | não | id do cliente (raiz do CNPJ quando há; s360:<id> sem ponte com o Zoho) |
+| `cliente_nome` | str | não | nome do cliente (razão social do Zoho) |
+| `segmento` | str | não | segmento do cliente; sem_segmento quando o cadastro não informa |
+| `porte` | str | sim | faixa de porte por nº de equipamentos ativos |
+| `n_equip` | int | sim | equipamentos com coleta nos 12 meses antes do corte |
+| `classe` | str | não | recorrência das amostras no corte: recorrente, nao_recorrente_ativo, novo, reativado, churn |
+| `laboratorio_principal` | str | sim | laboratório que mais processou amostras do cliente em 12 meses |
+| `pct_laboratorio_principal` | float | sim | fração das amostras de 12 meses no laboratório principal |
+| `ultimo_mes` | date | não | último mês fechado antes do corte |
+| `realizado_ultimo_mes` | float | não | amostras no último mês fechado |
+| `realizado_12m` | float | não | amostras nos 12 meses antes do corte |
+| `realizado_12m_anterior` | float | sim | amostras nos 12 meses anteriores a esses (vazio sem 24 meses) |
+| `variacao_12m` | float | sim | realizado_12m ÷ realizado_12m_anterior − 1 (fração) |
+| `prev_3m_p10` | float | sim | previsão de amostras nos 3 meses a partir do corte, soma dos p10 mensais |
+| `prev_3m_p50` | float | sim | previsão de amostras nos 3 meses a partir do corte, cenário central |
+| `prev_3m_p90` | float | sim | previsão de amostras nos 3 meses, soma dos p90 mensais |
+| `realizado_3m_ano_anterior` | float | sim | amostras nos mesmos 3 meses do ano anterior |
+| `variacao_prev_3m` | float | sim | prev_3m_p50 ÷ realizado_3m_ano_anterior − 1 (fração) |
+| `prev_12m_p10` | float | sim | previsão de amostras nos 12 meses a partir do corte, soma dos p10 |
+| `prev_12m_p50` | float | sim | previsão de amostras nos 12 meses a partir do corte, cenário central |
+| `prev_12m_p90` | float | sim | previsão de amostras nos 12 meses, soma dos p90 |
+| `potencial_12m` | float | sim | potencial anual de amostras da frota ativa (benchmark de similares) |
+| `pct_achieved` | float | sim | realizado_12m ÷ potencial_12m (fração, pode passar de 1) |
+| `alerta_tipo` | str | sim | queda (> 20% sobre a base) | sem_envio (mês com até 1 amostra) | vazio |
+| `alerta_variacao_pct` | float | sim | queda do último mês sobre a base (fração) |
+| `prob_churn_3m` | float | sim | probabilidade calibrada de parar de mandar amostra em 3 meses (M4) |
+| `faixa_risco_churn` | str | sim | baixo (< 20%) | medio (20–50%) | alto (≥ 50%) |
+| `fatores_churn` | str | sim | 3 fatores que mais pesaram no risco de churn |
+| `frascos_saldo_estimado` | float | sim | frascos estimados em estoque no cliente (M6, aproximação) |
+| `frascos_dias_ate_acabar` | float | sim | dias até acabar os frascos pelo consumo previsto (M6) |
+| `acao_sugerida` | str | não | ação recomendada pela regra do resumo (uma por cliente) |
+| `explicacao` | str | não | frase curta com os números do cliente, sempre comparados |
+| `data_corte` | date | não | data de corte da rodada |
+| `versao_modelo` | str | não | modelo de consumo + hash dos dados |
 
 </details>
 

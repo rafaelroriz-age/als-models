@@ -58,8 +58,13 @@ def backtest():
     })
 
 
+def resumo():
+    from src.serving import resumo_cliente
+    return resumo_cliente.montar({"forecast_consumo": forecast(), "alertas": alertas()}, pd.Timestamp(CORTE))
+
+
 FABRICAS = {"forecast_consumo": forecast, "pct_achieved": pct, "alertas": alertas,
-            "forecast_vendas": vendas, "backtest_metricas": backtest}
+            "forecast_vendas": vendas, "backtest_metricas": backtest, "resumo_cliente": resumo}
 
 
 @pytest.mark.parametrize("nome", list(FABRICAS))

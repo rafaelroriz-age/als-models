@@ -32,6 +32,7 @@ from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas
 from src.pipeline import acompanhamento, backtest_fabric
 from src.pipeline.laboratorio import mapa_entidade, mix_laboratorio  # noqa: F401
 from src.pipeline.views import criar_view, tipos_spark  # noqa: F401  (usados como dev.criar_view nos notebooks)
+from src.serving import resumo_cliente
 from src.serving.contrato import CONTRATOS, aprovado, validar
 
 LAKEHOUSE_PADRAO = "LakehouseOel"
@@ -346,7 +347,8 @@ def so_equipamento_ativo(serie: pd.DataFrame, corte: pd.Timestamp, meses: int = 
 def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: str = "ano_anterior",
           n_boot: int = N_BOOT, modelos: dict[str, str] | None = None, calibracao: pd.DataFrame | None = None,
           backtest_metricas: pd.DataFrame | None = None, base_min_alerta: float = BASE_MIN_ALERTA,
-          completude: pd.DataFrame | None = None, leitura: pd.Timestamp | None = None) -> dict:
+          completude: pd.DataFrame | None = None, leitura: pd.Timestamp | None = None,
+          mix_lab: pd.DataFrame | None = None) -> dict:
     """Saídas do contrato. `modelos`, `calibracao` e `backtest_metricas` vêm da última rodada do backtest (als_52,
     `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`.
     `completude` (curva de `acompanhamento.completude`, T63): completa os meses ainda chegando antes dos modelos e
@@ -359,6 +361,7 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
            "pct_achieved": pct_achieved(serie, corte, pot),
            "alertas": acompanhamento.alertas_observados(alertas(modelo_in, corte, base_alerta, base_min_alerta),
                                                         serie, corte)}
+    out["resumo_cliente"] = resumo_cliente.montar(out, corte, mix_lab)   # T72; mix_lab = laboratório por cliente
     if backtest_metricas is not None and len(backtest_metricas):
         out["backtest_metricas"] = backtest_metricas
     return out

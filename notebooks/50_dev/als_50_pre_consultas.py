@@ -6,7 +6,7 @@ somente com SELECT e monta:
   v_als_amostras_mes     amostras por cliente S360 × equipamento × laboratório × mês, sem avulsas (regras da T14)
   v_als_forecast_consumo, v_als_pct_achieved, v_als_alertas   saídas no contrato (src/serving/contrato.py)
 Grava no Files do lakehouse padrão do notebook (o anexado no deploy): forecast_consumo.parquet, pct_achieved.parquet,
-alertas.parquet (só as aprovadas no G4) e relatorio_dev.json. Com `gravar_gold` ligado e `schema_gold` informado (D31),
+alertas.parquet, resumo_cliente.parquet (T72) (só as aprovadas no G4) e relatorio_dev.json. Com `gravar_gold` ligado e `schema_gold` informado (D31),
 grava também as aprovadas como Delta `<schema_gold>.als_fc_*` (T56, src/serving/gold.py); fora isso, nenhuma tabela
 permanente e nenhuma escrita na área de tabelas.
 Forecast = modelo vencedor do backtest por nível (saida/backtest/vencedores.json, notebook als_52) com a faixa
@@ -91,8 +91,11 @@ print("modelos:", MODELOS or "ingênuo sazonal (backtest ainda não rodou)")
 COMPLETUDE = acompanhamento.completude(defasagem, CORTE)
 _fat = acompanhamento.fatores_completude(pd.date_range(CORTE - pd.DateOffset(months=3), periods=3, freq="MS"), COMPLETUDE)
 print("fator de completude (últimos 3 meses):", {f"{k:%Y-%m}": round(v, 3) for k, v in _fat.items()})
+# laboratório por cliente (12 meses antes do corte): participação e principal; nome e país entram na T52/T53
+MIX_LAB = dev.mix_laboratorio(amostras, clientes, accounts, CORTE)
+print(f"mix_laboratorio: {MIX_LAB['laboratorio_id'].nunique()} laboratórios, {MIX_LAB['cliente_id'].nunique()} clientes")
 saidas = dev.gerar(serie, CORTE, H, base_alerta, modelos=MODELOS or None, calibracao=CALIB, backtest_metricas=BT,
-                   completude=COMPLETUDE)
+                   completude=COMPLETUDE, mix_lab=MIX_LAB)   # inclui resumo_cliente (T72)
 rel = dev.gravar(saidas, SAIDA, COB_CAL)   # grava primeiro: a view é só conveniência
 # snapshot desta previsão e erro das previsões dos meses anteriores (doc 05); completude do último mês
 acompanhamento.gravar_snapshot(saidas["forecast_consumo"], SAIDA / "snapshots")
@@ -100,10 +103,7 @@ _err = acompanhamento.erro_snapshots(SAIDA / "snapshots", serie, CORTE)
 if len(_err):
     _err.to_parquet(SAIDA / "erro_snapshots.parquet", index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
 COMPLETUDE.to_parquet(SAIDA / "completude.parquet", index=False)
-# laboratório por cliente (12 meses antes do corte): participação e principal; nome e país entram na T52/T53
-MIX_LAB = dev.mix_laboratorio(amostras, clientes, accounts, CORTE)
 MIX_LAB.to_parquet(SAIDA / "mix_laboratorio.parquet", index=False)
-print(f"mix_laboratorio: {MIX_LAB['laboratorio_id'].nunique()} laboratórios, {MIX_LAB['cliente_id'].nunique()} clientes")
 for nome, df in saidas.items():
     if len(df):
         try:

@@ -37,7 +37,8 @@ table dim_cliente
 				        Table.SelectColumns(base_alertas, {"cliente_chave", "segmento"}),
 				        Table.SelectColumns(base_forecast_vendas, {"cliente_chave"})}),
 				    sem_nome = Table.AddColumn(Table.RenameColumns(donos, {{"cliente_chave", "cliente_id"}}), "cliente_nome", each [cliente_id], type text),
-				    todas = Table.Buffer(Table.Combine({renomeados, sem_nome})),
+				    resumo = Table.SelectColumns(base_resumo_cliente, {"cliente_id", "cliente_nome", "segmento"}),
+				    todas = Table.Buffer(Table.Combine({resumo, renomeados, sem_nome})),
 				    validas = Table.SelectRows(todas, each [cliente_id] <> null and [cliente_id] <> ""),
 				    unicas = Table.Distinct(validas, {"cliente_id"}),
 				    tipos = Table.TransformColumnTypes(unicas, {{"cliente_id", type text}, {"cliente_nome", type text}, {"segmento", type text}})
