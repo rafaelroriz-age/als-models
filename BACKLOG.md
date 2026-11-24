@@ -1013,7 +1013,7 @@ Tarefa T66 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §3, src/models/calibra
 ```
 
 ### T67 · Alertas de queda com mês completado ou confirmação em 2 meses
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1059,7 +1059,7 @@ Tarefa T69 do BACKLOG.md (concluída em 17/11/2026). Para refazer: python script
 ```
 
 ### T70 · Auditoria do medalhão como célula final do `als_kpi_completo` (dados completos)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T69
 - **Ambiente:** offline
