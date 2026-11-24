@@ -1027,7 +1027,7 @@ Tarefa T67 do BACKLOG.md. Leia AGENTS.md, docs_fabric/23 §5, dev.alertas e back
 ```
 
 ### T68 · Benchmark do potencial: grupo mínimo, sem_segmento fora e grafias normalizadas
-- **Status:** doing
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
