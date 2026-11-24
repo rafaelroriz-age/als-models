@@ -7,6 +7,8 @@ from __future__ import annotations
 import html as _h
 from collections import Counter
 
+from src.serving import layout_als
+
 ORDEM_CAMADAS = ("gold_fato", "gold_modelo", "silver_proj", "diagnostico", "obsoleta", "relatorio")
 ORDEM_STATUS = ("falha", "aviso", "inconclusivo", "ok")
 GATES = {
@@ -19,33 +21,15 @@ GATES = {
 }
 
 CSS = """
-:root{--bg:#fbfaf8;--fg:#1f2328;--mut:#5d6470;--card:#fff;--line:#e3e1dc;--ok:#1a7f37;--falha:#c0352b;
---aviso:#9a6700;--inc:#5b5fc7;--chip:#f1efea;--fonte:#8a8f98;--silver:#6b7a8f;--gold:#b08900;--gm:#a0662b}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181c;--fg:#e6e6e6;--mut:#9aa1ab;
---card:#1e2126;--line:#30343b;--ok:#4ac26b;--falha:#ff7b72;--aviso:#d4a72c;--inc:#a5a8ff;--chip:#262a30;
---fonte:#8a8f98;--silver:#9fb0c6;--gold:#e3b341;--gm:#d39b5f}}
-:root[data-theme="dark"]{--bg:#16181c;--fg:#e6e6e6;--mut:#9aa1ab;--card:#1e2126;--line:#30343b;--ok:#4ac26b;
---falha:#ff7b72;--aviso:#d4a72c;--inc:#a5a8ff;--chip:#262a30;--silver:#9fb0c6;--gold:#e3b341;--gm:#d39b5f}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
-main{max-width:1080px;margin:0 auto;padding:24px 16px 64px}h1{font-size:24px;margin:0 0 4px}
-h2{font-size:18px;margin:36px 0 10px;padding-bottom:4px;border-bottom:1px solid var(--line)}h3{font-size:15px;margin:0}
-.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
-.cards b{display:block;font-size:22px}table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mut);font-weight:600}.wrap{overflow-x:auto}.num{text-align:right;font-variant-numeric:tabular-nums}
-.st{display:inline-block;padding:0 7px;border-radius:9px;font-size:12px;font-weight:600;border:1px solid currentColor}
-.st-ok{color:var(--ok)}.st-falha{color:var(--falha)}.st-aviso{color:var(--aviso)}.st-inconclusivo{color:var(--inc)}
-.chip{display:inline-block;background:var(--chip);border-radius:4px;padding:0 6px;font-size:12px;margin:1px 2px 1px 0}
+.mut{color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.cards b{display:block;font-size:22px}.wrap{overflow-x:auto}
+.st{border:1px solid currentColor;background:none}.st-ok{color:var(--ok)}.chip{display:inline-block;background:var(--soft);border-radius:4px;padding:0 6px;font-size:12px;margin:1px 2px 1px 0}.chip::before{content:none}
 .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:stretch}
-.flow .card{border-top:4px solid var(--c)}.flow h3{margin-bottom:6px}.seta{color:var(--mut);text-align:center}
+.flow .card{border-top:4px solid var(--c)}.flow h3{margin-bottom:6px}.seta{color:var(--muted);text-align:center}
 @media (max-width:760px){.flow{grid-template-columns:1fr}}
-details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:0 14px}
-summary{cursor:pointer;padding:10px 0;font-weight:600}summary .mut{font-weight:400}
-dl{display:grid;grid-template-columns:150px 1fr;gap:2px 12px;margin:6px 0 12px}dt{color:var(--mut)}dd{margin:0}
-.luis{border:1px dashed var(--mut);border-radius:6px;padding:8px 12px;margin:12px 0}
+dl{display:grid;grid-template-columns:150px 1fr;gap:2px 12px;margin:6px 0 12px}dt{color:var(--muted)}dd{margin:0}
+.luis{border:1px dashed var(--muted);border-radius:6px;padding:8px 12px;margin:12px 0}
 .luis span{display:inline-block;min-width:110px;margin-right:14px}
-code{font-family:Consolas,monospace;font-size:12.5px}
 """
 
 
@@ -185,19 +169,17 @@ def html(aud: dict, titulo: str = "Auditoria do medalhão") -> str:
     fichas = "".join(_ficha(f) for f in sorted(
         aud["fichas"], key=lambda f: (ORDEM_CAMADAS.index(f["camada"]) if f["camada"] in ORDEM_CAMADAS else 99,
                                       f["arquivo"])))
-    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{_e(titulo)}</title><style>{CSS}</style></head>
-<body><main>
+    corpo = f"""<header class="top"><span class="eyebrow">Validação das tabelas exportadas do Fabric</span>
 <h1>{_e(titulo)} · ALS OilModel</h1>
-<p class="mut">Validação das tabelas exportadas do Fabric e camada proposta de cada uma. Pasta: <code>{_e(aud['pasta'])}</code>.
+<p class="mut">Camada proposta de cada tabela. Pasta: <code>{_e(aud['pasta'])}</code>.
 Gerado por <code>python scripts/auditar_resultados.py</code> (código em <code>src/serving/auditoria.py</code>).</p>
-{cards}<p><b>{_e(veredito)}</b> Avisos e inconclusivos não bloqueiam; estão abaixo, um a um.</p>
-<h2>1. Arquitetura proposta</h2>{_fluxo(aud)}
-<h2>2. Como cada tabela é validada</h2><div class="wrap"><table><tr><th>gate</th><th>o que confere</th></tr>{gates}</table></div>
+{cards}<p><b>{_e(veredito)}</b> Avisos e inconclusivos não bloqueiam; estão abaixo, um a um.</p></header>
+<section><h2>1. Arquitetura proposta</h2>{_fluxo(aud)}</section>
+<section><h2>2. Como cada tabela é validada</h2><div class="wrap"><table><tr><th>gate</th><th>o que confere</th></tr>{gates}</table></div>
 <p class="mut">Status: <b>ok</b>; <b>falha</b> (G4 bloqueia a promoção); <b>aviso</b> (precisa de decisão, não bloqueia);
-<b>inconclusivo</b> (a amostra exportada não permite concluir; refazer no Fabric com a tabela completa).</p>
-<h2>3. Gates na rodada do Fabric (dados completos)</h2>{_gates_fabric(aud)}
-<h2>4. Achados (tudo que não está ok)</h2>{_achados(aud)}
-<h2>5. Catálogo</h2>{_catalogo(aud)}
-<h2>6. Fichas por tabela</h2>{fichas}
-</main></body></html>"""
+<b>inconclusivo</b> (a amostra exportada não permite concluir; refazer no Fabric com a tabela completa).</p></section>
+<section><h2>3. Gates na rodada do Fabric (dados completos)</h2>{_gates_fabric(aud)}</section>
+<section><h2>4. Achados (tudo que não está ok)</h2>{_achados(aud)}</section>
+<section><h2>5. Catálogo</h2>{_catalogo(aud)}</section>
+<section><h2>6. Fichas por tabela</h2>{fichas}</section>"""
+    return layout_als.pagina(titulo, corpo, eyebrow="ALS OilModel · auditoria do medalhão", css_extra=CSS)

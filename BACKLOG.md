@@ -1154,10 +1154,10 @@ Tarefa T75 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, docs_fabric/25 §3 e s
 - **Dificuldade:** alta
 - **Toca:** src/models/churn.py, tests/test_churn.py, src/serving/resumo_cliente.py
 - **Doc:** docs_fabric/16_decisao_modelos.md, docs_fabric/25_plano_integracao_agente.md §4
-- **Pronto:** classificador (regressão logística como régua, LightGBM como candidato) da probabilidade de o cliente parar de mandar amostra nos próximos 3 meses, com rótulo de `receita.churn_mensal` e atributos da classificação; backtest por corte mensal (AUC, Brier, calibração, precisão no top-50); probabilidade calibrada e principais fatores gravados no `als_fc_resumo_cliente`; testes.
+- **Pronto:** classificador (regressão logística como régua, LightGBM como candidato) da probabilidade de o cliente parar de mandar amostra nos próximos 3 meses, com rótulo de `receita.churn_mensal` e atributos da classificação; backtest por corte mensal (AUC, Brier, calibração, precisão e recall no top-50; precisão, recall e F1 no limiar de probabilidade fixado antes do backtest, sem escolher o limiar olhando o corte testado); probabilidade calibrada e principais fatores gravados no `als_fc_resumo_cliente`; testes.
 - **Prompt:**
 ```text
-Tarefa T76 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, docs_fabric/25 §4, src/features/receita.py (churn_mensal), src/features/classificacao.py e src/features/alertas.py. Crie src/models/churn.py com rótulo por corte (sem vazamento: atributos só até o corte), régua logística e LightGBM, backtest por corte mensal com AUC, Brier, curva de calibração e precisão no top-50, e grave a probabilidade calibrada e os 3 fatores principais no resumo por cliente. Testes primeiro. Registre os números no 16. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T76 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, docs_fabric/25 §4, src/features/receita.py (churn_mensal), src/features/classificacao.py e src/features/alertas.py. Crie src/models/churn.py com rótulo por corte (sem vazamento: atributos só até o corte), régua logística e LightGBM, backtest por corte mensal com AUC, Brier, curva de calibração, precisão e recall no top-50, e precisão, recall e F1 no limiar fixado antes do backtest (o limiar não pode ser escolhido no corte avaliado); grave a probabilidade calibrada e os 3 fatores principais no resumo por cliente. Testes primeiro. Registre os números no 16. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T77 · Modelo M6: frascos e recompra
@@ -1214,4 +1214,46 @@ Tarefa T79 do BACKLOG.md. Orquestrador é o Azure AI Foundry (D30); MLflow/UDF/e
 - **Prompt:**
 ```text
 Tarefa T80 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §4 (M6) e o notebook de diagnóstico em notebooks/50_dev/. Acrescente uma célula só de leitura que varre o catálogo do lakehouse (spark.catalog / SHOW TABLES) e as colunas das tabelas do S360, filtrando por pedido|ordem|compra|order|purchase|kit|frasco|bottle, e grava um resumo (tabela, colunas casadas, linhas, min/max de data) em Files/als_oilmodel/saida/. Regere o pacote (python scripts/fabric_colar.py). Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T81 · Notebook diário leve: realizado do mês, % do previsto e alertas
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T56, T72
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/acompanhamento.py, src/serving/gold.py, notebooks/50_dev/, tests/test_acompanhamento.py
+- **Doc:** docs_fabric/25_plano_integracao_agente.md §5 (near real time), docs_fabric/13 D34
+- **Pronto:** notebook que roda sem retreinar: recalcula o realizado do mês corrente, o % do previsto e os alertas de queda e de churn a partir da Silver diária, e regrava só essas colunas da Gold `als_fc_*` (append por `data_corte` com `replaceWhere`); testes sobre o cálculo do mês parcial; pacote regerado.
+- **Prompt:**
+```text
+Tarefa T81 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §5 e src/pipeline/acompanhamento.py. Crie o caminho leve que recalcula só realizado do mês, % do previsto e alertas, sem retreinar, e grava pela Gold com replaceWhere. Testes primeiro; regere o pacote. Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T82 · Relatório HTML automatizado a partir da Gold
+- **Status:** todo
+- **Papel:** @engenheiro-ia
+- **Depende:** T72, T81
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/relatorio_html.py, src/serving/resumo_cliente.py, scripts/relatorio_rodada.py, tests/test_relatorio_html.py
+- **Doc:** docs_fabric/25 §3 (relatório de conferência), docs_fabric/13 D34
+- **Pronto:** HTML de forecast gerado a partir das tabelas `als_fc_*` (não das saídas de colagem), com previsão 3/12 meses, realizado do mês, alertas e top clientes, em uma única página que cabe em tela de celular; gerado por função chamável sem colagem; testes de contrato de entrada.
+- **Prompt:**
+```text
+Tarefa T82 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e src/serving/relatorio_html.py. Faça o gerador ler as tabelas als_fc_* via função única e produzir um HTML estável, sem depender da colagem. Testes primeiro; regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T83 · Entrega do HTML no SharePoint (a confirmar com o Caio)
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** T82
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** docs_fabric/18_passo_a_passo_rafael.md, docs_fabric/17_plano_operacao_sem_licenca.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md
+- **Doc:** docs_fabric/25 §5, docs_fabric/13 D34
+- **Pronto:** caminho de publicação escolhido com o Caio (Power Automate sobre `Files/`, ou pipeline do Data Factory) registrado no 13; pasta do SharePoint e permissões definidas; uma publicação de teste feita pelo Caio.
+- **Prompt:**
+```text
+Tarefa T83 do BACKLOG.md. Pergunta ao Caio sobre o caminho de publicação do HTML no SharePoint (Power Automate ou Data Factory) e registre a resposta no 13 §5. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
 ```

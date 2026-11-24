@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ))
+from src.serving import layout_als  # noqa: E402
 _INICIO = re.compile(r"<style>\.(als[a-z])\{")  # alsr = relatório de saídas; alsb = relatório do backtest
 _TAG = re.compile(r"<(/?)div\b[^>]*>", re.I)
 
@@ -37,10 +39,9 @@ def extrair(html: str) -> str:
 
 
 def pagina(fragmento: str) -> str:
-    return ("<!DOCTYPE html>\n<html lang=\"pt-BR\"><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
-            "<title>ALS OilModel · relatório</title></head>"
-            "<body style=\"margin:0;padding:16px 24px;background:#fff\">\n" + fragmento + "\n</body></html>\n")
+    """Embrulha o fragmento do notebook no layout ALS (cabeçalho com logo, botão de PDF, capa de impressão)."""
+    return layout_als.pagina("ALS OilModel · relatório", f'<section id="relatorio">{fragmento}</section>',
+                             eyebrow="ALS OilModel · Fabric")
 
 
 def main(argv: list[str] | None = None) -> Path:

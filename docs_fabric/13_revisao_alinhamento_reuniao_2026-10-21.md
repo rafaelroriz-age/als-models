@@ -39,6 +39,7 @@
 | D31 | **Gold num schema novo, nome ainda não definido.** As tabelas `als_fc_*` vão para um schema Gold novo no lakehouse; a T56 recebe `schema_gold` como parâmetro do notebook (sem valor padrão que grave) e nada é gravado até o nome ser informado | Rafael, resposta do Caio (T71, 18/11/2026) |
 | D32 | **Semântico: o Rafael constrói, o Caio cria o item.** O Rafael entrega o TMDL DirectLake com descrições, sinônimos e *Prep data for AI* (T73); o Caio cria o item no workspace e liga as fontes ao Data Agent | Rafael, resposta do Caio (T71, 18/11/2026) |
 | D33 | **Frescor diário.** A carga bronze/silver já roda em pipeline automatizado, provavelmente diária. Alvo de "near real time": realizado do mês e alertas atualizados a cada carga; previsão regravada mensalmente; resposta do agente na hora (DirectLake). Frequência exata a confirmar na primeira rodada agendada (T61) | Rafael (18/11/2026); hipótese de frequência diária |
+| D34 | **Entrega final = relatório HTML no SharePoint, automatizado.** Fluxo: modelos M1–M6 → Gold `als_fc_*` → semântico DirectLake → Fabric Data Agent → relatório HTML publicado no SharePoint. "Near real time" = realizado do mês, % do previsto e alertas **diários** (notebook leve, T81); previsão **mensal** (regravada no fechamento); o agente responde na hora. Novas tarefas: T81 (diário), T82 (HTML a partir da Gold), T83 (publicação no SharePoint, a confirmar com o Caio) | Usuário (23/11/2026), resposta à pergunta de formato e frequência |
 
 ## 2. Hipóteses a testar por protótipo
 

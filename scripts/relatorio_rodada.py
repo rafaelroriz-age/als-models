@@ -26,6 +26,8 @@ from pathlib import Path
 import pandas as pd
 
 RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ))
+from src.serving import layout_als as _layout  # noqa: E402  (layout ALS compartilhado)
 LIMITE_EXPORT = 1000
 
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
@@ -375,106 +377,10 @@ def tabela(df: pd.DataFrame, fmts: dict | None = None, *, num: set | None = None
 
 
 # ───────────────────────────── estilo comum ─────────────────────────────
-
-CSS = """
-/* Layout: coluna de leitura de ~980px; cabeçalho com status; seções numeradas só onde a ordem é a da análise. */
-:root{
-  --bg:#f5f6f4; --panel:#ffffff; --fg:#15191e; --muted:#59616b; --line:#dfe2e0; --soft:#eef0ec;
-  --accent:#1f5d63; --accent-soft:#e2eeee;
-  --ok:#1d7a46; --ok-soft:#e3f2e8; --warn:#9a6200; --warn-soft:#fbf0d9; --bad:#b3302f; --bad-soft:#f9e3e2;
-  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#6250d6; --ink:#15191e;
-  --f-display:"Archivo","Segoe UI",system-ui,sans-serif; --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
-  --f-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#101315; --panel:#171b1e; --fg:#e7eae8; --muted:#9ba4a8; --line:#2a3034; --soft:#1e2326;
-  --accent:#6fb9bf; --accent-soft:#1b2c2e;
-  --ok:#4cc27e; --ok-soft:#16281e; --warn:#e2a93b; --warn-soft:#2c2414; --bad:#ef6b6b; --bad-soft:#2f1a1a;
-  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#9085e9; --ink:#e7eae8; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#101315; --panel:#171b1e; --fg:#e7eae8; --muted:#9ba4a8; --line:#2a3034; --soft:#1e2326;
-  --accent:#6fb9bf; --accent-soft:#1b2c2e;
-  --ok:#4cc27e; --ok-soft:#16281e; --warn:#e2a93b; --warn-soft:#2c2414; --bad:#ef6b6b; --bad-soft:#2f1a1a;
-  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#9085e9; --ink:#e7eae8; color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--f-body);
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
-.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
-.wrap>*,.grid>*,.grid2>*{min-width:0}
-h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
-h1{font-size:clamp(26px,4vw,36px);line-height:1.15;font-weight:700}
-h2{font-size:22px;font-weight:650;display:flex;gap:10px;align-items:baseline}
-h2 .num{font-family:var(--f-mono);font-size:13px;color:var(--accent);font-weight:500}
-h3{font-size:16px;font-weight:650;margin-top:6px}
-p{margin:0;max-width:72ch} .muted{color:var(--muted)} small{font-size:13px}
-.eyebrow{font:500 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
-header.top{display:flex;flex-direction:column;gap:10px;padding-bottom:18px;border-bottom:1px solid var(--line)}
-section{display:flex;flex-direction:column;gap:14px;min-width:0}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;min-width:0}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
-.grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
-.kpi{display:flex;flex-direction:column;gap:4px}
-.kpi .k{font-size:13px;color:var(--muted)} .kpi .v{font:700 30px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
-.kpi .s{font-size:14px;color:var(--muted)}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid transparent}
-.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
-.chip.ok{color:var(--ok);background:var(--ok-soft)} .chip.warn{color:var(--warn);background:var(--warn-soft)}
-.chip.bad{color:var(--bad);background:var(--bad-soft)} .chip.neutral{color:var(--muted);background:var(--soft)}
-ul.tight{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:80ch}
-.scroll{overflow-x:auto;max-width:100%}
-table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-th{font:600 12px/1.3 var(--f-body);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-tbody tr:last-child td{border-bottom:none}
-.r{text-align:right}
-.tag{display:inline-block;white-space:nowrap;padding:1px 7px;border-radius:5px;font-size:12px;font-weight:600}
-.tag.ok{color:var(--ok);background:var(--ok-soft)} .tag.warn{color:var(--warn);background:var(--warn-soft)}
-.tag.bad{color:var(--bad);background:var(--bad-soft)} .tag.neutral{color:var(--muted);background:var(--soft)}
-code,.mono{font-family:var(--f-mono);font-size:.88em}
-code{background:var(--soft);padding:1px 5px;border-radius:4px}
-.fig{margin:0;display:flex;flex-direction:column;gap:8px}
-svg.chart{width:100%;min-width:560px;height:auto;display:block}
-svg .grid{stroke:var(--line);stroke-width:1}
-svg .corte{stroke:var(--muted);stroke-dasharray:3 3}
-svg .ax{fill:var(--muted);font:12px var(--f-body)}
-svg .lbl{fill:var(--fg);font:600 12px var(--f-body)}
-svg .hit{fill:transparent;stroke:none;cursor:default}
-svg .hit:hover{fill:var(--fg);fill-opacity:.12}
-.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
-.legend i.band{height:10px;opacity:.3}
-.bars{display:flex;flex-direction:column;gap:7px;position:relative}
-.bar-row{display:grid;grid-template-columns:minmax(110px,190px) 1fr 74px;gap:10px;align-items:center;font-size:14px}
-.bar-row .bar-note{grid-column:2/4;font-size:12px;color:var(--muted);margin-top:-4px}
-.bar-lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar-track{height:12px;background:var(--soft);border-radius:0 4px 4px 0;position:relative}
-.bar{display:block;height:100%;border-radius:0 4px 4px 0}
-.bar-val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-.callout{border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 8px 8px 0}
-.callout.warn{border-color:var(--warn);background:var(--warn-soft)}
-.callout.bad{border-color:var(--bad);background:var(--bad-soft)}
-.steps{counter-reset:p;display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
-.steps>li{counter-increment:p;display:grid;grid-template-columns:34px 1fr;gap:12px}
-.steps>li::before{content:counter(p);font:600 14px/32px var(--f-mono);text-align:center;width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--accent)}
-.steps h3{margin:4px 0 2px}
-footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
-a{color:var(--accent)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (max-width:520px){.bar-row{grid-template-columns:96px 1fr 62px}.panel{padding:14px}}
-"""
-
-FONTES = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
-          '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700'
-          '&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">')
-
+# Layout ALS compartilhado em src/serving/layout_als.py (cabeçalho com logo, navegação, seções em cartão, capa de PDF).
 
 def pagina(titulo: str, corpo: str) -> str:
-    return ("<!DOCTYPE html>\n<html lang=\"pt-BR\"><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">"
-            f"<title>{esc(titulo)}</title>{FONTES}<style>{CSS}</style></head><body><div class=\"wrap\">"
-            + corpo + "</div></body></html>\n")
+    return _layout.pagina(titulo, corpo, eyebrow="ALS OilModel · Rodada 2 no Fabric", data=date.today().strftime("%d/%m/%Y"))
 
 
 # ───────────────────────────── relatório técnico ─────────────────────────────

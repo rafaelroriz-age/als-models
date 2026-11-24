@@ -94,7 +94,7 @@ Uma reunião ou mensagem. Absorve o que falta da T55.
 
 ### Rodada 4: KPI 2 e modelos auxiliares
 
-- T58–T60 (vendas; o conteúdo não muda, a saída vai para a Gold); T76 (M4 churn, com backtest: AUC, calibração e precisão no top-N); T77 (M6 frascos, depende da T71); segmento e laboratórios (T48–T54), porque o agente responde por segmento.
+- T58–T60 (vendas; o conteúdo não muda, a saída vai para a Gold); T76 (M4 churn, com backtest: AUC, Brier, calibração, precisão e recall no top-N, e precisão, recall e F1 no limiar fixado antes do backtest); T77 (M6 frascos, depende da T71); segmento e laboratórios (T48–T54), porque o agente responde por segmento.
 - **Pronta quando:** H1 e H2 fechadas com número, M4 medido em dado real, `als_fc_resumo_cliente` completo e G6 cobrindo KPI 2, churn e frascos.
 
 ### Rodada 5: sob demanda e operação

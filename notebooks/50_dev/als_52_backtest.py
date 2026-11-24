@@ -25,13 +25,16 @@ import time  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd()
+# módulos `src` de uma sessão anterior (ou de um embutido parcial) não podem sobreviver: viram ModuleNotFoundError
+for _m in [m for m in sys.modules if m == "src" or m.startswith("src.")]:
+    del sys.modules[_m]
+_ALVO = Path("src") / "gates" / "checks.py"   # um módulo que o notebook importa de fato (não só a pasta src/)
+if not (RAIZ / _ALVO).is_file() and (Path("/tmp/als_bundle") / _ALVO).is_file():
+    RAIZ = Path("/tmp/als_bundle")  # cwd mudou, mas o código embutido completo ainda está em /tmp
+if not (RAIZ / _ALVO).is_file():
+    raise RuntimeError("src/gates/checks.py ausente: o código embutido está incompleto (sessão reiniciada ou "
+                       "células de fontes não rodaram). Reinicie a sessão e rode TODAS as células, a partir da 1.")
 sys.path.insert(0, str(RAIZ))
-if not (RAIZ / "src").is_dir() and Path("/tmp/als_bundle/src").is_dir():
-    RAIZ = Path("/tmp/als_bundle")  # cwd mudou, mas o código embutido ainda está em /tmp
-    sys.path.insert(0, str(RAIZ))
-if not (RAIZ / "src").is_dir():
-    raise RuntimeError("Código de src/ não encontrado: a sessão reiniciou e /tmp foi limpo. "
-                       "Rode de novo TODAS as células, a partir da 1.")
 
 import pandas as pd  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
