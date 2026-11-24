@@ -27,7 +27,7 @@ from src.backtest.snapshot import versao_dados
 from src.features.alertas import alertar_queda
 from src.features.base import ParametrosBase, mapa_zoho, mapear_s360
 from src.features.regras import inicio_mes
-from src.models import hierarquia
+from src.models import churn, hierarquia
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
 from src.pipeline import acompanhamento, backtest_fabric
 from src.pipeline.laboratorio import mapa_entidade, mix_laboratorio  # noqa: F401
@@ -348,11 +348,12 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
           n_boot: int = N_BOOT, modelos: dict[str, str] | None = None, calibracao: pd.DataFrame | None = None,
           backtest_metricas: pd.DataFrame | None = None, base_min_alerta: float = BASE_MIN_ALERTA,
           completude: pd.DataFrame | None = None, leitura: pd.Timestamp | None = None,
-          mix_lab: pd.DataFrame | None = None) -> dict:
+          mix_lab: pd.DataFrame | None = None, churn_modelo: str | None = churn.PADRAO) -> dict:
     """Saídas do contrato. `modelos`, `calibracao` e `backtest_metricas` vêm da última rodada do backtest (als_52,
     `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`.
     `completude` (curva de `acompanhamento.completude`, T63): completa os meses ainda chegando antes dos modelos e
-    dos alertas; o realizado, o potencial e o % Achieved usam o observado."""
+    dos alertas; o realizado, o potencial e o % Achieved usam o observado.
+    `churn_modelo` (T76, M4): lightgbm | logistica | None (sem churn); histórico curto deixa o churn vazio."""
     serie = so_equipamento_ativo(serie, corte)
     modelo_in = acompanhamento.completar(serie, corte, completude, leitura)
     pot = potencial(serie, corte, n_boot)
@@ -361,7 +362,8 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
            "pct_achieved": pct_achieved(serie, corte, pot),
            "alertas": acompanhamento.alertas_observados(alertas(modelo_in, corte, base_alerta, base_min_alerta),
                                                         serie, corte)}
-    out["resumo_cliente"] = resumo_cliente.montar(out, corte, mix_lab)   # T72; mix_lab = laboratório por cliente
+    risco = churn.prever(churn.de_serie(modelo_in), corte, modelo=churn_modelo) if churn_modelo else None
+    out["resumo_cliente"] = resumo_cliente.montar(out, corte, mix_lab, churn=risco)   # T72; T76 (churn)
     if backtest_metricas is not None and len(backtest_metricas):
         out["backtest_metricas"] = backtest_metricas
     return out

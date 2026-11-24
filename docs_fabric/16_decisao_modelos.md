@@ -210,3 +210,44 @@ Esses números entram nesta seção quando a execução terminar.
 ### Ajuste T68 no potencial (18/11/2026)
 
 `src/models/potencial.py`: `min_clientes` padrão 5 → 10, `sem_segmento` fora da população de similares e grafias de segmento normalizadas (`normalizar_segmento`). Detalhes e pendência de medir o efeito nos dados reais: [23 §8 J6](23_resultados_rodada_2.md).
+
+## 7. M4 · Risco de churn por cliente (T76, 24/11/2026)
+
+Código: `src/models/churn.py` (rótulo, atributos, régua logística, LightGBM, calibração, métricas, `prever`, `backtest`), testes em `tests/test_churn.py`, backtest real em `scripts/backtest_churn.py` (grava em `data/churn/`, fora do git). Ligado em `dev.gerar` (`churn_modelo`, padrão `lightgbm`): `prob_churn_3m`, `faixa_risco_churn` e `fatores_churn` do `als_fc_resumo_cliente` passam a vir preenchidas.
+
+### Definição
+
+- **Grão:** série cliente × mês de amostras (base local `data/base/base_cliente_mes.parquet`; no Fabric, o nível cliente da série do `dev`, já com a completude da T63). Corte = 1º dia do mês, histórico < corte.
+- **População:** cliente **ativo** no corte = não é `churn` em `regras.classificar_clientes` (valor = amostras) no dia anterior ao corte. Pela comparação com o fim do mês, é ter amostra em algum dos 7 meses antes do corte (teste `test_ativo_bate_com_classificar_clientes`). Quem já está parado há mais de 6 meses fica fora: no resumo ele já cai na ação "parado".
+- **Rótulo:** 1 se o cliente ativo não manda nenhuma amostra nos 3 meses a partir do corte. É o começo do caminho para o `churn` do Forecast 27 (6 meses sem compra, base de `receita.churn_mensal`), medido 3 meses antes para dar tempo de agir.
+- **Atributos (só meses < corte):** meses sem amostra, meses com amostra em 3 e 12 meses, log das amostras em 3 e 12 meses, ritmo 3m sobre a média de 12m, variação 12m sobre os 12 anteriores (e indicador de sem ano anterior), irregularidade (desvio/média em 12m), maior intervalo parado em 12m, idade do cliente e segmento (grafias normalizadas; até 12 segmentos com ≥ 30 linhas de treino, o resto em "outros").
+- **Treino por corte avaliado T:** os 12 cortes de T−14 a T−3 (rótulo fecha antes de T). Ajuste em T−14…T−4; o corte T−3 fica de fora e calibra a probabilidade (Platt) e dá o limiar de F1 do treino. Nada do corte T entra no ajuste, na calibração ou no limiar (teste `test_limiar_nao_olha_o_corte_avaliado`).
+- **Limiar operacional, fixado antes do backtest: 0,5** na probabilidade calibrada. Motivo: coincide com a faixa "alto" do resumo (≥ 0,5), que dispara a ação "Prioridade de retenção"; com probabilidade calibrada, 0,5 é "mais provável parar do que continuar". O `limiar_treino` (máximo F1 no corte de calibração T−3) é reportado só como referência.
+- **Fatores:** as 3 maiores contribuições que elevam o risco (SHAP do LightGBM; coeficiente × atributo padronizado na logística), em texto com o número (ex.: "6 meses sem amostra; amostra em 1 dos últimos 12 meses").
+- **Reserva:** sem `lightgbm` instalado, `prever` cai na logística (numpy puro); histórico curto (menos de 2 cortes de treino com as duas classes) devolve vazio e o resumo segue sem churn.
+
+### Backtest real (12 cortes mensais, 2025-08 a 2026-07; último mês com dado 2026-09)
+
+Por corte: 1.592 a 1.651 clientes ativos (média 1.630), **507 a 617 positivos (média 563), taxa-base 0,318 a 0,374 (média 0,345)**. A taxa é alta porque um terço dos ativos manda amostra de forma esporádica; para separar o que a recência já entrega, o recorte "recentes" (amostra no mês anterior ao corte) tem em média 917 clientes, 116 positivos (taxa 0,126).
+
+| Média por corte | Regra (recência) | Logística (régua) | **LightGBM** |
+|---|---|---|---|
+| AUC | 0,871 | 0,887 | **0,893** |
+| AUC nos recentes | 0,877 | 0,886 | **0,892** |
+| Brier (ref.: taxa do treino = 0,227) | — | 0,131 | **0,128** |
+| Precisão top-50 | 0,847 | 0,893 | **0,925** |
+| Recall top-50 | 0,075 | 0,080 | **0,082** |
+| Precisão no limiar 0,5 | — | 0,722 | **0,736** |
+| Recall no limiar 0,5 | — | 0,723 | **0,729** |
+| F1 no limiar 0,5 | — | 0,720 | **0,730** |
+| Previstos no limiar 0,5 (por corte) | — | 564 | 559 |
+| Limiar do treino (máx. F1 em T−3) | — | 0,351 | 0,385 |
+| F1 no limiar do treino | — | 0,741 | 0,746 |
+
+Agregado dos 12 cortes no limiar 0,5: LightGBM 6.708 previstos, precisão 0,733, recall 0,728; logística 6.767 previstos, precisão 0,720, recall 0,721. LightGBM tem AUC ≥ logística nos 12 cortes (empate em 2026-04) e Brier menor em todos. Recall top-50 é baixo por construção (50 de ~563 positivos).
+
+Calibração (todos os cortes juntos, LightGBM, faixa de 0,1): prob. média × taxa observada = 0,02/0,03 · 0,15/0,17 · 0,25/0,27 · 0,35/0,37 · 0,45/0,48 · 0,55/0,58 · 0,65/0,67 · 0,75/0,75 · 0,85/0,80 · 0,93/0,91. Desvio máximo de 5 p.p. (subestima um pouco entre 0,1 e 0,6, superestima em 0,8–0,9). Logística: desvio máximo 5 p.p., com só 186 casos acima de 0,9.
+
+**Escolha:** LightGBM calibrado como padrão (`churn.PADRAO`), logística como reserva. Ganho sobre a regra de recência é modesto (AUC +0,02, precisão top-50 +8 p.p.): a maior parte do sinal está em "há quanto tempo não manda"; o modelo acrescenta calibração (probabilidade utilizável na faixa do resumo) e fatores por cliente. Rodar na base de 36 meses do `dev` leva ~12 s (corte 2026-10: 1.675 clientes ativos, mediana da probabilidade 0,29).
+
+**Limitações:** rótulo de 3 meses não é o churn de 6 meses do Forecast 27 (parte dos positivos volta depois; não medido aqui); sem atributo de faturamento, CRM ou frota (só amostras e segmento); cortes de 2025-08 a 2026-07 só (12), sem 2024; números da base local da T14, a conferir no Fabric na próxima rodada.
