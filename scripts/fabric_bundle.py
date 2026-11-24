@@ -25,6 +25,7 @@ NB51 = RAIZ / "notebooks/50_dev/als_51_views_saida.py"
 NB52 = RAIZ / "notebooks/relatorio/relatorio_saidas.py"
 NB_BT = RAIZ / "notebooks/50_dev/als_52_backtest.py"
 NB_G6 = RAIZ / "notebooks/50_dev/als_57_avaliacao_agente.py"
+NB_REG = RAIZ / "notebooks/50_dev/als_55_registro_modelo.py"
 NB_DIARIO = RAIZ / "notebooks/50_dev/als_56_diario.py"
 FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
                  "src.serving.gold", "src.serving.relatorio_forecast"]
@@ -212,6 +213,14 @@ def construir_vendas() -> dict:
            "e Zoho (oportunidades) em temp views; receita por tipo, R$ por amostra, classes do Forecast 27 e previsão "
            "com as oportunidades. Grava só agregados em `Files/als_oilmodel/saida/vendas/`. Nenhuma tabela permanente.")
     return construir_simples(NB_VENDAS, ["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric"], doc)
+
+
+def construir_registro_cenario() -> dict:
+    """Notebook `als_kpi_registro_cenario` (T79): testa e registra `prever_cenario` como modelo MLflow."""
+    doc = ("# als_kpi_registro_cenario" + chr(10) * 2 + "Função de cenário sob demanda (degrau 2, D30): lê a rodada "
+           "mais recente de `als_fc_forecast_consumo`, testa `prever_cenario` e, com `registrar = 1`, registra o modelo "
+           "MLflow `als_fc_prever_cenario`. Não grava tabela.")
+    return construir_simples(NB_REG, ["src.serving.funcao_cenario", "src.serving.gold"], doc)
 
 
 def construir_avaliacao_agente() -> dict:

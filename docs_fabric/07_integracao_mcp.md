@@ -143,3 +143,10 @@ Se o MCP for escolhido, adicionar à **Fase 5 — Entrega e handoff**:
 - Linguagem para IA: cultura `pt-BR` com sinônimos (48 objetos), descrição em toda tabela/coluna/medida e `src/serving/semantico/prep_ai/` (instruções de IA, 8 respostas verificadas, esquema de IA sem colunas técnicas), gerados de `linguagem.py`.
 - O Caio cria o item a partir da pasta DirectLake (D32) e cola o `prep_ai/` no *Prep data for AI*; nada é publicado por este repositório. Testes: `tests/test_semantico.py`, `tests/test_semantico_ia.py`.
 
+## Função `prever_cenario` (T79, 24/11/2026, degrau 2 do sob demanda, D30)
+
+- `src/serving/funcao_cenario.py`: `prever_cenario(forecast_consumo, entidade, horizonte, variacao, tipo, receita_por_amostra)` para qualquer cliente (id ou nome), segmento ou `total`, horizonte 1–12 meses e variação −50% a +100%, sobre a rodada mais recente; devolve base p10/p50/p90, cenário, Δ amostras, Δ R$ (se houver taxa) e uma frase. Entrada inválida levanta `EntradaInvalida` com mensagem em português (nome ambíguo pede o id; nome desconhecido sugere parecidos). Contrato em `ENTRADA`/`SAIDA`.
+- Empacotamento: `modelo_pyfunc()` devolve a classe `ModeloCenario` (mlflow.pyfunc; artefato = parquet da rodada; linha inválida vira coluna `erro` sem derrubar as outras). Testado local com `mlflow.pyfunc.save_model/load_model` (mlflow 3.17).
+- Notebook `als_kpi_registro_cenario` (`notebooks/50_dev/als_55_registro_modelo.py`): lê `<schema_gold>.als_fc_forecast_consumo`, testa a função e, com `registrar = 1`, registra `als_fc_prever_cenario` com tags `commit`, `versao_dados` e `data_corte`.
+- **Roteiro do Caio:** (1) colar e rodar o notebook com `registrar = 1` depois de cada rodada mensal; (2) no item de modelo ML `als_fc_prever_cenario`, ativar o endpoint (ou criar uma User Data Function que chame o modelo); (3) no Azure AI Foundry, registrar a ferramenta com a descrição de `ENTRADA` e a saída `SAIDA`; (4) o agente do Foundry usa o Data Agent para perguntas sobre dados gravados e a função para "e se" fora da grade da `als_fc_cenarios`. Nada é publicado por este repositório. Testes: `tests/test_funcao_cenario.py`.
+

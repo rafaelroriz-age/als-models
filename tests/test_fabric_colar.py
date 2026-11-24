@@ -40,7 +40,8 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
     res = fabric_colar.main(["--saida", str(tmp_path)])
     assert set(res) == {"als_49_diagnostico", "als_kpi_completo", "als_kpi_backtest", "als_kpi_diario",
-                        "als_kpi_avaliacao_agente", "als_kpi_vendas"}
+                        "als_kpi_avaliacao_agente", "als_kpi_vendas",
+                        "als_kpi_registro_cenario"}
     for nome, linhas in res.items():
         pasta = tmp_path / nome
         assert (pasta / "MANIFESTO.md").exists()

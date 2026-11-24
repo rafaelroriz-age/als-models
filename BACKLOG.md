@@ -1189,7 +1189,7 @@ Tarefa T78 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e os modelos M1 e M
 ```
 
 ### T79 · Função `prever_cenario` com MLflow (sob demanda, degrau 2, se habilitado)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-ia
 - **Depende:** T71, T78
 - **Ambiente:** offline
