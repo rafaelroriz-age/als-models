@@ -247,8 +247,8 @@ def test_gerar_simulacao_escreve_ipynb_e_recusa_barreira(tmp_path, monkeypatch):
     monkeypatch.delenv("ALS_FABRIC_ESCRITA", raising=False)
     nbs = {n: p for n, p in fd.descobrir_notebooks().items() if n.startswith("als_5")}
     defs = fd.gerar(nbs, "w.whl", None, tmp_path)
-    assert set(defs) == {"als_50_pre_consultas", "als_51_views_saida", "als_52_backtest", "als_56_diario",
-                         "als_57_avaliacao_agente"}
+    assert set(defs) == {"als_50_pre_consultas", "als_51_views_saida", "als_52_backtest", "als_54_kpi_vendas",
+                         "als_56_diario", "als_57_avaliacao_agente"}
     nb = json.loads((tmp_path / "als_50_pre_consultas.ipynb").read_text(encoding="utf-8"))
     assert any(c["metadata"].get("tags") == ["parameters"] for c in nb["cells"])
     ruim = arvore(tmp_path, {"als_ruim.py": ESCRITAS[0]}) / "als_ruim.py"

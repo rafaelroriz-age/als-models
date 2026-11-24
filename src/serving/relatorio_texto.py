@@ -98,6 +98,44 @@ def _faixa(a, b) -> str:
     return f"{_mil(a)} a {_mil(b)}"
 
 
+def como_ler(f: dict) -> list[str]:
+    """Caixa "Como ler" (T57, doc 21): 5 linhas para quem não é de dados, cada número com uma comparação ao lado."""
+    if f.get("n_3m") and not _vazio(f.get("aa_3m")) and f["aa_3m"]:
+        prev = (f"Próximos {f['n_3m']} meses: {_mil(f['prev_3m'])} amostras, contra {_mil(f['aa_3m'])} no mesmo "
+                f"período do ano anterior ({_pct(f['prev_3m'] / f['aa_3m'] - 1, 1, True)}).")
+    elif f.get("n_3m"):
+        prev = f"Próximos {f['n_3m']} meses: {_mil(f['prev_3m'])} amostras, faixa de {_faixa(f['prev_3m_p10'], f['prev_3m_p90'])}."
+    else:
+        prev = "Sem previsão nesta execução."
+    if not _vazio(f.get("pot_12m_pa")) and f.get("pot_12m_pa"):
+        pot = (f"Nos últimos 12 meses foram {_mil(f['real_12m_pa'])} amostras de {_mil(f['pot_12m_pa'])} possíveis "
+               f"({_pct(f['real_12m_pa'] / f['pot_12m_pa'])}).")
+    else:
+        pot = "O potencial não veio nesta execução, então o % Achieved fica vazio."
+    n_cli = f.get("n_clientes")
+    if f.get("alertas") is not None and n_cli:
+        ale = f"Neste corte: {_n(f['alertas'])} clientes em alerta de {_n(n_cli)} clientes com previsão ({_pct(f['alertas'] / n_cli, 1)})."
+    else:
+        ale = "Sem alertas calculados nesta execução."
+    if f.get("share_sem_segmento") is not None:
+        seg = (f"Pesa {_pct(f['share_sem_segmento'], 1)} da previsão, contra a meta de no máximo 5%; "
+               "corrige-se no cadastro, não no modelo.")
+    else:
+        seg = "Sem previsão por segmento nesta execução."
+    if f.get("rc_clientes"):
+        cli = (f"{_n(f['rc_acao'])} de {_n(f['rc_clientes'])} clientes têm ação diferente de manter acompanhamento. "
+               f"O laboratório aparece pelo código ({_n(f['rc_labs'])} laboratórios principais); nome e país vêm depois.")
+    else:
+        cli = "A tabela por cliente não veio nesta execução."
+    return [
+        f"**Previsão**: o número do meio (p50) é o mais provável e a **faixa** (p10 a p90) é onde o real deve cair. {prev}",
+        f"**Potencial** é o que a frota comportaria; **% Achieved** é o consumo real dividido pelo potencial. {pot}",
+        f"**Alerta**: queda de mais de 20% contra o mesmo mês do ano anterior. {ale}",
+        f"**Sem segmento**: cliente sem segmento no cadastro comercial. {seg}",
+        f"**Por cliente**: cada cliente traz uma **ação sugerida** e uma frase que explica o número. {cli}",
+    ]
+
+
 def frases_resumo(f: dict) -> list[str]:
     """As frases do 'Em resumo' (Markdown simples, sem tabela)."""
     s = []

@@ -1,0 +1,217 @@
+"""KPI 2 (vendas derivadas do consumo) no Fabric (T58): tabelas a partir do Protheus, do S360 e do Zoho.
+
+Só leitura: as fontes viram temp views (projeção de colunas, sem filtro) e as consultas agregam sobre elas.
+Ponte de clientes da T14 (`src/features/base.py`), receita por tipo de CFOP, R$/amostra, defasagem e classes do
+Forecast 27 (`src/features/receita.py`) e previsão de faturamento com as oportunidades do Zoho nas quatro variantes
+(`src/features/crosscheck.py`, H1). Tudo o que sai daqui é agregado (sem nome nem código de cliente): mensal total,
+R$/amostra, correlação, classes, previsão e cobertura da ponte. Gravação só em `Files/als_oilmodel/saida/vendas/`.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from src.features.base import ParametrosBase, mapa_zoho, mapear_protheus, mapear_s360
+from src.features.crosscheck import VARIANTES, previsoes_corte, risco_dupla_contagem
+from src.features.receita import CLASSES_ESCOPO, correlacao_defasada, decompor_receita, receita_por_amostra, receita_por_tipo
+from src.pipeline import dev
+from src.serving.relatorio_texto import _md, _mes, _mil, _n, _pct
+
+SCHEMA_PROTHEUS = "silver_protheus"
+LIMIAR_OPP = 80          # probabilidade (%) acima da qual a oportunidade entra (Power BI atual, T18)
+H_PADRAO = 3
+
+# temp views extras do KPI 2 (as de S360 e Zoho accounts vêm de dev.FONTES)
+FONTES = {
+    "v_als_src_notassaida": ("protheus", "notassaida",
+                             "TRIM(cod_cliente) AS cod_cliente, TRIM(cfop) AS cfop, emissao, total"),
+    "v_als_src_contasreceber": ("protheus", "contasreceber", "TRIM(cliente) AS cod_cliente, nome_cliente"),
+    "v_als_src_zoho_deals": ("zoho", "deals",
+                             "zoho_id, conta_id, estagio, probabilidade, valor, prazo_meses, data_criacao, "
+                             "data_fechamento_prevista, data_fechamento_real"),
+}
+SQL_NOMES = """SELECT cod_cliente, MAX(nome_cliente) AS nome_cliente FROM v_als_src_contasreceber
+        WHERE nome_cliente IS NOT NULL GROUP BY cod_cliente"""
+SQL_DEALS = "SELECT * FROM v_als_src_zoho_deals"
+
+
+def sql_fontes(lakehouse: str, schemas: dict[str, str] | None = None) -> dict[str, str]:
+    """temp view → SELECT no lakehouse de origem (S360 e Zoho do dev + Protheus e deals)."""
+    sch = {**dev.SCHEMAS_PADRAO, "protheus": SCHEMA_PROTHEUS, **(schemas or {})}
+    extra = {v: f"SELECT {cols} FROM {dev.qualificar(lakehouse, sch[f], t)}" for v, (f, t, cols) in FONTES.items()}
+    return {**dev.sql_fontes(lakehouse, sch), **extra}
+
+
+def sql_faturamento_mes(desde: pd.Timestamp, corte: pd.Timestamp) -> str:
+    """Notas de saída por código × CFOP × mês de emissão (mesmo agregado da T14), entre `desde` e o corte."""
+    return f"""
+        SELECT cod_cliente, cfop, YEAR(emissao) AS ano, MONTH(emissao) AS mes, COUNT(*) AS itens,
+               SUM(total) AS total
+        FROM v_als_src_notassaida
+        WHERE emissao >= '{desde.strftime("%Y-%m-%d")}' AND emissao < '{corte.strftime("%Y-%m-%d")}'
+        GROUP BY cod_cliente, cfop, YEAR(emissao), MONTH(emissao)"""
+
+
+def _periodo(df: pd.DataFrame) -> pd.Series:
+    return pd.to_datetime(dict(year=df["ano"].astype(int), month=df["mes"].astype(int), day=1))
+
+
+def montar(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.DataFrame, faturamento: pd.DataFrame,
+           deals: pd.DataFrame, corte: pd.Timestamp, nomes: pd.DataFrame | None = None, h: int = H_PADRAO,
+           limiar: float = LIMIAR_OPP) -> dict:
+    """Tabelas do KPI 2 no corte (1º dia do mês; histórico < corte).
+
+    amostras_mes: cliente_id, ano, mes, amostras (como `dev.sql_amostras_mes`); faturamento: cod_cliente, cfop,
+    ano, mes, total; deals: nível de negócio do Zoho; nomes (opcional): cod_cliente, nome_cliente (só para a ponte).
+    """
+    corte = pd.Timestamp(corte)
+    ref = corte - pd.Timedelta(days=1)            # último dia do último mês completo
+    p = ParametrosBase()
+    z = mapa_zoho(accounts)
+    cli = clientes.assign(cliente_id=pd.to_numeric(clientes["cliente_id"]).astype("int64"))
+    m_s360 = mapear_s360(cli, z)
+    f = faturamento.dropna(subset=["ano", "mes"]).copy()
+    f["cod_cliente"] = f["cod_cliente"].astype("string").str.strip().str.upper()
+    f["total"] = pd.to_numeric(f["total"], errors="coerce").fillna(0.0)
+    f = f[_periodo(f) < corte]
+    nm = None if nomes is None else nomes.set_index("cod_cliente")["nome_cliente"]
+    m_prot = mapear_protheus(f["cod_cliente"], z, cli, m_s360, nm)
+    rec = receita_por_tipo(f, m_prot, excluir=p.cfop_excluidos).rename(columns={"total": "faturamento"})
+
+    a = amostras_mes.dropna(subset=["ano", "mes"]).copy()
+    a["periodo"] = _periodo(a)
+    a = a[a["periodo"] < corte]
+    a["entidade"] = pd.to_numeric(a["cliente_id"]).astype("int64").map(m_s360.set_index("cliente_id")["entidade"])
+    a = a.dropna(subset=["entidade"]).groupby(["entidade", "periodo"], as_index=False)["amostras"].sum()
+
+    ent = a.merge(rec, on=["entidade", "periodo"], how="outer").fillna(0.0)
+    ent["amostras"] = ent["amostras"].astype(float)
+    g = ent.groupby("periodo")
+    mensal = g[["amostras", "faturamento", "analise", "kit", "outros"]].sum()
+    mensal["clientes_com_amostras"] = g["amostras"].apply(lambda s: int((s > 0).sum()))
+    mensal["clientes_com_faturamento"] = g["faturamento"].apply(lambda s: int((s > 0).sum()))
+    mensal = mensal.reset_index()
+
+    ini12 = corte - pd.DateOffset(months=12)
+    e12 = ent[ent["periodo"] >= ini12]
+    rpa = pd.concat([receita_por_amostra(e12, alvo).assign(alvo=alvo) for alvo in ("faturamento", "analise")],
+                    ignore_index=True)
+    rpa = rpa[["alvo", "linhas", "entidades", "amostras", "receita", "receita_por_amostra", "mediana_por_entidade"]]
+    ambos = ent[ent.groupby("entidade")["amostras"].transform("sum").gt(0)
+                & ent.groupby("entidade")["faturamento"].transform("sum").gt(0)]
+    corr = correlacao_defasada(ambos, "amostras", "faturamento", por="entidade", centrar=True)
+
+    serie_fat = ent.loc[ent["faturamento"] > 0, ["entidade", "periodo", "faturamento"]].rename(
+        columns={"entidade": "cliente", "faturamento": "valor"})
+    classes = decompor_receita(serie_fat, ref) if len(serie_fat) else pd.DataFrame(
+        columns=["classe", "clientes", "receita_12m", "receita_mensal", "pct_receita", "em_escopo"])
+    d = deals.merge(z[["zoho_id", "entidade"]].rename(columns={"zoho_id": "conta_id"}), on="conta_id", how="left")
+    prev = previsoes_corte(serie_fat, d, ref, h, limiar=limiar) if len(serie_fat) else pd.DataFrame()
+    risco = risco_dupla_contagem(prev) if len(prev) else {}
+
+    fat12 = rec[rec["periodo"] >= ini12]
+    am12 = a[a["periodo"] >= ini12]
+    ponte_ok = set(m_prot.loc[m_prot["regra"].ne("sem_ponte"), "entidade"])
+    tot_f, tot_a = float(fat12["faturamento"].sum()), float(am12["amostras"].sum())
+    com_am, com_fat = set(am12.loc[am12["amostras"] > 0, "entidade"]), set(fat12.loc[fat12["faturamento"] > 0, "entidade"])
+    excl = f["cfop"].astype(str).str[-3:].isin(p.cfop_excluidos) & (_periodo(f) >= ini12)
+    cobertura = {
+        "corte": str(corte.date()), "faturamento_12m": tot_f, "amostras_12m": tot_a,
+        "cfop_excluido_12m": float(f.loc[excl, "total"].sum()),
+        "pct_faturamento_com_entidade": (float(fat12.loc[fat12["entidade"].isin(ponte_ok), "faturamento"].sum()) / tot_f
+                                         if tot_f else np.nan),
+        "pct_faturamento_de_quem_tem_amostras": (float(fat12.loc[fat12["entidade"].isin(com_am), "faturamento"].sum())
+                                                 / tot_f if tot_f else np.nan),
+        "pct_amostras_de_quem_tem_faturamento": (float(am12.loc[am12["entidade"].isin(com_fat), "amostras"].sum())
+                                                 / tot_a if tot_a else np.nan),
+        "clientes_com_amostras_12m": len(com_am), "clientes_com_faturamento_12m": len(com_fat),
+        "clientes_com_os_dois_12m": len(com_am & com_fat),
+        "deals_lidos": int(len(deals)), "deals_sem_conta": int(d["entidade"].isna().sum()),
+        "limiar_oportunidade": limiar, "horizonte": h, "dupla_contagem": risco,
+    }
+    return {"mensal": mensal, "receita_por_amostra": rpa, "correlacao": corr, "classes": classes,
+            "previsao": prev, "cobertura": cobertura}
+
+
+# ---------------------------------------------------------------- relatório e gravação
+def relatorio_markdown(r: dict) -> str:
+    """Relatório só com agregados (Teams/e-mail). Todo número vem com uma comparação ao lado."""
+    c = r["cobertura"]
+    m = r["mensal"].tail(12)
+    l = [f"# KPI 2: vendas derivadas do consumo (corte {c['corte']})", ""]
+    l += ["## Em resumo", "",
+          f"- Faturamento dos últimos 12 meses: R$ {_mil(c['faturamento_12m'])}, para {_mil(c['amostras_12m'])} "
+          f"amostras analisadas no mesmo período.",
+          f"- {_pct(c['pct_faturamento_com_entidade'])} do faturamento casa com um cliente da ponte "
+          f"(o resto fica sem cliente e não entra nas comparações por cliente).",
+          f"- {_pct(c['pct_faturamento_de_quem_tem_amostras'])} do faturamento vem de clientes que também enviaram "
+          f"amostras; {_pct(c['pct_amostras_de_quem_tem_faturamento'])} das amostras são de clientes que faturaram.",
+          f"- Clientes com os dois no período: {_n(c['clientes_com_os_dois_12m'])} de "
+          f"{_n(c['clientes_com_amostras_12m'])} com amostras e {_n(c['clientes_com_faturamento_12m'])} com faturamento.",
+          ""]
+    tab = m.assign(mes=m["periodo"].map(_mes))[["mes", "amostras", "faturamento", "analise", "kit", "outros"]]
+    l += ["## Mês a mês (12 meses)", "", _md(tab.rename(columns={"analise": "análise", "kit": "kit/frasco"})), ""]
+    rpa = r["receita_por_amostra"]
+    l += ["## R$ por amostra (12 meses)", "",
+          "Só meses e clientes com amostras e faturamento ao mesmo tempo. A mediana por cliente mostra o cliente típico; "
+          "a razão das somas pesa os grandes.", "",
+          _md(rpa.rename(columns={"receita_por_amostra": "R$ por amostra (somas)",
+                                  "mediana_por_entidade": "mediana por cliente", "entidades": "clientes"})), ""]
+    corr = r["correlacao"]
+    l += ["## Amostras de hoje explicam o faturamento de quando? (correlação dentro do cliente)", "",
+          _md(corr.assign(pearson=corr["pearson"].map(lambda v: _n(v, 2)), spearman=corr["spearman"].map(lambda v: _n(v, 2)))
+              .rename(columns={"lag": "meses depois", "n": "pares"})), ""]
+    cl = r["classes"]
+    if len(cl):
+        cl = cl.assign(pct_receita=cl["pct_receita"].map(_pct), em_escopo=cl["em_escopo"].map({True: "sim", False: "não"}))
+        l += ["## Faturamento de 12 meses por classe de cliente (regra do Forecast 27)", "",
+              _md(cl[["classe", "clientes", "receita_12m", "pct_receita", "em_escopo"]]), ""]
+    pv = r["previsao"]
+    if len(pv):
+        t = pv.pivot_table(index="mes", columns="variante", values="previsto").reindex(columns=list(VARIANTES))
+        t = t.reset_index().assign(mes=lambda x: x["mes"].map(_mes))
+        base = pv[pv["variante"] == "base"]["previsto"].sum()
+        soma = pv[pv["variante"] == "soma"]["previsto"].sum()
+        l += [f"## Previsão de faturamento dos próximos {c['horizonte']} meses", "",
+              f"Base = regra do Forecast 27 calculada dos dados. As outras colunas somam as oportunidades do Zoho com "
+              f"probabilidade acima de {_n(c['limiar_oportunidade'])}%: `soma` soma tudo (como o Power BI), "
+              f"`desconta_escopo` só as de quem não está na base, `desconta_parcial` só o que passa da base do cliente.",
+              "", _md(t), "",
+              f"Somar todas as oportunidades muda a previsão do período em {_pct(soma / base - 1, 1, True) if base else '—'} "
+              "contra a base."]
+        dc = c.get("dupla_contagem") or {}
+        if dc.get("opp_total"):
+            l += [f"Das oportunidades somadas, {_n(dc.get('pct_em_escopo'))}% são de clientes que a base já projeta "
+                  f"(risco de contar duas vezes) e {_n(dc.get('pct_ja_projetada'))}% do valor já está na base."]
+        l += [""]
+    l += ["## Cuidados de leitura", "",
+          f"- Remessas de ativo, material de consumo e faturamento de entrega futura (CFOP terminado em 554, 557, 922) "
+          f"ficam fora: R$ {_mil(c['cfop_excluido_12m'])} em 12 meses.",
+          f"- {_n(c['deals_sem_conta'])} de {_n(c['deals_lidos'])} oportunidades não casam com uma conta do Zoho.",
+          "- O Zoho guarda só o estado atual de cada oportunidade; a probabilidade é a de hoje.", ""]
+    return "\n".join(l)
+
+
+def gravar(r: dict, pasta: Path) -> list[str]:
+    """Parquet das tabelas agregadas, cobertura.json e relatorio_vendas.md em `pasta` (Files/als_oilmodel/saida/vendas)."""
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    arqs = []
+    for nome in ("mensal", "receita_por_amostra", "correlacao", "classes", "previsao"):
+        df = r[nome]
+        if df is None or not len(df):
+            continue
+        arq = pasta / f"{nome}.parquet"
+        df.to_parquet(arq, index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
+        arqs.append(str(arq))
+    (pasta / "cobertura.json").write_text(json.dumps(r["cobertura"], ensure_ascii=False, indent=1, default=float),
+                                          encoding="utf-8")
+    (pasta / "relatorio_vendas.md").write_text(relatorio_markdown(r), encoding="utf-8")
+    return arqs + [str(pasta / "cobertura.json"), str(pasta / "relatorio_vendas.md")]
+
+
+__all__ = ["CLASSES_ESCOPO", "FONTES", "SQL_DEALS", "SQL_NOMES", "gravar", "montar", "relatorio_markdown",
+           "sql_faturamento_mes", "sql_fontes"]

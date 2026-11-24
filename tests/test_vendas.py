@@ -1,0 +1,97 @@
+"""T58: KPI 2 (vendas) no Fabric: tabelas a partir de Protheus + S360 + Zoho, só agregados no relatório."""
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "scripts"))
+
+from fabric_guard import violacoes  # noqa: E402
+from src.pipeline import vendas  # noqa: E402
+
+CORTE = pd.Timestamp("2026-10-01")
+MESES = pd.date_range("2024-10-01", "2026-09-01", freq="MS")
+
+
+@pytest.fixture
+def dados():
+    accounts = pd.DataFrame({"zoho_id": ["z1", "z2"], "cnpj": ["11111111000199", "22222222000199"],
+                             "erp_id": ["A00001", "A00002"], "conta": ["x", "y"],
+                             "razao_social": ["CLIENTE SECRETO UM LTDA", "CLIENTE SECRETO DOIS SA"],
+                             "segmento": ["Grains", None]})
+    clientes = pd.DataFrame({"cliente_id": [1, 2], "id_cigam": ["A00001", "A00002"], "codigo_legado": [None, None],
+                             "ativo": [1, 1]})
+    am, fat = [], []
+    for i, m in enumerate(MESES):
+        am += [(1, 10, 5, 7, m.year, m.month, 100), (2, 20, 5, 7, m.year, m.month, 10 + i % 3)]
+        fat += [("A00001", "5933", m.year, m.month, 3, "5000.0"), ("A00001", "5102", m.year, m.month, 1, "1000"),
+                ("A00001", "5554", m.year, m.month, 1, "999999"),   # remessa de ativo: fora do faturamento
+                ("A00002", "6933", m.year, m.month, 1, "400")]
+    amostras = pd.DataFrame(am, columns=["cliente_id", "equipamento_id", "familia", "laboratorio", "ano", "mes",
+                                         "amostras"])
+    faturamento = pd.DataFrame(fat, columns=["cod_cliente", "cfop", "ano", "mes", "itens", "total"])
+    nomes = pd.DataFrame({"cod_cliente": ["A00001", "A00002"], "nome_cliente": ["CLIENTE SECRETO UM", "OUTRO"]})
+    deals = pd.DataFrame({"zoho_id": ["d1", "d2", "d3"], "conta_id": ["z1", "z2", "z9"],
+                          "estagio": ["Negotiation", "Negotiation", "Closed Lost"], "probabilidade": [90, 50, 90],
+                          "valor": ["7000", "1000", "500"], "prazo_meses": [1, 1, 1],
+                          "data_criacao": pd.to_datetime(["2026-08-01"] * 3),
+                          "data_fechamento_prevista": ["2026-10-15", "2026-10-15", "2026-10-15"],
+                          "data_fechamento_real": [None, None, None]})
+    return dict(amostras_mes=amostras, clientes=clientes, accounts=accounts, faturamento=faturamento, deals=deals,
+                nomes=nomes)
+
+
+def test_sql_so_leitura_e_passa_na_barreira():
+    sqls = {**vendas.sql_fontes("LakehouseOel"), "fat": vendas.sql_faturamento_mes(MESES[0], CORTE),
+            "nomes": vendas.SQL_NOMES, "deals": vendas.SQL_DEALS}
+    assert {"v_als_src_notassaida", "v_als_src_zoho_deals", "v_als_src_amostra"} <= set(sqls)
+    for s in sqls.values():
+        assert s.strip().upper().startswith("SELECT") and not violacoes(s)
+    assert "silver_protheus.notassaida" in sqls["v_als_src_notassaida"]
+
+
+def test_mensal_por_tipo_e_cfop_excluido(dados):
+    r = vendas.montar(**dados, corte=CORTE)
+    m = r["mensal"]
+    assert len(m) == len(MESES) and m["periodo"].max() < CORTE
+    ult = m.iloc[-1]
+    assert ult["faturamento"] == pytest.approx(6400.0)       # 5000 + 1000 + 400, sem a remessa 554
+    assert ult["analise"] == pytest.approx(5400.0) and ult["kit"] == pytest.approx(1000.0)
+    assert ult["amostras"] == 100 + 10 + (len(MESES) - 1) % 3
+
+
+def test_receita_por_amostra_e_correlacao(dados):
+    r = vendas.montar(**dados, corte=CORTE)
+    rpa = r["receita_por_amostra"].set_index("alvo")
+    am12 = 12 * 100 + sum(10 + i % 3 for i in range(len(MESES) - 12, len(MESES)))
+    assert rpa.loc["faturamento", "receita_por_amostra"] == pytest.approx(12 * 6400 / am12)
+    assert rpa.loc["analise", "receita"] == pytest.approx(12 * 5400)
+    assert set(r["correlacao"]["lag"]) == {0, 1, 2, 3}
+
+
+def test_previsao_com_oportunidades_e_classes(dados):
+    r = vendas.montar(**dados, corte=CORTE, h=3)
+    p = r["previsao"]
+    assert len(p) == 3 * 4 and set(p["variante"]) == {"base", "soma", "desconta_escopo", "desconta_parcial"}
+    out = p[p["h"] == 1].set_index("variante")["previsto"]
+    assert out["soma"] == pytest.approx(out["base"] + 7000)       # só a z1 (>80%); a perdida e a de 50% saem
+    assert out["desconta_escopo"] == pytest.approx(out["base"])     # z1 é recorrente: já está na base
+    assert "recorrente" in set(r["classes"]["classe"])
+    cob = r["cobertura"]
+    assert cob["faturamento_12m"] == pytest.approx(12 * 6400) and cob["pct_faturamento_com_entidade"] == 1.0
+
+
+def test_relatorio_so_agregados_e_gravar(dados, tmp_path):
+    r = vendas.montar(**dados, corte=CORTE)
+    md = vendas.relatorio_markdown(r)
+    assert "SECRETO" not in md and "OUTRO" not in md and "nan" not in md.lower()
+    assert "R$ por amostra" in md and "Previsão" in md
+    arqs = vendas.gravar(r, tmp_path / "vendas")
+    assert (tmp_path / "vendas" / "relatorio_vendas.md").exists()
+    assert {"mensal", "previsao", "classes"} <= {Path(a).stem for a in arqs}
+    for a in arqs:
+        if a.endswith(".parquet"):
+            t = pd.read_parquet(a)
+            assert not any(c in t.columns for c in ("nome", "razao_social", "entidade"))

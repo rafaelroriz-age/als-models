@@ -194,3 +194,34 @@ def test_dashboard_das_saidas_do_parquet(pasta, tmp_path):
     obj = json.loads(re.search(r'<script id="dados" type="application/json">(.*?)</script>', html, re.S).group(1))
     assert obj["sintetico"] is False and len(obj["forecast"]["rows"]) > 0
     assert re.search(r"\d{4}-\d{2}-\d{2}", json.dumps(obj["forecast"]["rows"][0]))   # datas em ISO
+
+
+def test_caixa_como_ler_no_topo_do_relatorio(dados):
+    """T57: 5 linhas no topo, sem nome de função/coluna, todo número com uma comparação ao lado."""
+    import pandas as pd
+
+    from src.serving import relatorio
+    from src.serving.relatorio_texto import como_ler
+
+    fc, al = dados
+    cli = fc[fc["nivel"] == "cliente"].drop_duplicates("entidade_id")
+    rc = pd.DataFrame({"cliente_id": cli["entidade_id"].to_numpy(),
+                       "acao_sugerida": ["Manter acompanhamento"] * (len(cli) - 2) + ["Contato comercial"] * 2,
+                       "laboratorio_principal": ["7"] * len(cli)})
+    s = {"forecast_consumo": fc, "alertas": al, "resumo_cliente": rc}
+    f = relatorio.resumo(s)["fatos"]
+    linhas = como_ler(f)
+    assert len(linhas) == 5
+    texto = " ".join(linhas)
+    for termo in ("faixa", "potencial", "% Achieved", "alerta", "sem segmento", "laboratório", "ação sugerida"):
+        assert termo in texto.lower() or termo in texto, termo
+    assert not re.search(r"\b[a-z]+_[a-z_]+\b", texto), texto        # sem nome de função ou coluna
+    assert "nan" not in texto.lower()
+    for ln in linhas:
+        if re.search(r"\d", ln.replace("p10", "").replace("p90", "").replace("p50", "")):
+            assert re.search(r"\b(contra|de|do|da)\b", ln), ln       # número sempre comparado
+    assert "2 de " in linhas[4]
+    md = relatorio.markdown(s)
+    topo = md.split("### 1. Em resumo")[0]
+    assert "Como ler" in topo and sum(ln.startswith("> ") for ln in topo.splitlines()) == 6   # título + 5 linhas
+    assert "Como ler" in relatorio.html(s)

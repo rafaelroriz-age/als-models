@@ -34,7 +34,8 @@ def _nb_diagnostico() -> dict:
     if achados:
         sys.exit(f"{DIAG.name} bloqueado pela barreira do Fabric ({', '.join(achados)})")
     doc = ("# als_49_diagnostico\n\nRodar PRIMEIRO. Lê 5 tabelas de origem (LIMIT 5), confere bibliotecas e lakehouse "
-           "anexado e grava um arquivo pequeno em `Files/als_oilmodel/saida/`. Não cria tabela.")
+           "anexado, varre o catálogo atrás de pedido/kit/frasco (T80) e grava arquivos pequenos em "
+           "`Files/als_oilmodel/saida/`. Não cria tabela.")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
     cels = [fabric_bundle._celula("markdown", doc), *celulas_codigo(DIAG.read_text(encoding="utf-8"))]
@@ -70,7 +71,7 @@ def _titulo(c: dict, i: int) -> str:
         return f"grava {n} arquivos de src/" + (" e prepara /tmp/als_bundle (rodar primeiro)" if "def _gravar" in _texto(c) else "")
     dicas = {"import sys": "Etapa 1: cria spark, LH, DESDE, CORTE (lê o lakehouse)", "# pré-consultas": "Etapa 1: lê as tabelas (toPandas) e cria `amostras`",
              "serie = dev": "Etapa 1: gera forecast/potencial/alertas e GRAVA a saída", "import json": "Etapa 2: recarrega a saída e revalida G4"}
-    if primeira.startswith("# Etapa B"):
+    if primeira.startswith(("# Etapa B", "# Etapa V")):
         return primeira[2:72]
     if "relatorio.markdown(" in _texto(c):
         return "Etapa 3: RELATÓRIO na tela (tabelas + texto para copiar no Teams/e-mail)"
@@ -113,7 +114,7 @@ def main(argv: list[str] | None = None) -> dict[str, list]:
     pacotes = {"als_49_diagnostico": _nb_diagnostico(), "als_kpi_completo": fabric_bundle.construir(dividir=True),
                "als_kpi_backtest": fabric_bundle.construir_backtest(),
                "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente(),
-               "als_kpi_diario": fabric_bundle.construir_diario()}
+               "als_kpi_diario": fabric_bundle.construir_diario(), "als_kpi_vendas": fabric_bundle.construir_vendas()}
     res = {}
     for nome, nb in pacotes.items():
         res[nome] = escrever(nome, nb, destino)

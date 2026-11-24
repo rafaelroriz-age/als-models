@@ -61,6 +61,7 @@ Quem abre o notebook quer saber três coisas: **quanto vem pela frente, quanto e
 
 | Seção | Pergunta que responde | Regra de escrita |
 |---|---|---|
+| Como ler (T57) | Como ler cada número | 5 linhas no topo (Markdown em citação, HTML em caixa): previsão e faixa, potencial e % Achieved, alerta, sem segmento (contra a meta de 5%) e tabela por cliente (ação sugerida, laboratório pelo código); cada número com uma comparação, sem nome de função. Guia completo no [21](21_guia_didatico_para_o_time.md) |
 | Cartões | Os 4 números do mês | Previsão de 3 meses, realizado de 12 meses, % Achieved e alertas, cada um com a comparação ao lado |
 | 1. Em resumo | O que mudou e o que fazer | Uma frase por tema. Número em "mil" ou "mi" e sempre comparado a algo (ano anterior, média recente, potencial). Quando o modelo é o ingênuo sazonal, o texto **diz** que a previsão repete o ano anterior e se ela tende a estar otimista ou conservadora |
 | 2. Como chegamos aqui | De onde vem o número | Dados, regra de cliente, modelo, potencial e alerta em linguagem de negócio, sem nome de função |

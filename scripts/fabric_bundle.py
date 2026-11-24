@@ -29,6 +29,7 @@ NB_DIARIO = RAIZ / "notebooks/50_dev/als_56_diario.py"
 FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
                  "src.serving.gold", "src.serving.relatorio_forecast"]
 NB53 = RAIZ / "notebooks/relatorio/auditoria_saidas.py"
+NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -203,6 +204,14 @@ def construir_diario() -> dict:
            "carga diária da Silver; precisa de uma rodada mensal (`als_kpi_completo`) antes. No fim regrava "
            "`Files/als_oilmodel/saida/relatorio_forecast.html` (T82) a partir das tabelas `als_fc_*`.")
     return construir_simples(NB_DIARIO, FONTES_DIARIO, doc)
+
+
+def construir_vendas() -> dict:
+    """Notebook `als_kpi_vendas` (T58): parâmetros, fontes de src/ embutidas e as etapas V1–V4 do als_54 (só leitura)."""
+    doc = ("# als_kpi_vendas\n\nKPI 2 (vendas derivadas do consumo), só leitura: Protheus (faturamento), S360 (amostras) "
+           "e Zoho (oportunidades) em temp views; receita por tipo, R$ por amostra, classes do Forecast 27 e previsão "
+           "com as oportunidades. Grava só agregados em `Files/als_oilmodel/saida/vendas/`. Nenhuma tabela permanente.")
+    return construir_simples(NB_VENDAS, ["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric"], doc)
 
 
 def construir_avaliacao_agente() -> dict:

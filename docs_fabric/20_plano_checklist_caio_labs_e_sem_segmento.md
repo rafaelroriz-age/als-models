@@ -87,6 +87,43 @@ T48 e T57 não dependem de nada e podem andar hoje. T52 e T49 precisam de uma ro
 | C4. Várias contas do mesmo cliente com segmentos diferentes | grupo com conflito | regra de desempate hoje: o mais frequente |
 | C5. Há outro campo preenchido | `segmentacao_cliente`, `setor`, `classificacao` (Zoho) ou `seguimento_cliente_id`, `setor_cliente_id`, `mercado_cliente_id`, `grupo_clientes_id` (S360) | **S4:** herdar de campo vizinho ou do grupo |
 
+**Funil medido (T48, 24/11/2026, base local, 12 meses até set/2026).** Código: `src/pipeline/segmento.py` (`classificar_causas`, `funil`, `concordancia`; rodar com `python -m src.pipeline.segmento`), testes em `tests/test_segmento.py`. A lista dos 144 maiores, com nomes, causa e segmento sugerido, fica só em `data/segmento/maiores_sem_segmento.csv` (fora do git); os agregados em `data/segmento/resumo.json`. Regra usada: a causa vem do Zoho na ordem C1 → C4 → C3 → C2 (uma por cliente); **C5 passa na frente** quando outra fonte traz um segmento da lista (localmente, só a planilha Customer Status, casada por ERP ID → cliente S360 ou raiz do CNPJ). A causa do Zoho continua registrada em `causa_zoho`. Lista válida = segmentos do Customer Status (29 valores, um deles com erro de digitação, "Cementand Aggregates"; grafias unificadas pela T68).
+
+| Causa | Clientes | Amostras 12m | % do `sem_segmento` (amostras) | % de todas as amostras |
+|---|---|---|---|---|
+| C1. Não casa com o Zoho (568 só no S360, 3 só no Protheus) | 571 (63%) | 38,7 mil | 25,0% | 4,3% |
+| C2. Zoho com segmento vazio ou traço | 96 (11%) | 18,6 mil | 12,0% | 2,0% |
+| C3. Zoho com texto fora da lista (quase tudo "N/A") | 66 (7%) | 4,4 mil | 2,8% | 0,5% |
+| C4. Contas da mesma entidade em conflito | 0 | 0 | 0% | 0% |
+| C5. Segmento em outra fonte (planilha) | 175 (19%) | 93,2 mil | **60,2%** | 10,3% |
+| **Total** | **908** | **154,9 mil** | 100% | 17,1% |
+
+Antes do C5 (só pelo Zoho), as causas são: C1 571, C2 108, **C3 227 (84,4 mil amostras)**, C4 2 (9,4 mil). Os dois casos de C4 e 12 de C2 já têm segmento na planilha.
+
+| Faixa (maiores sem segmento) | Amostras | % do grupo | % de todas | Menor cliente da faixa | C1 / C2 / C3 / C5 |
+|---|---|---|---|---|---|
+| 10 maiores | 73,7 mil | 47,6% | 8,1% | 2.860 | 2 / 1 / 0 / 7 |
+| 50 maiores | 120,3 mil | 77,7% | 13,3% | 547 | 17 / 8 / 2 / 23 |
+| 100 maiores | 137,2 mil | 88,6% | 15,1% | 199 | 40 / 14 / 4 / 42 |
+| 144 maiores (≥ 100 amostras) | 143,5 mil | 92,7% | 15,8% | 101 | 59 / 17 / 5 / 63 |
+
+| Classe do cliente (Customer Status, T08) | Sem segmento | Amostras | % das amostras da classe |
+|---|---|---|---|
+| recorrente | 22 de 101 | 59,8 mil | 19,0% |
+| não recorrente ativo | 71 de 442 | 34,8 mil | 8,9% |
+| menor atividade | 80 de 320 | 1,9 mil | 3,3% |
+| churn | 18 de 85 | 0,3 mil | 4,1% |
+| fora do Customer Status | 717 de 1.048 | 58,1 mil | 42,8% |
+
+**Leituras.**
+- **"N/A" no Zoho quer dizer, na prática, "Services and Consulting".** Dos 161 clientes com "N/A" que a planilha cobre, 137 são `Services and Consulting` e 15 `Forestry`. Só isso devolve 80,1 mil amostras (8,8% do total).
+- **C1 é o maior grupo em clientes (63%), mas pequeno em volume (4,3% do total).** São clientes só do S360, sem conta no Zoho pela ponte (CNPJ/ERP ID). Testar se são de laboratórios de fora do Brasil (S1) depende da T49/T52 no Fabric.
+- **Conflito entre contas (C4) quase não existe:** 2 clientes, ambos resolvidos pela planilha.
+- **Com a planilha (C5), o `sem_segmento` cai de 17,1% para 6,8% das amostras** (733 clientes, 61,7 mil). A meta de 5% depende dos 59 C1 e 17 C2 entre os 144 maiores (lista para o negócio, T51) ou da herança por grupo/S360 (T49/T50).
+- **Concordância Zoho × Customer Status:** onde os dois têm segmento (742 clientes ativos), **90,8% iguais** (674). As divergências mais comuns: Construction × Services and Consulting (7), Grains × Preparation (4), Grains × Sugar cane (4). Texto fora da lista entre clientes **com** segmento: 1 cliente ("Mining", 46 amostras).
+
+**O que fazer com isso:** (1) T50: usar a planilha como 2ª fonte (`segmento_origem = planilha`) e tratar "N/A" como pista de `Services and Consulting` só quando a planilha confirmar; (2) T51: levar ao comercial os 76 maiores C1/C2 (dentre os 144) para cadastro no Zoho; (3) T49: medir no Fabric os campos vizinhos do Zoho/S360 e o laboratório dos clientes C1.
+
 **Fontes para completar** (da mais segura para a menos segura; nenhuma altera dado de origem):
 
 1. Outro campo do Zoho (`segmentacao_cliente`, `setor`, `classificacao`).

@@ -13,7 +13,7 @@ from fabric_guard import violacoes  # noqa: E402
 
 
 def test_cada_celula_de_codigo_compila_e_passa_na_barreira():
-    for nb in (fabric_colar._nb_diagnostico(), fabric_bundle.construir(dividir=True)):
+    for nb in (fabric_colar._nb_diagnostico(), fabric_bundle.construir(dividir=True), fabric_bundle.construir_vendas()):
         for c in nb["cells"]:
             if c["cell_type"] == "code":
                 txt = "".join(c["source"])
@@ -40,7 +40,7 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
     res = fabric_colar.main(["--saida", str(tmp_path)])
     assert set(res) == {"als_49_diagnostico", "als_kpi_completo", "als_kpi_backtest", "als_kpi_diario",
-                        "als_kpi_avaliacao_agente"}
+                        "als_kpi_avaliacao_agente", "als_kpi_vendas"}
     for nome, linhas in res.items():
         pasta = tmp_path / nome
         assert (pasta / "MANIFESTO.md").exists()
@@ -106,3 +106,60 @@ def test_auditoria_e_a_celula_final_do_kpi_completo():
     assert "auditoria.auditar_saida(" in codigo[-1] and "displayHTML" in codigo[-1]
     tudo = chr(10).join(codigo)
     assert "src/serving/auditoria.py" in tudo and "src/serving/auditoria_html.py" in tudo
+
+
+def test_pacote_vendas_so_leitura_e_grava_em_saida_vendas():
+    """T58: als_kpi_vendas embute src/pipeline/vendas.py, lê por temp view e grava só em saida/vendas."""
+    nb = fabric_bundle.construir_vendas()
+    codigo = chr(10).join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+    assert "src/pipeline/vendas.py" in codigo and "src/features/crosscheck.py" in codigo
+    assert "vendas.sql_fontes(LH)" in codigo and "createOrReplaceTempView" in codigo
+    assert '"saida" / "vendas"' in codigo and "saveAsTable" not in codigo and "gravar_gold" not in codigo
+    assert all(len("".join(c["source"])) < 25_000 for c in nb["cells"])
+
+
+def test_diagnostico_varre_catalogo_so_lendo(tmp_path):
+    """T80: a célula do catálogo só usa SHOW/SELECT/schema, grava o resumo em saida/ e acha coluna e nome casados."""
+    from types import SimpleNamespace as NS
+
+    from fabric_deploy import celulas_codigo
+    txt = next("".join(c["source"]) for c in celulas_codigo(fabric_colar.DIAG.read_text(encoding="utf-8"))
+               if "varrer_catalogo" in "".join(c["source"]))
+    assert not violacoes(txt)
+    sqls = []
+
+    class Row(dict):
+        def __getitem__(self, k):
+            return list(self.values())[k] if isinstance(k, int) else dict.__getitem__(self, k)
+
+    def campo(nome, tipo="string"):
+        return NS(name=nome, dataType=NS(typeName=lambda tipo=tipo: tipo))
+
+    tabelas = {"bronze_s360": ["amostra", "kit_envio"], "silver_protheus": ["pedidovenda", "notassaida"]}
+    campos = {"amostra": [campo("id"), campo("ordem_servico_id"), campo("data_coleta", "timestamp")],
+              "kit_envio": [campo("id"), campo("data", "date")], "pedidovenda": [campo("num")]}
+
+    def sql(q):
+        sqls.append(q)
+        if q.startswith("SHOW SCHEMAS"):
+            rows = [Row(namespace=s) for s in tabelas]
+        elif q.startswith("SHOW TABLES"):
+            sch = q.split("`.`")[-1].strip("`")
+            rows = [Row(namespace=sch, tableName=t, isTemporary=False) for t in tabelas[sch]]
+        elif "COUNT(*)" in q:
+            rows = [Row(n=10)]
+        else:
+            rows = [Row(mi="2020-01-01", ma="2026-10-31")]
+        return NS(collect=lambda: rows)
+
+    spark = NS(sql=sql, table=lambda nome: NS(schema=NS(fields=campos.get(nome.split(".")[-1].strip("`"), []))))
+    res = []
+    ns = {"spark": spark, "lakehouse": "LakehouseOel", "saida": str(tmp_path), "json": json, "os": __import__("os"),
+          "checar": lambda nome, fn: res.append(fn())}
+    exec(txt, ns)  # noqa: S102
+    assert all(q.startswith(("SHOW", "SELECT")) for q in sqls)
+    out = json.loads((tmp_path / "_catalogo_pedidos.json").read_text(encoding="utf-8"))
+    achados = {a["tabela"]: a for a in out["achados"]}
+    assert set(achados) == {"amostra", "kit_envio", "pedidovenda"}   # notassaida não casa
+    assert achados["amostra"]["colunas_casadas"] == ["ordem_servico_id"] and achados["amostra"]["linhas"] == 10
+    assert achados["kit_envio"]["min_data"] == "2020-01-01"
