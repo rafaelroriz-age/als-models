@@ -29,6 +29,7 @@ from src.serving.relatorio_texto import (
     _n,
     _pct,
     como_chegamos,
+    como_ler,
     cuidados,
     frases_resumo,
 )
@@ -100,6 +101,7 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         out["niveis"] = fc.groupby(["nivel", "granularidade"]).agg(
             entidades=("entidade_id", "nunique"), linhas=("periodo", "size")).reset_index()
         f["entidades"] = out["niveis"].groupby("nivel")["entidades"].sum().to_dict()
+        f["n_clientes"] = int(fc.loc[fc["nivel"] == "cliente", "entidade_id"].nunique())
         base = _base_total(fc)
         tot = base.groupby("periodo")[_COLS_TOT].sum(min_count=1)
         tot = _faixa_total_calibrada(tot, corte, (extras or {}).get("calibracao"))
@@ -201,6 +203,12 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
                                    "variacao_pct"]].rename(columns={
             "entidade_nome": "cliente", "valor_base": "mesmo mês ano anterior", "valor_atual": "mês atual",
             "variacao_pct": "queda %"}).reset_index(drop=True)
+    rc = saidas.get("resumo_cliente")
+    if rc is not None and len(rc):   # T72: ação sugerida e laboratório principal por cliente
+        acao = rc["acao_sugerida"].astype(str) if "acao_sugerida" in rc else pd.Series(dtype=str)
+        f["rc_clientes"] = len(rc)
+        f["rc_acao"] = int((~acao.str.lower().str.startswith("manter")).sum())
+        f["rc_labs"] = int(rc["laboratorio_principal"].dropna().nunique()) if "laboratorio_principal" in rc else 0
     _extras(f, extras or {})
     out["fatos"] = f
     return out
@@ -236,6 +244,7 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
     corte = f" · corte {f['corte']:%d/%m/%Y}" if f.get("corte") is not None else ""
     p = [f"## {titulo or 'ALS OilModel: previsão de consumo de amostras'}{corte}", "",
          f"**Contrato G4: {'APROVADO' if f['g4_ok'] else 'REPROVADO'}** ({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens ok)", "",
+         "> **Como ler**", ">"] + [f"> {i}. {x}" for i, x in enumerate(como_ler(f), 1)] + ["",
          "### 1. Em resumo", ""] + [f"- {x}" for x in frases_resumo(f)] + ["", "### 2. Como chegamos aqui", ""]
     p += [f"- {x}" for x in como_chegamos(f)] + [""]
     if "previsao_mensal" in t:

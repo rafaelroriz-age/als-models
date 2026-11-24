@@ -20,6 +20,7 @@ from src.serving.relatorio_texto import (
     _pct,
     _vazio,
     como_chegamos,
+    como_ler,
     cuidados,
     frases_resumo,
 )
@@ -111,6 +112,8 @@ def render(t: dict) -> str:
     corpo = [f"<h2>ALS OilModel · previsão de consumo de amostras{corte}</h2>",
              f"<p class='g4 {'ok' if ok else 'nok'}'>Contrato G4: <b>{'APROVADO' if ok else 'REPROVADO'}</b> "
              f"({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens ok)</p>",
+             "<div class='como-ler'><b>Como ler</b><ol>" + "".join(f"<li>{_md_inline(x)}</li>" for x in como_ler(f))
+             + "</ol></div>",
              _cartoes(f), "<h3>1. Em resumo</h3>", li(frases_resumo(f)),
              "<h3>2. Como chegamos aqui</h3>", li(como_chegamos(f))]
     if "serie_grafico" in t and f.get("corte") is not None:
@@ -144,7 +147,7 @@ def render(t: dict) -> str:
         ".alsr h2{margin:4px 0}.alsr h3{margin:18px 0 6px;border-bottom:1px solid var(--als-borda);padding-bottom:3px}"
         ".alsr table{border-collapse:collapse;font-size:13px;margin:4px 0}.alsr td,.alsr th{padding:3px 9px;"
         "border-bottom:1px solid var(--als-borda);text-align:right}.alsr td:first-child,.alsr th:first-child"
-        "{text-align:left}.alsr th{background:var(--als-fundo)}.alsr .g4.ok{color:#1a7f37}.alsr .g4.nok{color:#cf222e}"
+        "{text-align:left}.alsr th{background:var(--als-fundo)}.alsr .g4.ok{color:#1a7f37}.alsr .g4.nok{color:#cf222e}.alsr .como-ler{border:1px solid #d0d7de;border-radius:6px;padding:8px 12px;margin:8px 0}"
         ".alsr .cards{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.alsr .card{flex:1 1 200px;border:1px solid "
         "var(--als-borda);border-radius:8px;padding:10px 12px;background:var(--als-fundo)}.alsr .k{font-size:12px;"
         "color:#59636e}.alsr .v{font-size:26px;font-weight:600}.alsr .s,.alsr .s2{font-size:12px;color:#59636e}"
