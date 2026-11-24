@@ -2,15 +2,24 @@
 
 Cabeçalho fixo com logo + título + botão de PDF, navegação por seções, `main` de 1320px, seções em cartão com
 título sublinhado em azul ALS, caixa de propósito, linha de KPIs, capa de impressão (A4). Só tema claro.
-Os geradores (`scripts/relatorio_rodada.py`, `src/serving/auditoria_html.py`, `scripts/extrair_relatorio.py`) montam o
-corpo e chamam `pagina(...)`; as classes de componente (tabela, chip, barras, SVG) ficam em `CSS_COMPONENTES`.
+Os geradores (`src/serving/relatorio_html.py` = relatório técnico, `src/serving/relatorio_executivo.py` = relatório
+executivo, `scripts/relatorio_rodada.py`, `src/serving/auditoria_html.py`, `scripts/extrair_relatorio.py`) montam o corpo
+e chamam `pagina(...)`; as classes de componente (tabela, chip, barras, SVG) ficam em `CSS_COMPONENTES` e as do painel
+interativo da referência (filtros com busca, blocos de gráfico Plotly, seletor de granularidade, KPIs) em `CSS_PAINEL`.
+
+Logo: o repositório é público, então o PNG não é versionado. `LOGO_PNG_B64` fica com o marcador `__LOGO__`; o pacote de
+colagem (scripts/fabric_bundle.py) troca o marcador pelo arquivo local `data/assets/logo_als.png` (fora do git) e, rodando
+local, `pagina` lê o mesmo arquivo. Sem o arquivo, o cabeçalho mostra o texto "ALS" no lugar da imagem.
 """
 from __future__ import annotations
 
+import base64
 import html as _h
 import re
+from pathlib import Path
 
 LOGO_PNG_B64 = "__LOGO__"
+LOGO_LOCAL = Path(__file__).resolve().parents[2] / "data" / "assets" / "logo_als.png"
 
 CSS_BASE = """
 :root{--als-navy:#003DA5;--als-accent:#0057B8;--text:#1A1A1A;--muted:#6B7280;--section-bg:#F5F7FA;--card-bg:#FFFFFF;
@@ -115,6 +124,68 @@ a{color:var(--als-accent)}:focus-visible{outline:2px solid var(--als-accent);out
 @media (max-width:520px){.bar-row{grid-template-columns:96px 1fr 62px}.panel{padding:12px}}
 """
 
+# Painel interativo da referência (relatorio_entrada_producao.html): filtros com lista e busca, blocos de gráfico
+# Plotly, seletor de granularidade e KPIs em cartão. O chip do filtro é `.fchip` (o `.chip` acima é o de status).
+CSS_PAINEL = """
+[hidden]{display:none!important}
+.hdr-badge{font:800 22px/44px var(--f-display);color:#fff;background:var(--als-navy);padding:0 12px;border-radius:6px;letter-spacing:1px}
+.btn-sm{padding:4px 10px;font-size:12px}
+.chart-block{margin:0;background:#fff;border:1px solid var(--border);border-radius:8px;padding:14px;min-width:0}
+.chart-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.chart-block figcaption{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.chart-sub{font-size:11.5px;color:var(--muted);margin:-4px 0 6px 0;max-width:none}
+.plot{width:100%;min-height:320px}.plot-scroll{overflow-x:auto;overflow-y:hidden}
+.head-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.seg button{background:#fff;color:var(--muted);border:0;border-right:1px solid var(--border);padding:3px 10px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.seg button:last-child{border-right:0}.seg button:hover{background:var(--hover);color:var(--als-navy)}
+.seg button.active{background:var(--als-navy);color:#fff}
+.empty-msg{color:var(--muted);font-size:13px;padding:40px 12px;text-align:center}
+.section-note{font-size:12px;color:var(--muted);margin:8px 0 0 0}
+.notice{margin-top:12px;padding:8px 12px;border-radius:6px;font-size:12.5px;background:#FFF7E6;border:1px solid #F3D9A4;color:#6B4E16}
+#loading{text-align:center;color:var(--muted);padding:60px 0}
+.kpi-row .kpi{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:#fff;gap:0}
+.kpi-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.kpi-value{font-size:24px;font-weight:700;line-height:1.3;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi-sub{font-size:11.5px;color:var(--muted)}
+.kpi-value.ok{color:var(--ok)}.kpi-value.warn{color:var(--warn)}.kpi-value.bad{color:var(--bad)}
+.filter-bar{background:#fff;border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:22px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.filter-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.filter-bar h3{margin:0;font-size:14px;color:var(--als-navy);text-transform:uppercase;letter-spacing:.5px}
+.filter-actions{display:flex;gap:8px}
+.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.filter-group{display:flex;flex-direction:column;gap:4px;position:relative}
+.field-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.field-hint{font-size:10.5px;color:var(--muted)}
+.cbx{position:relative}
+.cbx-trigger{width:100%;min-height:36px;padding:6px 30px 6px 8px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;text-align:left;font-family:inherit;font-size:12px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;position:relative}
+.cbx-trigger:focus{outline:2px solid var(--als-accent);outline-offset:1px}
+.cbx-trigger::after{content:"\\25BE";position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.cbx-trigger.has-selection{border-color:var(--als-accent)}.cbx-placeholder{color:var(--muted)}
+.fchip{display:inline-flex;align-items:center;gap:4px;background:var(--als-navy);color:#fff;font-size:11px;padding:2px 6px 2px 8px;border-radius:12px;max-width:180px}
+.fchip-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fchip-x{background:rgba(255,255,255,.25);width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;line-height:1}
+.fchip-x:hover{background:rgba(255,255,255,.45)}
+.cbx-panel{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:50;min-width:240px;background:#fff;border:1px solid var(--border);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.10);max-height:300px;overflow:hidden;display:none;flex-direction:column}
+.cbx-panel.open{display:flex}
+.cbx-search{border:0;border-bottom:1px solid var(--border);padding:8px 10px;font-size:12px;font-family:inherit;outline:none}
+.cbx-search:focus{background:var(--hover)}
+.cbx-list{flex:1 1 auto;overflow:auto;padding:4px 0;overscroll-behavior:contain}
+.cbx-item{display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:12px;cursor:pointer;user-select:none}
+.cbx-item:hover{background:var(--hover)}.cbx-item input{margin:0}.cbx-item.unavailable{color:#9AA3AF}
+.cbx-more{padding:6px 10px;font-size:11px;color:var(--muted)}
+.cbx-actions{border-top:1px solid var(--border);padding:6px 10px;display:flex;justify-content:space-between;font-size:11px}
+.cbx-actions a{color:var(--als-navy);cursor:pointer;text-decoration:none;font-weight:600}
+.cbx-actions a:hover{text-decoration:underline}
+th.sort{cursor:pointer;user-select:none}th.sort:hover,th.sort.on{color:var(--als-navy)}
+td.expl{min-width:260px;color:var(--muted);font-size:12px}
+@media print{.filter-bar,.seg,.filter-actions,.head-controls{display:none!important}
+.chart-block{break-inside:avoid;margin:0 0 3mm 0;padding:2.5mm 3mm}.chart-block.print-tall{break-inside:auto}
+.plot{min-height:0!important}.plot-scroll{overflow:visible}.kpi-row{grid-template-columns:repeat(3,1fr);gap:2.5mm}
+.kpi-row .kpi{padding:2mm 3mm}.kpi-value{font-size:17pt}
+#print-cover .pc-meta .k{color:#6B7785;text-transform:uppercase;letter-spacing:1px;font-size:8.5pt;margin-right:6px;font-weight:600}}
+"""
+
 _SEC = re.compile(r"<section(?P<a>[^>]*)>(?P<ws>\s*)<h2>(?P<h>.*?)</h2>", re.S)
 _TAG = re.compile(r"<[^>]+>")
 _NAV_JS = (
@@ -149,22 +220,39 @@ def _numerar(corpo: str) -> tuple[str, list[tuple[str, str]]]:
     return _SEC.sub(troca, corpo), nav
 
 
+def logo_b64() -> str:
+    """PNG do logo em base64: o embutido pelo pacote de colagem ou, local, `data/assets/logo_als.png`; "" sem logo."""
+    if LOGO_PNG_B64 and LOGO_PNG_B64 != "__" + "LOGO__":
+        return LOGO_PNG_B64
+    try:
+        return base64.b64encode(LOGO_LOCAL.read_bytes()).decode()
+    except OSError:
+        return ""
+
+
+def _logo(classe: str) -> str:
+    b64 = logo_b64()
+    if b64:
+        return f'<img class="{classe}" src="data:image/png;base64,{b64}" alt="ALS">'
+    return '<span class="hdr-badge">ALS</span>' if classe == "hdr-logo" else ""
+
+
 def pagina(titulo: str, corpo: str, *, eyebrow: str = "ALS OilModel", data: str = "",
-           css_extra: str = "", scripts: str = "") -> str:
-    """Página completa no padrão ALS. `corpo` = <header class="top">, <section><h2>…</h2>…</section>, <footer>."""
+           css_extra: str = "", scripts: str = "", head: str = "", capa_meta: str = "") -> str:
+    """Página completa no padrão ALS. `corpo` = <header class="top">, <section><h2>…</h2>…</section>, <footer>.
+    `head`: HTML extra no <head> (ex.: a biblioteca de gráficos); `capa_meta`: HTML extra na capa de impressão."""
     corpo, nav = _numerar(corpo)
     links = "".join(f'<a href="#{i}" data-target="{i}">{esc(r)}</a>' for i, r in nav)
-    logo = f"data:image/png;base64,{LOGO_PNG_B64}"
+    meta = (f'<div class="pc-meta">{esc(data)}</div>' if data else "") + capa_meta
     return (
         '<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{esc(titulo)}</title><style>{CSS_BASE}{CSS_COMPONENTES}{css_extra}</style></head><body>"
+        f"<title>{esc(titulo)}</title><style>{CSS_BASE}{CSS_COMPONENTES}{CSS_PAINEL}{css_extra}</style>{head}</head><body>"
         '<header class="app-header"><div class="site-header"><div class="hdr-title">'
-        f'<img class="hdr-logo" src="{logo}" alt="ALS"><h1>{esc(titulo)}</h1></div>'
+        f'{_logo("hdr-logo")}<h1>{esc(titulo)}</h1></div>'
         '<div class="hdr-controls"><button id="btn-print" class="btn btn-primary" type="button">Imprimir / PDF</button></div></div>'
         + (f'<nav class="top-nav">{links}</nav>' if nav else "") + "</header>"
-        f'<main><div id="print-cover" class="print-only"><img class="pc-logo" src="{logo}" alt="ALS"><div>'
+        f'<main><div id="print-cover" class="print-only">{_logo("pc-logo")}<div>'
         f'<div class="pc-eyebrow">{esc(eyebrow)}</div><div class="pc-title">{esc(titulo)}</div>'
-        + (f'<div class="pc-meta">{esc(data)}</div>' if data else "")
-        + f"</div></div>{corpo}</main>{_NAV_JS}{scripts}</body></html>\n"
+        + meta + f"</div></div>{corpo}</main>{_NAV_JS}{scripts}</body></html>\n"
     )

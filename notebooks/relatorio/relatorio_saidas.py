@@ -1,7 +1,10 @@
-"""Relatório das saídas para ver no próprio notebook (sem baixar nada do OneLake).
+"""Relatórios das saídas: técnico (para ver no próprio notebook) e executivo (com filtros), sem baixar nada do OneLake.
 
-Lê os parquet de Files/als_oilmodel/saida/, mostra o resumo em tabelas e imprime um texto Markdown para copiar e
-colar no Teams/e-mail. Grava só relatorio.md e relatorio.html na mesma pasta. Nenhuma tabela.
+Lê os parquet de Files/als_oilmodel/saida/ e grava, na mesma pasta, os dois relatórios finais no padrão ALS
+(docs_fabric/13 D35): `relatorio_tecnico.html` (o relatório da rodada: G4, resumo, total mensal, segmentos, % Achieved,
+alertas, cuidados e apêndice; aparece aqui embaixo) e `relatorio_executivo.html` (visual, com filtros por laboratório,
+segmento, classe, porte, alerta, ação e cliente; abrir no navegador). Também grava `relatorio.md` e imprime o texto
+para copiar no Teams/e-mail. Nenhuma tabela.
 """
 # %%
 import sys  # noqa: E402
@@ -13,7 +16,7 @@ sys.path.insert(0, str(RAIZ))
 import pandas as pd  # noqa: E402
 
 from src.pipeline.fabric import pasta_dados  # noqa: E402
-from src.serving import relatorio  # noqa: E402
+from src.serving import relatorio, relatorio_executivo, relatorio_html  # noqa: E402
 from src.serving.contrato import CONTRATOS  # noqa: E402
 
 _PASTA_REL = Path(globals().get("pasta") or (pasta_dados(RAIZ) / "saida"))
@@ -28,10 +31,14 @@ res_rel = relatorio.checagens(saidas_rel, extras_rel.get("cobertura_calibrada"))
 texto_rel = relatorio.markdown(saidas_rel, res_rel, extras=extras_rel)
 html_rel = relatorio.html(saidas_rel, res_rel, extras=extras_rel)
 (_PASTA_REL / "relatorio.md").write_text(texto_rel, encoding="utf-8")
-(_PASTA_REL / "relatorio.html").write_text(html_rel, encoding="utf-8")
+(_PASTA_REL / relatorio_html.ARQUIVO_HTML).write_text(html_rel, encoding="utf-8")
+_exec = relatorio_executivo.gerar(_PASTA_REL / relatorio_executivo.ARQUIVO_HTML, tabelas=relatorio_executivo.de_saidas(
+    {**saidas_rel, "calibracao": extras_rel.get("calibracao")}))
 try:
     displayHTML(html_rel)  # noqa: F821  (existe no Fabric)
 except NameError:
     pass
+print(f"relatório técnico:   {_PASTA_REL / relatorio_html.ARQUIVO_HTML} ({len(html_rel) // 1024} KB)")
+print(f"relatório executivo: {_exec} ({_exec.stat().st_size // 1024} KB) · abrir no navegador (filtros e gráficos)")
 print("=" * 30, "COPIE DAQUI PARA O TEAMS/E-MAIL", "=" * 30)
 print(texto_rel)

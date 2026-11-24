@@ -24,7 +24,7 @@ specs/        contratos e regras (fonte da verdade; sem código)
 notebooks/    laboratório (00_validacao, 10_preprocessamento, 20_kpi1_consumo, 30_kpi2_vendas, 40_backtest)
 src/          código promovido: pipeline/ features/ models/ gates/ backtest/ serving/
 tests/        pytest (unit das regras, contrato de schema, leakage)
-scripts/      fabric_probe.py (descoberta local); fabric_colar.py (pacote de colagem); extrair_relatorio.py e relatorio_rodada.py (relatórios HTML técnico e executivo a partir de data/resultados/, saída fora do git); **todo relatório HTML usa o layout padrão ALS** de `src/serving/layout_als.py` (cabeçalho fixo com logo, navegação por seções, cartões, capa de PDF; padrão extraído de `relatorio_entrada_producao.html`; só tema claro). Relatório novo chama `layout_als.pagina(titulo, corpo)`; teste em `tests/test_layout_als.py`
+scripts/      fabric_probe.py (descoberta local); fabric_colar.py (pacote de colagem); extrair_relatorio.py e relatorio_rodada.py (relatórios HTML técnico e executivo a partir de data/resultados/, saída fora do git); **todo relatório HTML usa o layout padrão ALS** de `src/serving/layout_als.py` (cabeçalho fixo com logo, navegação por seções, cartões, capa de PDF; padrão extraído de `relatorio_entrada_producao.html`; só tema claro). Gráficos em Plotly pelo `src/serving/viz_als.py` (paleta e base da referência); relatório técnico em `src/serving/relatorio_html.py` e executivo com filtros em `src/serving/relatorio_executivo.py` (D37, T92); logo lido de `data/assets/logo_als.png` (fora do git) e embutido no pacote de colagem. Relatório novo chama `layout_als.pagina(titulo, corpo)`; teste em `tests/test_layout_als.py`
 ```
 
 ## 2. Regras de negócio já conhecidas (para `specs/03_regras_negocio.md`)

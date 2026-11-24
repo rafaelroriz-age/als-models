@@ -1269,7 +1269,7 @@ Tarefa T83 do BACKLOG.md. Pergunta ao Caio sobre o caminho de publicação do HT
 Plano e passo a passo no [26](docs_fabric/26_entrega_final_relatorios.md). O Data Agent saiu do escopo: T74, T75, T78 e T79 ficam como estão (código mantido); T54, T64, T77 e T80 ficam `blocked` (congeladas) até depois da entrega.
 
 ### T84 · Dividir o semântico em `als_consumo` (KPI 1) e `als_vendas` (KPI 2)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-ia
 - **Depende:** —
 - **Ambiente:** offline
@@ -1282,15 +1282,15 @@ Plano e passo a passo no [26](docs_fabric/26_entrega_final_relatorios.md). O Dat
 Tarefa T84 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §2 e src/serving/semantico/README.md. Acrescente a gerar.py o parâmetro --semantico consumo|vendas (fatos, dimensões e pastas de medidas conforme o 26 §2), gere als_consumo.SemanticModel e als_vendas.SemanticModel nas duas variantes e ajuste os testes. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
-### T85 · Gold de vendas (`als_fc_vendas_mensal`, `als_fc_vendas_parametros`, `als_fc_forecast_vendas`)
-- **Status:** todo
+### T85 · Gold de vendas (`als_fc_vendas_mensal`, `als_fc_vendas_parametros`, `als_fc_vendas_classes`)
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
 - **Dificuldade:** media
 - **Toca:** src/serving/contrato.py, src/pipeline/vendas.py, notebooks/50_dev/als_54_kpi_vendas.py, tests/
 - **Doc:** docs_fabric/26 §2 e §5
-- **Pronto:** contratos G4 das tabelas de vendas; o `als_kpi_vendas` grava as Delta `als_fc_*` por `gravar_gold` com `schema_gold` (sem valor padrão que grave) além dos parquets; `fabric_guard.py` aceita; pacote regerado.
+- **Pronto:** contratos G4 das tabelas de vendas (`CONTRATOS_VENDAS`); o `als_kpi_vendas` grava os parquets na raiz de `saida/` e, com `gravar_gold` e `schema_gold` (sem valor padrão que grave), as Delta `als_fc_vendas_*`; `fabric_guard.py` aceita; pacote regerado. A `als_fc_forecast_vendas` é da T60.
 - **Prompt:**
 ```text
 Tarefa T85 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §2, src/pipeline/vendas.py e src/serving/gold.py. Defina os contratos das saídas de vendas e faça o als_kpi_vendas gravá-las na Gold als_fc_* pelo mesmo caminho do als_kpi_completo. Testes primeiro; regere o pacote. Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
@@ -1307,7 +1307,7 @@ Tarefa T85 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §2, src/pipeline/venda
 - **Pronto:** função única que devolve os dataframes de cada relatório: no Fabric por `sempy.fabric.evaluate_dax` nas medidas do semântico, com fallback para a Gold por Spark e, localmente, para os parquets do contrato; testes com sempy simulado.
 - **Prompt:**
 ```text
-Tarefa T86 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3 e src/serving/relatorio_forecast.py (ler_tabelas). Crie src/serving/leitor_semantico.py com os três caminhos (DAX via sempy, Gold via Spark, parquet local). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T86 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3 e src/serving/relatorio_executivo.py (ler_tabelas; o relatorio_forecast.py foi removido em 25/11). Crie src/serving/leitor_semantico.py com os três caminhos (DAX via sempy, Gold via Spark, parquet local). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T87 · Relatório R1 · Consumo executivo
@@ -1364,6 +1364,20 @@ Tarefa T89 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3, src/pipeline/venda
 - **Prompt:**
 ```text
 Tarefa T90 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §4, notebooks/50_dev/als_56_diario.py e src/pipeline/acompanhamento.py. Acrescente o faturamento do mês, a atualização dos semânticos (sempy refresh_dataset, tolerante a falha) e a geração dos 4 HTML. Testes primeiro; regere o pacote. Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T92 · Estilo final dos relatórios: técnico e executivo com filtros (D37)
+- **Status:** done
+- **Papel:** @engenheiro-ia
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/layout_als.py, src/serving/viz_als.py, src/serving/relatorio_html.py, src/serving/relatorio_executivo.py, src/serving/relatorio_executivo_js.py, notebooks/relatorio/relatorio_saidas.py, notebooks/50_dev/als_56_diario.py, scripts/fabric_bundle.py, tests/test_relatorio_executivo.py, tests/test_layout_als.py
+- **Doc:** docs_fabric/13 D37, docs_fabric/26 §3
+- **Pronto:** feito em 24/11/2026. `als_kpi_completo` (etapa 3) grava `saida/relatorio_tecnico.html` (mostrado no notebook) e `saida/relatorio_executivo.html`; `als_kpi_diario` regrava o executivo com o mês corrente. Layout e gráficos da referência (Plotly, filtros com busca e disponibilidade cruzada, KPIs, mapa de calor, impressão A4); `relatorio_forecast.py` removido. Conferido no Edge headless com os resultados de 24/11 (21 gráficos, filtros e ordenação sem erro de JS). Falta: ler pelo leitor da T86 (T87/T88).
+- **Prompt:**
+```text
+Tarefa T92 do BACKLOG.md (concluída). Para evoluir, leia docs_fabric/13 D37 e src/serving/relatorio_executivo.py.
 ```
 
 ### T91 · Aceite da entrega final (03/12)

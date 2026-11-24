@@ -2,6 +2,7 @@
 
 Roda sobre data/resultados/ quando existe (máquina do Rafael); no CI, sem dados, testa só a formatação.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -28,8 +29,9 @@ def test_gera_os_dois_relatorios(tmp_path):
     for chave in ("239,6 mil", "14,4%", "46,7%", "137/138"):
         assert chave in tec
     assert "239,6 mil" in exe and "89%" in exe
+    texto = re.sub(r"data:image/[a-z]+;base64,[A-Za-z0-9+/=]+", "", exe)   # o logo embutido não é texto
     for sigla in ("WAPE", "p10", "G3", "G4", "sem_segmento"):
-        assert sigla not in exe, sigla
+        assert sigla not in texto, sigla
     d = rr.carregar(PASTA)
     real = d["serie"]["realizado"].dropna()
     assert 850e3 < real.tail(12).sum() < 950e3  # bate com os 899,5 mil do relatório

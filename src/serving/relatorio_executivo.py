@@ -1,0 +1,426 @@
+"""Relatório EXECUTIVO de consumo de amostras: visual, com filtros, no padrão da referência
+(`relatorio_entrada_producao.html`: layout ALS, painel de filtros com busca, gráficos Plotly, KPIs em cartão).
+
+Filtros (listas com busca, como os slicers do Power BI: cada lista mostra só o que tem dado nos demais filtros):
+laboratório principal, segmento, classe do cliente, porte, alerta, ação sugerida e cliente. Seções: visão geral
+(KPIs e série mensal realizado × previsão com faixa), mês corrente (se houver leitura diária), segmentos e
+laboratórios, mapa de calor por mês, potencial e % Achieved, clientes para agir e cenários (se houver).
+
+Entrada única (`ler_tabelas`): no Fabric, as tabelas Gold `<schema_gold>.als_fc_*` por Spark SQL (só o último corte);
+local ou sem Gold, os parquets do contrato em `Files/als_oilmodel/saida/`. Obrigatório: `forecast_consumo` (níveis
+segmento e cliente). Sem `resumo_cliente` na entrada, ele é montado aqui (`resumo_cliente.montar`).
+Regras de agregação:
+- Sem filtro de cliente (só segmento ou nenhum), os totais vêm do nível segmento (modelo adotado, igual ao relatório
+  técnico); com filtro de laboratório, classe, porte, alerta, ação ou cliente, vêm da soma dos clientes filtrados.
+- Laboratório = laboratório principal do cliente (o que mais processou amostras dele em 12 meses).
+- Faixa p10–p90 do total (sem filtro) = p50 × razões calibradas no próprio total (`calibracao` do backtest, nível
+  `total`, T66), igual ao relatório técnico; em qualquer recorte, soma das faixas (conservadora).
+O HTML é estável (mesma entrada → mesmo texto; a data de emissão é preenchida pelo navegador), com os dados
+compactados (gzip + base64) dentro da página. Biblioteca de gráficos pela CDN (precisa de internet para abrir).
+Uso local: python -m src.serving.relatorio_executivo --pasta <pasta com os parquets> --saida relatorio_executivo.html
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import gzip
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from src.serving import layout_als, viz_als
+from src.serving.contrato import contrato
+from src.serving.relatorio_executivo_js import JS
+
+ARQUIVO_HTML = "relatorio_executivo.html"
+OBRIGATORIAS = ("forecast_consumo",)
+OPCIONAIS = ("resumo_cliente", "pct_achieved", "alertas", "acompanhamento_diario", "cenarios")
+COLUNAS_ENTRADA: dict[str, tuple[str, ...]] = {
+    "forecast_consumo": ("nivel", "entidade_id", "entidade_nome", "segmento", "granularidade", "periodo", "realizado",
+                         "prev_p10", "prev_p50", "prev_p90", "potencial", "data_corte", "versao_modelo"),
+    "resumo_cliente": ("cliente_id", "cliente_nome", "segmento", "porte", "classe", "laboratorio_principal",
+                       "potencial_12m", "alerta_tipo", "acao_sugerida", "explicacao", "data_corte"),
+    "acompanhamento_diario": ("nivel", "entidade_id", "segmento", "periodo", "data_leitura", "dias_decorridos",
+                              "dias_no_mes", "realizado_mes", "prev_p10", "prev_p50", "prev_p90", "esperado_ate_hoje",
+                              "projecao_mes", "situacao"),
+    "cenarios": ("nivel", "segmento", "horizonte_meses", "tipo_variacao", "variacao_pct", "consumo_base_p50",
+                 "consumo_cenario_p50", "delta_amostras", "delta_faturamento"),
+    "alertas": ("tipo", "nivel", "entidade_id", "cliente_id", "periodo"),
+}
+MESES_HIST = 36          # meses de histórico no payload (mais o horizonte da previsão)
+MANTER = "Manter acompanhamento"
+SEM_LAB = "sem laboratório"
+CLASSES = {"recorrente": "Recorrente", "nao_recorrente_ativo": "Não recorrente ativo", "novo": "Novo",
+           "reativado": "Reativado", "churn": "Parado (churn)"}
+ALERTAS = {"queda": "Queda > 20%", "sem_envio": "Sem envio"}
+SEM_ALERTA = "Sem alerta"
+SITUACOES = ("abaixo", "dentro", "acima", "sem_previsao")
+FILTROS = (("lab", "Laboratório"), ("seg", "Segmento"), ("classe", "Classe do cliente"), ("porte", "Porte"),
+           ("alerta", "Alerta"), ("acao", "Ação sugerida"), ("cli", "Cliente"))
+
+
+class EntradaInvalida(ValueError):
+    """Tabela obrigatória ausente ou coluna do contrato faltando na entrada do relatório."""
+
+
+# ---------------------------------------------------------------- leitura (função única: Gold ou parquet)
+def sql_entrada(nome: str, tabela: str) -> str:
+    """SQL que lê da Gold só o que o relatório usa (último corte; no forecast, níveis segmento e cliente, mensal)."""
+    if nome == "forecast_consumo":
+        cols = ", ".join(COLUNAS_ENTRADA["forecast_consumo"] + ("cliente_id",))
+        return (f"SELECT {cols} FROM {tabela} WHERE nivel IN ('segmento', 'cliente') AND granularidade = 'mes' "
+                f"AND data_corte = (SELECT MAX(data_corte) FROM {tabela})")
+    if nome in ("resumo_cliente", "cenarios", "pct_achieved"):
+        return f"SELECT * FROM {tabela} WHERE data_corte = (SELECT MAX(data_corte) FROM {tabela})"
+    if nome == "acompanhamento_diario":
+        return f"SELECT * FROM {tabela} WHERE data_leitura = (SELECT MAX(data_leitura) FROM {tabela})"
+    return f"SELECT * FROM {tabela}"
+
+
+def _filtrar(nome: str, df: pd.DataFrame) -> pd.DataFrame:
+    """Mesmo recorte de `sql_entrada`, em pandas (parquet local ou saídas já na memória)."""
+    if nome == "forecast_consumo":
+        df = df[df["nivel"].isin(["segmento", "cliente"])]
+        if "granularidade" in df:
+            df = df[df["granularidade"] == "mes"]
+    col = {"forecast_consumo": "data_corte", "resumo_cliente": "data_corte", "cenarios": "data_corte",
+           "pct_achieved": "data_corte", "acompanhamento_diario": "data_leitura"}.get(nome)
+    if col and col in df and len(df):
+        d = pd.to_datetime(df[col])
+        df = df[d == d.max()]
+    if nome == "alertas" and len(df) and "periodo" in df:      # alerta aberto: o período mais recente de cada tipo
+        p = pd.to_datetime(df["periodo"])
+        df = df[p == p.groupby(df["tipo"]).transform("max")]
+    return df.reset_index(drop=True)
+
+
+def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | None = None) -> dict[str, pd.DataFrame]:
+    """Entradas do relatório. Com `spark` + `schema_gold`: Gold `<schema>.als_fc_<nome>` (opcionais ausentes ficam de
+    fora). Com `pasta`: parquets do contrato. Valida o contrato de entrada no fim."""
+    out: dict[str, pd.DataFrame] = {}
+    if spark is not None:
+        from src.serving import gold
+        schema = gold.validar_schema(schema_gold)
+        for nome in (*OBRIGATORIAS, *OPCIONAIS):
+            tabela = f"{schema}.{gold.nome_tabela(nome)}"
+            if spark.catalog.tableExists(tabela):
+                out[nome] = _filtrar(nome, spark.sql(sql_entrada(nome, tabela)).toPandas())
+    elif pasta is not None:
+        for nome in (*OBRIGATORIAS, *OPCIONAIS):
+            arq = Path(pasta) / contrato(nome).arquivo
+            if not arq.exists():
+                continue
+            filtros = [("nivel", "in", ["segmento", "cliente"])] if nome == "forecast_consumo" else None
+            out[nome] = _filtrar(nome, pd.read_parquet(arq, filters=filtros))
+        for arq in (Path(pasta) / "backtest" / "calibracao.parquet", Path(pasta) / "calibracao.parquet"):
+            if arq.exists():        # fora do contrato: só a faixa do total (T66)
+                out["calibracao"] = pd.read_parquet(arq)
+                break
+    else:
+        raise ValueError("informe spark + schema_gold (Fabric) ou pasta (parquets do contrato)")
+    validar_entrada(out)
+    return out
+
+
+def de_saidas(saidas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Entradas a partir das saídas já na memória do notebook (mesmo recorte da leitura)."""
+    t = {n: _filtrar(n, df) for n, df in saidas.items() if n in (*OBRIGATORIAS, *OPCIONAIS) and df is not None}
+    if saidas.get("calibracao") is not None:
+        t["calibracao"] = saidas["calibracao"]
+    validar_entrada(t)
+    return t
+
+
+def validar_entrada(tabelas: dict[str, pd.DataFrame]) -> None:
+    """Contrato de entrada: `forecast_consumo` obrigatório; em toda tabela presente, as colunas que o relatório usa."""
+    erros = [f"tabela obrigatória ausente: {n}" for n in OBRIGATORIAS if tabelas.get(n) is None]
+    for nome, cols in COLUNAS_ENTRADA.items():
+        df = tabelas.get(nome)
+        if df is None:
+            continue
+        falta = [c for c in cols if c not in df.columns]
+        if falta:
+            erros.append(f"{nome}: colunas ausentes {falta}")
+    if not erros and tabelas["forecast_consumo"].empty:
+        erros.append("forecast_consumo: sem linhas nos níveis segmento e cliente")
+    if erros:
+        raise EntradaInvalida("; ".join(erros))
+
+
+# ---------------------------------------------------------------- payload
+def _f(v, nd: int = 1):
+    """Número para o JSON: None quando vazio; inteiro quando nd=0."""
+    if v is None or pd.isna(v):
+        return None
+    x = float(v)
+    if not np.isfinite(x):
+        return None
+    return int(round(x)) if nd == 0 else round(x, nd)
+
+
+def _col(s: pd.Series, nd: int = 1) -> list:
+    return [_f(v, nd) for v in s.to_numpy()]
+
+
+def _rotulo_lab(v) -> str:
+    if v is None or pd.isna(v) or str(v) in ("", "sem_laboratorio"):
+        return SEM_LAB
+    s = str(v)
+    return f"Lab {s}" if s.isdigit() else s
+
+
+def _dim(valores: pd.Series, ordem: list[str] | None = None) -> tuple[list[str], list[int]]:
+    """Valores categóricos → (lista ordenada de rótulos, índice de cada linha)."""
+    vals = valores.astype(str)
+    rot = ordem if ordem is not None else sorted(vals.unique(), key=lambda x: x.lower())
+    pos = {r: i for i, r in enumerate(rot)}
+    return rot, [pos[v] for v in vals]
+
+
+def _resumo(t: dict[str, pd.DataFrame], corte: pd.Timestamp) -> pd.DataFrame:
+    rc = t.get("resumo_cliente")
+    if rc is not None and len(rc):
+        return rc
+    from src.serving import resumo_cliente
+    saidas = {k: t[k] for k in ("forecast_consumo", "pct_achieved", "alertas") if t.get(k) is not None}
+    return resumo_cliente.montar(saidas, corte)
+
+
+def payload(t: dict[str, pd.DataFrame]) -> dict:
+    """Dados do relatório num dicionário compacto (colunas em listas, categorias como índice)."""
+    fc = t["forecast_consumo"].copy()
+    fc["periodo"] = pd.to_datetime(fc["periodo"])
+    corte = pd.to_datetime(fc["data_corte"]).max()
+    ini = corte - pd.DateOffset(months=MESES_HIST)
+    fc = fc[fc["periodo"] >= ini]
+    meses = sorted(fc["periodo"].unique())
+    im = {pd.Timestamp(m): i for i, m in enumerate(meses)}
+    ic = next((i for i, m in enumerate(meses) if pd.Timestamp(m) >= corte), len(meses))
+    versao = str(fc["versao_modelo"].iat[0]) if len(fc) else ""
+
+    seg_s = fc[fc["nivel"] == "segmento"]
+    cli_s = fc[fc["nivel"] == "cliente"].copy()
+    cli_s["entidade_id"] = cli_s["entidade_id"].astype(str)
+
+    # clientes: atributos do resumo; números de volume recalculados da série (mesma base dos gráficos)
+    rc = _resumo(t, corte).copy()
+    rc["cliente_id"] = rc["cliente_id"].astype(str)
+    rc = rc.drop_duplicates("cliente_id").set_index("cliente_id")
+    base = cli_s.drop_duplicates("entidade_id").set_index("entidade_id")[["entidade_nome", "segmento"]]
+    ids = sorted(set(rc.index) | set(base.index))
+    cl = pd.DataFrame(index=pd.Index(ids, name="cliente_id"))
+    cl["nome"] = rc["cliente_nome"].reindex(ids).fillna(base["entidade_nome"].reindex(ids)).fillna(pd.Series(ids, ids))
+    cl["seg"] = rc["segmento"].reindex(ids).fillna(base["segmento"].reindex(ids)).fillna("sem_segmento")
+    cl["lab"] = [_rotulo_lab(v) for v in rc["laboratorio_principal"].reindex(ids)] if "laboratorio_principal" in rc \
+        else SEM_LAB
+    cl["classe"] = [CLASSES.get(str(v), str(v)) if pd.notna(v) else "—" for v in
+                    (rc["classe"].reindex(ids) if "classe" in rc else pd.Series(None, ids))]
+    cl["porte"] = (rc["porte"].reindex(ids) if "porte" in rc else pd.Series(None, ids)).fillna("sem porte").astype(str)
+    cl["alerta"] = [ALERTAS.get(str(v), SEM_ALERTA) if pd.notna(v) else SEM_ALERTA for v in
+                    (rc["alerta_tipo"].reindex(ids) if "alerta_tipo" in rc else pd.Series(None, ids))]
+    cl["acao"] = (rc["acao_sugerida"].reindex(ids) if "acao_sugerida" in rc else pd.Series(None, ids)).fillna(MANTER)
+    cl["expl"] = (rc["explicacao"].reindex(ids) if "explicacao" in rc else pd.Series(None, ids)).fillna("")
+    cl["pot"] = pd.to_numeric(rc["potencial_12m"].reindex(ids), errors="coerce") if "potencial_12m" in rc else np.nan
+
+    def janela(col: str, a: int, b: int) -> pd.Series:   # soma por cliente dos meses [a, b) relativos ao corte
+        lo, hi = corte + pd.DateOffset(months=a), corte + pd.DateOffset(months=b)
+        w = cli_s[(cli_s["periodo"] >= lo) & (cli_s["periodo"] < hi)]
+        return w.groupby("entidade_id")[col].sum(min_count=1).reindex(ids)
+
+    cl["r12"] = janela("realizado", -12, 0).fillna(0.0)
+    cl["r12a"] = janela("realizado", -24, -12)
+    cl["p3"] = janela("prev_p50", 0, 3)
+    cl["aa3"] = janela("realizado", -12, -9)
+    cl["p12"] = janela("prev_p50", 0, 12)
+    cl = cl.reset_index().sort_values(["r12", "cliente_id"], ascending=[False, True]).reset_index(drop=True)
+    pos_cli = {c: i for i, c in enumerate(cl["cliente_id"])}
+
+    segs = sorted(set(cl["seg"]) | set(seg_s["segmento"].astype(str)), key=lambda x: x.lower())
+    dims: dict[str, list[str]] = {"seg": segs}
+    cli_cols: dict[str, list] = {}
+    for k in ("lab", "classe", "porte", "alerta", "acao"):
+        ordem = None
+        if k == "alerta":
+            ordem = [v for v in (*ALERTAS.values(), SEM_ALERTA) if v in set(cl[k])]
+        dims[k], cli_cols[k] = _dim(cl[k], ordem)
+    _, cli_cols["seg"] = _dim(cl["seg"], segs)
+    cli = {"id": list(cl["cliente_id"]), "nome": [str(v) for v in cl["nome"]], **cli_cols,
+           "r12": _col(cl["r12"], 0), "r12a": _col(cl["r12a"], 0), "p3": _col(cl["p3"]), "aa3": _col(cl["aa3"], 0),
+           "p12": _col(cl["p12"]), "pot": _col(cl["pot"]), "expl": [str(v) for v in cl["expl"]]}
+
+    def serie(df: pd.DataFrame, chave: str, pos: dict) -> dict:
+        v = df[["realizado", "prev_p10", "prev_p50", "prev_p90", "potencial"]]
+        df = df[v.fillna(0).abs().sum(axis=1) > 0]
+        return {chave: [pos[x] for x in df["_k"]], "m": [im[pd.Timestamp(p)] for p in df["periodo"]],
+                "r": _col(df["realizado"], 0), "p10": _col(df["prev_p10"]), "p50": _col(df["prev_p50"]),
+                "p90": _col(df["prev_p90"]), "pot": _col(df["potencial"])}
+
+    pos_seg = {s: i for i, s in enumerate(segs)}
+    ss = serie(seg_s.assign(_k=seg_s["segmento"].astype(str)).sort_values(["_k", "periodo"]), "s", pos_seg)
+    sc = serie(cli_s.assign(_k=cli_s["entidade_id"]).sort_values(["_k", "periodo"]), "c", pos_cli)
+
+    out = {"corte": f"{corte:%Y-%m-%d}", "ic": ic, "versao": versao, "meses": [f"{pd.Timestamp(m):%Y-%m-%d}" for m in meses],
+           "dims": dims, "cli": cli, "ss": ss, "sc": sc,
+           "filtros": [{"key": k, "label": r} for k, r in FILTROS if k == "cli" or len(dims[k]) > 1],
+           "manter": MANTER, "sem_alerta": SEM_ALERTA}
+    fx = faixa_total(t.get("calibracao"))
+    if fx:
+        out["faixa_total"] = fx
+    dia = _diario(t.get("acompanhamento_diario"), pos_seg, pos_cli)
+    if dia:
+        out["dia"] = dia
+    cen = _cenarios(t.get("cenarios"))
+    if cen:
+        out["cen"] = cen
+    return out
+
+
+def faixa_total(cal: pd.DataFrame | None) -> list[float] | None:
+    """Razões [q_lo, q_hi] calibradas no total (linha `nivel == total` da calibração do backtest), ou None."""
+    if cal is None or not len(cal) or "nivel" not in cal:
+        return None
+    c = cal[(cal["nivel"] == "total") & cal["q_lo"].notna() & cal["q_hi"].notna()]
+    if c.empty:
+        return None
+    return [round(min(float(c["q_lo"].iat[0]), 1.0), 4), round(max(float(c["q_hi"].iat[0]), 1.0), 4)]
+
+
+def _diario(d: pd.DataFrame | None, pos_seg: dict, pos_cli: dict) -> dict | None:
+    if d is None or d.empty:
+        return None
+    tot = d[d["nivel"] == "total"]
+    ref = tot.iloc[0] if len(tot) else d.iloc[0]
+
+    def linhas(df: pd.DataFrame, chave: str, pos: dict, col: str) -> dict:
+        df = df[df[col].astype(str).isin(pos)]
+        return {chave: [pos[str(x)] for x in df[col]], "r": _col(df["realizado_mes"], 0), "p10": _col(df["prev_p10"]),
+                "p50": _col(df["prev_p50"]), "p90": _col(df["prev_p90"]), "esp": _col(df["esperado_ate_hoje"]),
+                "proj": _col(df["projecao_mes"]),
+                "sit": [SITUACOES.index(s) if s in SITUACOES else 3 for s in df["situacao"].astype(str)]}
+
+    out = {"periodo": f"{pd.Timestamp(ref['periodo']):%Y-%m-%d}", "leitura": f"{pd.Timestamp(ref['data_leitura']):%Y-%m-%d}",
+           "dias": int(ref["dias_decorridos"]), "ndias": int(ref["dias_no_mes"]),
+           "seg": linhas(d[d["nivel"] == "segmento"], "s", pos_seg, "entidade_id"),
+           "cli": linhas(d[d["nivel"] == "cliente"], "c", pos_cli, "entidade_id")}
+    if len(tot):
+        out["tot"] = linhas(tot.assign(_t="t"), "t", {"t": 0}, "_t")
+    return out
+
+
+def _cenarios(c: pd.DataFrame | None) -> list | None:
+    if c is None or c.empty:
+        return None
+    c = c.sort_values(["nivel", "segmento", "horizonte_meses", "tipo_variacao", "variacao_pct"])
+    return [[str(r.segmento), int(r.horizonte_meses), str(r.tipo_variacao), _f(r.variacao_pct, 3), _f(r.consumo_base_p50),
+             _f(r.consumo_cenario_p50), _f(r.delta_amostras), _f(r.delta_faturamento, 0)] for r in c.itertuples()]
+
+
+def _b64gz(obj) -> str:
+    txt = json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return base64.b64encode(gzip.compress(txt.encode("utf-8"), compresslevel=9, mtime=0)).decode()
+
+
+# ---------------------------------------------------------------- página
+def _bloco(pid: str, titulo: str, nota: str = "", seg: str = "", altura: int = 340, scroll: bool = False) -> str:
+    sub = f'<p class="chart-sub" id="{pid}-nota">{layout_als.esc(nota)}</p>'
+    plot = f'<div class="plot" id="{pid}" style="min-height:{altura}px"></div>'
+    return (f'<figure class="chart-block"><div class="chart-head"><figcaption>{layout_als.esc(titulo)}</figcaption>'
+            f'<div class="head-controls">{seg}</div></div>{sub}'
+            + (f'<div class="plot-scroll">{plot}</div>' if scroll else plot) + "</figure>")
+
+
+def _seg(chave: str, opcoes: list[tuple[str, str]]) -> str:
+    return (f'<div class="seg" data-seg="{chave}">' + "".join(
+        f'<button type="button" data-v="{v}">{layout_als.esc(r)}</button>' for v, r in opcoes) + "</div>")
+
+
+def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
+    """Página completa e estável do relatório executivo a partir das tabelas de entrada."""
+    validar_entrada(tabelas)
+    p = payload(tabelas)
+    corte = pd.Timestamp(p["corte"])
+    mes = _mes_ano(corte)
+    secoes = [
+        f"<header class='top'><div class='eyebrow'>ALS OilModel · consumo de amostras</div>"
+        f"<h1>Previsão de consumo de amostras · {mes}</h1>"
+        f"<p class='muted'>Rodada mensal com corte em {corte:%d/%m/%Y}. Use os filtros para ver um laboratório, um "
+        f"segmento, um grupo de clientes ou um cliente; todos os números e gráficos se ajustam.</p></header>",
+        "<div class='filter-bar'><div class='filter-head'><h3>Filtros</h3><div class='filter-actions'>"
+        "<button type='button' class='btn btn-sm' id='btn-limpar'>Limpar todos</button></div></div>"
+        "<div class='filter-grid' id='filter-grid'></div><div class='notice' id='aviso-fonte' hidden></div></div>",
+        "<div id='loading'>Carregando dados…</div>",
+        "<section id='sec-geral' hidden><h2>Visão geral</h2>"
+        "<div class='purpose'><b>Como ler.</b> Previsão = cenário central (p50) dos próximos meses; faixa provável = "
+        "p10 a p90 (8 em cada 10 meses caem dentro). Realizado = amostras coletadas. % Achieved = realizado de 12 meses "
+        "÷ potencial da frota (benchmark de clientes parecidos). Toda variação compara com o mesmo período do ano "
+        "anterior.</div><div class='kpi-row' id='kpis'></div>"
+        + _bloco("g-serie", "Consumo mensal: realizado e previsão", "", _seg("serie", [("mes", "Mês"), ("tri", "Trimestre")]),
+                 360) + "</section>",
+    ]
+    if "dia" in p:
+        secoes.append("<section id='sec-mes' hidden><h2>Mês corrente</h2><div class='kpi-row' id='kpis-dia'></div>"
+                      + _bloco("g-dia", "Ritmo do mês por segmento", "", "", 320) + "</section>")
+    secoes += [
+        "<section id='sec-seg' hidden><h2>Segmentos e laboratórios</h2>"
+        + _bloco("g-seg", "Por segmento", "", _seg("seg", [("amostras", "Amostras"), ("pa", "% Achieved")]))
+        + _bloco("g-lab", "Por laboratório", "", _seg("lab", [("amostras", "Amostras"), ("pa", "% Achieved")]))
+        + _bloco("g-heat", "Consumo por mês", "", _seg("heat", [("seg", "Segmento"), ("lab", "Laboratório"),
+                                                                 ("cli", "Cliente")]), 420) + "</section>",
+        "<section id='sec-pot' hidden><h2>Potencial e % Achieved</h2>"
+        + _bloco("g-faixas", "Clientes por faixa de % Achieved", "", "", 300)
+        + _bloco("g-gap", "Maior potencial não capturado", "", "", 420) + "</section>",
+        "<section id='sec-cli' hidden><h2>Clientes para agir</h2>"
+        + _bloco("g-acoes", "Ações sugeridas", "", "", 300)
+        + "<figure class='chart-block'><div class='chart-head'><figcaption>Lista de clientes</figcaption>"
+          "<div class='head-controls'>" + _seg("lista", [("acao", "Com ação sugerida"), ("todos", "Todos")])
+        + "</div></div><p class='chart-sub' id='lista-nota'></p><div class='scroll' id='lista'></div></figure></section>",
+    ]
+    if "cen" in p:
+        secoes.append("<section id='sec-cen' hidden><h2>E se? Cenários</h2>"
+                      + _bloco("g-cen", "Efeito de variações da frota e das coletas", "",
+                               _seg("cen", [("3", "3 meses"), ("6", "6 meses"), ("12", "12 meses")]), 340) + "</section>")
+    secoes.append("<footer>Fonte: " + layout_als.esc(fonte or "tabelas als_fc_*") + f" · modelo {layout_als.esc(p['versao'])}"
+                  " · laboratório = laboratório principal do cliente (o que mais processou amostras dele em 12 meses)."
+                  "</footer>")
+    meta = {"corte": p["corte"]}
+    scripts = (f'<script id="payload" type="text/plain">{_b64gz(p)}</script>'
+               f'<script id="report-meta" type="application/json">{json.dumps(meta)}</script>'
+               + viz_als.JS_BASE + f"<script>{JS}</script>")
+    capa = ("<div class='pc-meta'><div><span class='k'>Emitido em</span><span id='pc-date'></span></div>"
+            "<div><span class='k'>Filtros</span><span id='pc-filters'></span></div></div>")
+    return layout_als.pagina(f"Previsão de consumo · {mes}", "".join(secoes), eyebrow="ALS OilModel · relatório executivo",
+                             head=viz_als.HEAD, scripts=scripts, capa_meta=capa)
+
+
+def _mes_ano(d: pd.Timestamp) -> str:
+    return f"{('jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez')[d.month - 1]}/{d.year}"
+
+
+def gerar(destino: str | Path, spark=None, schema_gold: str | None = None, pasta: str | Path | None = None,
+          tabelas: dict[str, pd.DataFrame] | None = None) -> Path:
+    """Lê as entradas (ou usa `tabelas`) e grava o HTML em `destino` (no Fabric: Files/als_oilmodel/saida/)."""
+    if tabelas is None:
+        tabelas = ler_tabelas(spark=spark, schema_gold=schema_gold, pasta=pasta)
+        fonte = f"Gold {schema_gold}.als_fc_*" if spark is not None else "parquets do contrato (als_fc_*)"
+    else:
+        fonte = "saídas da rodada (Files/als_oilmodel/saida/)"
+    destino = Path(destino)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(html(tabelas, fonte), encoding="utf-8")
+    return destino
+
+
+def main(argv: list[str] | None = None) -> Path:
+    ap = argparse.ArgumentParser(description="Relatório executivo (com filtros) a partir dos parquets do contrato")
+    ap.add_argument("--pasta", required=True, help="pasta com os parquets do contrato (ex.: data/serving)")
+    ap.add_argument("--saida", default=ARQUIVO_HTML)
+    a = ap.parse_args(argv)
+    out = gerar(a.saida, pasta=a.pasta)
+    print(out)
+    return out
+
+
+if __name__ == "__main__":
+    main()

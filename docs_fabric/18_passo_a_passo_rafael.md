@@ -162,7 +162,7 @@ Se o OneLake não sincroniza ("O arquivo não está em sincronia com a nuvem") e
 - **3. Total mensal** com gráfico (24 meses de realizado + previsão com faixa) e tabela contra o mesmo mês do ano anterior;
 - **4. Segmentos**, **5. Clientes** (% Achieved e não capturado), **6. Alertas**, **7. Cuidados de leitura** (gerados dos dados) e **8. Apêndice técnico** (G4, linhas, níveis);
 - imprime abaixo da linha `COPIE DAQUI PARA O TEAMS/E-MAIL` o mesmo conteúdo em Markdown, para copiar e colar para o Caio e o time;
-- grava `relatorio.md` e `relatorio.html` em `Files/als_oilmodel/saida/`.
+- grava em `Files/als_oilmodel/saida/` o `relatorio.md`, o **`relatorio_tecnico.html`** (este mesmo relatório, no layout ALS) e o **`relatorio_executivo.html`** (visual, com filtros por laboratório, segmento, classe, porte, alerta, ação e cliente; abrir no navegador com internet, D37).
 
 Se só der para baixar o notebook inteiro (Exportar > HTML), rode `python scripts/extrair_relatorio.py data/relatorio.html`: ele isola o bloco do relatório e grava `data/relatorio_limpo.html`, página autônoma (17 KB em vez de 700 KB) para abrir no navegador ou anexar no e-mail.
 

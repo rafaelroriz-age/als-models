@@ -34,7 +34,8 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
     gravados = {p.relative_to(base).as_posix() for p in base.rglob("*.py")}
     assert {"src/pipeline/dev.py", "src/serving/contrato.py", "src/__init__.py"} <= gravados
     for rel in gravados:
-        assert (base / rel).read_text(encoding="utf-8") == (RAIZ / rel).read_text(encoding="utf-8").replace(chr(13) + chr(10), chr(10))
+        esperado = fabric_bundle._com_logo((RAIZ / rel).read_text(encoding="utf-8"))   # só o logo muda (D35)
+        assert (base / rel).read_text(encoding="utf-8") == esperado.replace(chr(13) + chr(10), chr(10))
 
 
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
@@ -96,7 +97,7 @@ def test_notebook_diario_leve_e_so_grava_o_acompanhamento(tmp_path):
     assert "acompanhamento.acompanhamento_diario(" in codigo
     assert 'gold.gravar(spark, {"acompanhamento_diario": diario}' in codigo
     assert "dev.gerar(" not in codigo   # não roda modelo nem regrava as saídas mensais
-    assert "src/serving/relatorio_forecast.py" in codigo and "relatorio_forecast.gerar(" in codigo   # T82
+    assert "src/serving/relatorio_executivo.py" in codigo and "relatorio_executivo.gerar(" in codigo   # D35
     assert sum(c["metadata"].get("tags") == ["parameters"] for c in nb["cells"]) == 1
 
 
@@ -115,7 +116,10 @@ def test_pacote_vendas_so_leitura_e_grava_em_saida_vendas():
     codigo = chr(10).join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert "src/pipeline/vendas.py" in codigo and "src/features/crosscheck.py" in codigo
     assert "vendas.sql_fontes(LH)" in codigo and "createOrReplaceTempView" in codigo
-    assert '"saida" / "vendas"' in codigo and "saveAsTable" not in codigo and "gravar_gold" not in codigo
+    assert '"saida" / "vendas"' in codigo
+    # T85: grava as saídas do contrato do als_vendas (G4) e só vai à Gold com gravar_gold e schema_gold (só als_fc_*)
+    assert "vendas.gravar_saidas(" in codigo and "gold.gravar(spark, saidas_vendas, schema_gold" in codigo
+    assert 'gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")' in codigo and "src/serving/gold.py" in codigo
     assert all(len("".join(c["source"])) < 25_000 for c in nb["cells"])
 
 

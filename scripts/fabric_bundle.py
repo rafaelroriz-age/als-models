@@ -28,7 +28,7 @@ NB_G6 = RAIZ / "notebooks/50_dev/als_57_avaliacao_agente.py"
 NB_REG = RAIZ / "notebooks/50_dev/als_55_registro_modelo.py"
 NB_DIARIO = RAIZ / "notebooks/50_dev/als_56_diario.py"
 FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
-                 "src.serving.gold", "src.serving.relatorio_forecast"]
+                 "src.serving.gold", "src.serving.relatorio_executivo"]
 NB53 = RAIZ / "notebooks/relatorio/auditoria_saidas.py"
 NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
 PASTA = "/tmp/als_bundle"
@@ -42,6 +42,17 @@ def _modulo(nome: str) -> Path | None:
     return None
 
 
+LOGO = RAIZ / "data" / "assets" / "logo_als.png"   # fora do git (repo público); vai embutido no pacote de colagem
+
+
+def _com_logo(txt: str) -> str:
+    """Troca o marcador do logo do layout ALS pelo PNG local em base64 (sem o arquivo, o relatório mostra "ALS")."""
+    marca = 'LOGO_PNG_B64 = "__LOGO__"'
+    if marca not in txt or not LOGO.exists():
+        return txt
+    return txt.replace(marca, f'LOGO_PNG_B64 = "{base64.b64encode(LOGO.read_bytes()).decode()}"')
+
+
 def fecho(raizes: list[str]) -> dict[str, str]:
     """Módulos `src.*` alcançáveis (inclui __init__ dos pacotes), por caminho relativo -> código."""
     fila, vistos, arqs = list(raizes), set(), {}
@@ -53,7 +64,7 @@ def fecho(raizes: list[str]) -> dict[str, str]:
         p = _modulo(nome)
         if p is None:
             continue
-        arqs[p.relative_to(RAIZ).as_posix()] = p.read_text(encoding="utf-8")
+        arqs[p.relative_to(RAIZ).as_posix()] = _com_logo(p.read_text(encoding="utf-8"))
         partes = nome.split(".")
         fila += [".".join(partes[:i]) for i in range(1, len(partes))]
         for no in ast.walk(ast.parse(arqs[p.relative_to(RAIZ).as_posix()])):
@@ -119,7 +130,7 @@ def celulas_fontes(fontes: dict[str, str]) -> list[dict]:
 
 def construir(dividir: bool = False) -> dict:
     fontes = {**fecho(["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold",
-                         "src.serving.relatorio", "src.serving.auditoria"])}
+                         "src.serving.relatorio", "src.serving.relatorio_executivo", "src.serving.auditoria"])}
     for caminho, txt in fontes.items():
         achados = violacoes(txt)
         if achados:
@@ -141,7 +152,7 @@ def construir(dividir: bool = False) -> dict:
     # a célula de parâmetros precisa vir antes do chdir; RAIZ nos corpos usa cwd -> pasta_dados(RAIZ) tem de achar o Files
     doc = ("# als_kpi_completo\n\nKPI 1 (consumo de amostras) e KPI 2 (vendas derivadas) em desenvolvimento, num notebook só: "
            "pré-consultas `v_als_*` em temp views, saídas do contrato em `Files/als_oilmodel/saida/` e revalidação G4/G5 "
-           "(ex-als_50 + als_51), relatório e, no fim, a auditoria dos parquet completos em `saida/auditoria.html` (T70). Autocontido: o código de `src/` vai embutido, sem wheel. Anexe o lakehouse e use "
+           "(ex-als_50 + als_51), os relatórios técnico e executivo (`saida/relatorio_tecnico.html` e `saida/relatorio_executivo.html`, D35) e, no fim, a auditoria dos parquet completos em `saida/auditoria.html` (T70). Autocontido: o código de `src/` vai embutido, sem wheel. Anexe o lakehouse e use "
            "*Executar tudo*. Tabelas permanentes só `als_fc_*` e só com `gravar_gold` ligado e `schema_gold` informado (T56, D27/D31).")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
             "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
@@ -152,7 +163,7 @@ def construir(dividir: bool = False) -> dict:
             *(celulas_fontes(fontes) if dividir else [_celula("code", escrita)]),
             _celula("markdown", "## Etapa 1: pré-consultas e saídas (ex-als_50)"), *corpo50,
             _celula("markdown", "## Etapa 2: recarrega as saídas e revalida G4/G5 (ex-als_51)"), *corpo51,
-            _celula("markdown", "## Etapa 3: relatório para ver aqui e copiar (Teams/e-mail)"), *c52,
+            _celula("markdown", "## Etapa 3: relatórios técnico (aqui) e executivo (com filtros, abrir no navegador)"), *c52,
             _celula("markdown", "## Etapa 4: auditoria das saídas sobre os dados completos (T70)"), *c53]
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
 
@@ -203,7 +214,7 @@ def construir_diario() -> dict:
            "`Files/als_oilmodel/saida/acompanhamento_diario.parquet` e, com `gravar_gold` ligado e `schema_gold` "
            "informado, a Delta `als_fc_acompanhamento_diario` (replaceWhere por `data_leitura`). Agendar depois da "
            "carga diária da Silver; precisa de uma rodada mensal (`als_kpi_completo`) antes. No fim regrava "
-           "`Files/als_oilmodel/saida/relatorio_forecast.html` (T82) a partir das tabelas `als_fc_*`.")
+           "`Files/als_oilmodel/saida/relatorio_executivo.html` (D35, com o mês corrente) a partir das tabelas `als_fc_*`.")
     return construir_simples(NB_DIARIO, FONTES_DIARIO, doc)
 
 
@@ -211,8 +222,11 @@ def construir_vendas() -> dict:
     """Notebook `als_kpi_vendas` (T58): parâmetros, fontes de src/ embutidas e as etapas V1–V4 do als_54 (só leitura)."""
     doc = ("# als_kpi_vendas\n\nKPI 2 (vendas derivadas do consumo), só leitura: Protheus (faturamento), S360 (amostras) "
            "e Zoho (oportunidades) em temp views; receita por tipo, R$ por amostra, classes do Forecast 27 e previsão "
-           "com as oportunidades. Grava só agregados em `Files/als_oilmodel/saida/vendas/`. Nenhuma tabela permanente.")
-    return construir_simples(NB_VENDAS, ["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric"], doc)
+           "com as oportunidades. Grava só agregados em `Files/als_oilmodel/saida/vendas/` e as saídas do semântico "
+           "`als_vendas` (G4) em `saida/`; tabelas permanentes só `als_fc_vendas_*`, com `gravar_gold` ligado e "
+           "`schema_gold` informado (T85, D27/D31).")
+    return construir_simples(NB_VENDAS, ["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric",
+                                         "src.serving.contrato", "src.serving.gold"], doc)
 
 
 def construir_registro_cenario() -> dict:

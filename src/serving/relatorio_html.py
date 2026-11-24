@@ -1,5 +1,10 @@
-"""HTML do relatório das saídas (src/serving/relatorio.py): cartões, gráfico SVG e tabelas, sem bibliotecas externas
-(roda no `displayHTML` do Fabric e abre em qualquer navegador)."""
+"""Relatório TÉCNICO das saídas (src/serving/relatorio.py) em HTML, no padrão ALS (layout_als + viz_als).
+
+Mesmo conteúdo do relatório do notebook (G4, Como ler, resumo, como chegamos, total mensal, segmentos, % Achieved,
+alertas, cuidados e apêndice técnico), com o cabeçalho, a navegação, os cartões e a capa de PDF do layout ALS e os
+gráficos em Plotly no estilo da referência (`relatorio_entrada_producao.html`). Grava `relatorio_tecnico.html`.
+Sem internet o Plotly não carrega: os gráficos mostram um aviso e as tabelas continuam com todos os números.
+"""
 from __future__ import annotations
 
 import html as _h
@@ -8,6 +13,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from src.serving import layout_als, viz_als
 from src.serving.relatorio_texto import (
     MESES_PREV,
     TOP,
@@ -25,54 +31,18 @@ from src.serving.relatorio_texto import (
     frases_resumo,
 )
 
-
-def _svg(serie: pd.DataFrame, corte, largura: int = 760, altura: int = 230) -> str:
-    """Gráfico do total mensal: realizado (24 meses) + previsão p50 com faixa p10–p90. SVG puro (sem biblioteca)."""
-    s = serie[serie["periodo"] >= pd.Timestamp(corte) - pd.DateOffset(months=24)].reset_index(drop=True)
-    if len(s) < 2:
-        return ""
-    vals = s[["realizado", "prev_p10", "prev_p50", "prev_p90"]].to_numpy(dtype=float)
-    top = np.nanmax(vals) * 1.08 if np.isfinite(np.nanmax(vals)) else 1.0
-    m_esq, m_inf, m_sup = 56, 26, 12
-    w, h = largura - m_esq - 30, altura - m_inf - m_sup
-    x = lambda i: m_esq + i * w / (len(s) - 1)                     # noqa: E731
-    y = lambda v: m_sup + h - (v / top) * h                         # noqa: E731
-    pts = lambda col: " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(s[col]) if pd.notna(v))  # noqa: E731
-    fut = s.index[s["prev_p50"].notna()]
-    banda = ""
-    if len(fut):
-        up = [f"{x(i):.1f},{y(s.at[i, 'prev_p90']):.1f}" for i in fut]
-        lo = [f"{x(i):.1f},{y(s.at[i, 'prev_p10']):.1f}" for i in fut[::-1]]
-        banda = f"<polygon points='{' '.join(up + lo)}' fill='var(--als-banda)' stroke='none'/>"
-        # liga o último realizado ao 1º mês previsto
-        ult = s.index[s["realizado"].notna()]
-        if len(ult):
-            i0, i1 = ult[-1], fut[0]
-            banda += (f"<line x1='{x(i0):.1f}' y1='{y(s.at[i0, 'realizado']):.1f}' x2='{x(i1):.1f}' "
-                      f"y2='{y(s.at[i1, 'prev_p50']):.1f}' stroke='var(--als-prev)' stroke-width='2' stroke-dasharray='4 3'/>")
-    grade = ""
-    for k in range(5):
-        v = top * k / 4
-        grade += (f"<line x1='{m_esq}' x2='{m_esq + w}' y1='{y(v):.1f}' y2='{y(v):.1f}' stroke='var(--als-grade)'/>"
-                  f"<text x='{m_esq - 6}' y='{y(v) + 4:.1f}' text-anchor='end'>{_mil(v)}</text>")
-    rot = "".join(f"<text x='{x(i):.1f}' y='{altura - 8}' text-anchor='middle'>{_mes(m)}</text>"
-                  for i, m in enumerate(s["periodo"]) if i % 3 == 0 or i == len(s) - 1)
-    return (f"<svg viewBox='0 0 {largura} {altura}' width='100%' style='max-width:{largura}px' role='img' "
-            f"aria-label='Total mensal de amostras: realizado e previsão'>{grade}{banda}"
-            f"<polyline points='{pts('realizado')}' fill='none' stroke='var(--als-real)' stroke-width='2.2'/>"
-            f"<polyline points='{pts('prev_p50')}' fill='none' stroke='var(--als-prev)' stroke-width='2.2' "
-            f"stroke-dasharray='5 3'/>{rot}</svg>"
-            "<div class='leg'><span class='sw r'></span>realizado <span class='sw p'></span>previsão (p50) "
-            "<span class='sw b'></span>faixa provável (p10–p90)</div>")
+ARQUIVO_HTML = "relatorio_tecnico.html"
+C = viz_als.CORES
 
 
 def _tab_html(df: pd.DataFrame) -> str:
     if df is None or df.empty:
         return "<p><i>(vazio)</i></p>"
-    cab = "".join(f"<th>{_h.escape(str(c))}</th>" for c in df.columns)
-    lin = "".join("<tr>" + "".join(f"<td>{_h.escape(_fmt(v))}</td>" for v in r) + "</tr>"
-                  for r in df.itertuples(index=False))
-    return f"<table><thead><tr>{cab}</tr></thead><tbody>{lin}</tbody></table>"
+    num = [" class='r'" if pd.api.types.is_numeric_dtype(df[c]) else "" for c in df.columns]
+    cab = "".join(f"<th{n}>{_h.escape(str(c))}</th>" for c, n in zip(df.columns, num))
+    lin = "".join("<tr>" + "".join(f"<td{n}>{_h.escape(_fmt(v))}</td>" for v, n in zip(r, num))
+                  + "</tr>" for r in df.itertuples(index=False))
+    return f"<div class='scroll'><table><thead><tr>{cab}</tr></thead><tbody>{lin}</tbody></table></div>"
 
 
 def _md_inline(txt: str) -> str:
@@ -82,77 +52,157 @@ def _md_inline(txt: str) -> str:
     return re.sub(r"`(.+?)`", r"<code>\1</code>", t)
 
 
+def _num(v) -> float | None:
+    return None if v is None or pd.isna(v) or not np.isfinite(float(v)) else round(float(v), 1)
+
+
+def _kpi(rot: str, valor: str, sub: str = "", sub2: str = "") -> str:
+    s = " · ".join(x for x in (sub, sub2) if x)
+    return (f"<div class='kpi'><div class='kpi-label'>{_h.escape(rot)}</div><div class='kpi-value'>{_h.escape(valor)}"
+            f"</div><div class='kpi-sub'>{_h.escape(s)}</div></div>")
+
+
 def _cartoes(f: dict) -> str:
     c = []
     if f.get("n_3m"):
         sub = ("= mesmo período do ano anterior" if _ingenuo(f) else
                f"{_pct(f['prev_3m'] / f['aa_3m'] - 1, 1, True)} vs ano anterior" if f.get("aa_3m") else "")
-        c.append(("Previsão próximos 3 meses", _mil(f["prev_3m"]), f"faixa {_faixa(f['prev_3m_p10'], f['prev_3m_p90'])}", sub))
+        c.append(_kpi("Previsão próximos 3 meses", _mil(f["prev_3m"]), f"faixa {_faixa(f['prev_3m_p10'], f['prev_3m_p90'])}", sub))
     if not _vazio(f.get("real_12m")):
         sub = (f"{_pct(f['real_12m'] / f['real_12m_ant'] - 1, 1, True)} vs 12m anteriores" if f.get("real_12m_ant") else "")
-        c.append(("Realizado últimos 12 meses", _mil(f["real_12m"]), "amostras", sub))
+        c.append(_kpi("Realizado últimos 12 meses", _mil(f["real_12m"]), "amostras", sub))
     if f.get("pot_12m_pa"):
-        c.append(("% Achieved", _pct(f["real_12m_pa"] / f["pot_12m_pa"]), f"potencial {_mil(f['pot_12m_pa'])}/ano",
-                  f"{_mil(f.get('gap_total'))} não capturadas"))
+        c.append(_kpi("% Achieved", _pct(f["real_12m_pa"] / f["pot_12m_pa"]), f"potencial {_mil(f['pot_12m_pa'])}/ano",
+                      f"{_mil(f.get('gap_total'))} não capturadas"))
     if f.get("alertas") is not None:
-        c.append(("Alertas de queda > 20%", _n(f["alertas"]), f"clientes em {_mes(f['alerta_mes'])}" if f.get("alertas") else "",
-                  (f"−{_mil(f.get('alerta_perda'))} amostras" if f.get("alertas") else "")
-                  + (f" · {f['alertas_sem_envio']} sem envio" if f.get("alertas_sem_envio") else "")))
-    return "<div class='cards'>" + "".join(
-        f"<div class='card'><div class='k'>{_h.escape(a)}</div><div class='v'>{_h.escape(b)}</div>"
-        f"<div class='s'>{_h.escape(d)}</div><div class='s2'>{_h.escape(e)}</div></div>" for a, b, d, e in c) + "</div>"
+        c.append(_kpi("Alertas de queda > 20%", _n(f["alertas"]), f"clientes em {_mes(f['alerta_mes'])}" if f.get("alertas") else "",
+                      (f"−{_mil(f.get('alerta_perda'))} amostras" if f.get("alertas") else "")
+                      + (f" · {f['alertas_sem_envio']} sem envio" if f.get("alertas_sem_envio") else "")))
+    return "<div class='kpi-row'>" + "".join(c) + "</div>"
+
+
+def _grafico_total(serie: pd.DataFrame, corte) -> str:
+    """Total mensal: realizado (24 meses), previsão p50 tracejada, faixa p10–p90 e potencial pontilhado."""
+    s = serie[serie["periodo"] >= pd.Timestamp(corte) - pd.DateOffset(months=24)].reset_index(drop=True)
+    if len(s) < 2:
+        return ""
+    x = [f"{p:%Y-%m-%d}" for p in s["periodo"]]
+    h = s["realizado"].notna()
+    fut = s["prev_p50"].notna()
+    xs = [x[i] for i in range(len(s)) if fut[i]]
+    ult = [i for i in range(len(s)) if h[i]]
+    x50, y50 = list(xs), [_num(v) for v in s.loc[fut, "prev_p50"]]
+    if ult and xs:                       # liga o último realizado ao 1º mês previsto
+        x50, y50 = [x[ult[-1]], *x50], [_num(s.at[ult[-1], "realizado"]), *y50]
+    hv = "<b>%{fullData.name}</b><br>%{x|%b/%Y}: %{y:,.0f}<extra></extra>"
+    tr = [
+        {"type": "scatter", "mode": "lines", "x": xs, "y": [_num(v) for v in s.loc[fut, "prev_p90"]], "name": "p90",
+         "line": {"width": 0}, "showlegend": False, "hoverinfo": "skip"},
+        {"type": "scatter", "mode": "lines", "x": xs, "y": [_num(v) for v in s.loc[fut, "prev_p10"]],
+         "name": "faixa provável (p10–p90)", "fill": "tonexty", "fillcolor": C["faixa"], "line": {"width": 0},
+         "hoverinfo": "skip"},
+        {"type": "scatter", "mode": "lines+markers", "x": [x[i] for i in ult], "y": [_num(s.at[i, "realizado"]) for i in ult],
+         "name": "realizado", "line": {"color": C["real"], "width": 2.4}, "marker": {"size": 5}, "hovertemplate": hv},
+        {"type": "scatter", "mode": "lines+markers", "x": x50, "y": y50, "name": "previsão (p50)",
+         "line": {"color": C["prev"], "width": 2.4, "dash": "dash"}, "marker": {"size": 5}, "hovertemplate": hv},
+    ]
+    if "potencial" in s and s["potencial"].notna().any():
+        tr.append({"type": "scatter", "mode": "lines", "x": x, "y": [_num(v) for v in s["potencial"]], "name": "potencial",
+                   "line": {"color": C["pot"], "width": 1.6, "dash": "dot"}, "visible": "legendonly", "hovertemplate": hv})
+    lay = {"xaxis": {"type": "date", "tickformat": "%b/%y", "hoverformat": "%b/%Y"},
+           "yaxis": {"title": {"text": "amostras"}}, "margin": {"l": 70, "r": 20, "t": 10, "b": 40},
+           "shapes": [{"type": "line", "xref": "x", "yref": "paper", "x0": f"{pd.Timestamp(corte):%Y-%m-%d}",
+                       "x1": f"{pd.Timestamp(corte):%Y-%m-%d}", "y0": 0, "y1": 1,
+                       "line": {"color": C["neutro"], "width": 1, "dash": "dot"}}]}
+    return viz_als.figura("g-total", "Total mensal: realizado e previsão", tr, lay, altura=360,
+                          nota="Linha azul: amostras realizadas. Tracejado laranja: previsão (cenário central). Área "
+                               "laranja: faixa provável (p10–p90). O potencial aparece ao clicar na legenda.")
+
+
+def _grafico_segmentos(seg: pd.DataFrame) -> str:
+    """Segmentos: realizado 12m, previsão e potencial anual em barras horizontais (maior volume no topo)."""
+    s = seg.head(15).iloc[::-1]
+    y = [str(v) for v in s["segmento"]]
+    hv = "<b>%{y}</b><br>%{fullData.name}: %{x:,.0f}<extra></extra>"
+    tr = [{"type": "bar", "orientation": "h", "y": y, "x": [_num(v) for v in s["realizado 12m"]], "name": "realizado 12m",
+           "marker": {"color": C["real"]}, "hovertemplate": hv}]
+    prev = next((c for c in s.columns if str(c).startswith("previsão")), None)
+    if prev:
+        tr.append({"type": "bar", "orientation": "h", "y": y, "x": [_num(v) for v in s[prev]], "name": prev,
+                   "marker": {"color": C["prev"]}, "hovertemplate": hv})
+    if "potencial anual" in s:
+        tr.append({"type": "bar", "orientation": "h", "y": y, "x": [_num(v) for v in s["potencial anual"]],
+                   "name": "potencial anual", "marker": {"color": C["claro"]}, "hovertemplate": hv})
+    lay = {"barmode": "group", "bargap": 0.25, "margin": {"l": 10, "r": 20, "t": 10, "b": 40},
+           "yaxis": {"automargin": True, "rangemode": "normal", "tickformat": ""},
+           "xaxis": {"gridcolor": C["grade"], "separatethousands": True, "tickformat": ",d"},
+           "legend": {"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"}}
+    return viz_als.figura("g-seg", "Segmentos: volume, previsão e potencial", tr, lay, altura=max(300, 34 * len(s) + 90),
+                          nota="Barras por segmento, do maior volume (topo) para o menor; a diferença entre o potencial e "
+                               "o realizado é o espaço para crescer.")
+
+
+def _grafico_faixas(fx: pd.DataFrame) -> str:
+    cores = [C["bad"], C["warn"], C["ok"], C["navy"]]
+    tr = [{"type": "bar", "x": [str(v) for v in fx["faixa de % Achieved"]], "y": [int(v) for v in fx["clientes"]],
+           "marker": {"color": cores[:len(fx)]}, "text": [_n(v) for v in fx["clientes"]], "textposition": "outside",
+           "cliponaxis": False, "hovertemplate": "%{x}: %{y:,.0f} clientes<extra></extra>"}]
+    return viz_als.figura("g-faixas", "Clientes por faixa de % Achieved", tr,
+                          {"showlegend": False, "margin": {"l": 60, "r": 20, "t": 24, "b": 40},
+                           "yaxis": {"title": {"text": "clientes"}}}, altura=300)
+
+
+def _sec(titulo: str, corpo: str, sid: str = "") -> str:
+    a = f' id="{sid}"' if sid else ""
+    return f"<section{a}><h2>{_h.escape(titulo)}</h2>{corpo}</section>"
 
 
 def render(t: dict) -> str:
-    """HTML do relatório a partir de `relatorio.resumo(...)`: cartões, gráfico e tabelas (para `displayHTML`)."""
+    """Página do relatório técnico a partir de `relatorio.resumo(...)` (para gravar e para o `displayHTML`)."""
     f = t["fatos"]
     ok = f["g4_ok"]
-    li = lambda xs: "<ul>" + "".join(f"<li>{_md_inline(x)}</li>" for x in xs) + "</ul>"  # noqa: E731
-    corte = f" · corte {f['corte']:%d/%m/%Y}" if f.get("corte") is not None else ""
-    corpo = [f"<h2>ALS OilModel · previsão de consumo de amostras{corte}</h2>",
-             f"<p class='g4 {'ok' if ok else 'nok'}'>Contrato G4: <b>{'APROVADO' if ok else 'REPROVADO'}</b> "
-             f"({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens ok)</p>",
-             "<div class='como-ler'><b>Como ler</b><ol>" + "".join(f"<li>{_md_inline(x)}</li>" for x in como_ler(f))
-             + "</ol></div>",
-             _cartoes(f), "<h3>1. Em resumo</h3>", li(frases_resumo(f)),
-             "<h3>2. Como chegamos aqui</h3>", li(como_chegamos(f))]
+    li = lambda xs: "<ul class='tight'>" + "".join(f"<li>{_md_inline(x)}</li>" for x in xs) + "</ul>"  # noqa: E731
+    corte = f"{f['corte']:%d/%m/%Y}" if f.get("corte") is not None else ""
+    chip = (f"<span class='chip {'ok' if ok else 'bad'}'>Contrato G4: {'APROVADO' if ok else 'REPROVADO'} "
+            f"({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens ok)</span>")
+    topo = (f"<header class='top'><div class='eyebrow'>ALS OilModel · relatório técnico</div>"
+            f"<h1>Previsão de consumo de amostras{' · corte ' + corte if corte else ''}</h1>"
+            f"<div class='chips'>{chip}"
+            + (f"<span class='chip neutral'>modelo {_h.escape(str(f['modelo']))}</span>" if f.get("modelo") else "")
+            + "</div></header>")
+    corpo = [topo,
+             _sec("Visão geral", _cartoes(f) + "<div class='purpose'><b>Como ler</b><ol>"
+                  + "".join(f"<li>{_md_inline(x)}</li>" for x in como_ler(f)) + "</ol></div>", "sec-geral"),
+             _sec("1. Em resumo", li(frases_resumo(f))),
+             _sec("2. Como chegamos aqui", li(como_chegamos(f)))]
     if "serie_grafico" in t and f.get("corte") is not None:
-        corpo.append("<h3>3. Total mensal: o que esperar</h3>" + _svg(t["serie_grafico"], f["corte"]))
         pm = t["previsao_mensal"]
         tab = pd.DataFrame({"mês": [_mes(m) for m in pm["periodo"]], "previsão (p50)": pm["prev_p50"],
                             "p10": pm["prev_p10"], "p90": pm["prev_p90"], "mesmo mês ano anterior": pm["ano_anterior"],
                             "variação": [_pct(v, 1, True) for v in pm["var_aa"]]})
         if pm["var_aa"].abs().max() < 0.005:   # ingênuo sazonal: previsão = ano anterior, a coluna não informa
             tab = tab.drop(columns="variação")
-        corpo.append(_tab_html(tab))
+        corpo.append(_sec("3. Total mensal: o que esperar", _grafico_total(t["serie_grafico"], f["corte"]) + _tab_html(tab)))
     if "segmentos" in t:
-        corpo.append("<h3>4. Segmentos: volume e espaço para crescer</h3>" + _tab_html(t["segmentos"].head(15)))
+        corpo.append(_sec("4. Segmentos: volume e espaço para crescer",
+                          _grafico_segmentos(t["segmentos"]) + _tab_html(t["segmentos"].head(15))))
     elif "prev_por_segmento" in t:
-        corpo.append(f"<h3>4. Previsão p50 dos próximos {MESES_PREV} meses por segmento</h3>"
-                     + _tab_html(t["prev_por_segmento"].head(15)))
+        corpo.append(_sec(f"4. Previsão p50 dos próximos {MESES_PREV} meses por segmento",
+                          _tab_html(t["prev_por_segmento"].head(15))))
     if "pct_faixas" in t:
-        corpo.append("<h3>5. Clientes: % Achieved e maior potencial não capturado</h3>" + _tab_html(t["pct_faixas"])
-                     + "<p></p>" + _tab_html(t["maior_gap_potencial"]))
+        corpo.append(_sec("5. Clientes: % Achieved e maior potencial não capturado",
+                          _grafico_faixas(t["pct_faixas"]) + _tab_html(t["pct_faixas"])
+                          + f"<h3>{TOP} clientes com maior potencial não capturado</h3>" + _tab_html(t["maior_gap_potencial"])))
     if "maiores_quedas" in t:
-        corpo.append("<h3>6. Alertas de queda e sem envio</h3>" + _tab_html(t["alertas_por_tipo"].head(10))
-                     + f"<p>Top {TOP} quedas (maior base):</p>" + _tab_html(t["maiores_quedas"]))
-    corpo.append("<h3>7. Cuidados de leitura</h3>" + li(cuidados(f)))
+        corpo.append(_sec("6. Alertas de queda e sem envio", _tab_html(t["alertas_por_tipo"].head(10))
+                          + f"<h3>Top {TOP} quedas (maior base)</h3>" + _tab_html(t["maiores_quedas"])))
+    corpo.append(_sec("7. Cuidados de leitura", li(cuidados(f))))
     apend = _tab_html(t["tabelas"]) + (_tab_html(t["niveis"]) if "niveis" in t else "")
     if not t["checagens"].empty:
         apend += "<p>Checagens com falha:</p>" + _tab_html(t["checagens"])
-    corpo.append(f"<details><summary><b>8. Apêndice técnico</b></summary>{apend}</details>")
-    estilo = (
-        "<style>.alsr{--als-real:#1f6feb;--als-prev:#d4761c;--als-banda:rgba(212,118,28,.18);--als-grade:#e3e3e3;"
-        "--als-borda:#ddd;--als-fundo:#f6f8fa;font:14px/1.45 'Segoe UI',sans-serif;color:#1f2328;max-width:980px}"
-        ".alsr h2{margin:4px 0}.alsr h3{margin:18px 0 6px;border-bottom:1px solid var(--als-borda);padding-bottom:3px}"
-        ".alsr table{border-collapse:collapse;font-size:13px;margin:4px 0}.alsr td,.alsr th{padding:3px 9px;"
-        "border-bottom:1px solid var(--als-borda);text-align:right}.alsr td:first-child,.alsr th:first-child"
-        "{text-align:left}.alsr th{background:var(--als-fundo)}.alsr .g4.ok{color:#1a7f37}.alsr .g4.nok{color:#cf222e}.alsr .como-ler{border:1px solid #d0d7de;border-radius:6px;padding:8px 12px;margin:8px 0}"
-        ".alsr .cards{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.alsr .card{flex:1 1 200px;border:1px solid "
-        "var(--als-borda);border-radius:8px;padding:10px 12px;background:var(--als-fundo)}.alsr .k{font-size:12px;"
-        "color:#59636e}.alsr .v{font-size:26px;font-weight:600}.alsr .s,.alsr .s2{font-size:12px;color:#59636e}"
-        ".alsr svg text{font-size:11px;fill:#59636e}.alsr .leg{font-size:12px;color:#59636e}.alsr .sw{display:inline-block;"
-        "width:14px;height:4px;margin:0 4px 2px 10px;vertical-align:middle}.alsr .sw.r{background:var(--als-real)}"
-        ".alsr .sw.p{background:var(--als-prev)}.alsr .sw.b{background:var(--als-banda);height:10px}"
-        ".alsr code{background:var(--als-fundo);padding:0 3px;border-radius:3px}</style>")
-    return estilo + "<div class='alsr'>" + "".join(corpo) + "</div>"
+    corpo.append(_sec("8. Apêndice técnico", f"<details><summary>Tabelas, níveis e checagens</summary>{apend}</details>"))
+    corpo.append("<footer>Previsão = cenário central (p50); faixa provável = p10 a p90. Gerado pelo notebook "
+                 "als_kpi_completo a partir de Files/als_oilmodel/saida/.</footer>")
+    return layout_als.pagina("Relatório técnico · previsão de consumo", "".join(corpo),
+                             eyebrow="ALS OilModel · relatório técnico", data=f"Corte {corte}" if corte else "",
+                             head=viz_als.HEAD, scripts=viz_als.JS_BASE + viz_als.INICIAR)

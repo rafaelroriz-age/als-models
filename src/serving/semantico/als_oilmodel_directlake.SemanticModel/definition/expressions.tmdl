@@ -1,8 +1,0 @@
-/// DirectLake sobre o endpoint SQL do lakehouse; preencher só na cópia local, fora do git
-expression DatabaseQuery =
-		let
-		    database = Sql.Database("<endpoint-sql-do-lakehouse>", "<id-do-lakehouse>")
-		in
-		    database
-
-	annotation PBI_IncludeFutureArtifacts = False

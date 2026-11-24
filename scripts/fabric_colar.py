@@ -74,7 +74,7 @@ def _titulo(c: dict, i: int) -> str:
     if primeira.startswith(("# Etapa B", "# Etapa V")):
         return primeira[2:72]
     if "relatorio.markdown(" in _texto(c):
-        return "Etapa 3: RELATÓRIO na tela (tabelas + texto para copiar no Teams/e-mail)"
+        return "Etapa 3: relatórios técnico (na tela) e executivo (com filtros) + texto para o Teams/e-mail"
     for ini, dica in dicas.items():
         if primeira.startswith(ini):
             return dica
