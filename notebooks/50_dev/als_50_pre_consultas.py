@@ -3,14 +3,15 @@
 Roda só no Fabric (Spark). Lê o lakehouse do parâmetro `lakehouse` (padrão LakehouseOel; local/env: ALS_LAKEHOUSE)
 somente com SELECT e monta:
   v_als_src_*            projeção das tabelas de origem (S360 em bronze_s360, Zoho em silver_zoho)
-  v_als_amostras_mes     amostras por cliente S360 × equipamento × mês, sem avulsas (regras da T14)
+  v_als_amostras_mes     amostras por cliente S360 × equipamento × laboratório × mês, sem avulsas (regras da T14)
   v_als_forecast_consumo, v_als_pct_achieved, v_als_alertas   saídas no contrato (src/serving/contrato.py)
 Grava no Files do lakehouse padrão do notebook (o anexado no deploy): forecast_consumo.parquet, pct_achieved.parquet,
 alertas.parquet (só as aprovadas no G4) e relatorio_dev.json. Com `gravar_gold` ligado e `schema_gold` informado (D31),
 grava também as aprovadas como Delta `<schema_gold>.als_fc_*` (T56, src/serving/gold.py); fora isso, nenhuma tabela
 permanente e nenhuma escrita na área de tabelas.
 Forecast = modelo vencedor do backtest por nível (saida/backtest/vencedores.json, notebook als_52) com a faixa
-calibrada; sem backtest, ingênuo sazonal. Também grava saida/snapshots/, erro_snapshots.parquet e completude.parquet.
+calibrada; sem backtest, ingênuo sazonal. Também grava saida/snapshots/, erro_snapshots.parquet, completude.parquet
+e mix_laboratorio.parquet (laboratório por cliente, 12 meses).
 Publicar/rodar: python scripts/fabric_deploy.py [--aplicar] e python scripts/fabric_run.py als_50_pre_consultas.
 """
 # %% [parameters]
@@ -99,6 +100,10 @@ _err = acompanhamento.erro_snapshots(SAIDA / "snapshots", serie, CORTE)
 if len(_err):
     _err.to_parquet(SAIDA / "erro_snapshots.parquet", index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
 COMPLETUDE.to_parquet(SAIDA / "completude.parquet", index=False)
+# laboratório por cliente (12 meses antes do corte): participação e principal; nome e país entram na T52/T53
+MIX_LAB = dev.mix_laboratorio(amostras, clientes, accounts, CORTE)
+MIX_LAB.to_parquet(SAIDA / "mix_laboratorio.parquet", index=False)
+print(f"mix_laboratorio: {MIX_LAB['laboratorio_id'].nunique()} laboratórios, {MIX_LAB['cliente_id'].nunique()} clientes")
 for nome, df in saidas.items():
     if len(df):
         try:

@@ -599,7 +599,7 @@ G0 hoje (`src/gates/checks.py`): 22 de 27 checagens passam. As 5 falhas são ach
 | `data_processo` | `datetime2` | ✓ |
 | `data_saida_laboratorio` | `datetime2` | ✓ |
 | `data_atualizacao_finalizacao` | `datetime2` | ✓ |
-| `laboratorio_id` | `bigint` | ✓ |
+| `laboratorio_id` | `bigint` | ✓ | Lido pelo pipeline desde 24/11/2026 (`v_als_src_amostra`, mix por cliente em `saida/mix_laboratorio.parquet`).
 | `valor_servico_valor` | `decimal` | ✓ |
 | `valor_servico_moeda` | `varchar` | ✓ |
 | `operacao_id` | `varchar` | ✓ |

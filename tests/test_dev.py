@@ -288,3 +288,42 @@ def test_reconciliar_clientes_somam_o_segmento(serie):
     c0 = sem[(sem["nivel"] == "cliente") & sem["prev_p50"].notna()]
     assert not np.allclose(c0.groupby(["segmento", "periodo"])["prev_p50"].sum().sort_index().to_numpy(),
                            seg.reindex(soma.index).sort_index().to_numpy())
+
+
+def test_laboratorio_na_projecao_e_no_agrupamento():
+    assert "laboratorio_id" in dev.FONTES["v_als_src_amostra"][2]
+    sql = dev.sql_amostras_mes(DESDE, CORTE)
+    assert "a.laboratorio_id AS laboratorio" in sql and "a.laboratorio_id, YEAR" in sql
+
+
+def test_laboratorio_abre_a_contagem_sem_mudar_a_serie():
+    amostras, clientes, accounts = entradas()
+    # cliente 2 divide as amostras entre dois laboratórios; os outros ficam num só
+    lab = amostras.assign(laboratorio=np.where(amostras["cliente_id"] == 2, 7, 3))
+    metade = lab[lab["cliente_id"] == 2].assign(laboratorio=9, amostras=lambda x: x["amostras"] // 2)
+    lab.loc[lab["cliente_id"] == 2, "amostras"] -= metade["amostras"].to_numpy()
+    lab = pd.concat([lab, metade[metade["amostras"] > 0]], ignore_index=True)
+    s_lab = dev.series_mensais(lab, clientes, accounts, DESDE, CORTE)
+    s_ori = dev.series_mensais(amostras, clientes, accounts, DESDE, CORTE)
+    chave = ["nivel", "entidade_id", "periodo"]
+    pd.testing.assert_frame_equal(s_lab.sort_values(chave).reset_index(drop=True),
+                                  s_ori.sort_values(chave).reset_index(drop=True))
+
+    mix = dev.mix_laboratorio(lab, clientes, accounts, CORTE)
+    assert list(mix.columns) == ["cliente_id", "laboratorio_id", "amostras_12m", "participacao", "principal"]
+    assert np.allclose(mix.groupby("cliente_id")["participacao"].sum(), 1.0)
+    assert mix.groupby("cliente_id")["principal"].sum().eq(1).all()
+    c2 = mix[mix["cliente_id"] == "22222222"]
+    assert set(c2["laboratorio_id"]) == {"7", "9"}
+    assert set(mix.loc[mix["cliente_id"] == "11111111", "laboratorio_id"]) == {"3"}
+    ini = CORTE - pd.DateOffset(months=12)
+    no_ano = lab[pd.to_datetime(dict(year=lab["ano"], month=lab["mes"], day=1)) >= ini]["amostras"].sum()
+    assert mix["amostras_12m"].sum() == no_ano
+
+
+def test_mix_laboratorio_sem_coluna_e_sem_laboratorio():
+    amostras, clientes, accounts = entradas()
+    assert dev.mix_laboratorio(amostras, clientes, accounts, CORTE).empty
+    nulo = amostras.assign(laboratorio=np.nan)
+    mix = dev.mix_laboratorio(nulo, clientes, accounts, CORTE)
+    assert set(mix["laboratorio_id"]) == {"sem_laboratorio"} and mix["principal"].all()
