@@ -226,6 +226,7 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 ### Só o Brasil aparece (24/11, [27](27_investigacao_paises.md))
 
 - **Pedido do usuário:** dados de Brasil, Turquia, Chile, México e Tchéquia; hoje só o Brasil é visto. **Causa ainda não apurada.**
+- **25/11, consulta 1:** a `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações (BRASIL, CHILE, MEXICO, EUA, CZECH_REPUBLIC, TURKEY, SAUDI_ARABIA, UK). Os labs de fora existem na origem; H2 (não cadastrado) descartada. Pendente: consulta 2 (amostras por laboratório).
 - No código não há filtro de país, operação nem laboratório. Hipóteses H1–H7 no 27 §2 (permissão, ingestão, outro sistema, silver, descarte no pipeline, falta de identificação, CRM/ERP só Brasil), numeração própria do 27. Diagnóstico `als_53` pronto, ainda não executado.
 
 ## 4. Correções feitas na documentação

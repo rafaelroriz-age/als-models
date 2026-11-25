@@ -48,7 +48,8 @@ GROUP BY a.laboratorio_id, l.nome
 ORDER BY amostras DESC;
 ```
 
-Só laboratórios do Brasil: o problema está antes do projeto (H1 a H3). Aparecem os outros: está na cadeia (H4 a H6).
+**Resultado da consulta 1 (25/11, `consulta_labs.json`, na raiz do repo):** a tabela `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações: BRASIL (11, incluindo Guiné e Angola, que também usam fuso de São Paulo), CHILE (1, Santiago), MEXICO (1, Mexico City), EUA (1, Tampa), CZECH_REPUBLIC (1, Prague), TURKEY (1, Istanbul), SAUDI_ARABIA (1, Saudi Arabia - Commercial), UK (1, Hawarden). Ou seja, H2 (lab não cadastrado) fica descartada. H1 (permissão) fica muito improvável para essa tabela. Falta a consulta 2 (amostras por laboratório): se os labs de fora têm amostras, a falha está na cadeia (H4 a H6); se não têm, a origem não gera amostra para eles (H2, "cadastrado sem amostras").
+
 
 Se o portal não abrir o lakehouse para você, registre isso: já é a resposta de acesso (H1).
 
