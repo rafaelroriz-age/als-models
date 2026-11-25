@@ -837,6 +837,8 @@ G0 hoje (`src/gates/checks.py`): 22 de 27 checagens passam. As 5 falhas são ach
 
 #### Tabela: `laboratorio`
 
+> Consulta de 25/11 (T52, `bronze_s360.laboratorio`): 17 laboratórios em 6 operações (BRASIL 11, CHILE, MEXICO, EUA, CZECH_REPUBLIC, TURKEY, SAUDI_ARABIA, UK). Amostras por laboratório e análise dos países em [27](27_investigacao_paises.md) §3.1.
+
 **Colunas**: 21
 
 | Coluna | Tipo | Nullable |

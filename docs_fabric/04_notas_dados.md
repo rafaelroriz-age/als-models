@@ -65,3 +65,9 @@ Perfil executado contra o SQL endpoint do LakehouseOel (somente leitura); tabela
 - **Qualidade:** `data_coleta` 25,81% nula e com valores impossíveis (ano 0001, 1969, 2115); 150 `amostra.id` duplicados; 1.652 itens duplicados em `notassaida`; horímetro com 85 negativos, P99 de 618 mil h e 21 mil valores > 1 mi h; `accounts.id_protheus` 100% nulo.
 - **Impacto:** KPI 1 depende de definir a data de referência da amostra e a regra de deduplicação; KPI 2 tem só 27 meses de faturamento e out/2026 parcial.
 - **G0:** 22/27 checagens passam; as 5 falhas são achados reais (listados em 08). Pendente decidir limiares e validar casamento de chaves (T03).
+
+## Laboratórios e países (25/11, T52)
+
+- `bronze_s360.laboratorio`: 17 laboratórios em 6 operações (Brasil 11; Chile, México, EUA, Tchéquia, Turquia, Arábia Saudita e Reino Unido, 1 cada). Detalhe em [27](27_investigacao_paises.md) §3.1 e [08](08_dicionario_de_dados_discovery.md).
+- Amostras na bronze (ordem de grandeza, ~8,8 milhões no total): Brasil ≈ 92%; Chile, México, Tchéquia e Turquia juntos ≈ 8%; ~22% sem laboratório (`laboratorio_id` nulo). Arábia Saudita e Reino Unido: 0 amostras.
+- Atenção: o `laboratorio_id` nulo (~1,9 milhão) não dá para atribuir a país pelo caminho atual.

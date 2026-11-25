@@ -48,7 +48,7 @@ GROUP BY a.laboratorio_id, l.nome
 ORDER BY amostras DESC;
 ```
 
-**Resultado da consulta 1 (25/11, `consulta_labs.json`, na raiz do repo):** a tabela `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações: BRASIL (11, incluindo Guiné e Angola, que também usam fuso de São Paulo), CHILE (1, Santiago), MEXICO (1, Mexico City), EUA (1, Tampa), CZECH_REPUBLIC (1, Prague), TURKEY (1, Istanbul), SAUDI_ARABIA (1, Saudi Arabia - Commercial), UK (1, Hawarden). Ou seja, H2 (lab não cadastrado) fica descartada. H1 (permissão) fica muito improvável para essa tabela. 
+**Resultado da consulta 1 (25/11, `data/consulta_labs.json`, fora do git):** a tabela `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações: BRASIL (11, incluindo Guiné e Angola, que também usam fuso de São Paulo), CHILE (1, Santiago), MEXICO (1, Mexico City), EUA (1, Tampa), CZECH_REPUBLIC (1, Prague), TURKEY (1, Istanbul), SAUDI_ARABIA (1, Saudi Arabia - Commercial), UK (1, Hawarden). Ou seja, H2 (lab não cadastrado) fica descartada. H1 (permissão) fica muito improvável para essa tabela. 
 
 **Resultado da consulta 2 (25/11, `data/amostras_paises.json`, sem filtros do pipeline):**
 

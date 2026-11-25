@@ -225,9 +225,12 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 
 ### Só o Brasil aparece (24/11, [27](27_investigacao_paises.md))
 
-- **Pedido do usuário:** dados de Brasil, Turquia, Chile, México e Tchéquia; hoje só o Brasil é visto. **Causa ainda não apurada.**
-- **25/11, consulta 1:** a `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações (BRASIL, CHILE, MEXICO, EUA, CZECH_REPUBLIC, TURKEY, SAUDI_ARABIA, UK). Os labs de fora existem na origem; H2 (não cadastrado) descartada. Pendente: consulta 2 (amostras por laboratório).
-- No código não há filtro de país, operação nem laboratório. Hipóteses H1–H7 no 27 §2 (permissão, ingestão, outro sistema, silver, descarte no pipeline, falta de identificação, CRM/ERP só Brasil), numeração própria do 27. Diagnóstico `als_53` pronto, ainda não executado.
+- **Pedido do usuário (25/11):** dados de Brasil, Turquia, Chile, México e Tchéquia, para **as duas KPI** (consumo de amostras e vendas, que deriva do consumo). Hoje só o Brasil é visto. **Causa ainda não apurada.**
+- **Consulta 1 (25/11):** a `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações (BRASIL 11, CHILE, MEXICO, EUA, CZECH_REPUBLIC, TURKEY, SAUDI_ARABIA, UK). Os labs de fora existem na origem; H2 (não cadastrado) descartada para eles.
+- **Consulta 2 (25/11, `data/amostras_paises.json`):** Chile (464.775 amostras, última 24/11), Tchéquia (159.864, 25/11), México (71.028, 24/11) e Turquia (278, 25/11) têm amostras recentes na bronze. Logo a falta não está na origem para esses países: H1 e H2 descartadas para eles; a perda está depois da bronze (H4 a H6). Arábia Saudita e Reino Unido têm **0 amostras** (H2, "cadastrado sem amostras"; confirmar com o dono da ingestão). Há 1,9 milhão de amostras sem laboratório, que não dá para atribuir a país.
+- **Candidata a causa (H5, a confirmar com a consulta 3):** `sql_amostras_mes` (`src/pipeline/dev.py`) faz `JOIN` com compartimento e equipamento; amostra sem um dos dois some. Combina com 24,7% das amostras sem compartimento (§1 do 27).
+- **Silver (H4):** o pipeline não lê a silver; relatórios e acesso direto podem ler (`silver_s360.fato_amostra_aberta`, `fato_amostra_concluida`). A consulta 4 compara bronze × silver por laboratório. O usuário confirmou (25/11) que as duas camadas podem ser usadas para o diagnóstico.
+- Pendentes: consultas 3 (etapas do pipeline) e 4 (bronze × silver), mensagem ao Caio e o `als_53` no Fabric. Hipóteses H1–H6 no 27 §2, numeração própria do 27. No código não há filtro de país, operação nem laboratório.
 
 ## 4. Correções feitas na documentação
 
@@ -270,7 +273,7 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 - Equipamentos com `ativo = 1` e sem coleta (463.941) e com flag 0 mas coleta recente (431 casos, classificados como inativos pela flag): a revisar com o negócio (R3).
 
 - **Checklist do Caio (12/11, [20](20_plano_checklist_caio_labs_e_sem_segmento.md) §1, T55):** 2 notebooks ✅; **o que é a "ordem de compra"**; **tabelas criadas no lakehouse** (liberadas em 18/11, D27; o detalhe passa para a T71); nomes dos 4 laboratórios do Brasil e país de cada laboratório principal.
-- **Países (24/11, [27](27_investigacao_paises.md) §4):** existe outro workspace/lakehouse ou segurança por linha? Turquia, Chile, México e Tchéquia usam o S360? A ingestão filtra país na origem? Quem aprova o acesso?
+- **Países (24/11, [27](27_investigacao_paises.md) §4):** respondido em parte (25/11, consultas 1 e 2): Turquia, Chile, México e Tchéquia usam o S360 e têm amostras. Ainda em aberto: a ingestão filtra país na origem? Existe outro workspace/lakehouse ou segurança por linha? Por que Arábia Saudita e Reino Unido não têm amostras? Quem aprova o acesso?
 - Regra de herança do `segmento` (grupo, campo vizinho, inferência pela frota) e meta de `sem_segmento`: o negócio aceita? (T51).
 - **Operação (D24, 12/11):** o Rafael ou o Caio consegue subir arquivo em `Files/als_oilmodel/` pelo portal? Isso reduziria a colagem a 2–3 células (T62). O Caio aceita agendar o notebook mensal pela interface (T61)? Quem cria os notebooks `als_kpi_vendas` e `als_53_diagnostico_segmento_lab`? (tudo vai na T55).
 - **Escopo (D25):** a cadência **mensal** basta, já que a semanal exigiria uma rodada manual por semana? Existe fonte de EBIT por cliente ou segmento, ou o EBIT fica fora desta fase?
