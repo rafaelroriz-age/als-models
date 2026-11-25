@@ -48,7 +48,54 @@ GROUP BY a.laboratorio_id, l.nome
 ORDER BY amostras DESC;
 ```
 
-**Resultado da consulta 1 (25/11, `consulta_labs.json`, na raiz do repo):** a tabela `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações: BRASIL (11, incluindo Guiné e Angola, que também usam fuso de São Paulo), CHILE (1, Santiago), MEXICO (1, Mexico City), EUA (1, Tampa), CZECH_REPUBLIC (1, Prague), TURKEY (1, Istanbul), SAUDI_ARABIA (1, Saudi Arabia - Commercial), UK (1, Hawarden). Ou seja, H2 (lab não cadastrado) fica descartada. H1 (permissão) fica muito improvável para essa tabela. Falta a consulta 2 (amostras por laboratório): se os labs de fora têm amostras, a falha está na cadeia (H4 a H6); se não têm, a origem não gera amostra para eles (H2, "cadastrado sem amostras").
+**Resultado da consulta 1 (25/11, `consulta_labs.json`, na raiz do repo):** a tabela `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações: BRASIL (11, incluindo Guiné e Angola, que também usam fuso de São Paulo), CHILE (1, Santiago), MEXICO (1, Mexico City), EUA (1, Tampa), CZECH_REPUBLIC (1, Prague), TURKEY (1, Istanbul), SAUDI_ARABIA (1, Saudi Arabia - Commercial), UK (1, Hawarden). Ou seja, H2 (lab não cadastrado) fica descartada. H1 (permissão) fica muito improvável para essa tabela. 
+
+**Resultado da consulta 2 (25/11, `data/amostras_paises.json`, sem filtros do pipeline):**
+
+| Laboratório (operação) | Amostras | Última entrada |
+|---|---:|---|
+| Contagem – Commercial (BRASIL) | 4.480.167 | 25/11/2026 |
+| *sem laboratório (NULL)* | 1.945.905 | — |
+| Ribeirão Preto - Commercial (BRASIL) | 1.180.159 | 25/11/2026 |
+| Santiago – Commercial (CHILE) | 464.775 | 24/11/2026 |
+| Cuiabá - AdvancedLab (BRASIL) | 220.578 | 25/11/2026 |
+| Contagem – Industrial (BRASIL) | 210.210 | 30/12/2022 |
+| Prague - Commercial (CZECH_REPUBLIC) | 159.864 | 25/11/2026 |
+| Mexico City – Commercial (MEXICO) | 71.028 | 24/11/2026 |
+| Diadema - Commercial (BRASIL) | 21.992 | 11/09/2023 |
+| Carajás - Advanced Lab (BRASIL) | 11.624 | 25/11/2026 |
+| Contagem – Transformer Oil (BRASIL) | 3.389 | 23/11/2026 |
+| Angola (BRASIL) | 2.982 | 20/01/2016 |
+| Guiné (BRASIL) | 2.128 | 07/01/2016 |
+| Tampa (EUA) | 439 | 14/10/2024 |
+| Istanbul - Commercial (TURKEY) | 278 | 25/11/2026 |
+| Saudi Arabia - Commercial (SAUDI_ARABIA) | 0 | — |
+| Hawarden - Commercial (UK) | 0 | — |
+
+Leitura:
+- **Chile, México e República Tcheca têm amostras recentes na bronze.** Logo a falta não está na origem: H2 e H1 para esses três ficam descartadas. A perda está no caminho até as saídas (H4 a H6).
+- **Turquia tem só 278 amostras** (última em 25/11), contra 4,5 milhões do maior laboratório. Pode ser volume real pequeno ou perda; a consulta 3 separa as duas coisas.
+- **Arábia Saudita e Reino Unido não têm nenhuma amostra.** Para esses dois, a hipótese é H2 ("cadastrado sem amostras"): sem amostra na origem, nenhum pipeline gera previsão. Precisa confirmar com o dono da ingestão do S360 ou com o time de cada país.
+- **1,9 milhão de amostras sem laboratório.** Não dá para atribuir país por esse caminho. Em `src/pipeline/laboratorio.py` viram `sem_laboratorio`.
+- **Um ponto para o pipeline:** `sql_amostras_mes` (`src/pipeline/dev.py`) faz `JOIN` com compartimento e equipamento; amostra sem um deles some. É o caso do H5 e da perda de 24,7% sem compartimento já registrada na §1.
+
+**Consulta 3 (próxima, só leitura):** mesmos filtros do pipeline, para separar a perda por etapa.
+
+```sql
+SELECT a.laboratorio_id,
+       COUNT(*) AS total,
+       SUM(CASE WHEN c.id IS NULL THEN 1 ELSE 0 END) AS sem_compartimento,
+       SUM(CASE WHEN c.id IS NOT NULL AND e.id IS NULL THEN 1 ELSE 0 END) AS sem_equipamento,
+       SUM(CASE WHEN e.id IS NOT NULL THEN 1 ELSE 0 END) AS com_equipamento
+FROM bronze_s360.amostra a
+LEFT JOIN bronze_s360.compartimento c ON c.id = a.compartimento_id
+LEFT JOIN bronze_s360.equipamento e ON e.id = c.equipamento_id
+WHERE COALESCE(CAST(a.excluido AS INT), 0) = 0
+GROUP BY a.laboratorio_id
+ORDER BY total DESC;
+```
+
+Se a consulta 3 mostrar que Chile, México e Tcheca perdem a maior parte das amostras em `sem_compartimento` ou `sem_equipamento`, a causa é a regra de junção do pipeline (H5), e a correção é tratar amostra sem compartimento ou equipamento com teste.
 
 
 Se o portal não abrir o lakehouse para você, registre isso: já é a resposta de acesso (H1).
