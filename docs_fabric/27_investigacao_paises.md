@@ -97,6 +97,24 @@ ORDER BY total DESC;
 
 Se a consulta 3 mostrar que Chile, México e Tcheca perdem a maior parte das amostras em `sem_compartimento` ou `sem_equipamento`, a causa é a regra de junção do pipeline (H5), e a correção é tratar amostra sem compartimento ou equipamento com teste.
 
+**Consulta 4 (silver, só leitura):** o pipeline lê a bronze, mas os relatórios e o acesso direto podem ler a silver (`silver_s360.fato_amostra_aberta` e `fato_amostra_concluida`, [08](08_dicionario_de_dados_discovery.md)). Esta consulta compara, por laboratório, quantas amostras da bronze chegam à silver. Se um país tem muitas amostras na bronze e poucas na silver, a perda é na silver (H4).
+
+```sql
+SELECT b.laboratorio_id,
+       COUNT(*) AS bronze,
+       SUM(CASE WHEN s.amostra_id IS NOT NULL THEN 1 ELSE 0 END) AS na_silver
+FROM bronze_s360.amostra b
+LEFT JOIN (
+    SELECT amostra_id FROM silver_s360.fato_amostra_aberta
+    UNION
+    SELECT amostra_id FROM silver_s360.fato_amostra_concluida
+) s ON s.amostra_id = b.id
+GROUP BY b.laboratorio_id
+ORDER BY bronze DESC;
+```
+
+Nota: a consulta conta amostras presentes em aberta **ou** concluída. A bronze tem também amostras excluídas (`excluido`), que a silver pode deixar de fora por desenho. Antes de chamar de perda, veja a diferença só entre amostras não excluídas (`COALESCE(CAST(b.excluido AS INT), 0) = 0` no `WHERE`).
+
 
 Se o portal não abrir o lakehouse para você, registre isso: já é a resposta de acesso (H1).
 
