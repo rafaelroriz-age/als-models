@@ -229,8 +229,9 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 - **Consulta 1 (25/11):** a `bronze_s360.laboratorio` tem 17 laboratórios em 6 operações (BRASIL 11, CHILE, MEXICO, EUA, CZECH_REPUBLIC, TURKEY, SAUDI_ARABIA, UK). Os labs de fora existem na origem; H2 (não cadastrado) descartada para eles.
 - **Consulta 2 (25/11, `data/amostras_paises.json`):** Chile (464.775 amostras, última 24/11), Tchéquia (159.864, 25/11), México (71.028, 24/11) e Turquia (278, 25/11) têm amostras recentes na bronze. Logo a falta não está na origem para esses países: H1 e H2 descartadas para eles; a perda está depois da bronze (H4 a H6). Arábia Saudita e Reino Unido têm **0 amostras** (H2, "cadastrado sem amostras"; confirmar com o dono da ingestão). Há 1,9 milhão de amostras sem laboratório, que não dá para atribuir a país.
 - **Candidata a causa (H5, a confirmar com a consulta 3):** `sql_amostras_mes` (`src/pipeline/dev.py`) faz `JOIN` com compartimento e equipamento; amostra sem um dos dois some. Combina com 24,7% das amostras sem compartimento (§1 do 27).
+- **Consulta 3 (25/11):** a junção com compartimento/equipamento perde só 0,8% a 2,2% em México, Tchéquia e Chile, então H5 por junção **não explica** a falta deles. Turquia perde 69,1% (sobram 86 amostras). 85% das amostras sem compartimento são também sem laboratório. Próxima: consulta 8 (data válida e cliente), no 27 §3.1.
 - **Silver (H4):** o pipeline não lê a silver; relatórios e acesso direto podem ler (`silver_s360.fato_amostra_aberta`, `fato_amostra_concluida`). A consulta 4 compara bronze × silver por laboratório. O usuário confirmou (25/11) que as duas camadas podem ser usadas para o diagnóstico.
-- Pendentes: consultas 3 (etapas do pipeline) e 4 (bronze × silver), mensagem ao Caio e o `als_53` no Fabric. Hipóteses H1–H6 no 27 §2, numeração própria do 27. No código não há filtro de país, operação nem laboratório.
+- Pendentes: consultas 8 (data e cliente) e 4 (bronze × silver), mensagem ao Caio e o `als_53` no Fabric. Hipóteses H1–H6 no 27 §2, numeração própria do 27. No código não há filtro de país, operação nem laboratório.
 
 ## 4. Correções feitas na documentação
 

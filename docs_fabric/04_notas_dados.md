@@ -70,4 +70,5 @@ Perfil executado contra o SQL endpoint do LakehouseOel (somente leitura); tabela
 
 - `bronze_s360.laboratorio`: 17 laboratórios em 6 operações (Brasil 11; Chile, México, EUA, Tchéquia, Turquia, Arábia Saudita e Reino Unido, 1 cada). Detalhe em [27](27_investigacao_paises.md) §3.1 e [08](08_dicionario_de_dados_discovery.md).
 - Amostras na bronze (ordem de grandeza, ~8,8 milhões no total): Brasil ≈ 92%; Chile, México, Tchéquia e Turquia juntos ≈ 8%; ~22% sem laboratório (`laboratorio_id` nulo). Arábia Saudita e Reino Unido: 0 amostras.
+- Junção com compartimento/equipamento (consulta 3, 25/11): perda de 2,2% no Chile, 0,9% na Tchéquia, 0,8% no México, 69,1% na Turquia (sobram 86 amostras) e 95,1% nas sem laboratório, que são 85% de todas as sem compartimento.
 - Atenção: o `laboratorio_id` nulo (~1,9 milhão) não dá para atribuir a país pelo caminho atual.

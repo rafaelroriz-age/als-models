@@ -792,7 +792,7 @@ Tarefa T51 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4 e a saída da T48 (
 
 ### T52 · Mapear os laboratórios e os países
 - **Status:** doing
-- **Nota:** 24/11: notebook `als_53` pronto e no pacote de colagem. 25/11: consulta 1 (17 labs em 6 operações) e consulta 2 (amostras: Chile, México, Tchéquia e Turquia têm amostras; Arábia Saudita e Reino Unido têm 0) feitas; faltam consultas 3 e 4 e rodar o als_53 no Fabric (docs_fabric/27)
+- **Nota:** 24/11: notebook `als_53` pronto e no pacote de colagem. 25/11: consulta 1 (17 labs em 6 operações) e consulta 2 (amostras: Chile, México, Tchéquia e Turquia têm amostras; Arábia Saudita e Reino Unido têm 0) feitas; consulta 3 feita (junção não explica Chile, México e Tchéquia; Turquia perde 69%); faltam consultas 8 e 4 e rodar o als_53 no Fabric (docs_fabric/27)
 - **Papel:** @analista-dados
 - **Depende:** T40
 - **Ambiente:** humano

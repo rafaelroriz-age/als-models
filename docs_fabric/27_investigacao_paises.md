@@ -97,6 +97,50 @@ ORDER BY total DESC;
 
 Se a consulta 3 mostrar que Chile, México e Tcheca perdem a maior parte das amostras em `sem_compartimento` ou `sem_equipamento`, a causa é a regra de junção do pipeline (H5), e a correção é tratar amostra sem compartimento ou equipamento com teste.
 
+**Resultado da consulta 3 (25/11, `data/resultados/resultado_consulta_3_invest_paises.json`, fora do git; sem excluídas, sem filtro de data):**
+
+| Laboratório | Amostras | Sem compartimento (descartadas) | Passam a junção |
+|---|---:|---:|---:|
+| Santiago (CHILE) | 464.903 | 10.048 (2,2%) | 454.855 |
+| Prague (CZECH_REPUBLIC) | 159.864 | 1.395 (0,9%) | 158.469 |
+| Mexico City (MEXICO) | 71.028 | 592 (0,8%) | 70.436 |
+| Istanbul (TURKEY) | 278 | 192 (69,1%) | 86 |
+| Contagem – Commercial (BRASIL) | 4.480.976 | 209.158 (4,7%) | 4.271.818 |
+| Ribeirão Preto (BRASIL) | 1.181.189 | 68.587 (5,8%) | 1.112.602 |
+| *sem laboratório (NULL)* | 1.945.799 | 1.849.998 (95,1%) | 95.801 |
+
+Leitura:
+- **H5 (junção) não explica a falta de Chile, México e Tchéquia:** entre 97,8% e 99,2% das amostras deles passam. Falta conferir o filtro de data e o cliente (consulta 8).
+- **Turquia perde 69% na junção** e sobram 86 amostras, antes do filtro de data. É pouco para prever consumo.
+- **Nenhuma amostra tem compartimento sem equipamento**; a perda é toda em `sem_compartimento`.
+- **85% das amostras sem compartimento são também as sem laboratório** (1,85 de 2,18 milhões). Isso explica quase toda a perda de 24,7% da §1.
+
+**Consulta 8 (data e cliente, só leitura):** completa o funil do pipeline depois da junção.
+
+```sql
+WITH base AS (
+    SELECT a.laboratorio_id, cl.id AS cliente,
+           CASE WHEN a.data_coleta >= '2010-01-01' AND a.data_coleta < current_date() THEN a.data_coleta
+                WHEN a.data_entrada_laboratorio >= '2010-01-01' AND a.data_entrada_laboratorio < current_date()
+                THEN a.data_entrada_laboratorio END AS data_ref
+    FROM bronze_s360.amostra a
+    JOIN bronze_s360.compartimento c ON c.id = a.compartimento_id
+    JOIN bronze_s360.equipamento e ON e.id = c.equipamento_id
+    LEFT JOIN bronze_s360.cliente cl ON cl.id = a.cliente_id
+    WHERE COALESCE(CAST(a.excluido AS INT), 0) = 0
+)
+SELECT laboratorio_id,
+       COUNT(*) AS passam_juncao,
+       SUM(CASE WHEN data_ref IS NULL THEN 1 ELSE 0 END) AS sem_data_valida,
+       SUM(CASE WHEN cliente IS NULL THEN 1 ELSE 0 END) AS sem_cliente,
+       SUM(CASE WHEN data_ref >= add_months(current_date(), -12) THEN 1 ELSE 0 END) AS ultimos_12_meses
+FROM base
+GROUP BY laboratorio_id
+ORDER BY passam_juncao DESC;
+```
+
+Se Chile, México e Tchéquia mantiverem amostras com data válida e cliente, eles chegam ao fim do pipeline (H6): o que falta é identificar país e laboratório nas saídas (T53).
+
 **Consulta 4 (silver, só leitura):** o pipeline lê a bronze, mas os relatórios e o acesso direto podem ler a silver (`silver_s360.fato_amostra_aberta` e `fato_amostra_concluida`, [08](08_dicionario_de_dados_discovery.md)). Esta consulta compara, por laboratório, quantas amostras da bronze chegam à silver. Se um país tem muitas amostras na bronze e poucas na silver, a perda é na silver (H4).
 
 ```sql
