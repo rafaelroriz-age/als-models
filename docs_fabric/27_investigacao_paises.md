@@ -139,6 +139,16 @@ GROUP BY laboratorio_id
 ORDER BY passam_juncao DESC;
 ```
 
+**Erro `READ_ANCIENT_DATETIME` (25/11):** há datas anteriores a 1900 em `amostra` (digitação errada, como o ano 0001), e o Spark se recusa a lê-las sem configuração. Rode antes, em célula separada (vale só para a sessão, não altera dados; os notebooks do pipeline já fazem o mesmo):
+
+```sql
+SET spark.sql.parquet.datetimeRebaseModeInRead = CORRECTED;
+```
+
+```sql
+SET spark.sql.parquet.int96RebaseModeInRead = CORRECTED;
+```
+
 Se Chile, México e Tchéquia mantiverem amostras com data válida e cliente, eles chegam ao fim do pipeline (H6): o que falta é identificar país e laboratório nas saídas (T53).
 
 **Consulta 4 (silver, só leitura):** o pipeline lê a bronze, mas os relatórios e o acesso direto podem ler a silver (`silver_s360.fato_amostra_aberta` e `fato_amostra_concluida`, [08](08_dicionario_de_dados_discovery.md)). Esta consulta compara, por laboratório, quantas amostras da bronze chegam à silver. Se um país tem muitas amostras na bronze e poucas na silver, a perda é na silver (H4).
