@@ -29,9 +29,17 @@ H4 só vale para o que lê a silver (relatórios ou o acesso direto de alguém):
 
 No portal do Fabric: abrir o `LakehouseOel` → SQL analytics endpoint → nova consulta. Anote também quais workspaces e lakehouses aparecem para você.
 
+Rode **uma consulta por vez** (uma por aba/célula). Se as duas forem coladas no mesmo bloco de um notebook (Spark SQL), o parser devolve `PARSE_SYNTAX_ERROR ... extra input 'SELECT'`.
+
+Consulta 1 (laboratórios):
+
 ```sql
 SELECT id, nome, time_zone, operacao_id FROM bronze_s360.laboratorio ORDER BY id;
+```
 
+Consulta 2 (amostras por laboratório):
+
+```sql
 SELECT a.laboratorio_id, l.nome, COUNT(*) AS amostras,
        MAX(a.data_entrada_laboratorio) AS ultima
 FROM bronze_s360.amostra a
