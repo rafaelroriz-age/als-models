@@ -791,7 +791,7 @@ Tarefa T51 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4 e a saída da T48 (
 ```
 
 ### T52 · Mapear os laboratórios e os países
-- **Status:** doing
+- **Status:** done
 - **Nota:** 24/11: notebook `als_53` pronto e no pacote de colagem. 25/11: consulta 1 (17 labs em 6 operações) e consulta 2 (amostras: Chile, México, Tchéquia e Turquia têm amostras; Arábia Saudita e Reino Unido têm 0) feitas; consulta 3 feita (junção não explica Chile, México e Tchéquia; Turquia perde 69%); faltam consultas 8 e 4 e rodar o als_53 no Fabric (docs_fabric/27)
 - **Papel:** @analista-dados
 - **Depende:** T40
@@ -807,6 +807,7 @@ Tarefa T52 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §3 e o dicionário de 
 
 ### T53 · Campos de laboratório e país nas saídas, no relatório e no semântico
 - **Status:** todo
+- **Nota:** 25/11: entra na entrega de 03/12 (decisão do usuário). T52 fechou em H6: país pelo `operacao_id` (amostra → laboratório → cliente), não pelo `time_zone`; docs_fabric/27 §5. Plano B: só `pais` como filtro se não fechar até 30/11.
 - **Papel:** @engenheiro-software
 - **Depende:** T52
 - **Ambiente:** offline

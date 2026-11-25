@@ -79,7 +79,7 @@ Leitura:
 - **1,9 milhão de amostras sem laboratório.** Não dá para atribuir país por esse caminho. Em `src/pipeline/laboratorio.py` viram `sem_laboratorio`.
 - **Um ponto para o pipeline:** `sql_amostras_mes` (`src/pipeline/dev.py`) faz `JOIN` com compartimento e equipamento; amostra sem um deles some. É o caso do H5 e da perda de 24,7% sem compartimento já registrada na §1.
 
-**Consulta 3 (próxima, só leitura):** mesmos filtros do pipeline, para separar a perda por etapa.
+**Consulta 3 (só leitura):** mesmos filtros do pipeline, para separar a perda por etapa.
 
 ```sql
 SELECT a.laboratorio_id,
@@ -221,6 +221,134 @@ SELECT 'concluida',
 FROM silver_s360.fato_amostra_concluida;
 ```
 
+
+**Resultados das consultas 5 a 8 (25/11, `data/resultados/consulta_{5..8}_paises.json`, fora do git):**
+
+- **Consulta 5:** todas as amostras sem `laboratorio_id` têm `data_entrada_laboratorio` nula e `numero_laboratorio` nulo. Ou seja, **ainda não entraram no laboratório** (a hipótese da consulta 5 se confirma). O `operacao_id` da amostra está preenchido nelas: BRASIL 1.786.065, CHILE 126.197, CZECH_REPUBLIC 14.179, MEXICO 13.492, TURKEY 5.847, EUA 5. Na Turquia, 5.845 dessas amostras não têm cliente.
+- **Consulta 6:** o recebimento não recupera o laboratório (só 229 de 1,95 milhão: 200 Ribeirão Preto, 29 Santiago).
+- **Consulta 7:** a silver não tem nenhuma amostra sem laboratório (aberta 6.843, concluída 6.730.772). A silver já deixa de fora as amostras que não entraram no laboratório.
+- **Consulta 8:** depois da junção, quase nada se perde por data (1.548 no Chile, 15 na Tchéquia) e nada por cliente. Últimos 12 meses:
+
+| Laboratório | Passam a junção | Sem data válida | Sem cliente | Últimos 12 meses |
+|---|---:|---:|---:|---:|
+| Santiago (CHILE) | 454.855 | 1.548 | 0 | 74.924 |
+| Prague (CZECH_REPUBLIC) | 158.469 | 15 | 0 | 17.514 |
+| Mexico City (MEXICO) | 70.436 | 1 | 0 | 7.200 |
+| Istanbul (TURKEY) | 86 | 1 | 0 | 85 |
+| Contagem – Commercial (BRASIL) | 4.271.854 | 286 | 0 | 432.417 |
+| Ribeirão Preto (BRASIL) | 1.112.606 | 121 | 0 | 236.483 |
+| Cuiabá (BRASIL) | 214.758 | 5 | 0 | 77.033 |
+| Carajás (BRASIL) | 11.269 | 4 | 0 | 11.264 |
+| *sem laboratório* | 95.875 | 3.550 | 0 | 30.804 |
+
+**Conclusão (H6):**
+- Chile, México e Tchéquia **chegam ao fim do pipeline**. Eles já entram no forecast (somados ao total, ao segmento e ao cliente), mas as saídas não dizem de que país ou laboratório é cada amostra. A correção é a T53.
+- A Turquia tem volume real muito pequeno: 85 amostras em 12 meses.
+- **O país sai do `operacao_id`** (amostra → laboratório → cliente), não do `time_zone`: Santiago está cadastrado com o fuso de São Paulo.
+- Amostra sem laboratório é amostra que ainda não chegou ao laboratório. Ela ainda pode ganhar país pelo `operacao_id`.
+
+### 3.1b Segmento dos clientes `sem_segmento` (consultas 9 a 11, só leitura)
+
+A pergunta é se o segmento que falta existe em outro lugar. A `silver_s360.dim_cliente` não tem segmento. Os candidatos são:
+- outras colunas de `silver_zoho.accounts`: `segmentacao_cliente`, `setor`, `unidade_negocio`;
+- os ids do S360 em `bronze_s360.cliente`: `seguimento_cliente_id`, `setor_cliente_id`, `mercado_cliente_id`.
+
+A hipótese é que os clientes de fora do Brasil não casam com o Zoho. A ponte usa `id_cigam`/`codigo_legado`, que são do Brasil: é a causa C1 do T48 e a H7 para a KPI 2.
+
+Antes, rode os dois `SET ... RebaseModeInRead = CORRECTED` da consulta 8. Rode uma consulta por vez.
+
+**Consulta 9 (segmento por país).** Considera os clientes com amostras nos últimos 12 meses que passam a junção. A ligação com o Zoho é por `erp_id` = `id_cigam` ou `codigo_legado`, uma aproximação da ponte T14 (`mapear_s360` em `src/features/base.py`). A consulta não traz nome de cliente.
+
+```sql
+WITH amostras AS (
+    SELECT a.cliente_id, COUNT(*) AS amostras_12m
+    FROM bronze_s360.amostra a
+    JOIN bronze_s360.compartimento c ON c.id = a.compartimento_id
+    JOIN bronze_s360.equipamento e ON e.id = c.equipamento_id
+    WHERE COALESCE(CAST(a.excluido AS INT), 0) = 0
+      AND COALESCE(a.data_coleta, a.data_entrada_laboratorio) >= add_months(current_date(), -12)
+      AND COALESCE(a.data_coleta, a.data_entrada_laboratorio) < current_date()
+    GROUP BY a.cliente_id
+),
+zoho AS (
+    SELECT UPPER(TRIM(erp_id)) AS chave,
+           MAX(CASE WHEN TRIM(segmento) NOT IN ('', 'N/A', '-') THEN TRIM(segmento) END) AS segmento,
+           MAX(NULLIF(TRIM(segmentacao_cliente), '')) AS segmentacao_cliente,
+           MAX(NULLIF(TRIM(setor), '')) AS setor,
+           MAX(NULLIF(TRIM(unidade_negocio), '')) AS unidade_negocio
+    FROM silver_zoho.accounts
+    WHERE erp_id IS NOT NULL AND TRIM(erp_id) <> ''
+    GROUP BY UPPER(TRIM(erp_id))
+),
+cli AS (
+    SELECT cl.operacao_id, am.amostras_12m,
+           (z1.chave IS NOT NULL OR z2.chave IS NOT NULL) AS casa_zoho,
+           COALESCE(z1.segmento, z2.segmento) AS segmento,
+           COALESCE(z1.segmentacao_cliente, z2.segmentacao_cliente) AS segmentacao_cliente,
+           COALESCE(z1.setor, z2.setor) AS setor,
+           COALESCE(z1.unidade_negocio, z2.unidade_negocio) AS unidade_negocio,
+           cl.seguimento_cliente_id, cl.setor_cliente_id, cl.mercado_cliente_id
+    FROM amostras am
+    JOIN bronze_s360.cliente cl ON cl.id = am.cliente_id
+    LEFT JOIN zoho z1 ON z1.chave = UPPER(TRIM(cl.id_cigam))
+    LEFT JOIN zoho z2 ON z2.chave = UPPER(TRIM(cl.codigo_legado)) AND z1.chave IS NULL
+)
+SELECT operacao_id,
+       COUNT(*) AS clientes,
+       SUM(amostras_12m) AS amostras_12m,
+       SUM(CASE WHEN casa_zoho THEN 1 ELSE 0 END) AS casa_zoho,
+       SUM(CASE WHEN segmento IS NOT NULL THEN 1 ELSE 0 END) AS com_segmento,
+       SUM(CASE WHEN segmento IS NULL THEN 1 ELSE 0 END) AS sem_segmento,
+       SUM(CASE WHEN segmento IS NULL THEN amostras_12m ELSE 0 END) AS amostras_sem_segmento,
+       SUM(CASE WHEN segmento IS NULL AND segmentacao_cliente IS NOT NULL THEN 1 ELSE 0 END) AS sem_seg_com_segmentacao_zoho,
+       SUM(CASE WHEN segmento IS NULL AND setor IS NOT NULL THEN 1 ELSE 0 END) AS sem_seg_com_setor_zoho,
+       SUM(CASE WHEN segmento IS NULL AND unidade_negocio IS NOT NULL THEN 1 ELSE 0 END) AS sem_seg_com_unidade_zoho,
+       SUM(CASE WHEN segmento IS NULL AND seguimento_cliente_id IS NOT NULL THEN 1 ELSE 0 END) AS sem_seg_com_seguimento_s360,
+       SUM(CASE WHEN segmento IS NULL AND setor_cliente_id IS NOT NULL THEN 1 ELSE 0 END) AS sem_seg_com_setor_s360,
+       SUM(CASE WHEN segmento IS NULL AND mercado_cliente_id IS NOT NULL THEN 1 ELSE 0 END) AS sem_seg_com_mercado_s360,
+       SUM(CASE WHEN segmento IS NULL AND segmentacao_cliente IS NULL AND setor IS NULL AND unidade_negocio IS NULL
+                 AND seguimento_cliente_id IS NULL AND setor_cliente_id IS NULL AND mercado_cliente_id IS NULL
+                THEN 1 ELSE 0 END) AS sem_seg_sem_nada
+FROM cli
+GROUP BY operacao_id
+ORDER BY amostras_12m DESC;
+```
+
+**Consulta 10 (que valores aparecem nas colunas alternativas, só categorias).** Mostra se os valores cabem na lista de segmentos do Customer Status (`lista_valida` em `src/pipeline/segmento.py`).
+
+```sql
+SELECT 'segmentacao_cliente' AS coluna, TRIM(segmentacao_cliente) AS valor, COUNT(*) AS contas
+FROM silver_zoho.accounts
+WHERE (segmento IS NULL OR TRIM(segmento) IN ('', 'N/A', '-')) AND segmentacao_cliente IS NOT NULL
+GROUP BY TRIM(segmentacao_cliente)
+UNION ALL
+SELECT 'setor', TRIM(setor), COUNT(*)
+FROM silver_zoho.accounts
+WHERE (segmento IS NULL OR TRIM(segmento) IN ('', 'N/A', '-')) AND setor IS NOT NULL
+GROUP BY TRIM(setor)
+UNION ALL
+SELECT 'unidade_negocio', TRIM(unidade_negocio), COUNT(*)
+FROM silver_zoho.accounts
+WHERE (segmento IS NULL OR TRIM(segmento) IN ('', 'N/A', '-')) AND unidade_negocio IS NOT NULL
+GROUP BY TRIM(unidade_negocio)
+ORDER BY coluna, contas DESC;
+```
+
+**Consulta 11 (o S360 tem a descrição dos ids de segmento?).** Rode cada linha separadamente:
+
+```sql
+SHOW TABLES IN bronze_s360 LIKE '*segu*|*segm*|*setor*|*mercado*|*grupo_cli*';
+```
+
+```sql
+SHOW TABLES IN silver_s360 LIKE '*segu*|*segm*|*setor*|*mercado*|*grupo_cli*';
+```
+
+Leitura:
+- Se o exterior tiver `casa_zoho` perto de zero, a H7 está confirmada: sem segmento e sem vendas no Zoho para esses países. Isso vira decisão do negócio.
+- Se `sem_seg_com_*` for alto e a consulta 10 mostrar valores da lista, a coluna vira fonte extra no C5 (`segmento.py`) e no `segmento_final` (T50).
+- Se `seguimento_cliente_id` estiver preenchido mas a consulta 11 não achar a tabela de descrição, pedir ao Caio a ingestão dessa tabela.
+
 ### 3.2 Diagnóstico completo (notebook, só leitura)
 
 1. O Caio cria um notebook vazio `als_53_diagnostico_segmento_lab` com o `LakehouseOel` como padrão.
@@ -242,4 +370,10 @@ O notebook usa só SHOW, SELECT e leitura de schema, imprime agregados (sem nome
 
 ## 5. Resultado
 
-Ainda não executado.
+**25/11, consultas 1 a 8: H6.** Chile, México e Tchéquia estão na bronze e chegam ao fim do pipeline. Eles só não são identificados nas saídas. A Turquia tem 85 amostras em 12 meses. Arábia Saudita e Reino Unido não têm amostras (H2, a confirmar com o Caio). País por `operacao_id`.
+
+**Próximos passos (decisão do usuário, 25/11):**
+- A T53 completa entra na entrega de 03/12: país, laboratório, grupo_lab, lab_principal e moeda nas saídas, nos dois semânticos e nos 4 HTML.
+- O `als_kpi_completo` roda em 26/11 sem país e de novo em 01/12 com país.
+- O `als_53` sai do caminho crítico. A parte de país passa a usar o `operacao_id` e vira conferência da T53. A parte de segmento recebe as consultas 9 a 11 (§3.1b).
+- O segmento dos `sem_segmento` fica em aberto até as consultas 9 a 11.

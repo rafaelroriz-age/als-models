@@ -301,8 +301,8 @@ Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md
 - [ ] **T49** Diagnóstico de segmento no Fabric (campos S360/Zoho, cruzamento com laboratório).
 - [ ] **T50** `segmento_final` + `segmento_origem`, com antes e depois (meta proposta ≤ 5%).
 - [ ] **T51** Lista dos maiores sem segmento ao comercial e pauta com o negócio.
-- [ ] **T52** Mapear laboratórios e países (Chile, México, Tchéquia, Turquia, 4 do Brasil).
-- [ ] **T53** Campos de laboratório e país no contrato, relatório, dashboard e semântico.
+- [x] **T52** Mapear laboratórios e países (Chile, México, Tchéquia, Turquia, 4 do Brasil). 25/11: H6, país por `operacao_id` ([27](27_investigacao_paises.md) §5).
+- [ ] **T53** Campos de laboratório e país no contrato, relatório, dashboard e semântico. Entra na entrega de 03/12 (decisão 25/11).
 - [ ] **T54** Previsão e backtest por laboratório; Brasil × exterior (KPI 1).
 - [ ] **T56** Persistência opcional de tabelas `als_dev_*` (desligada até o Caio confirmar por escrito; hoje contraria D13).
 - [x] **T57** (24/11) Guia didático para o time e caixa "Como ler" no relatório.

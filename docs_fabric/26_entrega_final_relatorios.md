@@ -3,6 +3,8 @@
 > **Plano vigente desde 24/11/2026** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D35). Este plano substitui a definição de entrega do [25](25_plano_integracao_agente.md), que tinha o Data Agent (D26) e um HTML único (D34). O 25 continua como referência técnica da Gold `als_fc_*`, dos modelos M1–M6 e da rotina diária. As restrições de operação por colagem continuam valendo: D15–D19, sem API e só `als_fc_*`.
 >
 > **Prazo: quinta-feira, 03/12/2026.** São 7 dias úteis, de 25/11 a 03/12.
+>
+> **Checklist operacional (25/11):** [28](28_passo_a_passo_ate_03-12.md) detalha o §6 deste doc: o que rodar no Fabric, tabelas e schema, criação dos semânticos, automação diária e as decisões pendentes.
 
 ## 1. O que será entregue
 
@@ -26,6 +28,8 @@ Formato dos relatórios:
 3. os 4 HTML são regravados e copiados para o SharePoint.
 
 A **previsão** continua **mensal** e é regravada no fechamento do mês pelo `als_kpi_completo` e pelo `als_kpi_vendas`. Retreinar o modelo todo dia não faz sentido com dado mensal ([25](25_plano_integracao_agente.md) §5).
+
+**Escopo de países (25/11, T52 e T53):** os dois KPI (consumo de amostras e vendas) precisam de **Brasil, Chile, México, Tchéquia e Turquia**. Pelo diagnóstico de 25/11 ([27](27_investigacao_paises.md) §3.1), esses países têm amostras recentes na bronze, então a falta está depois da origem. Arábia Saudita e Reino Unido estão cadastrados mas sem amostras; sem confirmação, aparecem como "sem dados" nos relatórios. **Causa fechada em 25/11 (consultas 1–8, 27 §5): H6.** Os países já entram no forecast, mas as saídas não os identificam. Decisão: a **T53 completa** (país pelo `operacao_id`, laboratório, grupo_lab, lab_principal e moeda) entra nesta entrega, como filtro nos 2 semânticos e nos 4 HTML. Vendas de fora do Brasil dependem da H7 (consultas 9–11 do 27 §3.1b).
 
 **Fora desta entrega (D35):**
 - Fabric Data Agent: pacote T74, G6 da T75, cenários T78 e função T79. O código fica no repositório, congelado.
@@ -124,12 +128,14 @@ No dia 1 de cada mês: als_kpi_completo (KPI 1) e als_kpi_vendas (KPI 2) regrava
 - [ ] Encontro 1:
   - o Caio informa o schema Gold;
   - o Caio roda o `als_kpi_completo` com `gravar_gold` ligado, para gerar a Gold do KPI 1;
-  - o Caio roda o `als_kpi_vendas` (**T59**).
+  - o Caio roda o `als_kpi_vendas` (**T59**);
+  - rodar com o Caio as consultas 9–11 do [27](27_investigacao_paises.md) §3.1b (segmento por país) e levar as perguntas da H7 e de Arábia Saudita/Reino Unido.
 - [ ] Baixar as saídas e conferir com `python scripts/conferir_saida.py`.
 
 ### Sex 27/11 (local)
 - [ ] Fazer a T60 (forecast de vendas) com os números reais da T59.
 - [ ] Fazer a T87 (R1) e a T88 (R2) e gerar os dois relatórios de consumo sobre os dados baixados.
+- [ ] Fazer a T53 (país e laboratório nas saídas, no contrato, na Gold, nos semânticos e nos relatórios), com testes de 2 países. Plano B se não fechar até 30/11: só `pais` como filtro.
 
 ### Seg 30/11 (local)
 - [ ] Fazer a T89 (R3 e R4).
@@ -138,7 +144,7 @@ No dia 1 de cada mês: als_kpi_completo (KPI 1) e als_kpi_vendas (KPI 2) regrava
 - [ ] Passar o `python -m pytest` inteiro, verde.
 
 ### Ter 01/12 (**Encontro 2**)
-- [ ] **Primeiro a Gold, depois o semântico:** o Caio cola e roda o `als_kpi_vendas` gravando a Gold e o `als_kpi_diario` completo. Conferir no lakehouse (`Tables/`, schema Gold) que existem todas as `als_fc_*` dos dois semânticos (consumo, vendas, dimensões, acompanhamento e vendas diário).
+- [ ] **Primeiro a Gold, depois o semântico:** o Caio cola e roda de novo o `als_kpi_completo` (agora com país, T53), o `als_kpi_vendas` gravando a Gold e o `als_kpi_diario` completo. Conferir no lakehouse (`Tables/`, schema Gold) que existem todas as `als_fc_*` dos dois semânticos (consumo, vendas, dimensões, acompanhamento e vendas diário).
 - [ ] Só então o Caio cria os itens `als_consumo` e `als_vendas` a partir do TMDL e roda o *reframe*.
 - [ ] Abrir os 4 HTML em `Files/als_oilmodel/saida/relatorios/` e conferir os números contra a Gold.
 
