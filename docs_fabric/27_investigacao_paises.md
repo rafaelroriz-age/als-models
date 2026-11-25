@@ -135,6 +135,38 @@ ORDER BY amostras DESC;
 
 Hipótese (a confirmar com a consulta 5): `data_entrada_laboratorio` nula é ~23% das amostras, quase o mesmo tamanho do `laboratorio_id` nulo (~22%). Se coincidirem, o laboratório só é preenchido quando a amostra entra no laboratório, e a amostra sem lab ainda não chegou lá. Nesse caso, o país dessas amostras vem de `operacao_id`, não do laboratório.
 
+**Consulta 6 (laboratório por outra via, bronze, só leitura):** há outro caminho até o laboratório, pelo recebimento da amostra: `recebimento_amostra` (tem `laboratorio_id`) ligado à amostra por `recebimento_amostra_amostra` ([08](08_dicionario_de_dados_discovery.md), bronze). A consulta mede quantas amostras sem `laboratorio_id` têm recebimento com laboratório.
+
+```sql
+SELECT r.laboratorio_id AS lab_pelo_recebimento,
+       COUNT(DISTINCT a.id) AS amostras
+FROM bronze_s360.amostra a
+LEFT JOIN bronze_s360.recebimento_amostra_amostra ra ON ra.amostra_id = a.id
+LEFT JOIN bronze_s360.recebimento_amostra r ON r.id = ra.recebimento_amostra_id
+WHERE a.laboratorio_id IS NULL
+  AND COALESCE(CAST(a.excluido AS INT), 0) = 0
+GROUP BY r.laboratorio_id
+ORDER BY amostras DESC;
+```
+
+Se o `lab_pelo_recebimento` vier nulo para quase todas, o recebimento também não ajuda. Se vier preenchido, dá para recuperar o laboratório de parte das amostras sem `laboratorio_id`. Nesse caso, também conferir se os dois caminhos concordam nas amostras que têm os dois.
+
+**Consulta 7 (silver, só leitura):** a silver tem `laboratorio_id` e `numero_laboratorio` em `fato_amostra_aberta` e `fato_amostra_concluida`, além de `laboratorio_id` em `fato_bancada` e `fato_grupo_trabalho`. Esta consulta conta, na silver, quantas amostras chegam sem laboratório e quantas delas o recebimento ou a silver conseguem identificar.
+
+```sql
+SELECT 'aberta' AS origem,
+       COUNT(*) AS amostras,
+       SUM(CASE WHEN laboratorio_id IS NULL THEN 1 ELSE 0 END) AS sem_laboratorio,
+       SUM(CASE WHEN laboratorio_id IS NULL AND numero_laboratorio IS NOT NULL THEN 1 ELSE 0 END) AS sem_lab_com_numero
+FROM silver_s360.fato_amostra_aberta
+UNION ALL
+SELECT 'concluida',
+       COUNT(*),
+       SUM(CASE WHEN laboratorio_id IS NULL THEN 1 ELSE 0 END),
+       SUM(CASE WHEN laboratorio_id IS NULL AND numero_laboratorio IS NOT NULL THEN 1 ELSE 0 END)
+FROM silver_s360.fato_amostra_concluida;
+```
+
 ### 3.2 Diagnóstico completo (notebook, só leitura)
 
 1. O Caio cria um notebook vazio `als_53_diagnostico_segmento_lab` com o `LakehouseOel` como padrão.
