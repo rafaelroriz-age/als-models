@@ -103,7 +103,7 @@ Parâmetros comuns: `lakehouse = LakehouseOel`, `schema_gold = <nome>`, `gravar_
 | 2 | Qui 26/11 | `als_kpi_completo` | `gravar_gold = True`, `schema_gold` | G4 aprovado; saída lista as tabelas `als_fc_*` gravadas, sem reprovadas |
 | 3 | Qui 26/11 | `als_kpi_vendas` (T59) | `gravar_gold = True`, `schema_gold` | H1 e H2 fechados; `als_fc_vendas_mensal`, `_parametros`, `_classes` gravadas |
 | 4 | Qui 26/11 | `als_kpi_diario` (1ª vez) | `gravar_gold = True`, `schema_gold` | `als_fc_acompanhamento_diario` gravada; relatório executivo de consumo regravado (os outros 3 HTML entram na T90, ver §6) |
-| 5 | Ter 01/12 | `als_kpi_completo` de novo, com o código da T53 (país e laboratório) | idem | `als_fc_dim_laboratorio` gravada; soma por país = total |
+| 5 | (antecipado para 25/11) | `als_kpi_completo` já sai com país e laboratório (T53): basta o passo 2 com o pacote novo | idem | `als_fc_mix_laboratorio` gravada; `resumo_cliente.pais` e `dim_cliente.pais` preenchidos; log `amostras 12m por país` bate com a consulta 8 do 27 |
 | 5b | Seg 30/11 ou ter 01/12 | `als_kpi_vendas` de novo, com o código da T60 (e país da T53) | idem | `als_fc_forecast_vendas` gravada |
 | 6 | Ter 01/12 | `als_kpi_diario` completo | idem | `vendas_diario` gravada (T90) |
 
@@ -198,7 +198,7 @@ Os encontros são os do 26 (26/11, 01/12, 02/12). Os dias úteis de trabalho sã
 | **qui 26/11** (Encontro 1) | T85 e T86 (leitor) concluídas; `fabric_colar.py` regerado | gate da §2 por escrito; roda §4 passos 0–4; consultas 9–11 do 27 (segmento por país) | Gold de consumo e vendas (sem forecast) gravada; `conferir_saida.py` ok |
 | **sex 27/11** | T60 (`forecast_vendas`) com os números reais da T59; T87 (R1) e T88 (R2); T53 (país e laboratório) | — | código da T60 e R1/R2 gerados sobre a saída baixada |
 | **seg 30/11** | T89 (R3 e R4); T90 (diário com 4 HTML, checagem e refresh); regerar `semantico_pacote.py`; `pytest` verde | — | pacote regerado e testes verdes |
-| **ter 01/12** (Encontro 2) | ajustes do que falhar | roda `als_kpi_completo` com país (§4, passo 5), `als_kpi_vendas` com T60 (passo 5b) e `als_kpi_diario` completo (passo 6); **cria** `als_consumo` e `als_vendas` (§5.2) | os 2 semânticos abrem com as tabelas; reframe ok |
+| **ter 01/12** (Encontro 2) | ajustes do que falhar | roda `als_kpi_vendas` com T60 (passo 5b) e `als_kpi_diario` completo (passo 6); **cria** `als_consumo` e `als_vendas` (§5.2) | os 2 semânticos abrem com as tabelas; reframe ok |
 | **qua 02/12** (Encontro 3) | correções | agenda `als_kpi_diario` depois da Silver; `als_kpi_completo` e `als_kpi_vendas` no dia 1; configura a cópia (T83) e faz um teste | um run agendado rodou sozinho (ou o horário está marcado) |
 | **qui 03/12** (entrega) | confere que o run da madrugada gerou os 4 HTML com a data de hoje; aceite (T91) | confirma o SharePoint | §8 cumprida |
 

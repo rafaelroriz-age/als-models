@@ -222,6 +222,10 @@ RESUMO_CLIENTE = Contrato(
            descricao="recorrência das amostras no corte: recorrente, nao_recorrente_ativo, novo, reativado, churn"),
         _c("laboratorio_principal", "str", True, "laboratório que mais processou amostras do cliente em 12 meses"),
         _c("pct_laboratorio_principal", "float", True, "fração das amostras de 12 meses no laboratório principal"),
+        _c("laboratorio_principal_nome", "str", True, "nome do laboratório principal (T53)"),
+        _c("grupo_lab", "str", True, "laboratório principal entre os 8 da D21, 'outros' ou 'sem_laboratorio' (T53)"),
+        _c("pais", "str", True, "país das amostras do cliente pelo operacao_id do S360 (T53); vazio sem cadastro"),
+        _c("moeda", "str", True, "moeda do cadastro S360 do cliente (currency); KPI 2 não soma moedas diferentes"),
         _c("ultimo_mes", "date", descricao="último mês fechado antes do corte"),
         _c("realizado_ultimo_mes", "float", descricao="amostras no último mês fechado"),
         _c("realizado_12m", "float", descricao="amostras nos 12 meses antes do corte"),
@@ -286,8 +290,32 @@ CENARIOS = Contrato(
     nao_negativas=("consumo_base_p50", "consumo_cenario_p50", "receita_por_amostra"),
 )
 
+MIX_LABORATORIO = Contrato(
+    nome="mix_laboratorio",
+    pre_consulta="v_als_mix_laboratorio",
+    arquivo="mix_laboratorio.parquet",
+    colunas=(
+        _c("cliente_id", "str", descricao="id do cliente (mesma chave do resumo_cliente)"),
+        _c("laboratorio_id", "str", descricao="id do laboratório no S360; 'sem_laboratorio' = amostra que ainda não "
+                                              "entrou no laboratório"),
+        _c("laboratorio_nome", "str", True, "nome do laboratório"),
+        _c("pais", "str", True, "país pelo operacao_id (do laboratório; sem laboratório, o da amostra)"),
+        _c("grupo_lab", "str", True, "nome do laboratório se for um dos 8 principais (D21), senão 'outros'"),
+        _c("lab_principal", "bool", descricao="laboratório é um dos 8 principais (D21)"),
+        _c("amostras_12m", "float", descricao="amostras do cliente nesse laboratório nos 12 meses antes do corte"),
+        _c("participacao", "float", True, "fração das amostras de 12 meses do cliente nesse laboratório"),
+        _c("principal", "bool", descricao="laboratório com mais amostras do cliente (empate: menor id)"),
+        _c("data_corte", "date", descricao="data de corte da rodada"),
+    ),
+    chave=("cliente_id", "laboratorio_id", "data_corte"),
+    granularidade="cliente × laboratório (12 meses antes do corte); a soma por cliente fecha com o realizado",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("amostras_12m", "participacao"),
+)
+
 CONTRATOS: dict[str, Contrato] = {c.nome: c for c in (
-    FORECAST_CONSUMO, PCT_ACHIEVED, ALERTAS, FORECAST_VENDAS, BACKTEST_METRICAS, RESUMO_CLIENTE, CENARIOS)}
+    FORECAST_CONSUMO, PCT_ACHIEVED, ALERTAS, FORECAST_VENDAS, BACKTEST_METRICAS, RESUMO_CLIENTE, CENARIOS,
+    MIX_LABORATORIO)}
 
 NIVEIS_DIARIO = ("total", "segmento", "cliente")
 SITUACOES_DIARIO = ("abaixo", "dentro", "acima", "sem_previsao")

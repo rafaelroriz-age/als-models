@@ -377,3 +377,5 @@ O notebook usa só SHOW, SELECT e leitura de schema, imprime agregados (sem nome
 - O `als_kpi_completo` roda em 26/11 sem país e de novo em 01/12 com país.
 - O `als_53` sai do caminho crítico. A parte de país passa a usar o `operacao_id` e vira conferência da T53. A parte de segmento recebe as consultas 9 a 11 (§3.1b).
 - O segmento dos `sem_segmento` fica em aberto até as consultas 9 a 11.
+
+**Atualização (25/11, noite):** o código da T53 já está no pacote. O `als_kpi_completo` roda agora com país (em vez de esperar 01/12). Depois de rodar, conferir no log a linha `amostras 12m por país` contra a consulta 8: Chile ≈ 75 mil, Tchéquia ≈ 17,5 mil, México ≈ 7,2 mil, Turquia ≈ 85.

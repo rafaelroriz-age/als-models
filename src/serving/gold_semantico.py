@@ -70,7 +70,7 @@ def dimensoes(saidas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
 
     partes = []
     if rc is not None and len(rc):
-        partes.append(rc[["cliente_id", "cliente_nome", "segmento"]])
+        partes.append(rc[[c for c in ("cliente_id", "cliente_nome", "segmento", "pais", "moeda") if c in rc]])
     for d in (fc, pa):
         if d is not None:
             c = d[d["nivel"] == "cliente"][["entidade_id", "entidade_nome", "segmento"]]
@@ -79,7 +79,8 @@ def dimensoes(saidas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
         if d is not None:
             x = d[cols].rename(columns={"cliente_chave": "cliente_id"})
             partes.append(x.assign(cliente_nome=x["cliente_id"]))
-    cli = pd.concat(partes, ignore_index=True).reindex(columns=["cliente_id", "cliente_nome", "segmento"])
+    cli = pd.concat(partes, ignore_index=True).reindex(columns=["cliente_id", "cliente_nome", "segmento", "pais",
+                                                                "moeda"])
     cli = cli[cli["cliente_id"].notna() & (cli["cliente_id"].astype(str) != "")]
     cli = cli.drop_duplicates("cliente_id").reset_index(drop=True)
     for c in cli:
@@ -122,7 +123,9 @@ CONTRATOS_DIM: dict[str, Contrato] = {k.nome: k for k in (
     _k("dim_cliente", (
         _c("cliente_id", "str", descricao="id do cliente (raiz do CNPJ quando há)"),
         _c("cliente_nome", "str", True, "nome do cliente"),
-        _c("segmento", "str", True, "segmento do cliente")),
+        _c("segmento", "str", True, "segmento do cliente"),
+        _c("pais", "str", True, "país das amostras do cliente (operacao_id do S360, T53)"),
+        _c("moeda", "str", True, "moeda do cadastro do cliente no S360")),
        "cliente_id", "clientes citados nas saídas"),
     _k("dim_segmento", (_c("segmento", "str", descricao="segmento de mercado do cliente"),),
        "segmento", "segmentos citados nas saídas"),

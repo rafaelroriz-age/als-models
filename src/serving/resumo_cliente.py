@@ -120,10 +120,12 @@ def explicacao(r: dict, corte: pd.Timestamp) -> str:
 
 
 def montar(saidas: dict[str, pd.DataFrame], corte: pd.Timestamp, mix_lab: pd.DataFrame | None = None,
-           churn: pd.DataFrame | None = None, frascos: pd.DataFrame | None = None) -> pd.DataFrame:
+           churn: pd.DataFrame | None = None, frascos: pd.DataFrame | None = None,
+           atributos: pd.DataFrame | None = None) -> pd.DataFrame:
     """Resumo por cliente a partir de `forecast_consumo`, `pct_achieved` e `alertas` (saídas do contrato).
     Opcionais: `mix_lab` (laboratorio.mix_laboratorio), `churn` [cliente_id, prob_churn_3m, fatores_churn] (T76) e
-    `frascos` [cliente_id, frascos_saldo_estimado, frascos_dias_ate_acabar] (T77)."""
+    `frascos` [cliente_id, frascos_saldo_estimado, frascos_dias_ate_acabar] (T77) e `atributos`
+    (laboratorio.atributos_cliente, índice cliente_id: pais, moeda, laboratorio_principal_nome, grupo_lab; T53)."""
     corte = pd.Timestamp(corte)
     cols = CONTRATOS["resumo_cliente"].nomes()
     fc = saidas["forecast_consumo"]
@@ -182,6 +184,16 @@ def montar(saidas: dict[str, pd.DataFrame], corte: pd.Timestamp, mix_lab: pd.Dat
         r["laboratorio_principal"] = pr["laboratorio_id"].reindex(r.index)
         r["pct_laboratorio_principal"] = pr["participacao"].reindex(r.index)
 
+    for c in ("laboratorio_principal_nome", "grupo_lab", "pais", "moeda"):
+        r[c] = None
+        if atributos is not None and len(atributos) and c in atributos:
+            r[c] = atributos[c].reindex(r.index)
+    if mix_lab is not None and len(mix_lab) and "laboratorio_nome" in mix_lab:   # sem atributos, o nome vem do mix
+        pr = mix_lab[mix_lab["principal"]].set_index("cliente_id")
+        r["laboratorio_principal_nome"] = r["laboratorio_principal_nome"].where(
+            r["laboratorio_principal_nome"].notna(), pr["laboratorio_nome"].reindex(r.index))
+        r["grupo_lab"] = r["grupo_lab"].where(r["grupo_lab"].notna(), pr["grupo_lab"].reindex(r.index))
+
     r["prob_churn_3m"], r["fatores_churn"] = np.nan, None
     if churn is not None and len(churn):
         ch = churn.set_index("cliente_id")
@@ -197,7 +209,8 @@ def montar(saidas: dict[str, pd.DataFrame], corte: pd.Timestamp, mix_lab: pd.Dat
             r[c] = fr[c].reindex(r.index).astype(float)
 
     r = r.reset_index().rename(columns={"entidade_id": "cliente_id"})
-    for c in ("porte", "alerta_tipo", "laboratorio_principal", "fatores_churn", "faixa_risco_churn"):
+    for c in ("porte", "alerta_tipo", "laboratorio_principal", "fatores_churn", "faixa_risco_churn",
+              "laboratorio_principal_nome", "grupo_lab", "pais", "moeda"):
         r[c] = r[c].astype(object).where(r[c].notna(), None)
     r["n_equip"] = pd.to_numeric(r["n_equip"], errors="coerce").astype("Int64")
     regs = r.to_dict("records")

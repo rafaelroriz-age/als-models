@@ -65,6 +65,10 @@
       "classe",
       "laboratorio_principal",
       "pct_laboratorio_principal",
+      "laboratorio_principal_nome",
+      "grupo_lab",
+      "pais",
+      "moeda",
       "ultimo_mes",
       "realizado_ultimo_mes",
       "realizado_12m",
@@ -129,6 +133,18 @@
       "alerta_variacao_pct",
       "data_corte_previsao"
     ],
+    "mix_laboratorio": [
+      "cliente_id",
+      "laboratorio_id",
+      "laboratorio_nome",
+      "pais",
+      "grupo_lab",
+      "lab_principal",
+      "amostras_12m",
+      "participacao",
+      "principal",
+      "data_corte"
+    ],
     "dim_entidade": [
       "nivel",
       "entidade_id",
@@ -139,7 +155,9 @@
     "dim_cliente": [
       "cliente_id",
       "cliente_nome",
-      "segmento"
+      "segmento",
+      "pais",
+      "moeda"
     ],
     "dim_segmento": [
       "segmento"
@@ -185,6 +203,8 @@
     "Clientes em risco alto",
     "Clientes com alerta",
     "Clientes abaixo de 50% do potencial",
+    "Amostras 12m por laboratório",
+    "Clientes no laboratório",
     "Rodada de consumo (data de corte)",
     "Última leitura diária",
     "Realizado no mês",

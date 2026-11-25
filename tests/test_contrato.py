@@ -63,7 +63,16 @@ def resumo():
     return resumo_cliente.montar({"forecast_consumo": forecast(), "alertas": alertas()}, pd.Timestamp(CORTE))
 
 
-FABRICAS = {"forecast_consumo": forecast, "pct_achieved": pct, "alertas": alertas,
+def mix():
+    return pd.DataFrame({
+        "cliente_id": ["1", "1", "2"], "laboratorio_id": ["5", "sem_laboratorio", "1"],
+        "laboratorio_nome": ["Santiago", "Sem laboratório", "Contagem"], "pais": ["Chile", "Chile", "Brasil"],
+        "grupo_lab": ["Santiago", "sem_laboratorio", "Contagem"], "lab_principal": [True, False, True],
+        "amostras_12m": [90.0, 10.0, 50.0], "participacao": [0.9, 0.1, 1.0], "principal": [True, False, True],
+        "data_corte": pd.Timestamp(CORTE)})
+
+
+FABRICAS = {"forecast_consumo": forecast, "pct_achieved": pct, "alertas": alertas, "mix_laboratorio": mix,
             "forecast_vendas": vendas, "backtest_metricas": backtest, "resumo_cliente": resumo,
             "cenarios": lambda: __import__("src.models.cenarios", fromlist=["gerar"]).gerar(
                 forecast().assign(nivel="segmento"), pd.Timestamp(CORTE), horizontes=(1, 2))}

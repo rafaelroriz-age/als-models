@@ -67,6 +67,38 @@ table resumo_cliente
 
 		annotation SummarizationSetBy = User
 
+	/// nome do laboratório principal (T53)
+	column laboratorio_principal_nome
+		dataType: string
+		summarizeBy: none
+		sourceColumn: laboratorio_principal_nome
+
+		annotation SummarizationSetBy = User
+
+	/// laboratório principal entre os 8 da D21, 'outros' ou 'sem_laboratorio' (T53)
+	column grupo_lab
+		dataType: string
+		summarizeBy: none
+		sourceColumn: grupo_lab
+
+		annotation SummarizationSetBy = User
+
+	/// país das amostras do cliente pelo operacao_id do S360 (T53); vazio sem cadastro
+	column pais
+		dataType: string
+		summarizeBy: none
+		sourceColumn: pais
+
+		annotation SummarizationSetBy = User
+
+	/// moeda do cadastro S360 do cliente (currency); KPI 2 não soma moedas diferentes
+	column moeda
+		dataType: string
+		summarizeBy: none
+		sourceColumn: moeda
+
+		annotation SummarizationSetBy = User
+
 	/// último mês fechado antes do corte
 	column ultimo_mes
 		dataType: dateTime

@@ -339,6 +339,22 @@ table Medidas
 		formatString: #,##0
 		displayFolder: Resumo por cliente
 
+	/// amostras dos 12 meses antes do corte no laboratório (mix_laboratorio); 'sem_laboratorio' = amostra que ainda não entrou no laboratório
+	measure 'Amostras 12m por laboratório' =
+			VAR _corte = CALCULATE ( MAX ( mix_laboratorio[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( SUM ( mix_laboratorio[amostras_12m] ), KEEPFILTERS ( mix_laboratorio[data_corte] = _corte ) )
+		formatString: #,##0
+		displayFolder: Laboratório e país
+
+	/// clientes distintos com amostra no laboratório nos 12 meses
+	measure 'Clientes no laboratório' =
+			VAR _corte = CALCULATE ( MAX ( mix_laboratorio[data_corte] ), ALLSELECTED () )
+			RETURN
+			    CALCULATE ( DISTINCTCOUNT ( mix_laboratorio[cliente_id] ), KEEPFILTERS ( mix_laboratorio[data_corte] = _corte ) )
+		formatString: #,##0
+		displayFolder: Laboratório e país
+
 	/// data de corte da última rodada mensal de previsão de consumo
 	measure 'Rodada de consumo (data de corte)' = MAX ( forecast_consumo[data_corte] )
 		formatString: dd/mm/yyyy

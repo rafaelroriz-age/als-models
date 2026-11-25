@@ -135,7 +135,7 @@ No dia 1 de cada mês: als_kpi_completo (KPI 1) e als_kpi_vendas (KPI 2) regrava
 ### Sex 27/11 (local)
 - [ ] Fazer a T60 (forecast de vendas) com os números reais da T59.
 - [ ] Fazer a T87 (R1) e a T88 (R2) e gerar os dois relatórios de consumo sobre os dados baixados.
-- [ ] Fazer a T53 (país e laboratório nas saídas, no contrato, na Gold, nos semânticos e nos relatórios), com testes de 2 países. Plano B se não fechar até 30/11: só `pais` como filtro.
+- [ ] T53: código de país e laboratório feito em 25/11 (pipeline, contrato, Gold e semânticos, teste com 2 países); falta o filtro de país nos 4 HTML (junto da T87–T89).
 
 ### Seg 30/11 (local)
 - [ ] Fazer a T89 (R3 e R4).
@@ -144,7 +144,7 @@ No dia 1 de cada mês: als_kpi_completo (KPI 1) e als_kpi_vendas (KPI 2) regrava
 - [ ] Passar o `python -m pytest` inteiro, verde.
 
 ### Ter 01/12 (**Encontro 2**)
-- [ ] **Primeiro a Gold, depois o semântico:** o Caio cola e roda de novo o `als_kpi_completo` (agora com país, T53), o `als_kpi_vendas` gravando a Gold e o `als_kpi_diario` completo. Conferir no lakehouse (`Tables/`, schema Gold) que existem todas as `als_fc_*` dos dois semânticos (consumo, vendas, dimensões, acompanhamento e vendas diário).
+- [ ] **Primeiro a Gold, depois o semântico:** o Caio cola e roda o `als_kpi_vendas` gravando a Gold e o `als_kpi_diario` completo. Conferir no lakehouse (`Tables/`, schema Gold) que existem todas as `als_fc_*` dos dois semânticos (consumo, vendas, dimensões, acompanhamento e vendas diário).
 - [ ] Só então o Caio cria os itens `als_consumo` e `als_vendas` a partir do TMDL e roda o *reframe*.
 - [ ] Abrir os 4 HTML em `Files/als_oilmodel/saida/relatorios/` e conferir os números contra a Gold.
 

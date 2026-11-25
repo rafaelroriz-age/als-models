@@ -11,6 +11,7 @@ ref table backtest_metricas
 ref table resumo_cliente
 ref table cenarios
 ref table acompanhamento_diario
+ref table mix_laboratorio
 ref table dim_entidade
 ref table dim_cliente
 ref table dim_segmento

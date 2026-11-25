@@ -806,8 +806,8 @@ Tarefa T52 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §3 e o dicionário de 
 ```
 
 ### T53 · Campos de laboratório e país nas saídas, no relatório e no semântico
-- **Status:** todo
-- **Nota:** 25/11: entra na entrega de 03/12 (decisão do usuário). T52 fechou em H6: país pelo `operacao_id` (amostra → laboratório → cliente), não pelo `time_zone`; docs_fabric/27 §5. Plano B: só `pais` como filtro se não fechar até 30/11.
+- **Status:** doing
+- **Nota:** 25/11: entra na entrega de 03/12 (decisão do usuário). T52 fechou em H6: país pelo `operacao_id` (amostra → laboratório → cliente), não pelo `time_zone`; docs_fabric/27 §5. Plano B: só `pais` como filtro se não fechar até 30/11. 25/11 (noite): feito pipeline, contrato (`resumo_cliente` + `mix_laboratorio`), Gold, `dim_cliente.pais`/`moeda` e semântico (fato `mix_laboratorio`); falta filtro de país nos 4 HTML (T87–T89) e confirmar os 4 labs do Brasil.
 - **Papel:** @engenheiro-software
 - **Depende:** T52
 - **Ambiente:** offline

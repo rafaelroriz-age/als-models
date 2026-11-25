@@ -316,7 +316,9 @@ def test_reconciliar_clientes_somam_o_segmento(serie):
 def test_laboratorio_na_projecao_e_no_agrupamento():
     assert "laboratorio_id" in dev.FONTES["v_als_src_amostra"][2]
     sql = dev.sql_amostras_mes(DESDE, CORTE)
-    assert "a.laboratorio_id AS laboratorio" in sql and "a.laboratorio_id, YEAR" in sql
+    assert "a.laboratorio_id AS laboratorio" in sql and "a.laboratorio_id, a.operacao_id, YEAR" in sql
+    assert "a.operacao_id AS operacao" in sql and "operacao_id" in dev.FONTES["v_als_src_amostra"][2]
+    assert "v_als_src_laboratorio" in dev.FONTES and "currency" in dev.FONTES["v_als_src_cliente"][2]
 
 
 def test_laboratorio_abre_a_contagem_sem_mudar_a_serie():
@@ -333,7 +335,8 @@ def test_laboratorio_abre_a_contagem_sem_mudar_a_serie():
                                   s_ori.sort_values(chave).reset_index(drop=True))
 
     mix = dev.mix_laboratorio(lab, clientes, accounts, CORTE)
-    assert list(mix.columns) == ["cliente_id", "laboratorio_id", "amostras_12m", "participacao", "principal"]
+    assert list(mix.columns) == ["cliente_id", "laboratorio_id", "laboratorio_nome", "pais", "grupo_lab",
+                                 "lab_principal", "amostras_12m", "participacao", "principal"]
     assert np.allclose(mix.groupby("cliente_id")["participacao"].sum(), 1.0)
     assert mix.groupby("cliente_id")["principal"].sum().eq(1).all()
     c2 = mix[mix["cliente_id"] == "22222222"]
@@ -350,3 +353,48 @@ def test_mix_laboratorio_sem_coluna_e_sem_laboratorio():
     nulo = amostras.assign(laboratorio=np.nan)
     mix = dev.mix_laboratorio(nulo, clientes, accounts, CORTE)
     assert set(mix["laboratorio_id"]) == {"sem_laboratorio"} and mix["principal"].all()
+
+
+def _dois_paises():
+    """Cliente 1 no laboratório 1 (Brasil); cliente 2 no 5 (Chile) e, em parte, sem laboratório com operação CHILE;
+    cliente 3 sem amostra em laboratório conhecido e cadastro TURKEY."""
+    amostras, clientes, accounts = entradas()
+    lab = amostras.assign(laboratorio=np.select([amostras["cliente_id"] == 1, amostras["cliente_id"] == 2],
+                                                [1, 5], np.nan),
+                          operacao=np.select([amostras["cliente_id"] == 1, amostras["cliente_id"] == 2],
+                                             ["BRASIL", "CHILE"], None))
+    sem = lab[lab["cliente_id"] == 2].assign(laboratorio=np.nan, amostras=1)
+    lab = pd.concat([lab, sem], ignore_index=True)
+    clientes = clientes.assign(operacao_id=["BRASIL", "CHILE", "TURKEY"], currency=["BRL", "CLP", "TRY"])
+    labs = pd.DataFrame({"id": [1, 5, 99], "nome": ["Contagem – Commercial", "Santiago – Commercial", "Outro"],
+                         "operacao_id": ["BRASIL", "CHILE", "UK"]})
+    return lab, clientes, accounts, labs
+
+
+def test_pais_e_laboratorio_de_dois_paises():
+    lab, clientes, accounts, labs = _dois_paises()
+    mix = dev.mix_laboratorio(lab, clientes, accounts, CORTE, labs=labs)
+    tab = dev.tabela_laboratorios(labs).set_index("laboratorio_id")
+    assert tab.at["5", "pais"] == "Chile" and tab.at["5", "lab_principal"] and tab.at["99", "grupo_lab"] == "outros"
+    c2 = mix[mix["cliente_id"] == "22222222"].set_index("laboratorio_id")
+    assert c2.at["5", "pais"] == "Chile" and c2.at["5", "laboratorio_nome"] == "Santiago – Commercial"
+    assert c2.at["sem_laboratorio", "pais"] == "Chile"      # sem laboratório: país da operação da amostra
+    # a soma por laboratório fecha com o total de amostras dos 12 meses
+    ini = CORTE - pd.DateOffset(months=12)
+    no_ano = lab[pd.to_datetime(dict(year=lab["ano"], month=lab["mes"], day=1)) >= ini]["amostras"].sum()
+    assert mix["amostras_12m"].sum() == no_ano
+
+    atr = dev.atributos_cliente(mix, clientes, accounts)
+    assert atr.at["11111111", "pais"] == "Brasil" and atr.at["22222222", "pais"] == "Chile"
+    assert atr.at["22222222", "moeda"] == "CLP" and atr.at["11111111", "grupo_lab"] == "Contagem – Commercial"
+    assert atr.at["s360:3", "pais"] == "Turquia"            # sem laboratório nem operação na amostra: cadastro
+
+    serie = dev.series_mensais(lab, clientes, accounts, DESDE, CORTE)
+    saidas = dev.gerar(serie, CORTE, h=3, n_boot=10, base_min_alerta=0, confirmar_alerta=1, churn_modelo=None,
+                       mix_lab=mix, atributos=atr)
+    r = saidas["resumo_cliente"].set_index("cliente_id")
+    assert r.at["22222222", "pais"] == "Chile" and r.at["11111111", "moeda"] == "BRL"
+    assert r.at["22222222", "laboratorio_principal_nome"] == "Santiago – Commercial"
+    for nome in ("resumo_cliente", "mix_laboratorio"):
+        res = validar(nome, saidas[nome])
+        assert aprovado(res), [x for x in res if not x["ok"]]

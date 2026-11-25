@@ -34,7 +34,7 @@ from src.serving.relatorio_texto import (
     frases_resumo,
 )
 
-AUSENTES_NA_DEV = ("forecast_vendas", "backtest_metricas")   # não geradas na versão dev (docs_fabric/09 §6)
+AUSENTES_NA_DEV = ("forecast_vendas", "backtest_metricas", "mix_laboratorio")   # não geradas na versão dev (docs_fabric/09 §6)
 _FAIXAS_PCT = ((0, .5, "abaixo de 50%"), (.5, .8, "50% a 80%"), (.8, 1.0, "80% a 100%"), (1.0, np.inf, "acima de 100%"))
 _COLS_TOT = ["realizado", "prev_p10", "prev_p50", "prev_p90", "potencial"]
 

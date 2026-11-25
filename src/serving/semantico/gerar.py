@@ -66,6 +66,7 @@ DERIVADAS: dict[str, tuple[Col, ...]] = {
     "vendas_mensal": (),
     "vendas_parametros": (),
     "vendas_classes": (),
+    "mix_laboratorio": (),
 }
 
 
@@ -99,7 +100,7 @@ SEMANTICOS: dict[str, Semantico] = {s.nome: s for s in (
     Semantico("consumo", "als_consumo", "KPI 1: consumo de amostras Real e Potencial, % Achieved, alertas, resumo por "
               "cliente e acompanhamento diário do mês",
               ("forecast_consumo", "pct_achieved", "alertas", "backtest_metricas", "resumo_cliente", "cenarios",
-               "acompanhamento_diario"),
+               "acompanhamento_diario", "mix_laboratorio"),
               ("dim_entidade", "dim_cliente", "dim_segmento", "dim_periodo")),
     Semantico("vendas", "als_vendas", "KPI 2: faturamento derivado do consumo (previsão, realizado por componente, "
               "R$ por amostra e classes de cliente)",
@@ -157,15 +158,20 @@ def _m_cliente(F: set[str]) -> str:
                '"cliente_nome", each [cliente_id], type text),']
     uniao.append("sem_nome")
     if "resumo_cliente" in F:
-        passos.append('    resumo = Table.SelectColumns(base_resumo_cliente, {"cliente_id", "cliente_nome", "segmento"}),')
+        passos.append('    resumo = Table.SelectColumns(base_resumo_cliente, {"cliente_id", "cliente_nome", "segmento", '
+                      '"pais", "moeda"}),')
         uniao.insert(0, "resumo")      # primeiro: o Distinct fica com a versão que tem nome
     passos += ["    todas = Table.Buffer(Table.Combine({" + ", ".join(uniao) + "})),",
                '    validas = Table.SelectRows(todas, each [cliente_id] <> null and [cliente_id] <> ""),',
                '    unicas = Table.Distinct(validas, {"cliente_id"}),',
                '    garantida = if Table.HasColumns(unicas, "segmento") then unicas else '
                'Table.AddColumn(unicas, "segmento", each null, type text),',
-               '    tipos = Table.TransformColumnTypes(garantida, {{"cliente_id", type text}, '
-               '{"cliente_nome", type text}, {"segmento", type text}})']
+               '    com_pais = if Table.HasColumns(garantida, "pais") then garantida else '
+               'Table.AddColumn(garantida, "pais", each null, type text),',
+               '    com_moeda = if Table.HasColumns(com_pais, "moeda") then com_pais else '
+               'Table.AddColumn(com_pais, "moeda", each null, type text),',
+               '    tipos = Table.TransformColumnTypes(com_moeda, {{"cliente_id", type text}, '
+               '{"cliente_nome", type text}, {"segmento", type text}, {"pais", type text}, {"moeda", type text}})']
     return "let\n" + "\n".join(passos) + "\nin\n    tipos"
 
 
@@ -209,7 +215,9 @@ _DIMS = {
         _m_entidade, "uma linha por nível × entidade presente em forecast_consumo, alertas ou pct_achieved", False),
     "dim_cliente": ("cliente_id", (
         Col("cliente_id", "str", "raiz do CNPJ"), Col("cliente_nome", "str", "nome do cliente"),
-        Col("segmento", "str", "segmento do cliente")),
+        Col("segmento", "str", "segmento do cliente"),
+        Col("pais", "str", "país das amostras do cliente (operacao_id do S360, T53)"),
+        Col("moeda", "str", "moeda do cadastro do cliente no S360")),
         _m_cliente, "clientes com nome (linhas de nível cliente) e donos citados nas demais linhas", False),
     "dim_segmento": ("segmento", (Col("segmento", "str", "segmento de mercado do cliente"),),
                      _m_segmento, "segmentos citados nas saídas", False),
@@ -252,6 +260,7 @@ RELACOES = (
     ("vendas_mensal", "periodo", "dim_periodo", "data"),
     ("resumo_cliente", "cliente_id", "dim_cliente", "cliente_id"),
     ("resumo_cliente", "segmento", "dim_segmento", "segmento"),
+    ("mix_laboratorio", "cliente_id", "dim_cliente", "cliente_id"),
 )
 
 
@@ -493,6 +502,14 @@ RETURN
           ("Clientes abaixo de 50% do potencial", _N, "clientes com % Achieved abaixo de 50%",
            "COUNTROWS ( resumo_cliente )", ", KEEPFILTERS ( resumo_cliente[pct_achieved] < 0.5 )"),
       )),
+    # ---- consumo por laboratório (T53): mix dos 12 meses antes do corte; a soma dos laboratórios fecha com o total
+    Medida("Amostras 12m por laboratório", "Laboratório e país", _N, "amostras dos 12 meses antes do corte no "
+           "laboratório (mix_laboratorio); 'sem_laboratorio' = amostra que ainda não entrou no laboratório",
+           _corte("mix_laboratorio") + """RETURN
+    CALCULATE ( SUM ( mix_laboratorio[amostras_12m] ), KEEPFILTERS ( mix_laboratorio[data_corte] = _corte ) )"""),
+    Medida("Clientes no laboratório", "Laboratório e país", _N, "clientes distintos com amostra no laboratório "
+           "nos 12 meses", _corte("mix_laboratorio") + """RETURN
+    CALCULATE ( DISTINCTCOUNT ( mix_laboratorio[cliente_id] ), KEEPFILTERS ( mix_laboratorio[data_corte] = _corte ) )"""),
     # ---- consumo: rodada e acompanhamento diário do mês corrente (D35)
     Medida("Rodada de consumo (data de corte)", "Contexto", "dd/mm/yyyy",
            "data de corte da última rodada mensal de previsão de consumo", "MAX ( forecast_consumo[data_corte] )"),

@@ -26,6 +26,22 @@ table dim_cliente
 
 		annotation SummarizationSetBy = User
 
+	/// país das amostras do cliente (operacao_id do S360, T53)
+	column pais
+		dataType: string
+		summarizeBy: none
+		sourceColumn: pais
+
+		annotation SummarizationSetBy = User
+
+	/// moeda do cadastro do cliente no S360
+	column moeda
+		dataType: string
+		summarizeBy: none
+		sourceColumn: moeda
+
+		annotation SummarizationSetBy = User
+
 	partition dim_cliente = entity
 		mode: directLake
 		source

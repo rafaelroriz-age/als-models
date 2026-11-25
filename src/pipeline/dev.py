@@ -30,7 +30,7 @@ from src.features.regras import inicio_mes
 from src.models import cenarios, churn, hierarquia
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
 from src.pipeline import acompanhamento, backtest_fabric
-from src.pipeline.laboratorio import mapa_entidade, mix_laboratorio  # noqa: F401
+from src.pipeline.laboratorio import atributos_cliente, mapa_entidade, mix_laboratorio, tabela_laboratorios  # noqa: F401
 from src.pipeline.views import criar_view, tipos_spark  # noqa: F401  (usados como dev.criar_view nos notebooks)
 from src.serving import resumo_cliente
 from src.serving.contrato import CONTRATOS, aprovado, validar
@@ -48,12 +48,15 @@ BASE_MIN_ALERTA = 50.0  # amostras no mês base para alertar queda (T45: tira ru
 # Temp views de entrada: só projeção das colunas usadas, sem filtro (o lakehouse de origem não é tocado).
 FONTES = {
     "v_als_src_amostra": ("s360", "amostra",
-                          "id, cliente_id, compartimento_id, laboratorio_id, data_coleta, data_entrada_laboratorio, "
-                          "excluido"),
+                          "id, cliente_id, compartimento_id, laboratorio_id, operacao_id, data_coleta, "
+                          "data_entrada_laboratorio, excluido"),
     "v_als_src_compartimento": ("s360", "compartimento", "id, equipamento_id"),
     "v_als_src_equipamento": ("s360", "equipamento", "id, familia_equipamento_id"),
     "v_als_src_cliente": ("s360", "cliente", "id AS cliente_id, TRIM(id_cigam) AS id_cigam, "
-                                              "TRIM(codigo_legado) AS codigo_legado, CAST(ativo AS INT) AS ativo"),
+                                              "TRIM(codigo_legado) AS codigo_legado, CAST(ativo AS INT) AS ativo, "
+                                              "operacao_id, currency"),
+    # país do laboratório pelo operacao_id (T52/T53; o time_zone não serve)
+    "v_als_src_laboratorio": ("s360", "laboratorio", "id, nome, operacao_id"),
     "v_als_src_zoho_accounts": ("zoho", "accounts", "zoho_id, cnpj, erp_id, conta, razao_social, segmento"),
 }
 
@@ -88,20 +91,22 @@ def janela(data_corte: str | pd.Timestamp | None = None, meses: int = 36) -> tup
 
 def sql_amostras_mes(desde: pd.Timestamp, corte: pd.Timestamp, p: ParametrosBase = ParametrosBase()) -> str:
     """Amostras por cliente S360 × equipamento × laboratório × mês sobre as temp views; mesmas regras de data e
-    exclusão da T14, sem avulsas (D9). O laboratório só abre a contagem (mesmo total por cliente × mês)."""
+    exclusão da T14, sem avulsas (D9). Laboratório e operação (país) só abrem a contagem (mesmo total por
+    cliente × mês)."""
     lim = corte.strftime("%Y-%m-%d")
     plaus = "{c} >= '" + p.data_min + "' AND {c} < '" + lim + "'"
     data = (f"CASE WHEN {plaus.format(c='a.data_coleta')} THEN a.data_coleta "
             f"WHEN {plaus.format(c='a.data_entrada_laboratorio')} THEN a.data_entrada_laboratorio END")
     return f"""
         SELECT a.cliente_id, e.id AS equipamento_id, e.familia_equipamento_id AS familia,
-               a.laboratorio_id AS laboratorio, YEAR({data}) AS ano, MONTH({data}) AS mes,
+               a.laboratorio_id AS laboratorio, a.operacao_id AS operacao, YEAR({data}) AS ano, MONTH({data}) AS mes,
                COUNT(DISTINCT a.id) AS amostras
         FROM v_als_src_amostra a
         JOIN v_als_src_compartimento c ON c.id = a.compartimento_id
         JOIN v_als_src_equipamento e ON e.id = c.equipamento_id
         WHERE COALESCE(CAST(a.excluido AS INT), 0) = 0 AND ({data}) >= '{desde.strftime("%Y-%m-%d")}'
-        GROUP BY a.cliente_id, e.id, e.familia_equipamento_id, a.laboratorio_id, YEAR({data}), MONTH({data})"""
+        GROUP BY a.cliente_id, e.id, e.familia_equipamento_id, a.laboratorio_id, a.operacao_id, YEAR({data}),
+                 MONTH({data})"""
 
 
 # ---------------------------------------------------------------- séries
@@ -351,13 +356,15 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
           backtest_metricas: pd.DataFrame | None = None, base_min_alerta: float = BASE_MIN_ALERTA,
           completude: pd.DataFrame | None = None, leitura: pd.Timestamp | None = None,
           mix_lab: pd.DataFrame | None = None, churn_modelo: str | None = churn.PADRAO,
+          atributos: pd.DataFrame | None = None,
           confirmar_alerta: int = CONFIRMAR_MESES) -> dict:
     """Saídas do contrato. `modelos`, `calibracao` e `backtest_metricas` vêm da última rodada do backtest (als_52,
     `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`.
     `completude` (curva de `acompanhamento.completude`, T63): completa os meses ainda chegando antes dos modelos e
     dos alertas; o realizado, o potencial e o % Achieved usam o observado. `confirmar_alerta`: meses seguidos
     em queda para alertar (T67). `churn_modelo` (T76, M4): lightgbm | logistica | None; histórico curto deixa o
-    churn vazio."""
+    churn vazio. `mix_lab` (laboratorio.mix_laboratorio) e `atributos` (laboratorio.atributos_cliente, T53) dão
+    laboratório, país e moeda ao resumo por cliente; o mix também sai como `mix_laboratorio`."""
     serie = so_equipamento_ativo(serie, corte)
     modelo_in = acompanhamento.completar(serie, corte, completude, leitura)
     pot = potencial(serie, corte, n_boot)
@@ -369,7 +376,10 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
                                                         serie, corte)}
     risco = churn.prever(churn.de_serie(modelo_in), corte, modelo=churn_modelo) if churn_modelo else None
     out["cenarios"] = cenarios.gerar(out["forecast_consumo"], corte)   # T78 (sem R$/amostra: vendas é à parte)
-    out["resumo_cliente"] = resumo_cliente.montar(out, corte, mix_lab, churn=risco)   # T72; T76 (churn)
+    out["resumo_cliente"] = resumo_cliente.montar(out, corte, mix_lab, churn=risco,   # T72; T76 (churn)
+                                                  atributos=atributos)                  # T53 (país, moeda)
+    if mix_lab is not None and len(mix_lab):
+        out["mix_laboratorio"] = mix_lab.assign(data_corte=corte)[CONTRATOS["mix_laboratorio"].nomes()]
     if backtest_metricas is not None and len(backtest_metricas):
         out["backtest_metricas"] = backtest_metricas
     return out

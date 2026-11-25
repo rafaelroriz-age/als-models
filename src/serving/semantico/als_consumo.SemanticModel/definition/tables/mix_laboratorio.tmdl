@@ -1,0 +1,90 @@
+/// cliente × laboratório (12 meses antes do corte); a soma por cliente fecha com o realizado · contrato T28 (v_als_mix_laboratorio → Files/als_oilmodel/saida/mix_laboratorio.parquet)
+table mix_laboratorio
+
+	/// id do cliente (mesma chave do resumo_cliente)
+	column cliente_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cliente_id
+
+		annotation SummarizationSetBy = User
+
+	/// id do laboratório no S360; 'sem_laboratorio' = amostra que ainda não entrou no laboratório
+	column laboratorio_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: laboratorio_id
+
+		annotation SummarizationSetBy = User
+
+	/// nome do laboratório
+	column laboratorio_nome
+		dataType: string
+		summarizeBy: none
+		sourceColumn: laboratorio_nome
+
+		annotation SummarizationSetBy = User
+
+	/// país pelo operacao_id (do laboratório; sem laboratório, o da amostra)
+	column pais
+		dataType: string
+		summarizeBy: none
+		sourceColumn: pais
+
+		annotation SummarizationSetBy = User
+
+	/// nome do laboratório se for um dos 8 principais (D21), senão 'outros'
+	column grupo_lab
+		dataType: string
+		summarizeBy: none
+		sourceColumn: grupo_lab
+
+		annotation SummarizationSetBy = User
+
+	/// laboratório é um dos 8 principais (D21)
+	column lab_principal
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: lab_principal
+
+		annotation SummarizationSetBy = User
+
+	/// amostras do cliente nesse laboratório nos 12 meses antes do corte
+	column amostras_12m
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: amostras_12m
+
+		annotation SummarizationSetBy = User
+
+	/// fração das amostras de 12 meses do cliente nesse laboratório
+	column participacao
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: participacao
+
+		annotation SummarizationSetBy = User
+
+	/// laboratório com mais amostras do cliente (empate: menor id)
+	column principal
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: principal
+
+		annotation SummarizationSetBy = User
+
+	/// data de corte da rodada
+	column data_corte
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: data_corte
+
+		annotation SummarizationSetBy = User
+
+	partition mix_laboratorio = m
+		mode: import
+		source =
+				base_mix_laboratorio

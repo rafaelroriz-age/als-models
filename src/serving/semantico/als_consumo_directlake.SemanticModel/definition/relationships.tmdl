@@ -61,3 +61,7 @@ relationship resumo_cliente_cliente_id__dim_cliente
 relationship resumo_cliente_segmento__dim_segmento
 	fromColumn: resumo_cliente.segmento
 	toColumn: dim_segmento.segmento
+
+relationship mix_laboratorio_cliente_id__dim_cliente
+	fromColumn: mix_laboratorio.cliente_id
+	toColumn: dim_cliente.cliente_id

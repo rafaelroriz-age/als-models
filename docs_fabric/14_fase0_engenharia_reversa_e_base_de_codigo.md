@@ -92,6 +92,8 @@ Execução local: `python -m pytest`, depois `python notebooks/00_validacao/02_e
 
 - **Calibração da faixa (T66, 18/11/2026):** `src/models/calibracao.py` calibra o cliente por faixa de volume (`faixa`, `vol_min`, `vol_max` na tabela), trata empates em zero (`_quantis_razao`), agrega o nível `total` (`agregar_total`, horizonte 0) e o G5 (`contrato.validar(..., cobertura_calibrada=)`) lê a cobertura calibrada do modelo adotado. Detalhe e números em [23](23_resultados_rodada_2.md) §8.
 
+**25/11 (T53):** `src/pipeline/laboratorio.py` passou a dar país (pelo `operacao_id`), nome, grupo_lab e moeda. O `mix_laboratorio` é saída do contrato e vai para a Gold. Detalhe em [10](10_estrutura_do_projeto.md) §3.2.
+
 ## 4. Bloqueios e pendências
 - **Conectividade (T01, 2026-10-27, 13:23, rede atual):** `Test-NetConnection` ao endpoint `j2qfysdun5iebf3ezw2l7ke4eu-vpyatc664ptezeejap7oap22qu.datawarehouse.fabric.microsoft.com` (IP 191.235.225.198) retornou `TcpTestSucceeded: True` nas portas **1433** e **443**. A 1433 não está bloqueada nesta rede; o perfil de T02 pode rodar daqui com `scripts/fabric_probe.py` ou `src/pipeline/fabric.py`. A ressalva anterior ("1433 bloqueada, timeout") não se confirmou hoje: se voltar a ocorrer em outra rede, as alternativas são VPN/outra rede, pedido de liberação ao TI ou execução dentro do Fabric via `scripts/fabric_deploy.py` sem `--aplicar`.
 - **Testes:** `python -m pytest` com 24 testes passando (2026-10-27). A tarefa não tem código novo.

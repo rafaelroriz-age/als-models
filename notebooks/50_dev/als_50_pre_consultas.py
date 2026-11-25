@@ -11,7 +11,7 @@ grava também as aprovadas como Delta `<schema_gold>.als_fc_*` (T56, src/serving
 permanente e nenhuma escrita na área de tabelas.
 Forecast = modelo vencedor do backtest por nível (saida/backtest/vencedores.json, notebook als_52) com a faixa
 calibrada; sem backtest, ingênuo sazonal. Também grava saida/snapshots/, erro_snapshots.parquet, completude.parquet
-e mix_laboratorio.parquet (laboratório por cliente, 12 meses).
+e mix_laboratorio.parquet (laboratório e país por cliente, 12 meses; saída do contrato desde a T53).
 Publicar/rodar: python scripts/fabric_deploy.py [--aplicar] e python scripts/fabric_run.py als_50_pre_consultas.
 """
 # %% [parameters]
@@ -78,6 +78,7 @@ spark.sql(dev.sql_amostras_mes(DESDE, CORTE)).createOrReplaceTempView("v_als_amo
 amostras = spark.sql("SELECT * FROM v_als_amostras_mes").toPandas()
 clientes = spark.sql("SELECT * FROM v_als_src_cliente").toPandas()
 accounts = spark.sql("SELECT * FROM v_als_src_zoho_accounts").toPandas()
+labs = spark.sql("SELECT * FROM v_als_src_laboratorio").toPandas()   # país pelo operacao_id (T53)
 defasagem = spark.sql(acompanhamento.sql_defasagem(DESDE, CORTE)).toPandas()
 print(f"amostras_mes: {len(amostras)} linhas, {int(amostras['amostras'].sum())} amostras")
 
@@ -92,11 +93,14 @@ print("modelos:", MODELOS or "ingênuo sazonal (backtest ainda não rodou)")
 COMPLETUDE = acompanhamento.completude(defasagem, CORTE)
 _fat = acompanhamento.fatores_completude(pd.date_range(CORTE - pd.DateOffset(months=3), periods=3, freq="MS"), COMPLETUDE)
 print("fator de completude (últimos 3 meses):", {f"{k:%Y-%m}": round(v, 3) for k, v in _fat.items()})
-# laboratório por cliente (12 meses antes do corte): participação e principal; nome e país entram na T52/T53
-MIX_LAB = dev.mix_laboratorio(amostras, clientes, accounts, CORTE)
+# laboratório e país por cliente (12 meses antes do corte): participação, principal, nome, país, grupo (T53)
+MIX_LAB = dev.mix_laboratorio(amostras, clientes, accounts, CORTE, labs=labs)
+ATRIB = dev.atributos_cliente(MIX_LAB, clientes, accounts)   # país, moeda e laboratório principal do cliente
 print(f"mix_laboratorio: {MIX_LAB['laboratorio_id'].nunique()} laboratórios, {MIX_LAB['cliente_id'].nunique()} clientes")
+print("amostras 12m por país:", MIX_LAB.groupby(MIX_LAB["pais"].fillna("sem país"))["amostras_12m"].sum()
+      .sort_values(ascending=False).round(0).to_dict())
 saidas = dev.gerar(serie, CORTE, H, base_alerta, modelos=MODELOS or None, calibracao=CALIB, backtest_metricas=BT,
-                   completude=COMPLETUDE, mix_lab=MIX_LAB,   # inclui resumo_cliente (T72)
+                   completude=COMPLETUDE, mix_lab=MIX_LAB, atributos=ATRIB,   # resumo_cliente (T72) e mix (T53)
                    confirmar_alerta=int(confirmar_alerta or dev.CONFIRMAR_MESES))   # T67
 rel = dev.gravar(saidas, SAIDA, COB_CAL)   # grava primeiro: a view é só conveniência
 # snapshot desta previsão e erro das previsões dos meses anteriores (doc 05); completude do último mês
@@ -105,7 +109,6 @@ _err = acompanhamento.erro_snapshots(SAIDA / "snapshots", serie, CORTE)
 if len(_err):
     _err.to_parquet(SAIDA / "erro_snapshots.parquet", index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
 COMPLETUDE.to_parquet(SAIDA / "completude.parquet", index=False)
-MIX_LAB.to_parquet(SAIDA / "mix_laboratorio.parquet", index=False)
 for nome, df in saidas.items():
     if len(df):
         try:

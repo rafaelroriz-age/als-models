@@ -26,6 +26,22 @@ table dim_cliente
 
 		annotation SummarizationSetBy = User
 
+	/// país das amostras do cliente (operacao_id do S360, T53)
+	column pais
+		dataType: string
+		summarizeBy: none
+		sourceColumn: pais
+
+		annotation SummarizationSetBy = User
+
+	/// moeda do cadastro do cliente no S360
+	column moeda
+		dataType: string
+		summarizeBy: none
+		sourceColumn: moeda
+
+		annotation SummarizationSetBy = User
+
 	partition dim_cliente = m
 		mode: import
 		source =
@@ -39,11 +55,13 @@ table dim_cliente
 				        Table.SelectColumns(base_forecast_consumo, {"cliente_chave", "segmento"}),
 				        Table.SelectColumns(base_alertas, {"cliente_chave", "segmento"})}),
 				    sem_nome = Table.AddColumn(Table.RenameColumns(donos, {{"cliente_chave", "cliente_id"}}), "cliente_nome", each [cliente_id], type text),
-				    resumo = Table.SelectColumns(base_resumo_cliente, {"cliente_id", "cliente_nome", "segmento"}),
+				    resumo = Table.SelectColumns(base_resumo_cliente, {"cliente_id", "cliente_nome", "segmento", "pais", "moeda"}),
 				    todas = Table.Buffer(Table.Combine({resumo, renomeados, sem_nome})),
 				    validas = Table.SelectRows(todas, each [cliente_id] <> null and [cliente_id] <> ""),
 				    unicas = Table.Distinct(validas, {"cliente_id"}),
 				    garantida = if Table.HasColumns(unicas, "segmento") then unicas else Table.AddColumn(unicas, "segmento", each null, type text),
-				    tipos = Table.TransformColumnTypes(garantida, {{"cliente_id", type text}, {"cliente_nome", type text}, {"segmento", type text}})
+				    com_pais = if Table.HasColumns(garantida, "pais") then garantida else Table.AddColumn(garantida, "pais", each null, type text),
+				    com_moeda = if Table.HasColumns(com_pais, "moeda") then com_pais else Table.AddColumn(com_pais, "moeda", each null, type text),
+				    tipos = Table.TransformColumnTypes(com_moeda, {{"cliente_id", type text}, {"cliente_nome", type text}, {"segmento", type text}, {"pais", type text}, {"moeda", type text}})
 				in
 				    tipos

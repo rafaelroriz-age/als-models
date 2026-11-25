@@ -23,7 +23,7 @@ sys.path.insert(0, str(RAIZ))
 from src.serving.contrato import CONTRATOS, aprovado, validar_todas  # noqa: E402
 
 
-AUSENTES_NA_DEV = ("forecast_vendas", "backtest_metricas")
+AUSENTES_NA_DEV = ("forecast_vendas", "backtest_metricas", "mix_laboratorio")
 
 
 def carregar(pasta: Path) -> dict[str, pd.DataFrame]:
