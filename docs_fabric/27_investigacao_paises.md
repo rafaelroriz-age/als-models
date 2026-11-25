@@ -118,6 +118,23 @@ Nota: a consulta conta amostras presentes em aberta **ou** concluída. A bronze 
 
 Se o portal não abrir o lakehouse para você, registre isso: já é a resposta de acesso (H1).
 
+**Consulta 5 (amostras sem laboratório, só leitura):** a pergunta é se segmento e laboratório existem para as amostras sem `laboratorio_id` (~1,9 milhão, 25/11). Segmento não é campo da amostra: vem do cliente (`cliente_id`, pela planilha Customer Status e pelo Zoho, [20](20_plano_checklist_caio_labs_e_sem_segmento.md) §4). A pista para o laboratório e o país está em outros campos da amostra: `numero_laboratorio` e `operacao_id` ([08](08_dicionario_de_dados_discovery.md), tabela `amostra`).
+
+```sql
+SELECT a.operacao_id,
+       a.numero_laboratorio IS NOT NULL AS tem_numero_laboratorio,
+       a.cliente_id IS NULL AS sem_cliente,
+       a.data_entrada_laboratorio IS NULL AS sem_entrada_laboratorio,
+       COUNT(*) AS amostras
+FROM bronze_s360.amostra a
+WHERE a.laboratorio_id IS NULL
+  AND COALESCE(CAST(a.excluido AS INT), 0) = 0
+GROUP BY 1, 2, 3, 4
+ORDER BY amostras DESC;
+```
+
+Hipótese (a confirmar com a consulta 5): `data_entrada_laboratorio` nula é ~23% das amostras, quase o mesmo tamanho do `laboratorio_id` nulo (~22%). Se coincidirem, o laboratório só é preenchido quando a amostra entra no laboratório, e a amostra sem lab ainda não chegou lá. Nesse caso, o país dessas amostras vem de `operacao_id`, não do laboratório.
+
 ### 3.2 Diagnóstico completo (notebook, só leitura)
 
 1. O Caio cria um notebook vazio `als_53_diagnostico_segmento_lab` com o `LakehouseOel` como padrão.
