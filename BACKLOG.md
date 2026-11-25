@@ -806,7 +806,7 @@ Tarefa T52 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §3 e o dicionário de 
 ```
 
 ### T53 · Campos de laboratório e país nas saídas, no relatório e no semântico
-- **Status:** doing
+- **Status:** done
 - **Nota:** 25/11: entra na entrega de 03/12 (decisão do usuário). T52 fechou em H6: país pelo `operacao_id` (amostra → laboratório → cliente), não pelo `time_zone`; docs_fabric/27 §5. Plano B: só `pais` como filtro se não fechar até 30/11. 25/11 (noite): feito pipeline, contrato (`resumo_cliente` + `mix_laboratorio`), Gold, `dim_cliente.pais`/`moeda` e semântico (fato `mix_laboratorio`); falta filtro de país nos 4 HTML (T87–T89) e confirmar os 4 labs do Brasil.
 - **Papel:** @engenheiro-software
 - **Depende:** T52
@@ -912,7 +912,7 @@ Tarefa T59 do BACKLOG.md. Na próxima rodada (docs_fabric/06 §6), o Rafael cola
 ```
 
 ### T60 · Forecast de faturamento mensal por componente (`forecast_vendas`)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T59
 - **Ambiente:** offline
@@ -1299,7 +1299,7 @@ Tarefa T85 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §2, src/pipeline/venda
 ```
 
 ### T86 · Leitor dos semânticos para os relatórios (`leitor_semantico.py`)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T84
 - **Ambiente:** offline
@@ -1313,7 +1313,7 @@ Tarefa T86 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3 e src/serving/relat
 ```
 
 ### T87 · Relatório R1 · Consumo executivo
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T86
 - **Ambiente:** offline
@@ -1327,7 +1327,7 @@ Tarefa T87 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3, docs_fabric/21 e s
 ```
 
 ### T88 · Relatório R2 · Consumo técnico
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T86
 - **Ambiente:** offline
@@ -1341,7 +1341,7 @@ Tarefa T88 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3, scripts/relatorio_
 ```
 
 ### T89 · Relatórios R3 e R4 · Vendas executivo e técnico
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T85, T86, T60
 - **Ambiente:** offline
@@ -1355,7 +1355,7 @@ Tarefa T89 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3, src/pipeline/venda
 ```
 
 ### T90 · Diário completo: faturamento do mês, semânticos e 4 HTML
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T85, T87, T88, T89
 - **Ambiente:** offline

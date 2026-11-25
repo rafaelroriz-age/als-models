@@ -2,6 +2,7 @@
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -102,7 +103,10 @@ def test_saidas_no_contrato_do_semantico_de_vendas(dados, tmp_path):
     from src.serving.contrato import CONTRATOS_VENDAS, aprovado, validar
     r = vendas.montar(**dados, corte=CORTE)
     s = vendas.saidas_contrato(r, CORTE)
-    assert set(s) == set(CONTRATOS_VENDAS)
+    assert set(s) == set(CONTRATOS_VENDAS) | {"forecast_vendas"}       # T60: o forecast também sai no contrato
+    fv = s.pop("forecast_vendas")
+    res = validar("forecast_vendas", fv)
+    assert aprovado(res), [g for g in res if not g["ok"]]
     for nome, df in s.items():
         res = validar(nome, df)
         assert aprovado(res), [g for g in res if not g["ok"]]
@@ -125,3 +129,24 @@ def test_saida_reprovada_no_g4_nao_e_gravada(dados, tmp_path):
     rel = vendas.gravar_saidas(s, tmp_path)
     assert rel["reprovadas"] == ["vendas_mensal"] and not (tmp_path / "vendas_mensal.parquet").exists()
     assert (tmp_path / "vendas_parametros.parquet").exists()
+
+
+def test_forecast_vendas_t60(dados):
+    """T60: total = regra do Forecast 27; segmentos somam o total; faixa do backtest envolve o p50."""
+    from src.pipeline import forecast_vendas
+    from src.serving.contrato import aprovado, validar
+    r = vendas.montar(**dados, corte=CORTE, h_forecast=6)
+    fv = r["forecast_vendas"]
+    assert aprovado(validar("forecast_vendas", fv))
+    assert set(fv["nivel"]) == {"total", "segmento", "cliente"} and fv["h"].max() == 6
+    assert pd.to_datetime(fv["periodo"]).min() == CORTE
+    tot = fv[fv["nivel"] == "total"].set_index("h")["faturamento_p50"]
+    seg = fv[fv["nivel"] == "segmento"].groupby("h")["faturamento_p50"].sum()
+    assert np.allclose(tot, seg.reindex(tot.index), rtol=1e-6)
+    assert (fv["faturamento_p10"] <= fv["faturamento_p50"]).all() and (fv["faturamento_p50"] <= fv["faturamento_p90"]).all()
+    # cliente recorrente estável: previsão ≈ média de 12 meses (5.000 análise + 1.000 kit)
+    c1 = fv[(fv["nivel"] == "cliente") & (fv["faturamento_p50"] > 5000)]
+    assert len(c1) and c1["faturamento_p50"].iloc[0] == pytest.approx(6000.0)
+    btm = r["backtest_vendas_metricas"]
+    assert len(btm) and set(btm["kpi"]) == {"faturamento"} and aprovado(validar("backtest_metricas", btm))
+    assert forecast_vendas.faixa(pd.DataFrame(columns=["previsto", "realizado"])) == forecast_vendas.FAIXA_PADRAO

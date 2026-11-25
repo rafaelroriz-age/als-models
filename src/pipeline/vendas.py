@@ -17,7 +17,7 @@ import pandas as pd
 from src.features.base import ParametrosBase, mapa_zoho, mapear_protheus, mapear_s360
 from src.features.crosscheck import VARIANTES, previsoes_corte, risco_dupla_contagem
 from src.features.receita import CLASSES_ESCOPO, correlacao_defasada, decompor_receita, receita_por_amostra, receita_por_tipo
-from src.pipeline import dev
+from src.pipeline import dev, forecast_vendas
 from src.serving.relatorio_texto import _md, _mes, _mil, _n, _pct
 
 SCHEMA_PROTHEUS = "silver_protheus"
@@ -55,17 +55,29 @@ def sql_faturamento_mes(desde: pd.Timestamp, corte: pd.Timestamp) -> str:
         GROUP BY cod_cliente, cfop, YEAR(emissao), MONTH(emissao)"""
 
 
+def sql_faturado_mes(mes: pd.Timestamp, limite: pd.Timestamp, excluir: tuple[str, ...] | None = None) -> str:
+    """Faturamento do mês corrente até a leitura (T90): soma das notas de saída de `mes` até antes de `limite`, sem os
+    CFOP excluídos (mesma regra do faturamento mensal)."""
+    excl = ", ".join(f"'{c}'" for c in (excluir if excluir is not None else ParametrosBase().cfop_excluidos))
+    filtro = f" AND RIGHT(TRIM(cfop), 3) NOT IN ({excl})" if excl else ""
+    return f"""
+        SELECT COALESCE(SUM(total), 0) AS faturado_mes, COUNT(*) AS itens
+        FROM v_als_src_notassaida
+        WHERE emissao >= '{pd.Timestamp(mes):%Y-%m-%d}' AND emissao < '{pd.Timestamp(limite):%Y-%m-%d}'{filtro}"""
+
+
 def _periodo(df: pd.DataFrame) -> pd.Series:
     return pd.to_datetime(dict(year=df["ano"].astype(int), month=df["mes"].astype(int), day=1))
 
 
 def montar(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.DataFrame, faturamento: pd.DataFrame,
            deals: pd.DataFrame, corte: pd.Timestamp, nomes: pd.DataFrame | None = None, h: int = H_PADRAO,
-           limiar: float = LIMIAR_OPP) -> dict:
+           limiar: float = LIMIAR_OPP, h_forecast: int = 12) -> dict:
     """Tabelas do KPI 2 no corte (1º dia do mês; histórico < corte).
 
     amostras_mes: cliente_id, ano, mes, amostras (como `dev.sql_amostras_mes`); faturamento: cod_cliente, cfop,
     ano, mes, total; deals: nível de negócio do Zoho; nomes (opcional): cod_cliente, nome_cliente (só para a ponte).
+    Também devolve o forecast de faturamento da T60 (`forecast_vendas`, `h_forecast` meses) e o backtest dele.
     """
     corte = pd.Timestamp(corte)
     ref = corte - pd.Timedelta(days=1)            # último dia do último mês completo
@@ -111,6 +123,11 @@ def montar(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.Data
     d = deals.merge(z[["zoho_id", "entidade"]].rename(columns={"zoho_id": "conta_id"}), on="conta_id", how="left")
     prev = previsoes_corte(serie_fat, d, ref, h, limiar=limiar) if len(serie_fat) else pd.DataFrame()
     risco = risco_dupla_contagem(prev) if len(prev) else {}
+    seg = z.dropna(subset=["segmento"]).groupby("entidade")["segmento"].agg(lambda s: s.value_counts().idxmax())
+    if len(serie_fat):
+        fv, bt, btm = forecast_vendas.gerar(serie_fat, corte, h_forecast, seg)
+    else:
+        fv, bt, btm = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
 
     fat12 = rec[rec["periodo"] >= ini12]
     am12 = a[a["periodo"] >= ini12]
@@ -133,7 +150,8 @@ def montar(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.Data
         "limiar_oportunidade": limiar, "horizonte": h, "dupla_contagem": risco,
     }
     return {"mensal": mensal, "receita_por_amostra": rpa, "correlacao": corr, "classes": classes,
-            "previsao": prev, "cobertura": cobertura}
+            "previsao": prev, "cobertura": cobertura, "forecast_vendas": fv, "backtest_vendas": bt,
+            "backtest_vendas_metricas": btm}
 
 
 # ---------------------------------------------------------------- relatório e gravação
@@ -222,6 +240,9 @@ def saidas_contrato(r: dict, corte) -> dict[str, pd.DataFrame]:
         v["clientes"] = v["clientes"].astype("int64")
         v["em_escopo"] = v["em_escopo"].astype(bool)
         out["vendas_classes"] = v.assign(data_corte=corte).reset_index(drop=True)
+    fv = r.get("forecast_vendas")
+    if fv is not None and len(fv):      # T60: já no contrato
+        out["forecast_vendas"] = fv.reset_index(drop=True)
     return out
 
 
@@ -250,7 +271,10 @@ def gravar(r: dict, pasta: Path) -> list[str]:
     pasta = Path(pasta)
     pasta.mkdir(parents=True, exist_ok=True)
     arqs = []
-    for nome in ("mensal", "receita_por_amostra", "correlacao", "classes", "previsao"):
+    for nome in ("mensal", "receita_por_amostra", "correlacao", "classes", "previsao", "backtest_vendas",
+                 "backtest_vendas_metricas"):
+        if nome not in r:
+            continue
         df = r[nome]
         if df is None or not len(df):
             continue
@@ -264,4 +288,4 @@ def gravar(r: dict, pasta: Path) -> list[str]:
 
 
 __all__ = ["CLASSES_ESCOPO", "FONTES", "SQL_DEALS", "SQL_NOMES", "gravar", "montar", "relatorio_markdown",
-           "sql_faturamento_mes", "sql_fontes"]
+           "sql_faturado_mes", "sql_faturamento_mes", "sql_fontes"]

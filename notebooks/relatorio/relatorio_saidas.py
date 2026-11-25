@@ -34,6 +34,11 @@ html_rel = relatorio.html(saidas_rel, res_rel, extras=extras_rel)
 (_PASTA_REL / relatorio_html.ARQUIVO_HTML).write_text(html_rel, encoding="utf-8")
 _exec = relatorio_executivo.gerar(_PASTA_REL / relatorio_executivo.ARQUIVO_HTML, tabelas=relatorio_executivo.de_saidas(
     {**saidas_rel, "calibracao": extras_rel.get("calibracao")}))
+# os 4 relatórios da entrega (D35) ficam juntos em saida/relatorios/ (o diário regrava os executivos)
+_PASTA_4 = _PASTA_REL / "relatorios"
+_PASTA_4.mkdir(parents=True, exist_ok=True)
+(_PASTA_4 / "consumo_tecnico.html").write_text(html_rel, encoding="utf-8")
+(_PASTA_4 / "consumo_executivo.html").write_text(_exec.read_text(encoding="utf-8"), encoding="utf-8")
 try:
     displayHTML(html_rel)  # noqa: F821  (existe no Fabric)
 except NameError:

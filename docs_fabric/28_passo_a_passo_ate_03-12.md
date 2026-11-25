@@ -98,14 +98,13 @@ Parâmetros comuns: `lakehouse = LakehouseOel`, `schema_gold = <nome>`, `gravar_
 
 | Ordem | Quando | Notebook | Parâmetros | Sucesso = |
 |---|---|---|---|---|
-| 0 | Qui 26/11 (Encontro 1) | `als_49_diagnostico` (se ainda não rodou na versão atual) | — | `RESUMO: n OK, 0 FALHA` |
-| 1 | Qui 26/11 | `als_kpi_backtest` (`niveis` já rodados com T41) | — | `backtest` atualizado em `saida/backtest/` |
-| 2 | Qui 26/11 | `als_kpi_completo` | `gravar_gold = True`, `schema_gold` | G4 aprovado; saída lista as tabelas `als_fc_*` gravadas, sem reprovadas |
-| 3 | Qui 26/11 | `als_kpi_vendas` (T59) | `gravar_gold = True`, `schema_gold` | H1 e H2 fechados; `als_fc_vendas_mensal`, `_parametros`, `_classes` gravadas |
-| 4 | Qui 26/11 | `als_kpi_diario` (1ª vez) | `gravar_gold = True`, `schema_gold` | `als_fc_acompanhamento_diario` gravada; relatório executivo de consumo regravado (os outros 3 HTML entram na T90, ver §6) |
-| 5 | (antecipado para 25/11) | `als_kpi_completo` já sai com país e laboratório (T53): basta o passo 2 com o pacote novo | idem | `als_fc_mix_laboratorio` gravada; `resumo_cliente.pais` e `dim_cliente.pais` preenchidos; log `amostras 12m por país` bate com a consulta 8 do 27 |
-| 5b | Seg 30/11 ou ter 01/12 | `als_kpi_vendas` de novo, com o código da T60 (e país da T53) | idem | `als_fc_forecast_vendas` gravada |
-| 6 | Ter 01/12 | `als_kpi_diario` completo | idem | `vendas_diario` gravada (T90) |
+| 0 | quando puder | `als_49_diagnostico` (se ainda não rodou na versão atual) | — | `RESUMO: n OK, 0 FALHA` |
+| 1 | quando puder | `als_kpi_backtest` (`niveis` já rodados com T41) | — | `backtest` atualizado em `saida/backtest/` |
+| 2 | **já (25/11)** | `als_kpi_completo` (34 células; país e laboratório, T53) | `gravar_gold = True`, `schema_gold` | G4 aprovado; log `amostras 12m por país` bate com a consulta 8 do 27; `als_fc_*` gravadas, inclusive `als_fc_mix_laboratorio`; `saida/relatorios/consumo_tecnico.html` e `consumo_executivo.html` (filtro de país) |
+| 3 | **já, depois do 2** | `als_kpi_vendas` (28 células; T59 + forecast da T60 + R3/R4) | `gravar_gold = True`, `schema_gold`; `horizonte_forecast = 12` | H1 e H2 impressos; `als_fc_vendas_mensal`, `_parametros`, `_classes` e `als_fc_forecast_vendas` gravadas; `saida/relatorios/vendas_executivo.html` e `vendas_tecnico.html` |
+| 4 | **já, depois do 3**; depois agendado diário | `als_kpi_diario` (32 células; T81 + T90) | `gravar_gold = True`, `schema_gold` | `als_fc_acompanhamento_diario` gravada; os **4 HTML** em `saida/relatorios/` (executivos com o mês corrente, inclusive o faturado no mês); pedido de *reframe* de `als_consumo` e `als_vendas` (aviso, sem erro, se os itens ainda não existirem) |
+
+Os 4 relatórios finais ficam em `Files/als_oilmodel/saida/relatorios/`: `consumo_executivo.html`, `consumo_tecnico.html`, `vendas_executivo.html` e `vendas_tecnico.html`. Sem `gravar_gold` (schema ainda não informado), os três notebooks rodam do mesmo jeito e leem/gravam só os parquets de `saida/`.
 
 Depois de cada execução, baixe ou copie a saída e rode `python scripts/conferir_saida.py`. Não avance para o próximo passo com `REVISAR` ou `G4 reprovado`.
 

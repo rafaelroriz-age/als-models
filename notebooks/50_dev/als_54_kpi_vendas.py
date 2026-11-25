@@ -13,7 +13,8 @@ import os
 lakehouse = os.environ.get("ALS_LAKEHOUSE", "LakehouseOel")
 data_corte = os.environ.get("ALS_DATA_CORTE", "")     # vazio = 1º dia do mês corrente
 meses_historico = int(os.environ.get("ALS_MESES_VENDAS", "36"))
-horizonte_vendas = int(os.environ.get("ALS_HORIZONTE_VENDAS", "3"))
+horizonte_vendas = int(os.environ.get("ALS_HORIZONTE_VENDAS", "3"))       # meses da comparação com o Zoho (H1)
+horizonte_forecast = int(os.environ.get("ALS_HORIZONTE_FORECAST", "12"))   # meses do forecast_vendas (T60)
 limiar_oportunidade = float(os.environ.get("ALS_LIMIAR_OPP", "80"))
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava as tabelas als_fc_vendas_* (T85, D27)
 schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "")      # schema Gold (D31); sem valor, nada é gravado
@@ -64,7 +65,7 @@ print({"amostras_linhas": len(amostras), "faturamento_linhas": len(faturamento),
 # %%
 # Etapa V3: monta as tabelas do KPI 2 e grava em saida/vendas/ (só agregados)
 res = vendas.montar(amostras, clientes, accounts, faturamento, deals, CORTE, nomes=nomes,
-                    h=int(horizonte_vendas), limiar=float(limiar_oportunidade))
+                    h=int(horizonte_vendas), limiar=float(limiar_oportunidade), h_forecast=int(horizonte_forecast))
 gravados = vendas.gravar(res, SAIDA_VENDAS)
 print("gravados:", [Path(g).name for g in gravados])
 print({k: v for k, v in res["cobertura"].items() if k != "dupla_contagem"})
@@ -86,6 +87,21 @@ if rel_vendas["reprovadas"]:
 print(f"tempo total: {time.perf_counter() - T0:.0f} s")
 
 # %%
-# Etapa V4: RELATÓRIO do KPI 2 na tela (copiar para o Teams/e-mail)
+# Etapa V4 (T89): relatórios R3 (vendas executivo) e R4 (vendas técnico) em saida/relatorios/
+from src.serving import relatorio_vendas  # noqa: E402
+
+_t = {**saidas_vendas, "cobertura": res["cobertura"], "backtest_vendas": res["backtest_vendas"],
+      "backtest_vendas_metricas": res["backtest_vendas_metricas"]}
+if (SAIDA_RAIZ / "resumo_cliente.parquet").exists():     # país do cliente (T53), da rodada de consumo
+    import pandas as pd  # noqa: E402
+    _t["resumo_cliente"] = pd.read_parquet(SAIDA_RAIZ / "resumo_cliente.parquet")
+if "forecast_vendas" in saidas_vendas:
+    for _arq in relatorio_vendas.gerar(SAIDA_RAIZ / "relatorios", _t, fonte="als_kpi_vendas (rodada mensal)"):
+        print("relatório:", _arq)
+else:
+    print("forecast_vendas vazio: R3/R4 não gerados")
+
+# %%
+# Etapa V5: RELATÓRIO do KPI 2 na tela (copiar para o Teams/e-mail)
 print("=" * 30, "COPIE DAQUI PARA O TEAMS/E-MAIL", "=" * 30)
 print(vendas.relatorio_markdown(res))

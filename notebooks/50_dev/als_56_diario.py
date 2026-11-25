@@ -91,3 +91,45 @@ from src.serving import relatorio_executivo  # noqa: E402
 _html = relatorio_executivo.gerar(SAIDA / relatorio_executivo.ARQUIVO_HTML, spark=spark if GOLD else None,
                                   schema_gold=schema_gold if GOLD else None, pasta=None if GOLD else SAIDA)
 print(f"relatório: {_html} ({_html.stat().st_size // 1024} KB)")
+
+# %%
+# Etapa D5 (T90, D35): faturamento do mês até a leitura, os 4 relatórios em saida/relatorios/ e o reframe dos semânticos
+import shutil  # noqa: E402
+
+from src.pipeline import vendas  # noqa: E402
+from src.serving import relatorio_vendas  # noqa: E402
+
+PASTA_4 = SAIDA / "relatorios"
+PASTA_4.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(_html, PASTA_4 / "consumo_executivo.html")               # R1 com o mês corrente
+if (SAIDA / "relatorio_tecnico.html").exists():                           # R2 (rodada mensal)
+    shutil.copyfile(SAIDA / "relatorio_tecnico.html", PASTA_4 / "consumo_tecnico.html")
+try:
+    for _v, _sql in vendas.sql_fontes(LH).items():
+        if _v not in dev.FONTES:
+            spark.sql(_sql).createOrReplaceTempView(_v)
+    _fat = spark.sql(vendas.sql_faturado_mes(MES, LIMITE_SQL)).toPandas()
+    MES_CORRENTE = {"data_leitura": LEITURA, "faturado_mes": float(_fat["faturado_mes"].iat[0])}
+    print(f"faturado no mês até {LEITURA:%d/%m}: R$ {MES_CORRENTE['faturado_mes']:,.0f}")
+except Exception as e:  # noqa: BLE001 - sem Protheus o relatório sai sem o mês corrente de vendas
+    MES_CORRENTE = None
+    print(f"aviso: faturamento do mês não lido: {type(e).__name__}: {str(e)[:200]}")
+try:
+    _tv, _fonte = relatorio_vendas.ler(spark=spark if GOLD else None, schema_gold=schema_gold if GOLD else None,
+                                       pasta=SAIDA)
+    _tv["mes_corrente"] = MES_CORRENTE
+    for _arq in relatorio_vendas.gerar(PASTA_4, _tv, fonte=_fonte):
+        print("relatório:", _arq)
+except relatorio_vendas.EntradaInvalida as e:
+    print(f"aviso: R3/R4 não gerados ({e})")
+print("relatórios em", PASTA_4, ":", sorted(p.name for p in PASTA_4.glob("*.html")))
+
+# reframe dos semânticos DirectLake (D35): tolerante a falha (sem sempy, sem permissão ou item ainda não criado)
+for _sem in ("als_consumo", "als_vendas"):
+    try:
+        import sempy.fabric as fabric  # noqa: E402
+
+        fabric.refresh_dataset(_sem, refresh_type="full")
+        print(f"semântico {_sem}: atualização pedida")
+    except Exception as e:  # noqa: BLE001
+        print(f"aviso: semântico {_sem} não atualizado: {type(e).__name__}: {str(e)[:150]}")

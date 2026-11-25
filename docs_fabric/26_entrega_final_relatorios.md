@@ -135,7 +135,7 @@ No dia 1 de cada mês: als_kpi_completo (KPI 1) e als_kpi_vendas (KPI 2) regrava
 ### Sex 27/11 (local)
 - [ ] Fazer a T60 (forecast de vendas) com os números reais da T59.
 - [ ] Fazer a T87 (R1) e a T88 (R2) e gerar os dois relatórios de consumo sobre os dados baixados.
-- [ ] T53: código de país e laboratório feito em 25/11 (pipeline, contrato, Gold e semânticos, teste com 2 países); falta o filtro de país nos 4 HTML (junto da T87–T89).
+- [x] **Antecipado para 25/11 (pedido do usuário):** T53 (país e laboratório), T60 (forecast de vendas), T86 (leitor), T87–T89 (R1–R4) e T90 (diário com os 4 HTML e o reframe). Os 3 notebooks finais estão no pacote de colagem; ordem de execução no [28](28_passo_a_passo_ate_03-12.md) §4.
 
 ### Seg 30/11 (local)
 - [ ] Fazer a T89 (R3 e R4).

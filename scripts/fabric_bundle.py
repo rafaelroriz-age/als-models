@@ -28,7 +28,8 @@ NB_G6 = RAIZ / "notebooks/50_dev/als_57_avaliacao_agente.py"
 NB_REG = RAIZ / "notebooks/50_dev/als_55_registro_modelo.py"
 NB_DIARIO = RAIZ / "notebooks/50_dev/als_56_diario.py"
 FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
-                 "src.serving.gold", "src.serving.relatorio_executivo"]
+                 "src.serving.gold", "src.serving.relatorio_executivo", "src.serving.relatorio_vendas",
+                 "src.serving.leitor_semantico", "src.pipeline.vendas"]
 NB53 = RAIZ / "notebooks/relatorio/auditoria_saidas.py"
 NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
 PASTA = "/tmp/als_bundle"
@@ -226,7 +227,8 @@ def construir_vendas() -> dict:
            "`als_vendas` (G4) em `saida/`; tabelas permanentes só `als_fc_vendas_*`, com `gravar_gold` ligado e "
            "`schema_gold` informado (T85, D27/D31).")
     return construir_simples(NB_VENDAS, ["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric",
-                                         "src.serving.contrato", "src.serving.gold"], doc)
+                                         "src.serving.contrato", "src.serving.gold", "src.serving.relatorio_vendas",
+                                         "src.serving.leitor_semantico"], doc)
 
 
 def construir_registro_cenario() -> dict:

@@ -568,7 +568,8 @@ def _regras_especificas(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.Dat
         reg("G4", "horizonte_a_partir_de_1", "h", bool((df["h"] >= 1).all()), "h >= 1")
         meses = _datas(df["periodo"])
         reg("G4", "periodo_inicio_de_mes", "periodo", bool((meses.dt.day == 1).all()), "1º dia do mês")
-        reg("G4", "periodo_apos_corte", "periodo", bool((meses > _datas(df["data_corte"])).all()), "periodo > corte")
+        reg("G4", "periodo_apos_corte", "periodo", bool((meses >= _datas(df["data_corte"])).all()),
+            "periodo >= corte (o mês do corte já é previsto, como no consumo)")
     elif nome == "backtest_metricas":
         com = df.dropna(subset=["cobertura"])
         fora = com[(com["cobertura"] < 0) | (com["cobertura"] > 1)]

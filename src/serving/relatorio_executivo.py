@@ -52,12 +52,13 @@ COLUNAS_ENTRADA: dict[str, tuple[str, ...]] = {
 MESES_HIST = 36          # meses de histórico no payload (mais o horizonte da previsão)
 MANTER = "Manter acompanhamento"
 SEM_LAB = "sem laboratório"
+SEM_PAIS = "sem país"
 CLASSES = {"recorrente": "Recorrente", "nao_recorrente_ativo": "Não recorrente ativo", "novo": "Novo",
            "reativado": "Reativado", "churn": "Parado (churn)"}
 ALERTAS = {"queda": "Queda > 20%", "sem_envio": "Sem envio"}
 SEM_ALERTA = "Sem alerta"
 SITUACOES = ("abaixo", "dentro", "acima", "sem_previsao")
-FILTROS = (("lab", "Laboratório"), ("seg", "Segmento"), ("classe", "Classe do cliente"), ("porte", "Porte"),
+FILTROS = (("pais", "País"), ("lab", "Laboratório"), ("seg", "Segmento"), ("classe", "Classe do cliente"), ("porte", "Porte"),
            ("alerta", "Alerta"), ("acao", "Ação sugerida"), ("cli", "Cliente"))
 
 
@@ -215,6 +216,10 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cl["seg"] = rc["segmento"].reindex(ids).fillna(base["segmento"].reindex(ids)).fillna("sem_segmento")
     cl["lab"] = [_rotulo_lab(v) for v in rc["laboratorio_principal"].reindex(ids)] if "laboratorio_principal" in rc \
         else SEM_LAB
+    if "laboratorio_principal_nome" in rc:     # T53: nome do laboratório no lugar do id
+        nomes = rc["laboratorio_principal_nome"].reindex(ids)
+        cl["lab"] = [str(n) if pd.notna(n) and str(n) else lab for n, lab in zip(nomes, cl["lab"])]
+    cl["pais"] = (rc["pais"].reindex(ids) if "pais" in rc else pd.Series(None, ids, dtype=object)).fillna(SEM_PAIS).astype(str)
     cl["classe"] = [CLASSES.get(str(v), str(v)) if pd.notna(v) else "—" for v in
                     (rc["classe"].reindex(ids) if "classe" in rc else pd.Series(None, ids))]
     cl["porte"] = (rc["porte"].reindex(ids) if "porte" in rc else pd.Series(None, ids)).fillna("sem porte").astype(str)
@@ -240,7 +245,7 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     segs = sorted(set(cl["seg"]) | set(seg_s["segmento"].astype(str)), key=lambda x: x.lower())
     dims: dict[str, list[str]] = {"seg": segs}
     cli_cols: dict[str, list] = {}
-    for k in ("lab", "classe", "porte", "alerta", "acao"):
+    for k in ("pais", "lab", "classe", "porte", "alerta", "acao"):
         ordem = None
         if k == "alerta":
             ordem = [v for v in (*ALERTAS.values(), SEM_ALERTA) if v in set(cl[k])]

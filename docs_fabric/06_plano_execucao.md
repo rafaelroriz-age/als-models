@@ -85,7 +85,7 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 > **Desde 24/11 a entrega final está no [26](26_entrega_final_relatorios.md) (D35):** 2 semânticos (`als_consumo`, `als_vendas`) e 4 relatórios HTML (técnico e executivo × KPI), atualizados diariamente, prazo **qui 03/12/2026**. O Data Agent saiu do escopo; T54, T64, T77 e T80 congeladas. O bloco abaixo (plano de 18/11) fica como histórico.
 
 - [x] **T84** dividir o semântico em consumo e vendas (25/11) · [x] **T85** Gold de vendas (25/11: contratos `vendas_mensal`, `vendas_parametros`, `vendas_classes`, gravação no `als_kpi_vendas`; a `forecast_vendas` é da T60) · [ ] **T59** rodar `als_kpi_vendas` (encontro 1, 26/11) · [ ] **T60** forecast de vendas · [ ] **T86** leitor dos semânticos.
-- [x] **T92** estilo final: técnico e executivo com filtros, gerados pelos notebooks de colar (24/11, D37) · [ ] **T87** R1 consumo executivo · [ ] **T88** R2 consumo técnico · [ ] **T89** R3/R4 vendas · [ ] **T90** diário completo · [ ] **T83** SharePoint · [ ] **T91** aceite (03/12).
+- [x] **T92** estilo final: técnico e executivo com filtros, gerados pelos notebooks de colar (24/11, D37) · [x] **T87** R1 consumo executivo · [x] **T88** R2 consumo técnico · [x] **T89** R3/R4 vendas · [ ] **T90** diário completo · [ ] **T83** SharePoint · [ ] **T91** aceite (03/12).
 
 > **Desde 18/11 o plano está no [25](25_plano_integracao_agente.md) §5:** Rodada 0 (T71, alinhamento com o Caio) → Rodada 3 (KPI 1 pronto para o agente: Bloco J pendente, T56, T72–T75) → Rodada 4 (KPI 2 com T58–T60, churn T76, frascos T77, segmento e laboratórios) → Rodada 5 (cenários T78, função T79, rotina T61, tempo e CU T33). O texto abaixo é o plano de 12/11 e fica como referência: os itens abertos dele foram absorvidos pelas rodadas do 25.
 
@@ -302,7 +302,7 @@ Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md
 - [ ] **T50** `segmento_final` + `segmento_origem`, com antes e depois (meta proposta ≤ 5%).
 - [ ] **T51** Lista dos maiores sem segmento ao comercial e pauta com o negócio.
 - [x] **T52** Mapear laboratórios e países (Chile, México, Tchéquia, Turquia, 4 do Brasil). 25/11: H6, país por `operacao_id` ([27](27_investigacao_paises.md) §5).
-- [ ] **T53** Campos de laboratório e país no contrato, relatório, dashboard e semântico. Entra na entrega de 03/12 (decisão 25/11).
+- [x] **T53** Campos de laboratório e país no contrato, relatório, dashboard e semântico (25/11).
 - [ ] **T54** Previsão e backtest por laboratório; Brasil × exterior (KPI 1).
 - [ ] **T56** Persistência opcional de tabelas `als_dev_*` (desligada até o Caio confirmar por escrito; hoje contraria D13).
 - [x] **T57** (24/11) Guia didático para o time e caixa "Como ler" no relatório.
@@ -313,7 +313,7 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 
 - [x] **T58** (24/11) Notebook `als_kpi_vendas` (receita por componente, consumo → receita, kit × análise, cross-check do Zoho), só leitura.
 - [ ] **T59** Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2 com número.
-- [ ] **T60** `forecast_vendas` mensal por componente, com backtest, contrato, relatório e TMDL de vendas.
+- [x] **T60** `forecast_vendas` mensal por componente, com backtest, contrato, relatório e TMDL de vendas (25/11; rodar no Fabric com o `als_kpi_vendas`).
 - [ ] **T61** Rotina mensal de operação: roteiro de uma página e agendamento com o Caio.
 - [ ] **T62** Reduzir a colagem: código como arquivo em `Files/` (opcional, depende da T55).
 
