@@ -1,6 +1,6 @@
 # 27 · Por que só aparecem dados do Brasil?
 
-Aberto em 24/11/2026. Necessidade: dados de **Brasil, Turquia, Chile, México e República Tcheca**. Tarefa T52.
+Aberto em 24/11/2026. Necessidade: dados de **Brasil, Turquia, Chile, México e República Tcheca**, para **as duas KPI** (consumo de amostras e vendas, este último derivado do consumo). Tarefa T52.
 
 ## 1. O que já se sabe (sem rodar nada)
 
