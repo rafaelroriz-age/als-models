@@ -1,5 +1,7 @@
 # 28 · Passo a passo até a entrega (qui 03/12/2026): o que rodar no Fabric, tabelas, schema, semântico e automação
 
+> **Substituído em 26/11/2026 pelo [29](29_plano_vigente_entrega_03-12.md) (D38):** 3 notebooks (mensal único), schema `ds_forecast`, SharePoint verificado na documentação da Microsoft. Correções de fato feitas no 29 §1: o `refresh_dataset` já existe no diário; a checagem HTML × Gold não existe. Este doc fica como histórico.
+
 > Escrito em 25/11/2026 (quarta). Operacionaliza o [26](26_entrega_final_relatorios.md) §6 em forma de checklist: quem faz cada coisa, em qual notebook, com quais parâmetros e como saber que deu certo. Não muda escopo nem prazo; o plano vigente continua sendo o 26 (D35, D36).
 >
 > Written for: Rafael (dono do código e da conferência) e Caio (dono dos itens do Fabric).

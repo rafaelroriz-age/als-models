@@ -43,6 +43,7 @@
 | D35 | **Entrega final = 4 relatórios HTML gerados por 2 modelos semânticos, atualizados diariamente.** Semântico `als_consumo` (KPI 1, Real e Potencial) e semântico `als_vendas` (KPI 2); para cada KPI, um relatório **técnico** (time de dados) e um **executivo** (gestão e comercial), gerados a partir do semântico por notebook e copiados para o SharePoint. O `als_kpi_diario` recalcula o realizado do mês dos dois KPIs e regrava os 4 HTML a cada carga da Silver; a previsão continua mensal. O **Fabric Data Agent sai do escopo** (T74, T75, T78 e T79 congeladas; código mantido), assim como frascos (T77, T80), T64 e T54. Substitui D26 e D34 na definição de entrega e responde "quais são os 2 semânticos" (consumo e vendas). Prazo: qui 03/12/2026. Plano e passo a passo no [26](26_entrega_final_relatorios.md); tarefas T84–T91 | Usuário (24/11/2026) |
 | D36 | **O semântico DirectLake exige a Gold gravada como Delta no OneLake (`Tables/`, schema Gold) antes de o item ser criado.** Ele não lê `Files/` nem copia dados; só enxerga gravação nova após o *reframe* (`refresh_dataset`). Ordem fixa na entrega: gravar a Gold (consumo, vendas, dimensões, diários), conferir `Tables/`, criar `als_consumo` e `als_vendas`, fazer o reframe. Sem as tabelas, a contingência é Import sobre os parquets de `Files/`. Corrige o [26](26_entrega_final_relatorios.md) §2, §6 (terça 01/12) e §8, que criavam o item antes da Gold de vendas | Usuário (24/11/2026); conhecimento da plataforma Fabric |
 | D37 | **Estilo dos relatórios finais = referência `relatorio_entrada_producao.html`** (layout ALS + gráficos Plotly + painel de filtros). Dois relatórios de consumo: **técnico** (o relatório da rodada como está: G4, resumo, total mensal, segmentos, % Achieved, alertas, cuidados, apêndice; `relatorio_tecnico.html`) e **executivo** (visual, com filtros por laboratório principal, segmento, classe, porte, alerta, ação sugerida e cliente; `relatorio_executivo.html`). O executivo **tem JavaScript** (Plotly pela CDN + filtros), o que substitui o "sem script" do T87; precisa de internet para abrir e, no SharePoint, pode ser baixado em vez de exibido (conferir na T83). Os notebooks de colar já geram os dois (`als_kpi_completo` etapa 3; `als_kpi_diario` regrava o executivo com o mês corrente). `relatorio_forecast.py` (T82) foi substituído por `relatorio_executivo.py` | Usuário (24/11/2026) |
+| D38 | **Operação com exatamente 3 notebooks e Gold no schema `ds_forecast`.** (1) **Mensal** (dia 1): `als_kpi_completo` + `als_kpi_vendas` num notebook só, KPI 1 e depois KPI 2, reaproveitando o item `als_kpi_completo` (T93); (2) **diário** `als_kpi_diario`, sem mudança de lógica; (3) **validação** `als_kpi_backtest`, sem mudança de lógica. Nenhum notebook novo é pedido ao Caio. O código fica dentro dos notebooks (células de fontes), não em `.py` no `Files/`. Tabelas só `als_fc_*` no schema **`ds_forecast`** da Gold (responde ao nome pedido na D31); o lakehouse que contém o schema e a política de gravação ainda precisam de confirmação escrita do Caio. Sem API (D15). Plano vigente: [29](29_plano_vigente_entrega_03-12.md), que substitui o passo a passo do [28](28_passo_a_passo_ate_03-12.md) e o §6 do [26](26_entrega_final_relatorios.md) | Usuário (26/11/2026) |
 
 ## 2. Hipóteses a testar por protótipo
 
@@ -242,6 +243,31 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 - **Silver (H4):** o pipeline não lê a silver; relatórios e acesso direto podem ler (`silver_s360.fato_amostra_aberta`, `fato_amostra_concluida`). A consulta 4 compara bronze × silver por laboratório. O usuário confirmou (25/11) que as duas camadas podem ser usadas para o diagnóstico.
 - Pendentes: consultas 9–11 (segmento) e 4 (bronze × silver, opcional depois da consulta 7), mensagem ao Caio e o `als_53` no Fabric. Hipóteses H1–H6 no 27 §2, numeração própria do 27. No código não há filtro de país, operação nem laboratório.
 
+### Conferência do código e da plataforma para a entrega (26/11/2026, [29](29_plano_vigente_entrega_03-12.md) §1 e §C–§E)
+
+- **Nada da cadeia final rodou no Fabric:** a última execução registrada é a Rodada 2 (16–17/11). Gold, KPI 2 (T59), diário, semânticos e SharePoint estão pendentes. Local: 548 testes verdes.
+- **O código diverge dos docs em três pontos:**
+  - o `refresh_dataset` já existe no diário (o 28 dizia que não);
+  - a checagem HTML × Gold não existe (a T90 foi marcada `done` sem ela; vira a T96);
+  - o `conferir_saida.py` não confere os 4 HTML (T91).
+- **Origem dos 4 HTML no diário:**
+  - R1 lê a Gold por Spark;
+  - R2 é a cópia do HTML mensal;
+  - só R3/R4 tentam o semântico `als_vendas`, com fallback para a Gold e depois para o parquet.
+- **Backtest de vendas:** a Gold não tem backtest de vendas, então as medidas de backtest do `als_vendas` saem vazias. O R4 lê o backtest do parquet.
+- **Mensal único:** a união do código embutido do completo e do vendas dá 50 arquivos (507 KB) em 31 células de fontes, contra 51 células hoje. O parâmetro `meses_historico` existe nos dois com variáveis de ambiente diferentes e precisa ser renomeado no KPI 2.
+- **SharePoint Online (documentação da Microsoft):** HTML numa biblioteca é **baixado, não exibido** (modo *strict*), e o tenant não pode passar a *permissive*. O contorno `.aspx` exige script personalizado, que fica bloqueado por padrão e volta a bloquear em 24 h. Logo, os HTML com filtros JavaScript não abrem no navegador a partir do SharePoint. Recomendação para 03/12: biblioteca com link permanente e "baixar e abrir" ([29](29_plano_vigente_entrega_03-12.md) §D).
+- **DirectLake (documentação da Microsoft):**
+  - a atualização automática ("Keep your Direct Lake data up to date") vem ligada por padrão;
+  - o Desktop cria e edita modelos DirectLake ao vivo, mas **não publica PBIP DirectLake**, então o roteiro do `semantico_pacote.py` precisa de correção (T95);
+  - criar pelo Desktop exige XMLA de leitura/gravação na capacidade;
+  - na F8, quem vê conteúdo Power BI precisa de Pro;
+  - limites na F8: 1.000 arquivos, 1.000 *row groups* e 300 milhões de linhas por tabela.
+- **Agendamento (documentação da Microsoft):**
+  - existe recorrência mensal por dia do mês, com fuso;
+  - o e-mail de falha só vale para execuções agendadas e só para endereços internos;
+  - o conector "SharePoint Online File" (preview) aceita destino binário numa atividade de cópia de pipeline.
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |
@@ -275,7 +301,16 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 - Hierarquia matriz/filial do Zoho utilizável para agrupar clientes (ex.: 8 usinas de um grupo)?
 - Janela de CU livre na F8 para agendar pipelines. A T22 estimou a necessidade (forecast mensal 15–20 min de notebook de 2 vCores; backtest trimestral ≈ 35 min sem ETS); falta o time informar a janela livre.
 - **Pedido ao Caio (05/11, [17](17_plano_operacao_sem_licenca.md) §7):** os notebooks foram criados e rodaram (T40, 11/11). Ainda sem resposta, e agora dentro da T55: modelo semântico (quem publica; licença dos leitores na F8) e CU da primeira execução. O download de `Files/` não funciona (D19).
-- **Rodada 0 com o Caio (T71), o que ficou aberto depois das respostas de 18/11 (D30–D33):** nome do schema Gold; fontes, usuários e perguntas do Data Agent atual; qual tabela do S360 é a "ordem de compra" (M6; descobrir por consulta no Fabric, T80).
+- **Entrega de 03/12 (26/11, [29](29_plano_vigente_entrega_03-12.md) §0 e §G, mensagem pronta):**
+  - em qual lakehouse e workspace fica o schema `ds_forecast`, se já existe e quem cria;
+  - confirmação escrita da política de gravação;
+  - horário e frequência da carga da Silver;
+  - se o Caio aceita um pipeline (diário → cópia para o SharePoint → e-mail de falha);
+  - se ele tem Pro, XMLA de leitura/gravação e Tabular Editor ou Desktop para criar o DirectLake;
+  - quem executa os notebooks (Rafael ou Caio);
+  - site e biblioteca do SharePoint e quem acessa;
+  - se a leitura "baixar e abrir" é aceita.
+- **Rodada 0 com o Caio (T71), o que ficou aberto depois das respostas de 18/11 (D30–D33):** nome do schema Gold (**respondido em 26/11: `ds_forecast`, D38**; falta o lakehouse por escrito); fontes, usuários e perguntas do Data Agent atual; qual tabela do S360 é a "ordem de compra" (M6; descobrir por consulta no Fabric, T80).
 - Fórmula original do Annual Sample Potential (R1): os dados não a reproduzem; o potencial de Customer Status é valor colado, com 26% dos clientes abaixo do realizado de FY25. Confirmar com o Bahia.
 - Regra de grupo do ERP ID (R9): o código de 6 dígitos do S360/Zoho seria o código Protheus + 1 dígito de filial (`A19129` + `5`). Confirmar com o time de dados.
 - Por que 49,5% dos grupos Protheus (55,2% do faturamento) não têm cliente no S360 (R9): venda de peças, intercompany, cliente sem coleta ou código guardado de outro jeito. Não apurado.

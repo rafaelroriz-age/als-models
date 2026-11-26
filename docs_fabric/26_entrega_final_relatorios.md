@@ -4,7 +4,9 @@
 >
 > **Prazo: quinta-feira, 03/12/2026.** São 7 dias úteis, de 25/11 a 03/12.
 >
-> **Checklist operacional (25/11):** [28](28_passo_a_passo_ate_03-12.md) detalha o §6 deste doc: o que rodar no Fabric, tabelas e schema, criação dos semânticos, automação diária e as decisões pendentes.
+> **Plano vigente desde 26/11/2026: [29](29_plano_vigente_entrega_03-12.md) (D38).** Este doc continua valendo para os entregáveis (§1–§3); o passo a passo (§6), o fluxo (§4) e os riscos (§8) passam para o 29. Mudanças: 3 notebooks (mensal = `als_kpi_completo` + `als_kpi_vendas`), schema `ds_forecast`; o SharePoint Online baixa o HTML em vez de abrir (29 §D).
+>
+> **Checklist operacional (25/11, substituído pelo 29):** [28](28_passo_a_passo_ate_03-12.md) detalha o §6 deste doc: o que rodar no Fabric, tabelas e schema, criação dos semânticos, automação diária e as decisões pendentes.
 
 ## 1. O que será entregue
 

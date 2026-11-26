@@ -1258,7 +1258,7 @@ Tarefa T82 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e src/serving/relat
 - **Dificuldade:** media
 - **Toca:** docs_fabric/18_passo_a_passo_rafael.md, docs_fabric/17_plano_operacao_sem_licenca.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md
 - **Doc:** docs_fabric/25 §5, docs_fabric/13 D34
-- **Pronto:** caminho de publicação escolhido com o Caio (Power Automate sobre `Files/`, ou pipeline do Data Factory) registrado no 13; pasta do SharePoint e permissões definidas; uma publicação de teste feita pelo Caio.
+- **Pronto:** caminho de publicação escolhido com o Caio registrado no 13. Desde 26/11 ([29](docs_fabric/29_plano_vigente_entrega_03-12.md) §D), as opções são pipeline do Fabric com cópia para o conector SharePoint Online File (preview), ou cópia manual; o Power Automate não tem ação documentada para ler o OneLake. Biblioteca com os 4 nomes fixos e link permanente; permissões só para grupos internos; uma publicação de teste feita pelo Caio. O SharePoint Online baixa HTML em vez de abrir (strict), então a forma de leitura é "baixar e abrir", salvo outra decisão.
 - **Prompt:**
 ```text
 Tarefa T83 do BACKLOG.md. Pergunta ao Caio sobre o caminho de publicação do HTML no SharePoint (Power Automate ou Data Factory) e registre a resposta no 13 §5. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
@@ -1268,7 +1268,7 @@ Tarefa T83 do BACKLOG.md. Pergunta ao Caio sobre o caminho de publicação do HT
 
 ## Bloco M — Entrega final: 4 relatórios de 2 semânticos, diário (D35, prazo 03/12/2026)
 
-Plano e passo a passo no [26](docs_fabric/26_entrega_final_relatorios.md). O Data Agent saiu do escopo: T74, T75, T78 e T79 ficam como estão (código mantido); T54, T64, T77 e T80 ficam `blocked` (congeladas) até depois da entrega.
+Plano e passo a passo no [26](docs_fabric/26_entrega_final_relatorios.md); desde 26/11 o plano vigente é o [29](docs_fabric/29_plano_vigente_entrega_03-12.md) (D38, T93–T97). O Data Agent saiu do escopo: T74, T75, T78 e T79 ficam como estão (código mantido); T54, T64, T77 e T80 ficam `blocked` (congeladas) até depois da entrega.
 
 ### T84 · Dividir o semântico em `als_consumo` (KPI 1) e `als_vendas` (KPI 2)
 - **Status:** done
@@ -1382,10 +1382,80 @@ Tarefa T90 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §4, notebooks/50_dev/a
 Tarefa T92 do BACKLOG.md (concluída). Para evoluir, leia docs_fabric/13 D37 e src/serving/relatorio_executivo.py.
 ```
 
+### T93 · Notebook mensal único (KPI 1 + KPI 2) no pacote de colagem
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** scripts/fabric_bundle.py, scripts/fabric_colar.py, notebooks/50_dev/als_54_kpi_vendas.py, tests/test_fabric_colar.py
+- **Doc:** docs_fabric/29 §A.2, docs_fabric/13 D38
+- **Pronto:** `construir_mensal()` gera `dist/colar/als_kpi_mensal/` com uma célula de parâmetros (nomes desambiguados: `meses_historico_vendas`), as fontes da união (≈ 31 células), as etapas do KPI 1 e depois as do KPI 2 (V1–V5, com `res_vendas`), e um título que marca onde recomeçar o KPI 2; teste de montagem (ordem, parâmetros únicos, código idêntico a `src/`); pacote regerado; só depois da aprovação do plano 29.
+- **Prompt:**
+```text
+Tarefa T93 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §A.2, scripts/fabric_bundle.py (construir, construir_vendas, celulas_fontes) e scripts/fabric_colar.py. Crie construir_mensal() juntando KPI 1 e KPI 2 num notebook, com parâmetros únicos e fontes sem repetição. Testes primeiro; regere o pacote. Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T94 · Pacote só com os 3 notebooks e os parâmetros de produção
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T93
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** scripts/fabric_colar.py, tests/test_fabric_colar.py, docs_fabric/18_passo_a_passo_rafael.md
+- **Doc:** docs_fabric/29 §A.1 e §A.3
+- **Pronto:** `fabric_colar.py` gera por padrão só `als_kpi_mensal`, `als_kpi_diario` e `als_kpi_backtest` (os demais com `--todos`); opção `--schema-gold ds_forecast --gravar-gold` grava os valores literais na célula de parâmetros (a execução agendada usa a célula salva); sem a opção, nada grava; testes.
+- **Prompt:**
+```text
+Tarefa T94 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §A e scripts/fabric_colar.py. Restrinja o pacote padrão aos 3 notebooks e acrescente a opção que preenche schema_gold e gravar_gold na célula de parâmetros. Testes primeiro. Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T95 · Roteiro do semântico corrigido (DirectLake sem "publicar pelo Desktop")
+- **Status:** todo
+- **Papel:** @engenheiro-ia
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** scripts/semantico_pacote.py, tests/test_semantico_pacote.py, src/serving/semantico/README.md
+- **Doc:** docs_fabric/29 §C
+- **Pronto:** `roteiro_caio.md` gerado segue o 29 §C (Tabular Editor/XMLA ou Desktop ao vivo, sem publicar PBIP DirectLake; atualização automática ligada; credenciais; conferência); `verificar_gold.py` aceita `lakehouse.schema`; testes.
+- **Prompt:**
+```text
+Tarefa T95 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §C e scripts/semantico_pacote.py. Reescreva o roteiro do Caio conforme o 29 §C. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T96 · Diário falha quando os HTML faltam ou divergem da Gold; conferência dos 4 HTML
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T93
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** notebooks/50_dev/als_56_diario.py, src/serving/, scripts/conferir_saida.py, tests/
+- **Doc:** docs_fabric/29 §E.4 e §H.2
+- **Pronto:** célula final do diário que levanta erro (dispara o e-mail de falha) se faltar um dos 4 HTML, se a data de leitura não for a do run ou se o total do mês no R1 divergir da `als_fc_acompanhamento_diario`; `conferir_saida.py` confere os 4 HTML; testes; pacote regerado.
+- **Prompt:**
+```text
+Tarefa T96 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §E.4 e §H.2, notebooks/50_dev/als_56_diario.py e scripts/conferir_saida.py. Acrescente a checagem final que falha o diário e estenda o conferir_saida para os 4 HTML. Testes primeiro; regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T97 · (Opcional) Plotly embutido nos relatórios executivos
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/serving/viz_als.py, tests/
+- **Doc:** docs_fabric/29 §D.3
+- **Pronto:** só com decisão do Rafael; o HTML abre com gráficos sem internet (Plotly embutido, sem CDN); tamanho medido; testes.
+- **Prompt:**
+```text
+Tarefa T97 do BACKLOG.md (só com decisão do Rafael). Leia docs_fabric/29 §D.3 e src/serving/viz_als.py. Embuta o Plotly no HTML em vez da CDN e meça o tamanho. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
 ### T91 · Aceite da entrega final (03/12)
 - **Status:** todo
 - **Papel:** @gestor-projetos
-- **Depende:** T90, T83
+- **Depende:** T90, T83, T96
 - **Ambiente:** humano
 - **Dificuldade:** baixa
 - **Toca:** scripts/conferir_saida.py, docs_fabric/26_entrega_final_relatorios.md
