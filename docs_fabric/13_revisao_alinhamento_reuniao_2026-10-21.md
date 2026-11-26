@@ -269,6 +269,8 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
   - o e-mail de falha só vale para execuções agendadas e só para endereços internos;
   - o conector "SharePoint Online File" (preview) aceita destino binário numa atividade de cópia de pipeline.
 
+- **Semânticos (26/11, usuário):** o Caio criou `als_consumo` e `als_vendas` vazios e o Rafael os preenche pelo navegador, com os scripts de `dist/semantico/web/` ([29](29_plano_vigente_entrega_03-12.md) §C.3b). Revê a D32 na parte de quem monta o conteúdo.
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |

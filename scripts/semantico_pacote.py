@@ -202,7 +202,30 @@ credencial OAuth do Data Lake e atualização agendada depois do diário.
 """
 
 
-def gerar(destino: Path, schema: str = SCHEMA, endpoint: str | None = None, lakehouse_id: str | None = None) -> list[Path]:
+def _no_create(texto: str) -> str:
+    """Um nível a mais de recuo (conteúdo de um `createOrReplace`), sem espaços em linhas vazias."""
+    return "\n".join(("\t" + ln) if ln.strip() else "" for ln in texto.rstrip("\n").split("\n"))
+
+
+def scripts_web(sem: gs.Semantico, schema: str = SCHEMA, workspace_id: str | None = None,
+                lakehouse_id: str | None = None) -> dict[str, str]:
+    """Scripts para a exibição TMDL do navegador, num modelo semântico vazio: 1) conexão, tabelas e medidas;
+    2) relacionamentos. Direct Lake sobre o OneLake: só precisa dos dois ids da URL do lakehouse."""
+    defs = gs.arquivos(sem, "directlake", schema)
+    url = (f"https://onelake.dfs.fabric.microsoft.com/{workspace_id or '<id-do-workspace>'}/"
+           f"{lakehouse_id or '<id-do-lakehouse>'}")
+    conexao = "\n".join([
+        "/// Direct Lake sobre o OneLake (LakehouseOel)", "expression DatabaseQuery =", "\t\tlet",
+        f'\t\t    Fonte = AzureStorage.DataLake("{url}", [HierarchicalNavigation = true])',
+        "\t\tin", "\t\t    Fonte"])
+    tabelas = [defs[f"definition/tables/{n}.tmdl"] for n in (*sem.fatos, *sem.dimensoes, "Medidas")]
+    um = "createOrReplace\n\n" + "\n\n".join(_no_create(x) for x in (conexao, *tabelas)) + "\n"
+    dois = "createOrReplace\n\n" + _no_create(defs["definition/relationships.tmdl"]) + "\n"
+    return {"1_tabelas_e_medidas.tmdl": um, "2_relacionamentos.tmdl": dois}
+
+
+def gerar(destino: Path, schema: str = SCHEMA, endpoint: str | None = None, lakehouse_id: str | None = None,
+          workspace_id: str | None = None) -> list[Path]:
     destino = Path(destino)
     escritos: list[Path] = []
     for s in gs.SEMANTICOS.values():
@@ -211,6 +234,11 @@ def gerar(destino: Path, schema: str = SCHEMA, endpoint: str | None = None, lake
             escritos += gs.gravar(s, pasta, modo, schema)
         for nome, texto in gs.prep_ai(s).items():
             p = destino / "prep_ai" / s.nome / nome
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(texto, encoding="utf-8", newline="\n")
+            escritos.append(p)
+        for nome, texto in scripts_web(s, schema, workspace_id, lakehouse_id).items():
+            p = destino / "web" / s.modelo / nome
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(texto, encoding="utf-8", newline="\n")
             escritos.append(p)

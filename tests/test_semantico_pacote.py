@@ -134,3 +134,23 @@ def test_roteiro_em_ordem_fixa(pacote):
     ordem = [t.index(x) for x in ("## 0.", "## 1.", "## 2.", "## 3.", "## 4.")]
     assert ordem == sorted(ordem)
     assert "als_consumo" in t and "als_vendas" in t and "gold_als" in t and "T60" in t
+
+
+def test_scripts_web_para_modelo_vazio(pacote):
+    """Modelo vazio criado no serviço: conexão OneLake, todas as tabelas e medidas, e os relacionamentos à parte."""
+    nl, tab = chr(10), chr(9)
+    for sem in gs.SEMANTICOS.values():
+        pasta = pacote / "web" / sem.modelo
+        um = (pasta / "1_tabelas_e_medidas.tmdl").read_text(encoding="utf-8")
+        dois = (pasta / "2_relacionamentos.tmdl").read_text(encoding="utf-8")
+        assert um.startswith("createOrReplace" + nl * 2 + tab)
+        assert dois.startswith("createOrReplace" + nl * 2 + tab + "relationship ")
+        assert "AzureStorage.DataLake(" in um and "Sql.Database" not in um and "<id-do-workspace>" in um
+        linhas = um.split(nl)
+        for nome in (*sem.fatos, *sem.dimensoes):
+            assert f"{tab}table {nome}" in linhas and f"entityName: als_fc_{nome}" + nl in um
+        assert f"{tab}table Medidas" in linhas
+        assert sum(ln.startswith(tab * 2 + "measure ") for ln in linhas) == len(gs.medidas(sem))
+        assert all(ln.startswith(tab) or not ln for ln in linhas[1:])
+        assert not any(ln.startswith(tab + "relationship") for ln in linhas)
+        assert sum(ln.startswith(tab + "relationship ") for ln in dois.split(nl)) >= 4

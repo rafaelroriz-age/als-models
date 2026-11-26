@@ -292,6 +292,10 @@ O schema vai no TMDL (`schemaName: ds_forecast`). O lakehouse é escolhido pelo 
 
 É a contingência dentro da contingência; antes dele, prefira o Import (§C.9).
 
+### C.3b Modelo vazio criado pelo Caio: o Rafael monta no navegador (26/11)
+
+O Caio criou os itens **vazios** e o Rafael preenche pela **exibição TMDL (preview)** do navegador [F, [TMDL view](https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-tmdl-view): exige permissão de gravação no modelo]. `python scripts/semantico_pacote.py` gera `dist/semantico/web/<modelo>/`: `1_tabelas_e_medidas.tmdl` e `2_relacionamentos.tmdl`, em Direct Lake sobre o OneLake (só pede o id do workspace e o do lakehouse, os dois da URL do lakehouse). Ainda **não testado** no tenant [S].
+
 ### C.4 Conexão e credenciais
 
 Item → **Configurações** → **Conexões de gateway e nuvem** (ou **Credenciais da fonte de dados**): a conexão ao endpoint SQL usa **OAuth2/SSO com conta organizacional** [S: rótulo e opção]. Se o modelo abrir com o erro "credenciais", é aqui que se resolve.
