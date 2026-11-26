@@ -27,7 +27,7 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
     cel = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code" and "_gravar(" in "".join(c["source"])]
     # T43: o pipeline mensal embute o backtest/modelos (lgbm, theta, calibração) -> ~12 células de fonte (15 com a T66)
     # arquivo maior que a célula vai em pedaços (`_gravar(..., anexar=True)`): nenhuma célula passa de 25 KB
-    assert 2 <= len(cel) <= 28 and all(len(c) < 25_000 for c in cel)
+    assert 2 <= len(cel) <= 32 and all(len(c) < 25_000 for c in cel)
     ns = {}
     for txt in cel:  # as células rodam em sequência, na mesma sessão; só trocamos o destino e o chdir
         exec(txt.replace("/tmp/als_bundle", base.as_posix()).replace("os.chdir(str(_B))", "pass"), ns)  # noqa: S102
@@ -39,10 +39,10 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
 
 
 def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
-    res = fabric_colar.main(["--saida", str(tmp_path)])
+    res = fabric_colar.main(["--saida", str(tmp_path), "--todos"])
     assert set(res) == {"als_49_diagnostico", "als_53_diagnostico_segmento_lab", "als_kpi_completo", "als_kpi_backtest", "als_kpi_diario",
                         "als_kpi_avaliacao_agente", "als_kpi_vendas",
-                        "als_kpi_registro_cenario"}
+                        "als_kpi_registro_cenario", "als_kpi_mensal"}
     for nome, linhas in res.items():
         pasta = tmp_path / nome
         assert (pasta / "MANIFESTO.md").exists()
@@ -168,3 +168,61 @@ def test_diagnostico_varre_catalogo_so_lendo(tmp_path):
     assert set(achados) == {"amostra", "kit_envio", "pedidovenda"}   # notassaida não casa
     assert achados["amostra"]["colunas_casadas"] == ["ordem_servico_id"] and achados["amostra"]["linhas"] == 10
     assert achados["kit_envio"]["min_data"] == "2020-01-01"
+
+
+# ---------------------------------------------------------------- D38: 3 notebooks (T93, T94, T96)
+def _codigo_nb(nb):
+    return [("".join(c["source"])) for c in nb["cells"] if c["cell_type"] == "code"]
+
+
+def test_pacote_padrao_so_tem_os_3_notebooks_e_limpa_os_antigos(tmp_path):
+    fabric_colar.main(["--saida", str(tmp_path), "--todos"])
+    res = fabric_colar.main(["--saida", str(tmp_path)])
+    assert set(res) == set(fabric_colar.PRINCIPAIS) == {"als_kpi_mensal", "als_kpi_diario", "als_kpi_backtest"}
+    sobra = {p.name for p in tmp_path.iterdir()}
+    assert sobra == {*res, *(f"{n}.ipynb" for n in res)}
+
+
+def test_mensal_junta_kpi1_e_kpi2_com_parametros_unicos():
+    nb = fabric_bundle.construir_mensal()
+    cods = _codigo_nb(nb)
+    for c in cods:
+        ast.parse(c)
+        assert not violacoes(c), c[:80]
+    param = [c for c in nb["cells"] if c["metadata"].get("tags") == ["parameters"]]
+    assert len(param) == 1
+    nomes = [n.targets[0].id for n in ast.parse("".join(param[0]["source"])).body if isinstance(n, ast.Assign)]
+    assert len(nomes) == len(set(nomes))
+    assert {"meses_historico", "meses_historico_vendas", "horizonte", "horizonte_forecast", "gravar_gold",
+            "schema_gold", "pasta"} <= set(nomes)
+    tudo = chr(10).join(cods)
+    # KPI 1 inteiro antes do KPI 2; o KPI 2 recomeça a sessão e não reaproveita `res` do KPI 1
+    assert tudo.index("dev.gerar(") < tudo.index("auditoria.auditar_saida(") < tudo.index("# Etapa V1")
+    assert "res_vendas = vendas.montar(" in tudo and "vendas.saidas_contrato(res_vendas" in tudo
+    assert "src/pipeline/vendas.py" in tudo and "src/serving/auditoria.py" in tudo
+    # fontes de src/ sem repetição: cada arquivo gravado uma vez (pedaços extras só com anexar=True)
+    primeiros = [ln for ln in tudo.splitlines() if ln.startswith("print('src/") and ln.endswith("')")]
+    assert len(primeiros) == len(set(primeiros)) >= 40
+    assert all(len(c) < 25_000 for c in cods)
+
+
+def test_parametros_de_producao_so_com_a_opcao(tmp_path):
+    padrao = fabric_colar.parametros_producao(fabric_bundle.construir_mensal(), None, False)
+    p0 = "".join(next(c for c in padrao["cells"] if c["metadata"].get("tags") == ["parameters"])["source"])
+    assert 'os.environ.get("ALS_GRAVAR_GOLD", "0")' in p0 and 'os.environ.get("ALS_SCHEMA_GOLD", "")' in p0
+    fabric_colar.main(["--saida", str(tmp_path), "--producao"])
+    for nome in ("als_kpi_mensal", "als_kpi_diario"):
+        par = (tmp_path / nome / "01_parametros.py").read_text(encoding="utf-8")
+        assert 'os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")' in par and 'os.environ.get("ALS_GRAVAR_GOLD", "1")' in par
+        ns = {}
+        exec(par, ns)  # noqa: S102
+        assert ns["schema_gold"] == "ds_forecast" and ns["gravar_gold"] == "1"
+    assert "gravar_gold" not in (tmp_path / "als_kpi_backtest" / "01_parametros.py").read_text(encoding="utf-8")
+    man = (tmp_path / "als_kpi_mensal" / "MANIFESTO.md").read_text(encoding="utf-8")
+    assert "KPI 2 começa na célula" in man and "ds_forecast" in man
+
+
+def test_diario_termina_com_a_checagem_dos_4_relatorios():
+    cods = _codigo_nb(fabric_bundle.construir_diario())
+    assert "totais_relatorio.conferir(PASTA_4" in cods[-1] and "raise RuntimeError" in cods[-1]
+    assert "T_INICIO" in chr(10).join(cods) and "src/serving/totais_relatorio.py" in chr(10).join(cods)

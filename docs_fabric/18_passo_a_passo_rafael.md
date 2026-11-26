@@ -222,6 +222,10 @@ Quem lê o relatório precisa de licença Power BI conforme a capacidade (F8, ab
 2. Mande a pasta `dist/agente/` e `src/serving/semantico/prep_ai/` ao Caio; ele segue o `roteiro_caio.md` (fontes só `als_fc_*` e o semântico DirectLake, instruções, consultas-exemplo, Prep data for AI).
 3. Depois que ele publicar o agente, rode o notebook de avaliação (G6, T75).
 
+## Passo 10c · Operação da entrega de 03/12 (D38/D39, desde 26/11)
+
+Os passos 3 a 5c acima são históricos. A operação usa **3 notebooks**, com o pacote `python scripts/fabric_colar.py --producao`: `als_kpi_mensal` (colado no item `als_kpi_completo`), `als_kpi_diario` e `als_kpi_backtest`. Ordem, parâmetros, critérios de sucesso e o que fazer se falhar: [29](29_plano_vigente_entrega_03-12.md) §0.1 e §A.
+
 ## Passo 11 · Registrar (obrigatório, regra de pronto do AGENTS.md)
 
 Preencha e me envie (ou cole em [09](09_conexao_e_consumo_fabric.md) §0). O Claude passa para 09, 13 e BACKLOG.

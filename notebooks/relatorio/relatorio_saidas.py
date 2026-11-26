@@ -16,7 +16,7 @@ sys.path.insert(0, str(RAIZ))
 import pandas as pd  # noqa: E402
 
 from src.pipeline.fabric import pasta_dados  # noqa: E402
-from src.serving import relatorio, relatorio_executivo, relatorio_html  # noqa: E402
+from src.serving import relatorio, relatorio_executivo, relatorio_html, viz_als  # noqa: E402
 from src.serving.contrato import CONTRATOS  # noqa: E402
 
 _PASTA_REL = Path(globals().get("pasta") or (pasta_dados(RAIZ) / "saida"))
@@ -40,10 +40,11 @@ _PASTA_4.mkdir(parents=True, exist_ok=True)
 (_PASTA_4 / "consumo_tecnico.html").write_text(html_rel, encoding="utf-8")
 (_PASTA_4 / "consumo_executivo.html").write_text(_exec.read_text(encoding="utf-8"), encoding="utf-8")
 try:
-    displayHTML(html_rel)  # noqa: F821  (existe no Fabric)
+    displayHTML(viz_als.para_notebook(html_rel))  # noqa: F821  (existe no Fabric)
 except NameError:
     pass
 print(f"relatório técnico:   {_PASTA_REL / relatorio_html.ARQUIVO_HTML} ({len(html_rel) // 1024} KB)")
+print("gráficos:", viz_als.origem_plotly())
 print(f"relatório executivo: {_exec} ({_exec.stat().st_size // 1024} KB) · abrir no navegador (filtros e gráficos)")
 print("=" * 30, "COPIE DAQUI PARA O TEAMS/E-MAIL", "=" * 30)
 print(texto_rel)

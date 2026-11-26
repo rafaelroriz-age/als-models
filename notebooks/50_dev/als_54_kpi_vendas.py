@@ -12,7 +12,7 @@ import os
 
 lakehouse = os.environ.get("ALS_LAKEHOUSE", "LakehouseOel")
 data_corte = os.environ.get("ALS_DATA_CORTE", "")     # vazio = 1º dia do mês corrente
-meses_historico = int(os.environ.get("ALS_MESES_VENDAS", "36"))
+meses_historico_vendas = int(os.environ.get("ALS_MESES_VENDAS", "36"))   # nome próprio: o mensal junta com o KPI 1 (T93)
 horizonte_vendas = int(os.environ.get("ALS_HORIZONTE_VENDAS", "3"))       # meses da comparação com o Zoho (H1)
 horizonte_forecast = int(os.environ.get("ALS_HORIZONTE_FORECAST", "12"))   # meses do forecast_vendas (T60)
 limiar_oportunidade = float(os.environ.get("ALS_LIMIAR_OPP", "80"))
@@ -44,7 +44,7 @@ spark = SparkSession.builder.getOrCreate()
 for _k in ("spark.sql.parquet.datetimeRebaseModeInRead", "spark.sql.parquet.int96RebaseModeInRead"):
     spark.conf.set(_k, "CORRECTED")
 LH = dev.resolver_lakehouse(lakehouse)
-DESDE, CORTE = dev.janela(data_corte or None, int(meses_historico))
+DESDE, CORTE = dev.janela(data_corte or None, int(meses_historico_vendas))
 SAIDA_VENDAS = pasta_dados(RAIZ) / "saida" / "vendas"
 T0 = time.perf_counter()
 print(f"lakehouse={LH} corte={CORTE.date()} desde={DESDE.date()} saída={SAIDA_VENDAS}")
@@ -64,15 +64,15 @@ print({"amostras_linhas": len(amostras), "faturamento_linhas": len(faturamento),
 
 # %%
 # Etapa V3: monta as tabelas do KPI 2 e grava em saida/vendas/ (só agregados)
-res = vendas.montar(amostras, clientes, accounts, faturamento, deals, CORTE, nomes=nomes,
+res_vendas = vendas.montar(amostras, clientes, accounts, faturamento, deals, CORTE, nomes=nomes,
                     h=int(horizonte_vendas), limiar=float(limiar_oportunidade), h_forecast=int(horizonte_forecast))
-gravados = vendas.gravar(res, SAIDA_VENDAS)
+gravados = vendas.gravar(res_vendas, SAIDA_VENDAS)
 print("gravados:", [Path(g).name for g in gravados])
-print({k: v for k, v in res["cobertura"].items() if k != "dupla_contagem"})
+print({k: v for k, v in res_vendas["cobertura"].items() if k != "dupla_contagem"})
 
 # Saídas do contrato do semântico als_vendas (T85, D35): G4 + parquet na raiz de saida/ e, se ligado, a Gold als_fc_*
 SAIDA_RAIZ = pasta_dados(RAIZ) / "saida"
-saidas_vendas = vendas.saidas_contrato(res, CORTE)
+saidas_vendas = vendas.saidas_contrato(res_vendas, CORTE)
 rel_vendas = vendas.gravar_saidas(saidas_vendas, SAIDA_RAIZ)
 rel_vendas["gold"] = []
 if str(gravar_gold).strip().lower() in ("1", "true", "sim") and rel_vendas["gravadas"]:
@@ -90,8 +90,8 @@ print(f"tempo total: {time.perf_counter() - T0:.0f} s")
 # Etapa V4 (T89): relatórios R3 (vendas executivo) e R4 (vendas técnico) em saida/relatorios/
 from src.serving import relatorio_vendas  # noqa: E402
 
-_t = {**saidas_vendas, "cobertura": res["cobertura"], "backtest_vendas": res["backtest_vendas"],
-      "backtest_vendas_metricas": res["backtest_vendas_metricas"]}
+_t = {**saidas_vendas, "cobertura": res_vendas["cobertura"], "backtest_vendas": res_vendas["backtest_vendas"],
+      "backtest_vendas_metricas": res_vendas["backtest_vendas_metricas"]}
 if (SAIDA_RAIZ / "resumo_cliente.parquet").exists():     # país do cliente (T53), da rodada de consumo
     import pandas as pd  # noqa: E402
     _t["resumo_cliente"] = pd.read_parquet(SAIDA_RAIZ / "resumo_cliente.parquet")
@@ -104,4 +104,4 @@ else:
 # %%
 # Etapa V5: RELATÓRIO do KPI 2 na tela (copiar para o Teams/e-mail)
 print("=" * 30, "COPIE DAQUI PARA O TEAMS/E-MAIL", "=" * 30)
-print(vendas.relatorio_markdown(res))
+print(vendas.relatorio_markdown(res_vendas))

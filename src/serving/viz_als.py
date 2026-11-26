@@ -1,21 +1,63 @@
-"""Visualização padrão dos relatórios (padrão ALS, extraído de relatorio_entrada_producao.html): Plotly 2.35 pela CDN,
-paleta validada da referência, layout base, locale pt-BR e ajuste de largura para imprimir em A4.
+"""Visualização padrão dos relatórios (padrão ALS, extraído de relatorio_entrada_producao.html): Plotly embutido na
+página, paleta validada da referência, layout base, locale pt-BR e ajuste de largura para imprimir em A4.
 
 - `CORES` é a fonte única das cores (vai para o JS como JSON): realizado em azul ALS, previsão em laranja, faixa
   p10–p90 em laranja claro, potencial em cinza-azulado; mapas de calor numa escala de um só tom (azul).
-- `HEAD` vai no <head> da página (`layout_als.pagina(head=...)`); `JS_BASE` define `window.ALS` (formatação, `draw`,
-  `layout`, gráficos estáticos e impressão) e precisa vir antes dos scripts de cada relatório.
+- `head()` vai no <head> da página (`layout_als.pagina(head=...)`): a biblioteca Plotly **embutida** (T97, docs_fabric/29
+  §D.3), lida do pacote Python `plotly` instalado (no Fabric e local), para o relatório abrir com gráficos sem internet
+  e sem depender da CDN liberada no proxy (≈ 4,7 MB por arquivo). Sem o pacote, cai para a CDN (`HEAD`).
+  `para_notebook(html)` troca o Plotly embutido pela CDN só para exibir no notebook (`displayHTML`), sem pesar a saída.
+- `JS_BASE` define `window.ALS` (formatação, `draw`, `layout`, gráficos estáticos e impressão) e precisa vir antes
+  dos scripts de cada relatório.
 - `figura(...)` monta um bloco de gráfico estático (traços e layout em JSON, desenhados no carregamento): é o que o
   relatório técnico usa. O executivo desenha os mesmos blocos pelo JS, a partir dos filtros.
-Sem internet, a CDN não carrega: cada gráfico mostra o aviso no lugar e as tabelas continuam legíveis.
+Se a biblioteca não carregar, cada gráfico mostra o aviso no lugar e as tabelas continuam legíveis.
 """
 from __future__ import annotations
 
 import html as _h
 import json
+import re
+from functools import lru_cache
 
 PLOTLY_URL = "https://cdn.plot.ly/plotly-2.35.2.min.js"
-HEAD = f'<script src="{PLOTLY_URL}" charset="utf-8"></script>'
+HEAD = f'<script src="{PLOTLY_URL}" charset="utf-8"></script>'   # fallback sem o pacote `plotly`
+_MARCA_EMBUTIDO = '<script id="plotly-embutido" charset="utf-8">'
+
+
+@lru_cache(maxsize=1)
+def plotly_js() -> str | None:
+    """Código da biblioteca Plotly do pacote Python instalado (None se o pacote não existir)."""
+    try:
+        from plotly.offline import get_plotlyjs  # noqa: PLC0415 - opcional
+    except Exception:  # noqa: BLE001
+        return None
+    js = get_plotlyjs()
+    return re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)   # nunca fecha a tag <script> antes da hora
+
+
+def head() -> str:
+    """<head> dos relatórios: Plotly embutido (abre sem internet); sem o pacote `plotly`, a CDN."""
+    js = plotly_js()
+    return f"{_MARCA_EMBUTIDO}{js}</script>" if js else HEAD
+
+
+def origem_plotly() -> str:
+    """Texto curto para o log do notebook: de onde vem a biblioteca de gráficos."""
+    js = plotly_js()
+    if not js:
+        return f"CDN ({PLOTLY_URL}): o pacote plotly não está instalado; o relatório precisa de internet"
+    m = re.search(r"plotly\.js v([\d.]+)", js[:300])
+    return f"embutido (plotly.js {m.group(1) if m else '?'}, {len(js) // 1024} KB)"
+
+
+def para_notebook(pagina: str) -> str:
+    """Mesma página com o Plotly da CDN no lugar do embutido (só para `displayHTML`; o arquivo gravado não muda)."""
+    i = pagina.find(_MARCA_EMBUTIDO)
+    if i < 0:
+        return pagina
+    j = pagina.find("</script>", i)
+    return pagina[:i] + HEAD + pagina[j + len("</script>"):]
 
 CORES = {
     "real": "#0057B8", "prev": "#D97941", "faixa": "rgba(217,121,65,.18)", "pot": "#546E7A", "navy": "#003DA5",

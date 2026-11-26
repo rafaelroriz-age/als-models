@@ -4,7 +4,11 @@ Cenário (docs_fabric/17): quem cria os itens no Fabric é o Caio; o Rafael cola
 notebooks de `notebooks/50_dev` em arquivos pequenos, um por célula, na ordem de colagem, e também em `.ipynb`
 para importar de uma vez. Não chama nenhuma API, não precisa de login e passa pela mesma barreira de escrita.
 
-Uso: python scripts/fabric_colar.py [--saida dist/colar]
+Uso: python scripts/fabric_colar.py [--saida dist/colar] [--producao | --schema-gold NOME --gravar-gold] [--todos]
+  padrão: só os 3 notebooks da operação (D38, docs_fabric/29): als_kpi_mensal, als_kpi_diario e als_kpi_backtest;
+  --todos: também os notebooks antigos e de diagnóstico (als_kpi_completo, als_kpi_vendas, als_49, als_53 ...);
+  --producao = --schema-gold ds_forecast --gravar-gold: grava esses valores na célula de parâmetros (a execução
+  agendada usa a célula salva); sem a opção, os notebooks não gravam tabela.
 Saída:
   dist/colar/<notebook>/NN_<tipo>.py   uma célula por arquivo (cole na ordem do nome)
   dist/colar/<notebook>/MANIFESTO.md   ordem, tamanho e o que cada célula faz
@@ -115,25 +119,77 @@ def escrever(nome: str, nb: dict, destino: Path) -> list[tuple[str, int, int, st
     manifesto += [f"| {i} | `{a}` | {n} | {b / 1024:.1f} | {t} |" for i, (a, n, b, t) in enumerate(linhas, 1)]
     manifesto += ["", f"Total: {len(linhas)} células, {sum(b for _, _, b, _ in linhas) / 1024:.0f} KB. "
                       "Lakehouse padrão do notebook: `LakehouseOel` (anexar antes de executar)."]
+    v1 = next((i for i, (_, _, _, t) in enumerate(linhas, 1) if t.startswith("Etapa V1")), None)
+    if v1 and any(t.startswith("Etapa 1") for *_, t in linhas):
+        manifesto += ["", f"**KPI 2 começa na célula {v1}.** Se o KPI 2 falhar depois de o KPI 1 gravar, rode de novo "
+                          f"da célula {v1} em diante (na mesma sessão) ou o notebook inteiro: regravar o mesmo corte "
+                          "substitui só as linhas dele."]
+    par = next((_texto(c) for c in nb["cells"] if c["metadata"].get("tags") == ["parameters"]), "")
+    vals = [ln.split("#")[0].strip() for ln in par.splitlines() if ln.startswith(("schema_gold", "gravar_gold"))]
+    if vals:
+        manifesto += ["", "Parâmetros de gravação na célula 01: " + "; ".join(f"`{v}`" for v in vals)]
     (pasta / "MANIFESTO.md").write_text("\n".join(manifesto) + "\n", encoding="utf-8")
     return linhas
+
+
+SCHEMA_PRODUCAO = "ds_forecast"   # D38: schema da Gold no LakehouseOel
+PRINCIPAIS = ("als_kpi_mensal", "als_kpi_diario", "als_kpi_backtest")
+
+
+def parametros_producao(nb: dict, schema_gold: str | None, gravar: bool) -> dict:
+    """Troca os valores padrão de `schema_gold` e `gravar_gold` na célula de parâmetros (a variável de ambiente
+    continua podendo sobrescrever). Notebook sem esses parâmetros (backtest) fica igual."""
+    if not schema_gold and not gravar:
+        return nb
+    if schema_gold:
+        sys.path.insert(0, str(RAIZ))
+        from src.serving.gold import validar_schema  # noqa: PLC0415
+        validar_schema(schema_gold)
+    cels = []
+    for c in nb["cells"]:
+        if c["metadata"].get("tags") == ["parameters"]:
+            txt = _texto(c)
+            if schema_gold:
+                txt = txt.replace('os.environ.get("ALS_SCHEMA_GOLD", "")', f'os.environ.get("ALS_SCHEMA_GOLD", "{schema_gold}")')
+            if gravar:
+                txt = txt.replace('os.environ.get("ALS_GRAVAR_GOLD", "0")', 'os.environ.get("ALS_GRAVAR_GOLD", "1")')
+            c = {**c, "source": txt}
+        cels.append(c)
+    return {**nb, "cells": cels}
 
 
 def main(argv: list[str] | None = None) -> dict[str, list]:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--saida", default=str(RAIZ / "dist/colar"))
+    ap.add_argument("--todos", action="store_true", help="inclui os notebooks antigos e de diagnóstico")
+    ap.add_argument("--producao", action="store_true", help=f"= --schema-gold {SCHEMA_PRODUCAO} --gravar-gold")
+    ap.add_argument("--schema-gold", dest="schema_gold", help="valor padrão de schema_gold na célula de parâmetros")
+    ap.add_argument("--gravar-gold", dest="gravar_gold", action="store_true", help="gravar_gold = \"1\" na célula")
     a = ap.parse_args(argv)
+    schema = a.schema_gold or (SCHEMA_PRODUCAO if a.producao else None)
+    gravar = a.gravar_gold or a.producao
+    if gravar and not schema:
+        sys.exit("--gravar-gold exige --schema-gold (ou use --producao)")
     destino = Path(a.saida)
-    pacotes = {"als_49_diagnostico": _nb_diagnostico(), "als_53_diagnostico_segmento_lab": _nb_paises(),
-               "als_kpi_completo": fabric_bundle.construir(dividir=True),
-               "als_kpi_backtest": fabric_bundle.construir_backtest(),
-               "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente(),
-               "als_kpi_diario": fabric_bundle.construir_diario(), "als_kpi_vendas": fabric_bundle.construir_vendas(),
-               "als_kpi_registro_cenario": fabric_bundle.construir_registro_cenario()}
+    pacotes = {"als_kpi_mensal": fabric_bundle.construir_mensal, "als_kpi_diario": fabric_bundle.construir_diario,
+               "als_kpi_backtest": fabric_bundle.construir_backtest}
+    extras = {"als_49_diagnostico": _nb_diagnostico, "als_53_diagnostico_segmento_lab": _nb_paises,
+              "als_kpi_completo": lambda: fabric_bundle.construir(dividir=True),
+              "als_kpi_vendas": fabric_bundle.construir_vendas,
+              "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente,
+              "als_kpi_registro_cenario": fabric_bundle.construir_registro_cenario}
+    if a.todos:
+        pacotes.update(extras)
+    else:   # pacote antigo esquecido na pasta confunde a colagem: só ficam os 3 da operação
+        for nome in extras:
+            shutil.rmtree(destino / nome, ignore_errors=True)
+            (destino / f"{nome}.ipynb").unlink(missing_ok=True)
     res = {}
-    for nome, nb in pacotes.items():
-        res[nome] = escrever(nome, nb, destino)
+    for nome, construir in pacotes.items():
+        res[nome] = escrever(nome, parametros_producao(construir(), schema, gravar), destino)
         print(f"{nome}: {len(res[nome])} células -> {destino / nome}")
+    if schema:
+        print(f"parâmetros: schema_gold = {schema!r}, gravar_gold = {'1' if gravar else '0'} (célula 01)")
     return res
 
 

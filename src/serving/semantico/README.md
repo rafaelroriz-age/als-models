@@ -67,7 +67,7 @@ Todas leem **só a rodada mais recente** do que está selecionado (`data_corte`;
 
 ## DirectLake sobre a Gold `als_fc_*` (principal)
 
-`als_<modelo>_directlake.SemanticModel/` (versionado) tem partições `entity` em modo `directLake` sobre `<schema_gold>.als_fc_<tabela>`; o schema (D31) e o endpoint SQL ficam como marcadores `<...>` no git. **Antes de criar o item, todas as tabelas de `--listar` precisam existir no schema.** Para a cópia que o Caio cria (D32):
+`als_<modelo>_directlake.SemanticModel/` (versionado) tem partições `entity` em modo `directLake` sobre `<schema_gold>.als_fc_<tabela>`; o schema (D31) e o endpoint SQL ficam como marcadores `<...>` no git. **Antes de criar o item, todas as tabelas de `--listar` precisam existir no schema.** Na entrega de 03/12 o schema é `ds_forecast`, no `LakehouseOel` (D38). O pacote completo do Caio sai de `python scripts/semantico_pacote.py`, com o roteiro do [29](../../../docs_fabric/29_plano_vigente_entrega_03-12.md) §C: Tabular Editor/XMLA ou Desktop ao vivo, porque um PBIP DirectLake não se publica pelo Desktop. Para a cópia que o Caio cria (D32):
 
 ```bash
 python -m src.serving.semantico.gerar --semantico consumo --modo directlake --schema <nome_do_schema> --saida <pasta fora do git>

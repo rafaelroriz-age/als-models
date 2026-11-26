@@ -24,4 +24,4 @@ def test_relatorio_tecnico_no_layout_als_com_plotly():
     fc, al = gerar_sintetico()
     h = relatorio.html({"forecast_consumo": fc, "alertas": al})
     assert 'class="app-header"' in h and "kpi-row" in h and "Como ler" in h
-    assert viz_als.PLOTLY_URL in h and 'data-plot="g-total"' in h and "window.ALS.iniciar()" in h
+    assert viz_als.head() in h and 'data-plot="g-total"' in h and "window.ALS.iniciar()" in h

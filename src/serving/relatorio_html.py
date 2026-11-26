@@ -13,7 +13,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from src.serving import layout_als, viz_als
+from src.serving import layout_als, totais_relatorio, viz_als
 from src.serving.relatorio_texto import (
     MESES_PREV,
     TOP,
@@ -205,4 +205,5 @@ def render(t: dict) -> str:
                  "als_kpi_completo a partir de Files/als_oilmodel/saida/.</footer>")
     return layout_als.pagina("Relatório técnico · previsão de consumo", "".join(corpo),
                              eyebrow="ALS OilModel · relatório técnico", data=f"Corte {corte}" if corte else "",
-                             head=viz_als.HEAD, scripts=viz_als.JS_BASE + viz_als.INICIAR)
+                             head=viz_als.head() + totais_relatorio.tag(t.get("totais")),
+                             scripts=viz_als.JS_BASE + viz_als.INICIAR)

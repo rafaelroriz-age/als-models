@@ -231,6 +231,66 @@ def construir_vendas() -> dict:
                                          "src.serving.leitor_semantico"], doc)
 
 
+FONTES_KPI1 = ["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold",
+               "src.serving.relatorio", "src.serving.relatorio_executivo", "src.serving.auditoria"]
+FONTES_KPI2 = ["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
+               "src.serving.gold", "src.serving.relatorio_vendas", "src.serving.leitor_semantico"]
+MARCA_KPI2 = "## KPI 2 · vendas"
+
+
+def _parametros_unicos(celulas: list[dict]) -> dict:
+    """Junta células de parâmetros numa só: linhas idênticas uma vez; a mesma variável com valores diferentes é erro
+    (renomeie na origem, como `meses_historico_vendas`)."""
+    linhas, vistas, valores = [], set(), {}
+    for c in celulas:
+        for ln in "".join(c["source"]).splitlines():
+            chave = ln.split("#", 1)[0].strip()      # o código, sem o comentário (parâmetros não têm # em texto)
+            if chave and chave in vistas:
+                continue
+            if chave:
+                vistas.add(chave)
+            if "=" in chave and not ln.startswith(" ") and chave.split("=", 1)[0].strip().isidentifier():
+                nome = chave.split("=", 1)[0].strip()
+                if nome in valores:
+                    raise ValueError(f"parâmetro {nome!r} definido duas vezes com valores diferentes no notebook mensal")
+                valores[nome] = chave
+            linhas.append(ln)
+    texto = chr(10).join(linhas).strip(chr(10)) + chr(10)
+    return _celula("code", texto, ["parameters"])
+
+
+def construir_mensal() -> dict:
+    """Notebook `als_kpi_mensal` (T93, D38, docs_fabric/29 §A.2): KPI 1 (ex-als_kpi_completo) e depois KPI 2
+    (ex-als_kpi_vendas) num notebook só, com uma célula de parâmetros e as fontes de src/ sem repetição.
+    O bloco do KPI 2 não usa variável do KPI 1 (recomeça a sessão na V1); só lê `saida/resumo_cliente.parquet`."""
+    fontes = fecho(FONTES_KPI1 + FONTES_KPI2)
+    for nome, txt in [*fontes.items(), *((py.name, py.read_text(encoding="utf-8"))
+                                         for py in (NB50, NB51, NB52, NB53, NB_VENDAS))]:
+        achados = violacoes(txt)
+        if achados:
+            sys.exit(f"{nome} bloqueado pela barreira do Fabric ({', '.join(achados)})")
+    c50, c51, c52, c53, cv = (_codigo(py) for py in (NB50, NB51, NB52, NB53, NB_VENDAS))
+    eh_param = lambda c: c["metadata"].get("tags") == ["parameters"]   # noqa: E731
+    param = _parametros_unicos([c for c in (*c50, *c51, *cv) if eh_param(c)])
+    corpo = lambda cs: [c for c in cs if not eh_param(c)]   # noqa: E731
+    doc = ("# als_kpi_mensal\n\nOperação **mensal** (dia 1), D38: KPI 1 (consumo de amostras: previsão, potencial, "
+           "% Achieved, alertas, resumo por cliente, cenários, mix de laboratório, dimensões, relatórios técnico e "
+           "executivo, auditoria) e depois KPI 2 (vendas: faturamento mensal, R$ por amostra, classes, previsão de "
+           "faturamento, relatórios de vendas). Saídas em `Files/als_oilmodel/saida/` e, com `gravar_gold` ligado e "
+           "`schema_gold` informado, as tabelas `als_fc_*` da Gold. Anexe o `LakehouseOel` e use *Executar tudo*. "
+           "Se o KPI 2 falhar, rode de novo a partir da seção **KPI 2** (na mesma sessão) ou o notebook inteiro "
+           "(regravar o mesmo corte é idempotente).")
+    meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},
+            "kernelspec": {"name": "synapse_pyspark", "display_name": "Synapse PySpark"}}
+    cels = [_celula("markdown", doc), param, *celulas_fontes(fontes),
+            _celula("markdown", "## KPI 1 · Etapa 1: pré-consultas, previsão e saídas"), *corpo(c50),
+            _celula("markdown", "## KPI 1 · Etapa 2: recarrega as saídas e revalida G4/G5"), *corpo(c51),
+            _celula("markdown", "## KPI 1 · Etapa 3: relatórios técnico e executivo de consumo"), *c52,
+            _celula("markdown", "## KPI 1 · Etapa 4: auditoria das saídas"), *c53,
+            _celula("markdown", MARCA_KPI2 + " (se falhar, recomece daqui: a V1 reabre a sessão)"), *corpo(cv)]
+    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
+
+
 def construir_registro_cenario() -> dict:
     """Notebook `als_kpi_registro_cenario` (T79): testa e registra `prever_cenario` como modelo MLflow."""
     doc = ("# als_kpi_registro_cenario" + chr(10) * 2 + "Função de cenário sob demanda (degrau 2, D30): lê a rodada "

@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.serving import layout_als, viz_als
+from src.serving import layout_als, totais_relatorio, viz_als
 from src.serving.relatorio_html import _kpi, _sec, _tab_html
 from src.serving.relatorio_texto import _mes, _mil, _n, _pct
 
@@ -106,6 +106,11 @@ def _ano_anterior(vm: pd.DataFrame | None, meses: list[pd.Timestamp]) -> float |
     return float(v.reindex(alvo).sum()) if all(a in v.index for a in alvo) else None
 
 
+def _head(t: dict, fv: pd.DataFrame) -> str:
+    """Plotly embutido (T97) + totais de conferência (T96) no <head>."""
+    return viz_als.head() + totais_relatorio.tag(totais_relatorio.vendas(fv, t.get("mes_corrente")))
+
+
 def html_executivo(t: dict, fonte: str = "") -> str:
     fv = t.get("forecast_vendas")
     if fv is None or not len(fv):
@@ -186,7 +191,7 @@ def html_executivo(t: dict, fonte: str = "") -> str:
                  "</footer>")
     dados = "<script>window.ALS_VENDAS=" + viz_als._json(pay) + ";</script>"
     return layout_als.pagina("Vendas · executivo", "".join(corpo), eyebrow="ALS OilModel · vendas",
-                             data=f"Corte {corte:%d/%m/%Y}", head=viz_als.HEAD,
+                             data=f"Corte {corte:%d/%m/%Y}", head=_head(t, fv),
                              scripts=viz_als.JS_BASE + viz_als.INICIAR + dados + _JS)
 
 
@@ -249,7 +254,7 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
         "Variação de mercado = 0 (sem fonte automática)."])))
     corpo.append(f"<footer>Fonte: {_h.escape(fonte or 'tabelas do semântico als_vendas')}.</footer>")
     return layout_als.pagina("Vendas · técnico", "".join(corpo), eyebrow="ALS OilModel · vendas",
-                             data=f"Corte {corte:%d/%m/%Y}", head=viz_als.HEAD,
+                             data=f"Corte {corte:%d/%m/%Y}", head=_head(t, fv),
                              scripts=viz_als.JS_BASE + viz_als.INICIAR)
 
 

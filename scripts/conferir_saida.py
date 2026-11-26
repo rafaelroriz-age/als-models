@@ -5,7 +5,10 @@ Roda 100% local, sem login. O que confere:
   2. contagem de linhas por tabela e por nível, Σ realizado e Σ prev_p50 do Fabric contra a referência local
      (padrão data/serving, gerada pelo mesmo pipeline de dev sobre a tabela-base da T14).
 Diferença pequena é esperada (o Fabric lê o dado vivo, a referência é de uma extração anterior); acima de --tol
-(5% por padrão) o relatório marca REVISAR. A aprovação (código de saída 0) depende só do contrato G4.
+(5% por padrão) o relatório marca REVISAR.
+  3. Os 4 relatórios finais em `relatorios/` (T96, docs_fabric/29 §H.2): existem, executivo e técnico de cada KPI têm
+     o mesmo corte e o mesmo total previsto, e os totais batem com os parquets (`forecast_consumo`, `forecast_vendas`).
+A aprovação (código de saída 0) exige o contrato G4 e, se a pasta `relatorios/` existir, os 4 relatórios conferidos.
 Uso: python scripts/conferir_saida.py [--fabric data/saida] [--local data/serving] [--tol 0.05]
 """
 from __future__ import annotations
@@ -20,6 +23,7 @@ import pandas as pd
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 
+from src.serving import totais_relatorio  # noqa: E402
 from src.serving.contrato import CONTRATOS, aprovado, validar_todas  # noqa: E402
 
 
@@ -88,10 +92,26 @@ def main(argv: list[str] | None = None) -> int:
         d = "" if c["dif_rel"] is None else f"{c['dif_rel']:+.1%}"
         lo = "" if c["local"] is None else f"{c['local']:,.0f}"
         print(f"{c['tabela']:<18}{c['metrica']:<26}{c['fabric']:>16,.0f}{lo:>16}{d:>9}  {c['situacao']}")
-    (pf / "conferencia.json").write_text(json.dumps({"g4_aprovado": g4, "falhas": falhas, "comparacao": cmp_},
-                                                    indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    rel = conferir_relatorios(pf)
+    (pf / "conferencia.json").write_text(json.dumps({"g4_aprovado": g4, "falhas": falhas, "comparacao": cmp_,
+                                                     "relatorios": rel}, indent=2, ensure_ascii=False, default=str),
+                                         encoding="utf-8")
     print(f"\nrelatório: {pf / 'conferencia.json'}")
-    return 0 if g4 else 1
+    return 0 if g4 and not (rel and rel["problemas"]) else 1
+
+
+def conferir_relatorios(pasta: Path) -> dict | None:
+    """T96: os 4 HTML de `relatorios/` contra eles mesmos (executivo × técnico) e contra os parquets da pasta."""
+    rp = pasta / "relatorios"
+    if not rp.exists():
+        print("\nrelatórios: pasta relatorios/ não baixada (não conferidos)")
+        return None
+    esperado = totais_relatorio.esperado_pasta(pasta)
+    problemas = totais_relatorio.conferir(rp, esperado)
+    print(f"\nrelatórios: {'OK' if not problemas else 'REVISAR'} (esperado dos parquets: {esperado})")
+    for p in problemas:
+        print("  -", p)
+    return {"esperado": esperado, "problemas": problemas}
 
 
 if __name__ == "__main__":

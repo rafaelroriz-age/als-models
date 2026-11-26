@@ -4,7 +4,30 @@
 >
 > Para quem: Rafael (dono do código e da conferência) e Caio (dono dos itens do Fabric). Papéis: @gestor-projetos com apoio de @engenheiro-software.
 >
-> **Status: plano para aprovação.** Nenhum código foi alterado. As tarefas de código novas (T93–T97) só começam depois do OK do Rafael.
+> **Status (26/11, tarde): aprovado e implementado.**
+> - **Decisões do Rafael** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D38/D39):
+>   - o schema `ds_forecast` fica no **`LakehouseOel`**;
+>   - "baixar e abrir" **não** é aceito: os relatórios saem na forma final e a hospedagem no SharePoint fica para depois, com o Rafael (a §D vira referência);
+>   - os gráficos vão **embutidos** (T97);
+>   - **o Rafael roda** os notebooks.
+> - **Código:** T93–T97 prontos; 557 testes verdes. Como rodar agora: §0.1.
+
+### 0.1 Rodar agora (pacote de 26/11)
+
+```powershell
+python scripts/fabric_colar.py --producao                 # dist/colar/: só os 3 notebooks, com schema_gold = "ds_forecast" e gravar_gold = "1"
+python scripts/semantico_pacote.py                        # dist/semantico/: TMDL com ds_forecast + verificar_gold + conferência + roteiro do Caio
+```
+
+| Ordem | Notebook (item no Fabric) | Colar | Sucesso = |
+|---|---|---|---|
+| 0 | — | o Caio cria o schema `ds_forecast` (vazio) no `LakehouseOel`. **Sem o schema, o mensal para no KPI 1** com `GoldNaoConfigurado`. Para rodar antes disso, mude a célula 01 para `gravar_gold = "0"` | schema existe |
+| 1 | `als_kpi_backtest` (Validação) | 28 células (`dist/colar/als_kpi_backtest/`) ou importar o `.ipynb` | `gravados: [...]` e vencedores por nível |
+| 2 | `als_kpi_completo` → conteúdo do **`als_kpi_mensal`** (apague as células antigas; o Caio pode renomear o item) | 44 células; o KPI 2 começa na **célula 40** | `G4 aprovado`, `gold: [...]` (consumo), `relatório: .../vendas_executivo.html`, `gold: [...]` (vendas) |
+| 3 | `als_kpi_diario` | 35 células; a última é a checagem D6 | `CHECAGEM OK: 4 relatórios regravados...` |
+| 4 | — | `verificar_gold.py` numa célula temporária no fim do diário; apague depois | `PRONTO als_consumo` e `PRONTO als_vendas` |
+
+Os 4 relatórios finais ficam em `Files/als_oilmodel/saida/relatorios/` (`consumo_executivo.html`, `consumo_tecnico.html`, `vendas_executivo.html` e `vendas_tecnico.html`), com ≈ 5 MB cada (Plotly embutido). No notebook, o técnico é mostrado com o Plotly da CDN, para não pesar a saída. Depois de baixar a pasta `saida/`, `python scripts/conferir_saida.py` confere também os 4 HTML.
 
 **Legenda:** **[F]** fato verificado (arquivo do repositório ou documentação oficial, com a fonte) · **[S]** suposição ou estimativa · **[C]** depende do Caio ou da TI.
 

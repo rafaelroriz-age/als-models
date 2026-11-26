@@ -1,6 +1,6 @@
 """D35: pacote para o Caio criar os dois semânticos (`als_consumo` e `als_vendas`) sem tentativa e erro.
 
-    python scripts/semantico_pacote.py                                  # dist/semantico/ com o schema como marcador
+    python scripts/semantico_pacote.py                                  # dist/semantico/ com o schema ds_forecast (D38)
     python scripts/semantico_pacote.py --schema gold_als                # cópia com o nome real do schema (D31)
     python scripts/semantico_pacote.py --schema gold_als --endpoint <endpoint SQL> --lakehouse-id <id>
 
@@ -27,7 +27,7 @@ from src.serving.gold import PREFIXO  # noqa: E402
 from src.serving.semantico import gerar as gs  # noqa: E402
 
 DESTINO = RAIZ / "dist" / "semantico"
-SCHEMA = gs.SCHEMA_GOLD
+SCHEMA = "ds_forecast"   # D38: schema da Gold no LakehouseOel
 
 # coluna que diz qual é a rodada mais recente de cada tabela (None = retrato da última gravação)
 RODADA = {"forecast_consumo": "data_corte", "pct_achieved": "data_corte", "resumo_cliente": "data_corte",
@@ -127,51 +127,77 @@ def conferencia_dax(schema: str) -> str:
 
 
 def roteiro(schema: str) -> str:
-    return f"""# Roteiro do Caio: criar os semânticos `als_consumo` e `als_vendas` (D32, D35)
+    return f"""# Roteiro do Caio: criar os semânticos `als_consumo` e `als_vendas` (D32, D35, D38; docs_fabric/29 §C)
 
-Ordem fixa. **O DirectLake só lê tabelas Delta já gravadas** em `Tables/` do schema `{schema}`; criar o item antes da
-Gold deixa as tabelas sem fonte (item vazio ou com erro).
+Ordem fixa. **O DirectLake só lê tabelas Delta já gravadas** em `Tables/` do schema `{schema}` do `LakehouseOel`;
+criar o item antes da Gold deixa as tabelas sem fonte (item vazio ou com erro). Rótulos de menu mudam entre versões.
 
-## 0. Pré-requisitos (a Gold gravada)
+## 0. Pré-requisitos
 
-1. Schema `{schema}` criado no lakehouse (D31).
-2. `als_kpi_backtest` rodado e depois `als_kpi_completo` com `gravar_gold` ligado e `schema_gold = {schema}`: grava as
-   fatos de consumo, `als_fc_backtest_metricas` e as dimensões `als_fc_dim_*`.
-3. `als_kpi_vendas` com `gravar_gold` ligado e `schema_gold = {schema}`: grava `als_fc_vendas_mensal`,
-   `als_fc_vendas_parametros` e `als_fc_vendas_classes` (a `als_fc_forecast_vendas` entra com a T60).
-4. `als_kpi_diario` rodado ao menos uma vez com `gravar_gold` ligado: grava `als_fc_acompanhamento_diario`.
+1. Schema `{schema}` criado no `LakehouseOel` (vazio; os notebooks só gravam tabelas `als_fc_*`).
+2. Notebook **mensal** (`als_kpi_mensal`, ex-`als_kpi_completo`) rodado com `gravar_gold = "1"` e
+   `schema_gold = "{schema}"`: grava as fatos de consumo, `als_fc_backtest_metricas`, as dimensões `als_fc_dim_*` e,
+   no bloco KPI 2, `als_fc_vendas_mensal`, `als_fc_vendas_parametros`, `als_fc_vendas_classes` e
+   `als_fc_forecast_vendas` (T60).
+3. Notebook **diário** (`als_kpi_diario`) rodado ao menos uma vez com Gold: grava `als_fc_acompanhamento_diario`.
+4. Licença **Power BI Pro** (ou PPU) para criar item Power BI; papel Contributor (ou acima) no workspace.
+5. Para criar DirectLake pelo Power BI Desktop ou implantar pelo Tabular Editor: endpoint **XMLA** habilitado no
+   tenant e **XMLA leitura/gravação** na capacidade (Microsoft, "Direct Lake in Power BI Desktop").
 
 ## 1. Verificar a Gold
 
-Cole `verificar_gold.py` numa célula (lakehouse anexado) e rode. Só crie o item do modelo que imprimir **PRONTO**.
-Qualquer `FALTA` ou `NÃO PRONTO` é problema da Gold, não do semântico: avise o Rafael com a saída.
+Cole `verificar_gold.py` numa célula nova no fim do notebook diário (lakehouse anexado), rode e **apague a célula
+depois** (só leitura). Só crie o item do modelo que imprimir **PRONTO**. Qualquer `FALTA` ou `NÃO PRONTO` é problema
+da Gold, não do semântico: avise o Rafael com a saída.
 
-## 2. Criar os itens
+## 2. Criar os itens (nomes exatos: `als_consumo` e `als_vendas`)
 
-Para cada pasta `*_directlake.SemanticModel/` deste pacote (já com o schema `{schema}`):
+Antes: no lakehouse, troque para **SQL analytics endpoint** e copie a cadeia de conexão SQL; o id do lakehouse é o
+GUID depois de `/lakehouses/` na barra de endereço. Em `*_directlake.SemanticModel/definition/expressions.tmdl`,
+troque `<endpoint-sql-do-lakehouse>` e `<id-do-lakehouse>` (só na sua cópia; não volta para o git).
 
-1. Abrir como projeto no Power BI Desktop (PBIP/TMDL) ou no Tabular Editor, apontando para o workspace.
-2. Em `definition/expressions.tmdl`, a expressão `DatabaseQuery` leva o **endpoint SQL** e o **id do lakehouse**:
-   preencher `<endpoint-sql-do-lakehouse>` e `<id-do-lakehouse>` se ainda estiverem como marcador.
-3. Publicar com o nome **`als_consumo`** e **`als_vendas`** (os relatórios e o diário procuram por esses nomes).
-4. Se o DirectLake não for possível, usar as pastas `*.SemanticModel/` (Import): preencher os parâmetros `Workspace`
-   e `Lakehouse` no serviço e configurar o refresh agendado, depois da carga diária.
+**Caminho 1 (recomendado): Tabular Editor** (versão que abre pasta TMDL)
+1. *File → Open → From Folder* → `als_consumo_directlake.SemanticModel/definition`.
+2. *Model → Deploy* → servidor `powerbi://api.powerbi.com/v1.0/myorg/<workspace>` → banco **`als_consumo`** →
+   implantar a estrutura (sem dados).
+3. Repetir com `als_vendas_directlake.SemanticModel/definition` → **`als_vendas`**.
 
-## 3. Reframe e conferência
+**Caminho 2: Power BI Desktop, DirectLake ao vivo** (o Desktop edita o modelo direto no workspace; um projeto PBIP
+DirectLake **não** se publica pelo Desktop)
+1. *Catálogo do OneLake* → `LakehouseOel` → conectar → criar modelo semântico Direct Lake `als_consumo` no
+   workspace → marcar as tabelas `{schema}.als_fc_*` do modelo (lista em `verificar_gold.py`).
+2. *Exibição TMDL* → colar `definition/relationships.tmdl` e `definition/tables/Medidas.tmdl` → aplicar.
+3. Repetir para `als_vendas`.
 
-1. Fazer o *reframe* (atualizar) de cada item. O diário chama `refresh_dataset` depois de cada gravação (T90).
-2. Rodar as consultas de `conferencia_dax.md`: cada número do DAX tem de bater com o SELECT da Gold.
-3. Conceder leitura do semântico a quem vai usar (permissão definida pelo Caio).
+**Caminho 3 (último recurso): web.** Lakehouse → *Novo modelo semântico* → tabelas → criar à mão os relacionamentos
+de `relationships.tmdl` e as medidas de `Medidas.tmdl`. Antes dele, prefira o Import (§5).
 
-## 4. O que enviar de volta
+## 3. Conexão, atualização e conferência
 
-A saída da célula de verificação, os números da conferência (DAX × SQL) e o nome final dos dois itens.
+1. Item → *Configurações* → conexão da fonte (endpoint SQL): credencial OAuth2/SSO da conta organizacional.
+2. Item → *Configurações → Atualizar*: **"Keep your Direct Lake data up to date" ligado** (padrão: reenquadra
+   sozinho quando a Delta muda) e *Atualizar agora* uma vez. O diário também pede `refresh_dataset` nos dois itens.
+3. Rodar as consultas de `conferencia_dax.md`: cada número do DAX tem de bater com o SELECT da Gold.
+
+## 4. Permissões e o que enviar de volta
+
+- Quem agenda o diário (dono do agendamento) precisa de leitura e atualização nos dois modelos (o diário lê o
+  `als_vendas` e pede o reframe).
+- Quem for abrir os semânticos direto: papel no workspace ou permissão Build, **mais Pro** (capacidade abaixo de F64).
+- Enviar ao Rafael: a saída da verificação, a tabela da conferência (DAX × SQL) e o nome final dos dois itens.
+
+## 5. Contingência: Import
+
+Se o DirectLake não abrir: pastas `als_consumo.SemanticModel/` e `als_vendas.SemanticModel/` (Import sobre os
+parquets de `Files/als_oilmodel/saida/`) no Power BI Desktop; preencher `Workspace` e `Lakehouse`; publicar;
+credencial OAuth do Data Lake e atualização agendada depois do diário.
 
 ## Observações
 
-- `als_vendas` só fica completo com a `als_fc_forecast_vendas` (T60). Sem ela, a verificação dirá `NÃO PRONTO`; criar
-  o item sem essa tabela exige remover `forecast_vendas.tmdl`, o relacionamento e as medidas de previsão: não faça, espere a T60.
-- Dimensões `als_fc_dim_*` são as mesmas nos dois modelos e vêm da rodada de consumo.
+- `als_vendas` só fica completo com a `als_fc_forecast_vendas` (T60), gravada pelo bloco KPI 2 do mensal.
+- As medidas de backtest do `als_vendas` ficam vazias: o backtest de vendas está em `Files/.../saida/vendas/`, não na
+  Gold (o relatório técnico de vendas lê de lá).
+- Dimensões `als_fc_dim_*` são as mesmas nos dois modelos e vêm do KPI 1.
 - EBIT não existe nesta fase (sem fonte, D2).
 """
 

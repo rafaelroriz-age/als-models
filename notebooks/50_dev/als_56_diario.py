@@ -50,6 +50,7 @@ LH = dev.resolver_lakehouse(lakehouse)
 MES, LIMITE_SQL, CORTE_SERIE, LEITURA = acompanhamento.janela_diaria(data_leitura or None)
 SAIDA = pasta_dados(RAIZ) / "saida"
 GOLD = str(gravar_gold).strip().lower() in ("1", "true", "sim")
+T_INICIO = __import__("time").time()   # T96: os 4 HTML têm de ser regravados nesta execução
 print(f"lakehouse={LH} mês={MES:%Y-%m} leitura={LEITURA.date()} defasagem={dias_defasagem}d gold={GOLD}")
 
 # %%
@@ -133,3 +134,19 @@ for _sem in ("als_consumo", "als_vendas"):
         print(f"semântico {_sem}: atualização pedida")
     except Exception as e:  # noqa: BLE001
         print(f"aviso: semântico {_sem} não atualizado: {type(e).__name__}: {str(e)[:150]}")
+
+# %%
+# Etapa D6 (T96): checagem final. Falha a execução (e dispara o e-mail de falha do agendamento) se faltar um dos 4
+# HTML, se algum não foi regravado agora, se executivo e técnico divergirem ou se o total não bater com a Gold
+from src.serving import totais_relatorio  # noqa: E402
+
+_esperado = (totais_relatorio.esperado_gold(spark, schema_gold) if GOLD
+             else totais_relatorio.esperado_pasta(SAIDA))
+_mes = {"consumo": totais_relatorio.diario_totais(diario)}
+if MES_CORRENTE is not None:
+    _mes["vendas"] = {"data_leitura": f"{LEITURA:%Y-%m-%d}", "faturado_mes": round(MES_CORRENTE["faturado_mes"], 2)}
+_problemas = totais_relatorio.conferir(PASTA_4, _esperado, desde=T_INICIO, mes=_mes)
+print("esperado:", _esperado)
+if _problemas:
+    raise RuntimeError("relatórios não conferem (T96): " + " | ".join(_problemas))
+print("CHECAGEM OK: 4 relatórios regravados, executivo = técnico e totais iguais aos da", "Gold" if GOLD else "saída")

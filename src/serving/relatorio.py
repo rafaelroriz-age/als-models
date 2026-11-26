@@ -19,7 +19,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from src.serving import relatorio_html
+from src.serving import relatorio_html, totais_relatorio
 from src.serving.contrato import aprovado, validar_todas
 from src.serving.relatorio_texto import (
     MESES_PREV,
@@ -282,4 +282,6 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
 def html(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, extras: dict | None = None) -> str:
     """Mesmo conteúdo em HTML, com cartões e gráfico (para `displayHTML` no Fabric)."""
     res = checagens(saidas) if resultados is None else resultados
-    return relatorio_html.render(resumo(saidas, res, extras))
+    r = resumo(saidas, res, extras)
+    r["totais"] = totais_relatorio.consumo(saidas.get("forecast_consumo"))   # T96: conferência com o executivo e a Gold
+    return relatorio_html.render(r)

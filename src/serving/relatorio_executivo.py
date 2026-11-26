@@ -16,7 +16,8 @@ Regras de agregação:
 - Faixa p10–p90 do total (sem filtro) = p50 × razões calibradas no próprio total (`calibracao` do backtest, nível
   `total`, T66), igual ao relatório técnico; em qualquer recorte, soma das faixas (conservadora).
 O HTML é estável (mesma entrada → mesmo texto; a data de emissão é preenchida pelo navegador), com os dados
-compactados (gzip + base64) dentro da página. Biblioteca de gráficos pela CDN (precisa de internet para abrir).
+compactados (gzip + base64) dentro da página. Biblioteca de gráficos embutida (T97: abre sem internet) e bloco de
+totais de conferência (`totais_relatorio`, T96).
 Uso local: python -m src.serving.relatorio_executivo --pasta <pasta com os parquets> --saida relatorio_executivo.html
 """
 from __future__ import annotations
@@ -30,7 +31,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.serving import layout_als, viz_als
+from src.serving import layout_als, totais_relatorio, viz_als
 from src.serving.contrato import contrato
 from src.serving.relatorio_executivo_js import JS
 
@@ -396,7 +397,8 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
     capa = ("<div class='pc-meta'><div><span class='k'>Emitido em</span><span id='pc-date'></span></div>"
             "<div><span class='k'>Filtros</span><span id='pc-filters'></span></div></div>")
     return layout_als.pagina(f"Previsão de consumo · {mes}", "".join(secoes), eyebrow="ALS OilModel · relatório executivo",
-                             head=viz_als.HEAD, scripts=scripts, capa_meta=capa)
+                             head=viz_als.head() + totais_relatorio.tag(totais_relatorio.consumo(
+                                 tabelas.get("forecast_consumo"), tabelas.get("acompanhamento_diario"))), scripts=scripts, capa_meta=capa)
 
 
 def _mes_ano(d: pd.Timestamp) -> str:

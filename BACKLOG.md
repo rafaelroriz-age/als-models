@@ -1383,7 +1383,7 @@ Tarefa T92 do BACKLOG.md (concluída). Para evoluir, leia docs_fabric/13 D37 e s
 ```
 
 ### T93 · Notebook mensal único (KPI 1 + KPI 2) no pacote de colagem
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
@@ -1397,7 +1397,7 @@ Tarefa T93 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §A.2, scripts/fabric_b
 ```
 
 ### T94 · Pacote só com os 3 notebooks e os parâmetros de produção
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T93
 - **Ambiente:** offline
@@ -1411,7 +1411,7 @@ Tarefa T94 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §A e scripts/fabric_co
 ```
 
 ### T95 · Roteiro do semântico corrigido (DirectLake sem "publicar pelo Desktop")
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-ia
 - **Depende:** —
 - **Ambiente:** offline
@@ -1425,7 +1425,7 @@ Tarefa T95 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §C e scripts/semantico
 ```
 
 ### T96 · Diário falha quando os HTML faltam ou divergem da Gold; conferência dos 4 HTML
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T93
 - **Ambiente:** offline
@@ -1439,7 +1439,7 @@ Tarefa T96 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §E.4 e §H.2, notebook
 ```
 
 ### T97 · (Opcional) Plotly embutido nos relatórios executivos
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline

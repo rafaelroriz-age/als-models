@@ -92,6 +92,19 @@ Execução local: `python -m pytest`, depois `python notebooks/00_validacao/02_e
 
 - **Calibração da faixa (T66, 18/11/2026):** `src/models/calibracao.py` calibra o cliente por faixa de volume (`faixa`, `vol_min`, `vol_max` na tabela), trata empates em zero (`_quantis_razao`), agrega o nível `total` (`agregar_total`, horizonte 0) e o G5 (`contrato.validar(..., cobertura_calibrada=)`) lê a cobertura calibrada do modelo adotado. Detalhe e números em [23](23_resultados_rodada_2.md) §8.
 
+**26/11 (T93–T97, D38):** operação com 3 notebooks, gerados por `python scripts/fabric_colar.py --producao`:
+- `als_kpi_mensal` (`fabric_bundle.construir_mensal`): KPI 1 e depois KPI 2, uma célula de parâmetros (`_parametros_unicos`, `meses_historico_vendas`), 44 células, 544 KB; o KPI 2 começa na célula 40.
+- `als_kpi_diario`: ganhou a etapa D6, que falha a execução se faltar um HTML, se algum não foi regravado ou se os totais divergirem.
+- `als_kpi_backtest`: sem mudança de lógica.
+
+Mudanças de código:
+- `--producao` grava `schema_gold = "ds_forecast"` e `gravar_gold = "1"` na célula 01. Sem `--todos`, os pacotes antigos saem de `dist/colar/`.
+- `src/serving/totais_relatorio.py`: bloco `als-totais` em cada um dos 4 HTML; `esperado_gold`/`esperado_pasta` e `conferir`. O `conferir_saida.py` passou a conferir `relatorios/`.
+- `viz_als.head()`: Plotly embutido do pacote `plotly` (≈ 4,7 MB por HTML, abre sem internet; conferido no Edge headless com rede bloqueada: 24 gráficos no executivo, 9 no técnico). `para_notebook` usa a CDN só no `displayHTML`.
+- `semantico_pacote.py`: schema padrão `ds_forecast` e roteiro do Caio do 29 §C.
+
+Testes: `tests/test_totais_relatorio.py` e `tests/test_fabric_colar.py`. Suíte: 557 passed.
+
 **25/11 (T53):** `src/pipeline/laboratorio.py` passou a dar país (pelo `operacao_id`), nome, grupo_lab e moeda. O `mix_laboratorio` é saída do contrato e vai para a Gold. Detalhe em [10](10_estrutura_do_projeto.md) §3.2.
 
 ## 4. Bloqueios e pendências
