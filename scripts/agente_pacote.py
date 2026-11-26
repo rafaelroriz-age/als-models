@@ -1,6 +1,6 @@
 """T74 (E3 do doc 25): pacote de configuração do Fabric Data Agent, gerado do contrato, do semântico e das consultas.
 
-    python scripts/agente_pacote.py                         # dist/agente/ com o schema como marcador <schema_gold>
+    python scripts/agente_pacote.py                         # dist/agente/ com o schema ds_forecast (D38)
     python scripts/agente_pacote.py --schema gold_als       # cópia com o nome real do schema (D31)
     python scripts/agente_pacote.py --validar data/serving  # roda cada consulta-exemplo no DuckDB sobre os parquet
 
@@ -29,7 +29,7 @@ from src.serving.gold_semantico import CONTRATOS_DIM, DERIVADAS_GOLD  # noqa: E4
 from src.serving.semantico import linguagem  # noqa: E402
 
 DESTINO = RAIZ / "dist" / "agente"
-SCHEMA = "<schema_gold>"
+SCHEMA = "ds_forecast"
 
 PAPEL = """# Instruções do agente (Fabric Data Agent · ALS OilModel)
 

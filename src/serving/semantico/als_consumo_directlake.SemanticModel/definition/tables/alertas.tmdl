@@ -115,5 +115,5 @@ table alertas
 		mode: directLake
 		source
 			entityName: als_fc_alertas
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

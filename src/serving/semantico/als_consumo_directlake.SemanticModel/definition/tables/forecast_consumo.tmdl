@@ -160,5 +160,5 @@ table forecast_consumo
 		mode: directLake
 		source
 			entityName: als_fc_forecast_consumo
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

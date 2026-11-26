@@ -76,5 +76,5 @@ table vendas_parametros
 		mode: directLake
 		source
 			entityName: als_fc_vendas_parametros
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

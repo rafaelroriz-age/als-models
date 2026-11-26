@@ -14,5 +14,5 @@ table dim_segmento
 		mode: directLake
 		source
 			entityName: als_fc_dim_segmento
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

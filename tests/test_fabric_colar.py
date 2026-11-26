@@ -209,7 +209,7 @@ def test_mensal_junta_kpi1_e_kpi2_com_parametros_unicos():
 def test_parametros_de_producao_so_com_a_opcao(tmp_path):
     padrao = fabric_colar.parametros_producao(fabric_bundle.construir_mensal(), None, False)
     p0 = "".join(next(c for c in padrao["cells"] if c["metadata"].get("tags") == ["parameters"])["source"])
-    assert 'os.environ.get("ALS_GRAVAR_GOLD", "0")' in p0 and 'os.environ.get("ALS_SCHEMA_GOLD", "")' in p0
+    assert 'os.environ.get("ALS_GRAVAR_GOLD", "0")' in p0 and 'os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")' in p0
     fabric_colar.main(["--saida", str(tmp_path), "--producao"])
     for nome in ("als_kpi_mensal", "als_kpi_diario"):
         par = (tmp_path / nome / "01_parametros.py").read_text(encoding="utf-8")

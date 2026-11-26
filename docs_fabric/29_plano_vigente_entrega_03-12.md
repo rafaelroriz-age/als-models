@@ -19,6 +19,8 @@ python scripts/fabric_colar.py --producao                 # dist/colar/: só os 
 python scripts/semantico_pacote.py                        # dist/semantico/: TMDL com ds_forecast + verificar_gold + conferência + roteiro do Caio
 ```
 
+O schema `ds_forecast` já existe no lakehouse (visto em 26/11) e é o padrão em todo o código; o nome vai sem o lakehouse na frente. Antes da primeira gravação, conferir numa célula temporária: `print(spark.catalog.databaseExists("ds_forecast"))` → `True`.
+
 | Ordem | Notebook (item no Fabric) | Colar | Sucesso = |
 |---|---|---|---|
 | 0 | — | o Caio cria o schema `ds_forecast` (vazio) no `LakehouseOel`. **Sem o schema, o mensal para no KPI 1** com `GoldNaoConfigurado`. Para rodar antes disso, mude a célula 01 para `gravar_gold = "0"` | schema existe |

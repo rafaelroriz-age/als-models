@@ -86,5 +86,5 @@ table vendas_mensal
 		mode: directLake
 		source
 			entityName: als_fc_vendas_mensal
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

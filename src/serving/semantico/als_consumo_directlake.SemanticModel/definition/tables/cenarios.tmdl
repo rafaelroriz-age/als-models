@@ -117,5 +117,5 @@ table cenarios
 		mode: directLake
 		source
 			entityName: als_fc_cenarios
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

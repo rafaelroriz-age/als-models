@@ -69,5 +69,5 @@ table dim_periodo
 		mode: directLake
 		source
 			entityName: als_fc_dim_periodo
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

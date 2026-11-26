@@ -63,6 +63,6 @@ def test_pacote_gerado_com_schema(tmp_path):
     assert "Risco de churn" in arqs["glossario.md"].read_text(encoding="utf-8")
 
 
-def test_padrao_sem_schema_real(tmp_path):
+def test_padrao_usa_o_schema_ds_forecast(tmp_path):
     arqs = ap.gerar(tmp_path)
-    assert "<schema_gold>.als_fc_resumo_cliente" in arqs["consultas_exemplo.json"].read_text(encoding="utf-8")
+    assert "ds_forecast.als_fc_resumo_cliente" in arqs["consultas_exemplo.json"].read_text(encoding="utf-8")

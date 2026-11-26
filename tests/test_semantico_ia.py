@@ -42,7 +42,7 @@ def test_directlake_versionado_le_als_fc_com_dimensoes(sem):
     assert "Sql.Database(\"<endpoint-sql-do-lakehouse>\"" in expr
     for nome in [*sem.fatos, *sem.dimensoes]:
         part = tabelas[nome]["particoes"][nome]
-        assert part["entityName"] == gold.PREFIXO + nome and part["schemaName"] == "<schema_gold>"
+        assert part["entityName"] == gold.PREFIXO + nome and part["schemaName"] == "ds_forecast"
     assert len(rels) == len(gs.relacoes(sem))
 
 

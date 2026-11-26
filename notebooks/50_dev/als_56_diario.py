@@ -2,8 +2,8 @@
 
 Agendado pelo Caio depois da carga diária da Silver. Lê o lakehouse do parâmetro `lakehouse` só com SELECT (mesmas
 pré-consultas do als_kpi_completo, só o mês da leitura), monta o realizado do mês corrente até `data_leitura`
-(padrão: ontem) e compara com a previsão do mês inteiro da última rodada mensal (Gold `als_fc_forecast_consumo` se
-`schema_gold` informado; senão o parquet `forecast_consumo.parquet` da saída). Calcula % do previsto, ritmo,
+(padrão: ontem) e compara com a previsão do mês inteiro da última rodada mensal (Gold `als_fc_forecast_consumo` com
+`gravar_gold` ligado; senão o parquet `forecast_consumo.parquet` da saída). Calcula % do previsto, ritmo,
 projeção do mês e os alertas do mês parcial (src/pipeline/acompanhamento.py).
 Grava em Files/als_oilmodel/saida/: acompanhamento_diario.parquet (a leitura do dia) e relatorio_diario.json. Com
 `gravar_gold` ligado e `schema_gold` informado, grava também a Delta `<schema_gold>.als_fc_acompanhamento_diario`
@@ -19,7 +19,7 @@ lakehouse = os.environ.get("ALS_LAKEHOUSE", "LakehouseOel")
 data_leitura = os.environ.get("ALS_DATA_LEITURA", "")     # vazio = ontem (último dia carregado na Silver)
 dias_defasagem = int(os.environ.get("ALS_DIAS_DEFASAGEM", "0"))  # dias coletados que ainda não entraram na base
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")       # "1"/"true" grava als_fc_acompanhamento_diario (D27)
-schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "")        # schema Gold (D31); vazio = lê a previsão do parquet
+schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
 
 # %%
 # Etapa D1: sessão, lakehouse e janela do mês da leitura
@@ -61,7 +61,7 @@ amostras = spark.sql(dev.sql_amostras_mes(MES, LIMITE_SQL)).toPandas()
 clientes = spark.sql("SELECT * FROM v_als_src_cliente").toPandas()
 accounts = spark.sql("SELECT * FROM v_als_src_zoho_accounts").toPandas()
 serie = dev.series_mensais(amostras, clientes, accounts, MES, CORTE_SERIE)
-if schema_gold.strip():
+if GOLD:
     from src.serving import gold  # noqa: E402
     _tab = f"{gold.validar_schema(schema_gold)}.{gold.nome_tabela('forecast_consumo')}"
     previsao = spark.sql(acompanhamento.sql_previsao_mes(_tab, MES)).toPandas()

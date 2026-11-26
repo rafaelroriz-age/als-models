@@ -150,7 +150,7 @@ def parametros_producao(nb: dict, schema_gold: str | None, gravar: bool) -> dict
         if c["metadata"].get("tags") == ["parameters"]:
             txt = _texto(c)
             if schema_gold:
-                txt = txt.replace('os.environ.get("ALS_SCHEMA_GOLD", "")', f'os.environ.get("ALS_SCHEMA_GOLD", "{schema_gold}")')
+                txt = txt.replace('os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")', f'os.environ.get("ALS_SCHEMA_GOLD", "{schema_gold}")')
             if gravar:
                 txt = txt.replace('os.environ.get("ALS_GRAVAR_GOLD", "0")', 'os.environ.get("ALS_GRAVAR_GOLD", "1")')
             c = {**c, "source": txt}

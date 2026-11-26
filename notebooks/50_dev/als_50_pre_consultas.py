@@ -24,7 +24,7 @@ meses_historico = int(os.environ.get("ALS_MESES_HISTORICO", "36"))
 base_alerta = os.environ.get("ALS_BASE_ALERTA", "ano_anterior")
 confirmar_alerta = os.environ.get("ALS_CONFIRMAR_ALERTA", "")   # meses seguidos em queda (T67); vazio = padrão (3)
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava as tabelas als_fc_* (T56, D27); padrão: não grava
-schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "")      # schema Gold novo (D31); sem valor, nada é gravado
+schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
 
 # %%
 import sys  # noqa: E402

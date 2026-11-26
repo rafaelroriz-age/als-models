@@ -8,7 +8,7 @@ novo e só é criado com `registrar` ligado. O Caio liga o modelo a um endpoint 
 # %% [parameters]
 import os
 
-schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "")   # D31: obrigatório
+schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
 registrar = os.environ.get("ALS_REGISTRAR", "0")      # 1 para registrar; 0 só testa a função localmente
 commit = os.environ.get("ALS_COMMIT", "")             # commit do pacote colado (dist/colar/*/MANIFESTO.md)
 

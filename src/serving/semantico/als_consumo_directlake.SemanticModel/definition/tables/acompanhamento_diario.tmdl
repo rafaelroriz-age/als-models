@@ -204,5 +204,5 @@ table acompanhamento_diario
 		mode: directLake
 		source
 			entityName: als_fc_acompanhamento_diario
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

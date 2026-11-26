@@ -117,5 +117,5 @@ table backtest_metricas
 		mode: directLake
 		source
 			entityName: als_fc_backtest_metricas
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

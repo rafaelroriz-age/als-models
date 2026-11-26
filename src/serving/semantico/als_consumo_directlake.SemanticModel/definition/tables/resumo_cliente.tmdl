@@ -331,5 +331,5 @@ table resumo_cliente
 		mode: directLake
 		source
 			entityName: als_fc_resumo_cliente
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

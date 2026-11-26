@@ -88,5 +88,5 @@ table mix_laboratorio
 		mode: directLake
 		source
 			entityName: als_fc_mix_laboratorio
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

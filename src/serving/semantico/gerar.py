@@ -28,7 +28,7 @@ from src.serving.semantico import linguagem
 AQUI = Path(__file__).resolve().parent
 PASTA_PREP_AI = AQUI / "prep_ai"
 RAIZ = AQUI.parents[2]
-SCHEMA_GOLD = "<schema_gold>"       # D31: nome ainda não informado; preencher só na cópia do Caio
+SCHEMA_GOLD = "ds_forecast"         # D38: schema da Gold (endpoint e id do lakehouse seguem como marcadores)
 
 TIPO_TMDL = {"str": "string", "int": "int64", "float": "double", "date": "dateTime", "bool": "boolean"}
 TIPO_M = {"str": "type text", "int": "Int64.Type", "float": "type number", "date": "type date",

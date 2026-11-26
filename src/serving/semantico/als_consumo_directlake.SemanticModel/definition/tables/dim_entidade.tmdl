@@ -55,5 +55,5 @@ table dim_entidade
 		mode: directLake
 		source
 			entityName: als_fc_dim_entidade
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery

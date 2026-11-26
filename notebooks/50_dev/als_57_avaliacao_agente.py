@@ -8,7 +8,7 @@ Files/als_oilmodel/saida/g6/ (placar.parquet e g6.json). Nenhuma tabela permanen
 # %% [parameters]
 import os
 
-schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "")        # D31: obrigatório
+schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
 data_agent = os.environ.get("ALS_DATA_AGENT", "")          # nome do item Data agent publicado (T74)
 max_perguntas = int(os.environ.get("ALS_MAX_PERGUNTAS", "30"))
 espera_s = int(os.environ.get("ALS_ESPERA_AGENTE", "120"))  # tempo máximo por pergunta

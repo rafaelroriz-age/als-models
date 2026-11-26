@@ -108,5 +108,5 @@ table pct_achieved
 		mode: directLake
 		source
 			entityName: als_fc_pct_achieved
-			schemaName: <schema_gold>
+			schemaName: ds_forecast
 			expressionSource: DatabaseQuery
