@@ -61,9 +61,9 @@ WHERE recorte = 'total' AND periodo IS NULL
 Tudo num dia: colar, rodar a rodada oficial, criar as pipelines e ligar os agendamentos. A confirmação de que o agendamento roda sozinho sai no mesmo dia com um horário de teste (passo 3.6) e, em definitivo, na execução das 07:00 de 02/12.
 
 ### 3.0 Colagem em 30/11, execução em 01/12
-Em 30/11 o Rafael só cola os notebooks (3.2); nada é executado.
+Em 30/11 o Rafael cola os notebooks (3.2). Executar no mesmo dia é opcional e recomendado: mensal com corte 01/11 (`data_corte` vazio até 21:00 de Brasília; depois disso o relógio em UTC [S] já é 01/12, então use `"2026-11-01"` e volte para vazio) e depois o diário. Se isso for feito, em 01/12 pule os passos 1 e 2 abaixo e siga direto o 3.3.
 
-**Antes da rodada oficial:** o diário de 01/12 fecha novembro e exige previsão de novembro na Gold. Sem rodada anterior de corte 01/11, ele falha com `nenhuma previsão para 2026-11`. Por isso, em 01/12:
+**Se nada rodar em 30/11, antes da rodada oficial:** o diário de 01/12 fecha novembro e exige previsão de novembro na Gold. Sem rodada anterior de corte 01/11, ele falha com `nenhuma previsão para 2026-11`. Por isso, em 01/12:
 1. `als_kpi_mensal` com `data_corte = "2026-11-01"` na célula 01 → `GOLD PRONTA`.
 2. Volte para `data_corte = os.environ.get("ALS_DATA_CORTE", "")` e siga o 3.3 (rodada oficial e depois o diário).
 
