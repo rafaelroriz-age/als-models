@@ -272,6 +272,12 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 
 - **Semânticos (26/11, usuário):** o Caio criou `als_consumo` e `als_vendas` vazios e o Rafael os preenche pelo navegador, com os scripts de `dist/semantico/web/` ([29](29_plano_vigente_entrega_03-12.md) §C.3b). Revê a D32 na parte de quem monta o conteúdo. **Superado em 30/11 (D40):** nem o Rafael nem o Caio conseguem editar os modelos; os semânticos saem da entrega.
 
+### Conferência para o documento de finalização (30/11, [32](32_finalizacao_das_entregas.md))
+
+- **São 19 tabelas `als_fc_*`** (16 + 3 de medidas), conforme `verificar_gold.GRUPOS`. Os docs 29 §B ("17") e 31 ("20") contavam uma a mais; o 31 foi corrigido.
+- **Execução no Fabric de 24/11** (`data/resultados/resultados_2411_1034/`, corte 01/11), até aqui sem registro: cliente LightGBM, WAPE 40,9% × 46,6% da MM3; segmento fica na MM12 (21,3%), então o p50 total sai plano; cobertura calibrada do cliente 54–55% (alvo 80%; segmento 80%, total 78%), G5 reprovado em 6/13 recortes e G4 137/138. Diverge do backtest local da T66 (cliente 80%): causa não apurada. O `falso_positivo_alertas` dessa execução não tem a coluna `confirmar`, então os 3 meses da T67 seguem sem medição no Fabric.
+- **`consumo_tecnico.html` só muda no mensal:** o diário copia o da última rodada (`als_56_diario`, etapa D5).
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |

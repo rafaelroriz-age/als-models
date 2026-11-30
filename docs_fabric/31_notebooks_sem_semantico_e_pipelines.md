@@ -23,7 +23,7 @@
 | Leitura por DAX no R3/R4 (`evaluate_dax`) | **removida**; `src/serving/leitor_gold.py` (ex-`leitor_semantico`) lê a Gold e, sem ela, o parquet |
 | `verificar_gold.py` ("PRONTO") e `conferencia_dax.md` | `src/serving/verificar_gold.py`, dentro dos notebooks: confere tabelas e colunas e compara 12 medidas-chave com um SELECT independente na tabela de origem. **Falha a execução** se algo não bater |
 
-**O que não muda:** os 4 HTML (mesmo conteúdo e estilo, D37), as 17 tabelas da Gold, os parâmetros, a política de gravação e a barreira `als_fc_*`. O código dos semânticos (`src/serving/semantico/`, `scripts/semantico_pacote.py`) fica **congelado**: mantido e testado, fora da operação. Se um dia houver licença, o TMDL ainda está lá, com os mesmos nomes de medida.
+**O que não muda:** os 4 HTML (mesmo conteúdo e estilo, D37), as 16 tabelas da Gold, os parâmetros, a política de gravação e a barreira `als_fc_*`. O código dos semânticos (`src/serving/semantico/`, `scripts/semantico_pacote.py`) fica **congelado**: mantido e testado, fora da operação. Se um dia houver licença, o TMDL ainda está lá, com os mesmos nomes de medida.
 
 **Itens vazios no workspace.** Os itens `als_consumo` e `als_vendas` que o Caio criou vazios não são usados. Deixar ou apagar fica a critério dele; nenhum notebook depende deles.
 
@@ -39,7 +39,7 @@
 
 Nenhum dos 3 notebooks contém `sempy`, `refresh_dataset` ou `evaluate_dax` (teste `test_d40_sem_semantico_com_medidas_e_verificacao_da_gold`). Testes novos: `tests/test_medidas.py` (o catálogo é idêntico ao do semântico; regras do DAX conferidas à mão; mesmos totais da T96) e `tests/test_verificar_gold.py` (Gold pronta, tabela faltando e medida divergente, com Spark simulado em SQLite).
 
-As 20 tabelas `als_fc_*` em `ds_forecast` (17 do 29 §B + 3 de medidas):
+As 19 tabelas `als_fc_*` em `ds_forecast` (16 do 29 §B + 3 de medidas; contagem corrigida em 30/11, antes constava 20):
 
 | Tabela nova | Quem grava | Partição (`replaceWhere`) |
 |---|---|---|
@@ -135,7 +135,7 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 
 - [ ] `als_kpi_mensal` termina com `GOLD PRONTA`.
 - [ ] `als_kpi_diario` termina com `CHECAGEM OK ... Gold completa e medidas conferidas`.
-- [ ] As 20 tabelas `als_fc_*` existem em `ds_forecast` (`backtest_metricas` só se o backtest já rodou).
+- [ ] As 19 tabelas `als_fc_*` existem em `ds_forecast` (`backtest_metricas` só se o backtest já rodou).
 - [ ] Os 4 HTML estão em `Files/als_oilmodel/saida/relatorios/` com a data de leitura do dia anterior.
 - [ ] `als_pl_mensal` (dia 1, 05:00) e `als_pl_diaria` (todo dia, 07:00) estão salvas e agendadas, com aviso de falha.
 - [ ] Teste do 3.6 concluído (execução agendada sozinha); em 02/12, a execução das 07:00 concluída.
