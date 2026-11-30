@@ -4,8 +4,10 @@ Lê o lakehouse do parâmetro `lakehouse` só com SELECT (temp views `v_als_src_
 para a ponte), S360 (amostras por cliente e mês) e Zoho (contas e oportunidades). Monta a receita por tipo de CFOP,
 R$/amostra, a defasagem amostras → faturamento, as classes do Forecast 27 e a previsão de faturamento com as
 oportunidades do Zoho (quatro variantes). Grava só agregados em Files/als_oilmodel/saida/vendas/ e mostra o relatório.
-Com `gravar_gold` ligado e `schema_gold` informado (D31), grava também as saídas do contrato do semântico `als_vendas`
-(vendas_mensal, vendas_parametros, vendas_classes; T85) como Delta `<schema_gold>.als_fc_*`; fora isso, nenhuma tabela.
+Com `gravar_gold` ligado e `schema_gold` informado (D31), grava também as saídas de vendas (vendas_mensal,
+vendas_parametros, vendas_classes, forecast_vendas; T85) e a camada de medidas `medidas_vendas` (D40) como Delta
+`<schema_gold>.als_fc_*`; fora isso, nenhuma tabela. No fim (etapa V6), com a Gold ligada, confere a Gold do mensal
+(consumo e vendas) e as medidas contra a origem: problema = a execução falha.
 """
 # %% [parameters]
 import os
@@ -87,6 +89,20 @@ if rel_vendas["reprovadas"]:
 print(f"tempo total: {time.perf_counter() - T0:.0f} s")
 
 # %%
+# Etapa V3b (D40): camada de medidas de vendas (as medidas do antigo semântico als_vendas, em Python) em
+# saida/medidas_vendas.parquet e, com a Gold ligada, em <schema_gold>.als_fc_medidas_vendas
+from src.serving import medidas  # noqa: E402
+
+med_vendas = medidas.vendas({**saidas_vendas, "backtest_vendas_metricas": res_vendas["backtest_vendas_metricas"]})
+rel_med_v = medidas.gravar({"medidas_vendas": med_vendas}, SAIDA_RAIZ)
+if rel_med_v["reprovadas"]:
+    raise RuntimeError(f"medidas_vendas reprovada no G4: {rel_med_v['falhas_g4'][:5]}")
+if str(gravar_gold).strip().lower() in ("1", "true", "sim"):
+    from src.serving import gold  # noqa: E402
+    print("gold:", gold.gravar(spark, {"medidas_vendas": med_vendas}, schema_gold, aprovadas=["medidas_vendas"]))
+print(f"medidas de vendas: {len(med_vendas)} linhas, {med_vendas['medida'].nunique()} medidas")
+
+# %%
 # Etapa V4 (T89): relatórios R3 (vendas executivo) e R4 (vendas técnico) em saida/relatorios/
 from src.serving import relatorio_vendas  # noqa: E402
 
@@ -105,3 +121,17 @@ else:
 # Etapa V5: RELATÓRIO do KPI 2 na tela (copiar para o Teams/e-mail)
 print("=" * 30, "COPIE DAQUI PARA O TEAMS/E-MAIL", "=" * 30)
 print(vendas.relatorio_markdown(res_vendas))
+
+# %%
+# Etapa V6 (D40): Gold do mês pronta (substitui o "PRONTO" dos semânticos). Só leitura; falha a execução (e dispara o
+# e-mail de falha da pipeline) se faltar tabela ou coluna, ou se uma medida não bater com a tabela de origem
+if str(gravar_gold).strip().lower() in ("1", "true", "sim"):
+    from src.serving import verificar_gold  # noqa: E402
+
+    _probs = verificar_gold.verificar(spark, schema_gold, ("consumo", "vendas"))
+    _probs += verificar_gold.conferir(spark, schema_gold, ("medidas_consumo", "medidas_vendas"))
+    if _probs:
+        raise RuntimeError("Gold do mensal não confere (D40): " + " | ".join(_probs))
+    print("GOLD PRONTA: consumo e vendas gravados e medidas conferidas com a origem")
+else:
+    print("Gold desligada: verificação da Gold não feita")

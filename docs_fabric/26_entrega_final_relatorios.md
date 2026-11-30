@@ -2,6 +2,8 @@
 
 > **Plano vigente desde 24/11/2026** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D35). Este plano substitui a definição de entrega do [25](25_plano_integracao_agente.md), que tinha o Data Agent (D26) e um HTML único (D34). O 25 continua como referência técnica da Gold `als_fc_*`, dos modelos M1–M6 e da rotina diária. As restrições de operação por colagem continuam valendo: D15–D19, sem API e só `als_fc_*`.
 >
+> **30/11/2026 (D40): sem modelos semânticos.** Os 4 relatórios continuam sendo a entrega, mas são gerados pelos notebooks a partir da Gold `ds_forecast`; as medidas dos semânticos `als_consumo`/`als_vendas` passam para `src/serving/medidas.py` e para as tabelas `als_fc_medidas_consumo`, `als_fc_medidas_vendas` e `als_fc_medidas_diario`. Onde este doc diz "semântico", leia "Gold + camada de medidas". Operação e pipelines: [31](31_notebooks_sem_semantico_e_pipelines.md).
+>
 > **Prazo: quinta-feira, 03/12/2026.** São 7 dias úteis, de 25/11 a 03/12.
 >
 > **Plano vigente desde 26/11/2026: [29](29_plano_vigente_entrega_03-12.md) (D38).** Este doc continua valendo para os entregáveis (§1–§3); o passo a passo (§6), o fluxo (§4) e os riscos (§8) passam para o 29. Mudanças: 3 notebooks (mensal = `als_kpi_completo` + `als_kpi_vendas`), schema `ds_forecast`; o SharePoint Online baixa o HTML em vez de abrir (29 §D).

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from src.pipeline import vendas
-from src.serving import leitor_semantico, relatorio_vendas
+from src.serving import leitor_gold, relatorio_vendas
 from tests.test_vendas import CORTE, dados  # noqa: F401  (fixture)
 
 
@@ -53,8 +53,8 @@ def test_leitor_parquet_ultima_rodada_e_gerar(tabelas, tmp_path):
     tabelas["backtest_vendas_metricas"].to_parquet(tmp_path / "vendas" / "backtest_vendas_metricas.parquet")
     (tmp_path / "vendas" / "cobertura.json").write_text(json.dumps(tabelas["cobertura"], default=float), encoding="utf-8")
 
-    t, origem = leitor_semantico.ler(["forecast_vendas", "nao_existe"], semantico="als_vendas", pasta=tmp_path)
-    assert set(t) == {"forecast_vendas"} and origem == {"forecast_vendas": "parquet"}   # sem sempy: cai no parquet
+    t, origem = leitor_gold.ler(["forecast_vendas", "nao_existe"], pasta=tmp_path)
+    assert set(t) == {"forecast_vendas"} and origem == {"forecast_vendas": "parquet"}   # sem Spark: cai no parquet
     assert (pd.to_datetime(t["forecast_vendas"]["data_corte"]) == CORTE).all()
 
     tt, fonte = relatorio_vendas.ler(pasta=tmp_path)

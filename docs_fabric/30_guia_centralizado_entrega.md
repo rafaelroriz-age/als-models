@@ -1,5 +1,7 @@
 # 30 · Guia centralizado da entrega (03/12/2026): o que foi feito, o que colar, o que montar no Fabric e a pipeline diária
 
+> **30/11/2026 (D40): §4.4, §4.5, §5 (itens de semântico) e §6 substituídos pelo [31](31_notebooks_sem_semantico_e_pipelines.md)** (sem semânticos; camada de medidas nos notebooks; pipelines `als_pl_mensal` e `als_pl_diaria`). Não rode mais `semantico_pacote.py`.
+>
 > Documento único de operação. Consolida o [29](29_plano_vigente_entrega_03-12.md) (plano e decisões D38/D39) com o passo a passo de hoje. Quando este guia e o 29 divergirem, vale o 29 (plano) e a decisão mais nova do [13](13_revisao_alinhamento_reuniao_2026-10-21.md).
 >
 > Marcações: **[F]** verificado no repositório ou na documentação da Microsoft · **[S]** suposição, não testada no tenant · **[C]** depende do Caio.

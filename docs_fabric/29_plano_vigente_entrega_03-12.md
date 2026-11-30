@@ -1,5 +1,7 @@
 # 29 · Plano vigente da entrega de qui 03/12/2026: 3 notebooks, Gold `ds_forecast`, 2 semânticos, 4 HTML no SharePoint
 
+> **30/11/2026 (D40): os semânticos saíram da entrega** (sem licença para editá-los). A §C, os passos 5–7 da §A.4 e as linhas de semântico da §H.2 estão **substituídos pelo [31](31_notebooks_sem_semantico_e_pipelines.md)**, que também traz as pipelines diária e mensal. O resto deste plano continua valendo.
+>
 > **Plano vigente desde 26/11/2026** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D38). Substitui o passo a passo do [28](28_passo_a_passo_ate_03-12.md) e o §6 do [26](26_entrega_final_relatorios.md). O 26 continua valendo para **o que** se entrega (§1–§3: semânticos, conteúdo dos 4 relatórios). O 25 continua como referência técnica da Gold.
 >
 > Para quem: Rafael (dono do código e da conferência) e Caio (dono dos itens do Fabric). Papéis: @gestor-projetos com apoio de @engenheiro-software.

@@ -226,3 +226,19 @@ def test_diario_termina_com_a_checagem_dos_4_relatorios():
     cods = _codigo_nb(fabric_bundle.construir_diario())
     assert "totais_relatorio.conferir(PASTA_4" in cods[-1] and "raise RuntimeError" in cods[-1]
     assert "T_INICIO" in chr(10).join(cods) and "src/serving/totais_relatorio.py" in chr(10).join(cods)
+
+
+def test_d40_sem_semantico_com_medidas_e_verificacao_da_gold():
+    """D40: nenhum notebook da operação usa sempy; mensal e diário gravam as medidas e terminam conferindo a Gold."""
+    mensal = _codigo_nb(fabric_bundle.construir_mensal())
+    diario = _codigo_nb(fabric_bundle.construir_diario())
+    for cods in (mensal, diario, _codigo_nb(fabric_bundle.construir_backtest())):
+        tudo = chr(10).join(cods)
+        assert "sempy" not in tudo and "refresh_dataset" not in tudo and "evaluate_dax" not in tudo
+    m = chr(10).join(mensal)
+    assert "src/serving/medidas.py" in m and "src/serving/verificar_gold.py" in m
+    assert m.index('{"medidas_consumo": med_consumo}') < m.index("# Etapa V1") < m.index('{"medidas_vendas": med_vendas}')
+    assert "verificar_gold.verificar(" in mensal[-1] and "raise RuntimeError" in mensal[-1]
+    d = chr(10).join(diario)
+    assert '{"medidas_diario": med_diario}' in d
+    assert "verificar_gold.conferir(" in diario[-1] and "totais_relatorio.conferir(PASTA_4" in diario[-1]

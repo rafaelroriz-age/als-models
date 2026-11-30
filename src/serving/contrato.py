@@ -434,6 +434,41 @@ VENDAS_CLASSES = Contrato(
 CONTRATOS_VENDAS: dict[str, Contrato] = {c.nome: c for c in (VENDAS_MENSAL, VENDAS_PARAMETROS, VENDAS_CLASSES)}
 
 
+# D40: camada de medidas nos notebooks (substitui as medidas DAX dos semânticos, src/serving/medidas.py). Uma linha
+# por medida × recorte × período; gravadas pelo mensal (consumo, vendas) e pelo diário (mês corrente).
+RECORTES_MEDIDA = ("total", "segmento", "pais", "laboratorio", "classe")
+_MEDIDA_COLS = (
+    _c("kpi", "str", dominio=("consumo", "vendas"), descricao="consumo (KPI 1) | vendas (KPI 2)"),
+    _c("pasta", "str", descricao="grupo da medida (o mesmo displayFolder do semântico: Consumo Real, % Achieved, ...)"),
+    _c("medida", "str", descricao="nome da medida (idêntico ao da medida DAX do semântico, D40)"),
+    _c("formato", "str", descricao="formato de exibição (#,##0 | 0.0% | R$ #,##0 ...)"),
+    _c("recorte", "str", dominio=RECORTES_MEDIDA, descricao="total | segmento | pais | laboratorio | classe"),
+    _c("recorte_valor", "str", descricao="valor do recorte ('todos' no total)"),
+    _c("periodo", "date", True, "mês (1º dia) quando a medida é por período; vazio = todos os períodos"),
+    _c("valor", "float", True, "valor da medida (vazio = sem valor no recorte, como BLANK() no DAX)"),
+)
+MEDIDAS_CONSUMO = Contrato(
+    nome="medidas_consumo", pre_consulta="v_als_medidas_consumo", arquivo="medidas_consumo.parquet",
+    colunas=(*_MEDIDA_COLS, _c("data_corte", "date", descricao="data de corte da rodada mensal de consumo")),
+    chave=("medida", "recorte", "recorte_valor", "periodo"),
+    granularidade="medida × recorte × período (rodada mensal de consumo)", corte="uma data_corte por arquivo")
+MEDIDAS_VENDAS = Contrato(
+    nome="medidas_vendas", pre_consulta="v_als_medidas_vendas", arquivo="medidas_vendas.parquet",
+    colunas=(*_MEDIDA_COLS, _CORTE_VENDAS),
+    chave=("medida", "recorte", "recorte_valor", "periodo"),
+    granularidade="medida × recorte × período (rodada mensal de vendas)", corte="uma data_corte por arquivo")
+MEDIDAS_DIARIO = Contrato(
+    nome="medidas_diario", pre_consulta="v_als_medidas_diario", arquivo="medidas_diario.parquet",
+    colunas=(*_MEDIDA_COLS,
+             _c("data_leitura", "date", descricao="último dia com dado considerado; uma por gravação"),
+             _c("data_corte_previsao", "date", True, "data de corte da rodada mensal de onde veio a previsão")),
+    chave=("medida", "recorte", "recorte_valor", "periodo"),
+    granularidade="medida do mês corrente × recorte (uma gravação por dia)",
+    corte="uma data_leitura por arquivo; a Gold acumula os dias (replaceWhere por data_leitura)",
+    coluna_particao="data_leitura")
+CONTRATOS_MEDIDAS: dict[str, Contrato] = {c.nome: c for c in (MEDIDAS_CONSUMO, MEDIDAS_VENDAS, MEDIDAS_DIARIO)}
+
+
 def contrato(nome: str) -> Contrato:
     """Contrato pelo nome: saídas do pipeline (CONTRATOS) ou artefatos do backtest (contrato_backtest, import tardio
     para não pesar o pacote colado no Fabric nem criar import circular)."""
@@ -446,6 +481,8 @@ def contrato(nome: str) -> Contrato:
         return CONTRATOS_ACOMPANHAMENTO[nome]
     if nome in CONTRATOS_VENDAS:
         return CONTRATOS_VENDAS[nome]
+    if nome in CONTRATOS_MEDIDAS:
+        return CONTRATOS_MEDIDAS[nome]
     from src.serving.contrato_backtest import CONTRATOS_BACKTEST
     return CONTRATOS_BACKTEST[nome]
 

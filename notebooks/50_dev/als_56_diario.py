@@ -11,6 +11,8 @@ com replaceWhere por `data_leitura` (só o dia lido é substituído). Não toca 
 No fim regrava Files/als_oilmodel/saida/relatorio_executivo.html (D35: relatório executivo com filtros, agora com a
 seção "Mês corrente" desta leitura) a partir das tabelas `als_fc_*` (Gold com `gravar_gold` ligado; senão os parquets
 da saída), para o fluxo do SharePoint (T83) publicar.
+D40 (docs_fabric/31): sem semânticos. O diário calcula as medidas do mês corrente (`medidas_diario`, Files e Gold),
+não pede mais o reframe de semântico nenhum e, na D6, confere a Gold e as medidas contra a origem.
 """
 # %% [parameters]
 import os
@@ -85,6 +87,17 @@ dev.criar_view(spark, diario, "v_als_acompanhamento_diario")
 if not rel_diario["aprovado"]:
     raise RuntimeError(f"acompanhamento_diario reprovado no G4: {rel_diario['falhas_g4'][:5]}")
 
+# camada de medidas do mês corrente (D40): saida/medidas_diario.parquet e, se ligado, als_fc_medidas_diario
+from src.serving import medidas  # noqa: E402
+
+med_diario = medidas.diario(diario)
+rel_med = medidas.gravar({"medidas_diario": med_diario}, SAIDA)
+if rel_med["reprovadas"]:
+    raise RuntimeError(f"medidas_diario reprovada no G4: {rel_med['falhas_g4'][:5]}")
+if GOLD:
+    print("gold:", gold.gravar(spark, {"medidas_diario": med_diario}, schema_gold, aprovadas=["medidas_diario"]))
+print(med_diario[med_diario["recorte"] == "total"][["medida", "valor"]].to_string(index=False))
+
 # %%
 # Etapa D4 (D35): relatório executivo com filtros a partir das tabelas als_fc_* (Gold, ou os parquets da saída)
 from src.serving import relatorio_executivo  # noqa: E402
@@ -94,7 +107,7 @@ _html = relatorio_executivo.gerar(SAIDA / relatorio_executivo.ARQUIVO_HTML, spar
 print(f"relatório: {_html} ({_html.stat().st_size // 1024} KB)")
 
 # %%
-# Etapa D5 (T90, D35): faturamento do mês até a leitura, os 4 relatórios em saida/relatorios/ e o reframe dos semânticos
+# Etapa D5 (T90, D35): faturamento do mês até a leitura e os 4 relatórios em saida/relatorios/ (D40: sem semântico)
 import shutil  # noqa: E402
 
 from src.pipeline import vendas  # noqa: E402
@@ -125,19 +138,10 @@ except relatorio_vendas.EntradaInvalida as e:
     print(f"aviso: R3/R4 não gerados ({e})")
 print("relatórios em", PASTA_4, ":", sorted(p.name for p in PASTA_4.glob("*.html")))
 
-# reframe dos semânticos DirectLake (D35): tolerante a falha (sem sempy, sem permissão ou item ainda não criado)
-for _sem in ("als_consumo", "als_vendas"):
-    try:
-        import sempy.fabric as fabric  # noqa: E402
-
-        fabric.refresh_dataset(_sem, refresh_type="full")
-        print(f"semântico {_sem}: atualização pedida")
-    except Exception as e:  # noqa: BLE001
-        print(f"aviso: semântico {_sem} não atualizado: {type(e).__name__}: {str(e)[:150]}")
-
 # %%
-# Etapa D6 (T96): checagem final. Falha a execução (e dispara o e-mail de falha do agendamento) se faltar um dos 4
-# HTML, se algum não foi regravado agora, se executivo e técnico divergirem ou se o total não bater com a Gold
+# Etapa D6 (T96, D40): checagem final. Falha a execução (e dispara o e-mail de falha da pipeline) se faltar um dos 4
+# HTML, se algum não foi regravado agora, se executivo e técnico divergirem, se o total não bater com a Gold, se faltar
+# tabela da Gold ou se uma medida (als_fc_medidas_*) não bater com a tabela de origem
 from src.serving import totais_relatorio  # noqa: E402
 
 _esperado = (totais_relatorio.esperado_gold(spark, schema_gold) if GOLD
@@ -147,6 +151,12 @@ if MES_CORRENTE is not None:
     _mes["vendas"] = {"data_leitura": f"{LEITURA:%Y-%m-%d}", "faturado_mes": round(MES_CORRENTE["faturado_mes"], 2)}
 _problemas = totais_relatorio.conferir(PASTA_4, _esperado, desde=T_INICIO, mes=_mes)
 print("esperado:", _esperado)
+if GOLD:
+    from src.serving import verificar_gold  # noqa: E402
+
+    _problemas += verificar_gold.verificar(spark, schema_gold, ("consumo", "vendas", "diario"))
+    _problemas += verificar_gold.conferir(spark, schema_gold)
 if _problemas:
     raise RuntimeError("relatórios não conferem (T96): " + " | ".join(_problemas))
-print("CHECAGEM OK: 4 relatórios regravados, executivo = técnico e totais iguais aos da", "Gold" if GOLD else "saída")
+print("CHECAGEM OK: 4 relatórios regravados, executivo = técnico e totais iguais aos da", "Gold" if GOLD else "saída",
+      "; Gold completa e medidas conferidas" if GOLD else "")

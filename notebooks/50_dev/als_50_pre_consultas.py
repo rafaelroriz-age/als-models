@@ -129,3 +129,20 @@ else:
     print("gold: não gravado (gravar_gold desligado)")
 if rel["reprovadas"]:
     raise RuntimeError(f"saídas reprovadas no G4: {rel['reprovadas']} (ver relatorio_dev.json)")
+
+# %%
+# Etapa 1b (D40): camada de medidas do consumo (as medidas do antigo semântico als_consumo, em Python) em
+# saida/medidas_consumo.parquet e, com a Gold ligada, em <schema_gold>.als_fc_medidas_consumo
+from src.serving import medidas  # noqa: E402
+
+_aprov = {g["saida"]: saidas[g["saida"]] for g in rel["gravadas"]}
+med_consumo = medidas.consumo(_aprov)
+rel_med = medidas.gravar({"medidas_consumo": med_consumo}, SAIDA)
+if rel_med["reprovadas"]:
+    raise RuntimeError(f"medidas_consumo reprovada no G4: {rel_med['falhas_g4'][:5]}")
+if str(gravar_gold).strip().lower() in ("1", "true", "sim"):
+    from src.serving import gold  # noqa: E402
+    print("gold:", gold.gravar(spark, {"medidas_consumo": med_consumo}, schema_gold, aprovadas=["medidas_consumo"]))
+print(f"medidas de consumo: {len(med_consumo)} linhas, {med_consumo['medida'].nunique()} medidas")
+print(med_consumo[(med_consumo["recorte"] == "total") & med_consumo["periodo"].isna()][["medida", "valor"]]
+      .to_string(index=False))

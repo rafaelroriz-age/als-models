@@ -1,6 +1,6 @@
-"""R3 (vendas executivo) e R4 (vendas técnico), T89: HTML no layout ALS a partir das tabelas do semântico `als_vendas`.
+"""R3 (vendas executivo) e R4 (vendas técnico), T89: HTML no layout ALS a partir das tabelas `als_fc_vendas_*` (D40: sem semântico).
 
-Entradas (por `leitor_semantico.ler`: semântico, Gold ou parquet): `forecast_vendas` (T60, obrigatória),
+Entradas (por `leitor_gold.ler`: Gold ou parquet): `forecast_vendas` (T60, obrigatória),
 `vendas_mensal`, `vendas_parametros`, `vendas_classes`; opcionais: `resumo_cliente` (país e moeda do cliente, T53),
 `backtest_vendas_metricas`, `backtest_vendas` e `cobertura` (dicionário do `vendas.montar`, H1 e ponte), e
 `mes_corrente` ({"data_leitura", "faturado_mes"}, do diário, T90).
@@ -187,7 +187,7 @@ def html_executivo(t: dict, fonte: str = "") -> str:
         corpo.append(_sec("Por país", _tab_html(tab_pais) + "<p class='muted'>Soma dos clientes de cada país (país pelo "
                           "S360, T53). O faturamento vem do Protheus (Brasil, em R$): países sem ponte com o Protheus "
                           "aparecem sem valor ou não aparecem.</p>"))
-    corpo.append(f"<footer>Fonte: {_h.escape(fonte or 'tabelas do semântico als_vendas')}. EBIT fora (sem fonte, D2)."
+    corpo.append(f"<footer>Fonte: {_h.escape(fonte or 'tabelas als_fc_* da Gold')}. EBIT fora (sem fonte, D2)."
                  "</footer>")
     dados = "<script>window.ALS_VENDAS=" + viz_als._json(pay) + ";</script>"
     return layout_als.pagina("Vendas · executivo", "".join(corpo), eyebrow="ALS OilModel · vendas",
@@ -252,17 +252,17 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
         "Faturamento do Protheus (Brasil, em R$). Clientes de Chile, México, Tchéquia e Turquia sem ponte com o "
         "Protheus não têm faturamento aqui (H7, consultas 9–11 do doc 27).",
         "Variação de mercado = 0 (sem fonte automática)."])))
-    corpo.append(f"<footer>Fonte: {_h.escape(fonte or 'tabelas do semântico als_vendas')}.</footer>")
+    corpo.append(f"<footer>Fonte: {_h.escape(fonte or 'tabelas als_fc_* da Gold')}.</footer>")
     return layout_als.pagina("Vendas · técnico", "".join(corpo), eyebrow="ALS OilModel · vendas",
                              data=f"Corte {corte:%d/%m/%Y}", head=_head(t, fv),
                              scripts=viz_als.JS_BASE + viz_als.INICIAR)
 
 
-def ler(spark=None, schema_gold: str | None = None, pasta: str | Path | None = None,
-        semantico: str | None = "als_vendas") -> tuple[dict, str]:
-    """Tabelas do R3/R4 pelo leitor da T86, mais os extras de `saida/vendas/` (backtest e cobertura)."""
-    from src.serving import leitor_semantico
-    t, origem = leitor_semantico.ler(TABELAS, semantico=semantico, spark=spark, schema_gold=schema_gold, pasta=pasta)
+def ler(spark=None, schema_gold: str | None = None, pasta: str | Path | None = None) -> tuple[dict, str]:
+    """Tabelas do R3/R4 pelo leitor da T86 (Gold, senão parquet; D40: sem semântico), mais os extras de
+    `saida/vendas/` (backtest e cobertura)."""
+    from src.serving import leitor_gold
+    t, origem = leitor_gold.ler(TABELAS, spark=spark, schema_gold=schema_gold, pasta=pasta)
     if pasta is not None:
         pv = Path(pasta) / "vendas"
         for nome in ("backtest_vendas", "backtest_vendas_metricas"):

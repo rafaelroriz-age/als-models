@@ -29,7 +29,7 @@ NB_REG = RAIZ / "notebooks/50_dev/als_55_registro_modelo.py"
 NB_DIARIO = RAIZ / "notebooks/50_dev/als_56_diario.py"
 FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
                  "src.serving.gold", "src.serving.relatorio_executivo", "src.serving.relatorio_vendas",
-                 "src.serving.leitor_semantico", "src.pipeline.vendas"]
+                 "src.serving.leitor_gold", "src.serving.medidas", "src.serving.verificar_gold", "src.pipeline.vendas"]
 NB53 = RAIZ / "notebooks/relatorio/auditoria_saidas.py"
 NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
 PASTA = "/tmp/als_bundle"
@@ -131,7 +131,8 @@ def celulas_fontes(fontes: dict[str, str]) -> list[dict]:
 
 def construir(dividir: bool = False) -> dict:
     fontes = {**fecho(["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold",
-                         "src.serving.relatorio", "src.serving.relatorio_executivo", "src.serving.auditoria"])}
+                         "src.serving.relatorio", "src.serving.relatorio_executivo", "src.serving.auditoria",
+               "src.serving.medidas"])}
     for caminho, txt in fontes.items():
         achados = violacoes(txt)
         if achados:
@@ -214,8 +215,9 @@ def construir_diario() -> dict:
            "% da previsão mensal, ritmo, projeção do mês e alertas do mês parcial. Grava "
            "`Files/als_oilmodel/saida/acompanhamento_diario.parquet` e, com `gravar_gold` ligado e `schema_gold` "
            "informado, a Delta `als_fc_acompanhamento_diario` (replaceWhere por `data_leitura`). Agendar depois da "
-           "carga diária da Silver; precisa de uma rodada mensal (`als_kpi_completo`) antes. No fim regrava "
-           "`Files/als_oilmodel/saida/relatorio_executivo.html` (D35, com o mês corrente) a partir das tabelas `als_fc_*`.")
+           "carga diária da Silver; precisa de uma rodada mensal (`als_kpi_mensal`) antes. Calcula as medidas do mês "
+           "corrente (`als_fc_medidas_diario`, D40), regrava os 4 relatórios em `saida/relatorios/` e, no fim, confere "
+           "os relatórios, a Gold e as medidas: qualquer divergência falha a execução. Sem modelo semântico (D40).")
     return construir_simples(NB_DIARIO, FONTES_DIARIO, doc)
 
 
@@ -228,13 +230,15 @@ def construir_vendas() -> dict:
            "`schema_gold` informado (T85, D27/D31).")
     return construir_simples(NB_VENDAS, ["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric",
                                          "src.serving.contrato", "src.serving.gold", "src.serving.relatorio_vendas",
-                                         "src.serving.leitor_semantico"], doc)
+                                         "src.serving.leitor_gold", "src.serving.medidas", "src.serving.verificar_gold"], doc)
 
 
 FONTES_KPI1 = ["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold",
-               "src.serving.relatorio", "src.serving.relatorio_executivo", "src.serving.auditoria"]
+               "src.serving.relatorio", "src.serving.relatorio_executivo", "src.serving.auditoria",
+               "src.serving.medidas"]
 FONTES_KPI2 = ["src.pipeline.vendas", "src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato",
-               "src.serving.gold", "src.serving.relatorio_vendas", "src.serving.leitor_semantico"]
+               "src.serving.gold", "src.serving.relatorio_vendas", "src.serving.leitor_gold", "src.serving.medidas",
+               "src.serving.verificar_gold"]
 MARCA_KPI2 = "## KPI 2 · vendas"
 
 
@@ -277,7 +281,9 @@ def construir_mensal() -> dict:
            "% Achieved, alertas, resumo por cliente, cenários, mix de laboratório, dimensões, relatórios técnico e "
            "executivo, auditoria) e depois KPI 2 (vendas: faturamento mensal, R$ por amostra, classes, previsão de "
            "faturamento, relatórios de vendas). Saídas em `Files/als_oilmodel/saida/` e, com `gravar_gold` ligado e "
-           "`schema_gold` informado, as tabelas `als_fc_*` da Gold. Anexe o `LakehouseOel` e use *Executar tudo*. "
+           "`schema_gold` informado, as tabelas `als_fc_*` da Gold, inclusive a camada de medidas `als_fc_medidas_consumo` e "
+           "`als_fc_medidas_vendas` (D40: as medidas dos antigos semânticos, em Python). A última célula confere a "
+           "Gold e as medidas (falha a execução se algo não bater). Anexe o `LakehouseOel` e use *Executar tudo*. "
            "Se o KPI 2 falhar, rode de novo a partir da seção **KPI 2** (na mesma sessão) ou o notebook inteiro "
            "(regravar o mesmo corte é idempotente).")
     meta = {"language_info": {"name": "python"}, "kernel_info": {"name": "synapse_pyspark"},

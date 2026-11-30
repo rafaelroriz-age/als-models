@@ -1452,10 +1452,94 @@ Tarefa T96 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §E.4 e §H.2, notebook
 Tarefa T97 do BACKLOG.md (só com decisão do Rafael). Leia docs_fabric/29 §D.3 e src/serving/viz_als.py. Embuta o Plotly no HTML em vez da CDN e meça o tamanho. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
+### T98 · Camada de medidas em Python (as 70 medidas dos semânticos)
+- **Status:** done
+- **Papel:** @especialista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/medidas.py, src/serving/contrato.py, tests/test_medidas.py
+- **Doc:** docs_fabric/31 §1–§2, 13 D40
+- **Pronto:** `medidas.consumo/vendas/diario` devolvem a tabela longa (medida × recorte × mês) com os nomes, pastas e formatos de `gerar.MEDIDAS`; contratos `medidas_*` com G4; testes (catálogo idêntico, regras à mão, mesmos totais da T96).
+- **Prompt:**
+```text
+Tarefa T98 do BACKLOG.md (concluída). Para evoluir, leia docs_fabric/31 e src/serving/medidas.py.
+```
+
+### T99 · Gold: als_fc_medidas_consumo, _vendas e _diario
+- **Status:** done
+- **Papel:** @engenheiro-software
+- **Depende:** T98
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** notebooks/50_dev/als_50_pre_consultas.py, als_54_kpi_vendas.py, als_56_diario.py
+- **Doc:** docs_fabric/31 §2
+- **Pronto:** mensal grava `medidas_consumo` (etapa 1b) e `medidas_vendas` (V3b); diário grava `medidas_diario` (D3); parquet em `saida/` e Delta com `gold.gravar`.
+- **Prompt:**
+```text
+Tarefa T99 do BACKLOG.md (concluída). Para evoluir, leia docs_fabric/31 §2.
+```
+
+### T100 · Semântico fora do caminho de execução
+- **Status:** done
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** notebooks/50_dev/als_56_diario.py, src/serving/leitor_gold.py, src/serving/relatorio_vendas.py, scripts/fabric_bundle.py
+- **Doc:** docs_fabric/31 §1
+- **Pronto:** sem `refresh_dataset` no diário; `leitor_semantico` → `leitor_gold` (Gold, senão parquet); nenhum notebook do pacote contém `sempy` (teste).
+- **Prompt:**
+```text
+Tarefa T100 do BACKLOG.md (concluída).
+```
+
+### T101 · Verificação da Gold e das medidas dentro dos notebooks
+- **Status:** done
+- **Papel:** @engenheiro-software
+- **Depende:** T98, T99
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/verificar_gold.py, tests/test_verificar_gold.py, notebooks/50_dev/als_54_kpi_vendas.py, notebooks/50_dev/als_56_diario.py
+- **Doc:** docs_fabric/31 §2
+- **Pronto:** `verificar` (tabelas, colunas, linhas, rodada) e `conferir` (12 medidas × SELECT independente) falham a execução no fim do mensal e do diário; testes com Spark simulado.
+- **Prompt:**
+```text
+Tarefa T101 do BACKLOG.md (concluída).
+```
+
+### T102 · Pacote regerado e semânticos congelados
+- **Status:** done
+- **Papel:** @engenheiro-software
+- **Depende:** T98, T99, T100, T101
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** scripts/fabric_bundle.py, tests/test_fabric_colar.py, docs_fabric/31_notebooks_sem_semantico_e_pipelines.md
+- **Doc:** docs_fabric/31 §2
+- **Pronto:** `fabric_colar.py --producao`: mensal 48 células, diário 36, backtest 28; `semantico_pacote.py` e `src/serving/semantico/` mantidos, fora da operação.
+- **Prompt:**
+```text
+Tarefa T102 do BACKLOG.md (concluída).
+```
+
+### T103 · Pipelines als_pl_mensal e als_pl_diaria no Fabric, agendadas
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** T102
+- **Ambiente:** humano
+- **Dificuldade:** media
+- **Toca:** Fabric:als_pl_mensal, Fabric:als_pl_diaria
+- **Doc:** docs_fabric/31 §3
+- **Pronto:** rodada oficial de 01/12 com `GOLD PRONTA` e `CHECAGEM OK`; as duas pipelines salvas, agendadas (dia 1 05:00; todo dia 07:00) e com aviso de falha; teste de execução agendada (31 §3.6) e execução de 02/12 07:00 concluída.
+- **Prompt:**
+```text
+Tarefa T103 do BACKLOG.md (humana). Siga docs_fabric/31 §3 passo a passo e mande ao agente o texto de qualquer erro.
+```
+
 ### T91 · Aceite da entrega final (03/12)
 - **Status:** todo
 - **Papel:** @gestor-projetos
-- **Depende:** T90, T83, T96
+- **Depende:** T90, T83, T96, T103
 - **Ambiente:** humano
 - **Dificuldade:** baixa
 - **Toca:** scripts/conferir_saida.py, docs_fabric/26_entrega_final_relatorios.md

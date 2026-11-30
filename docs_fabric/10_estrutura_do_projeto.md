@@ -145,10 +145,12 @@ Implementado em `src/serving/contrato.py` (`CONTRATOS`, `validar`, `validar_toda
 
 **Forecast de vendas e relatórios finais (T60, T86–T90, 25/11/2026).**
 - **Forecast de vendas:** `src/pipeline/forecast_vendas.py` (`gerar`, `prever`, `backtest`, `faixa`), chamado por `vendas.montar(h_forecast=12)`.
-- **Leitor:** `src/serving/leitor_semantico.py` (`ler`: `evaluate_dax` → Gold → parquet; só a última rodada).
+- **Leitor:** `src/serving/leitor_gold.py` (ex-`leitor_semantico`; `ler`: Gold → parquet; só a última rodada; desde 30/11, D40, sem `evaluate_dax`).
 - **Relatórios de vendas:** `src/serving/relatorio_vendas.py` (R3 `vendas_executivo.html`, com seletor de segmento e país; R4 `vendas_tecnico.html`).
 - **Faturado no mês:** `vendas.sql_faturado_mes`.
-- **Onde ficam os 4 HTML:** em `saida/relatorios/`. Quem grava: o `als_kpi_completo` (`consumo_*`), o `als_kpi_vendas` (`vendas_*`) e o `als_kpi_diario`, que regrava todos e pede o reframe dos semânticos. O R1 ganhou o filtro de país.
+- **Onde ficam os 4 HTML:** em `saida/relatorios/`. Quem grava: o `als_kpi_completo` (`consumo_*`), o `als_kpi_vendas` (`vendas_*`) e o `als_kpi_diario`, que regrava todos (o reframe dos semânticos saiu em 30/11, D40). O R1 ganhou o filtro de país.
+
+**Camada de medidas (T98–T101, D40, 30/11/2026).** Sem semânticos, as 70 medidas DAX viraram `src/serving/medidas.py`: `CATALOGO` com os mesmos nomes, pastas e formatos de `semantico/gerar.py` (`MEDIDAS`), e `consumo(t)`, `vendas(t)` e `diario(acomp)` devolvendo a tabela longa `kpi, pasta, medida, formato, recorte, recorte_valor, periodo, valor` + `data_corte` (ou `data_leitura`, `data_corte_previsao`). Recortes: total, segmento, país, laboratório, classe; `periodo` vazio = todos os meses. Regras do DAX: última rodada; consumo no nível segmento e granularidade mês; vendas no nível total (segmento no recorte por segmento); quantil só com uma linha; backtest ponderado por `n`; BLANK = vazio (`dividir`, `_mais`, `_menos`). Contratos `medidas_consumo`, `medidas_vendas` (`data_corte`) e `medidas_diario` (`data_leitura`) em `contrato.CONTRATOS_MEDIDAS`; Gold `als_fc_medidas_*`. `src/serving/verificar_gold.py`: `verificar(spark, schema, grupos)` (tabelas, colunas, linhas, rodada; `backtest_metricas` opcional) e `conferir(spark, schema)` (12 medidas-chave × SELECT independente; BLANK = 0). Testes: `tests/test_medidas.py` (4) e `tests/test_verificar_gold.py` (3, Spark simulado em SQLite).
 
 **País e laboratório (T53, 25/11/2026).** O país vem do `operacao_id` do S360: o do laboratório; sem laboratório, o da amostra; sem amostra no período, o do cadastro do cliente. O `time_zone` não serve ([27](27_investigacao_paises.md) §5).
 - **Leitura:** `src/pipeline/dev.py` lê `amostra.operacao_id`, `cliente.operacao_id`/`currency` e a nova `v_als_src_laboratorio` (`id, nome, operacao_id`). A `v_als_amostras_mes` ganha a coluna `operacao`.

@@ -1,0 +1,156 @@
+# 31 · Notebooks sem modelo semântico (camada de medidas) e pipelines diária e mensal
+
+> **Plano vigente da operação desde 30/11/2026** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D40). Substitui a parte de semânticos do [29](29_plano_vigente_entrega_03-12.md) (§C, §A.4 passos 5–7) e do [30](30_guia_centralizado_entrega.md) (§4.4, §4.5, §6). Continua valendo do 29: os 3 notebooks (§A), as tabelas da Gold (§B), o SharePoint (§D, como referência) e os riscos que não citam semântico.
+>
+> Para quem: Rafael (cola, roda e monta as pipelines) e Caio (dono do workspace). Papéis: @engenheiro-software e @gestor-projetos.
+>
+> Marcações: **[F]** verificado no repositório ou na documentação da Microsoft · **[S]** suposição, não testada no tenant · **[C]** depende do Caio.
+
+---
+
+## 1. O que mudou e por quê
+
+**Motivo.** Nem o Rafael nem o Caio têm licença ou permissão para criar e editar os semânticos `als_consumo` e `als_vendas` (Power BI Pro/PPU e gravação no modelo; 29 §C.0). Sem isso, o caminho "4 HTML gerados por 2 semânticos" (D35) não fecha.
+
+**Decisão (D40).** Os **notebooks passam a ser a camada semântica**:
+
+| Parte do semântico | Onde ficou |
+|---|---|
+| 70 medidas DAX (45 de consumo, 25 de vendas) | `src/serving/medidas.py`: as mesmas medidas, com **os mesmos nomes, pastas e formatos**, em pandas. A regra de cada uma repete o DAX: última rodada, nível segmento/total, quantil só com uma linha, backtest ponderado por `n`, BLANK como vazio |
+| Medidas consultáveis | 3 tabelas novas na Gold: `als_fc_medidas_consumo` (mensal), `als_fc_medidas_vendas` (mensal) e `als_fc_medidas_diario` (diário). Uma linha por medida × recorte (total, segmento, país, laboratório, classe) × mês. Leitura pelo endpoint SQL, sem Power BI |
+| Relacionamentos (fato → `dim_*`) | os joins já são feitos no código dos relatórios e das medidas; as `als_fc_dim_*` continuam gravadas |
+| Reframe (`refresh_dataset`) | **removido** do diário |
+| Leitura por DAX no R3/R4 (`evaluate_dax`) | **removida**; `src/serving/leitor_gold.py` (ex-`leitor_semantico`) lê a Gold e, sem ela, o parquet |
+| `verificar_gold.py` ("PRONTO") e `conferencia_dax.md` | `src/serving/verificar_gold.py`, dentro dos notebooks: confere tabelas e colunas e compara 12 medidas-chave com um SELECT independente na tabela de origem. **Falha a execução** se algo não bater |
+
+**O que não muda:** os 4 HTML (mesmo conteúdo e estilo, D37), as 17 tabelas da Gold, os parâmetros, a política de gravação e a barreira `als_fc_*`. O código dos semânticos (`src/serving/semantico/`, `scripts/semantico_pacote.py`) fica **congelado**: mantido e testado, fora da operação. Se um dia houver licença, o TMDL ainda está lá, com os mesmos nomes de medida.
+
+**Itens vazios no workspace.** Os itens `als_consumo` e `als_vendas` que o Caio criou vazios não são usados. Deixar ou apagar fica a critério dele; nenhum notebook depende deles.
+
+---
+
+## 2. O que o código faz agora (verificado em 30/11)
+
+| Notebook | Células | Novo em relação ao 26/11 |
+|---|---|---|
+| `als_kpi_mensal` | 48 | Etapa 1b: grava `medidas_consumo` (parquet e Gold). Etapa V3b: grava `medidas_vendas`. **Etapa V6 (última):** confere a Gold do mês (consumo e vendas) e as medidas contra a origem; imprime `GOLD PRONTA` ou falha |
+| `als_kpi_diario` | 36 | Etapa D3: grava `medidas_diario`. D5 sem reframe. **D6 (última):** além dos 4 HTML (T96), confere a Gold inteira (consumo, vendas e diário) e as 12 medidas; imprime `CHECAGEM OK ... Gold completa e medidas conferidas` ou falha |
+| `als_kpi_backtest` | 28 | sem mudança |
+
+Nenhum dos 3 notebooks contém `sempy`, `refresh_dataset` ou `evaluate_dax` (teste `test_d40_sem_semantico_com_medidas_e_verificacao_da_gold`). Testes novos: `tests/test_medidas.py` (o catálogo é idêntico ao do semântico; regras do DAX conferidas à mão; mesmos totais da T96) e `tests/test_verificar_gold.py` (Gold pronta, tabela faltando e medida divergente, com Spark simulado em SQLite).
+
+As 20 tabelas `als_fc_*` em `ds_forecast` (17 do 29 §B + 3 de medidas):
+
+| Tabela nova | Quem grava | Partição (`replaceWhere`) |
+|---|---|---|
+| `als_fc_medidas_consumo` | mensal (KPI 1) | `data_corte` |
+| `als_fc_medidas_vendas` | mensal (KPI 2) | `data_corte` |
+| `als_fc_medidas_diario` | diário | `data_leitura` |
+
+Consulta típica no endpoint SQL:
+```sql
+SELECT medida, valor FROM ds_forecast.als_fc_medidas_consumo
+WHERE recorte = 'total' AND periodo IS NULL
+  AND data_corte = (SELECT MAX(data_corte) FROM ds_forecast.als_fc_medidas_consumo);
+```
+
+---
+
+## 3. Amanhã (ter 01/12, dia 1): passo a passo único
+
+Tudo num dia: colar, rodar a rodada oficial, criar as pipelines e ligar os agendamentos. A confirmação de que o agendamento roda sozinho sai no mesmo dia com um horário de teste (passo 3.6) e, em definitivo, na execução das 07:00 de 02/12.
+
+### 3.1 Local (antes de abrir o Fabric)
+```powershell
+python -m pytest -q
+python scripts/fabric_colar.py --producao      # dist/colar/: als_kpi_mensal (48), als_kpi_diario (36), als_kpi_backtest (28)
+```
+Não é mais preciso rodar `semantico_pacote.py`.
+
+### 3.2 Colar os 3 notebooks
+Como no [30](30_guia_centralizado_entrega.md) §4: uma célula de código por arquivo, na ordem do `MANIFESTO.md`, com o `LakehouseOel` como lakehouse padrão.
+- `als_kpi_completo` (ou `als_kpi_mensal`, se o Caio renomeou): apague as células antigas e cole `dist/colar/als_kpi_mensal/`.
+- `als_kpi_diario`: apague e cole `dist/colar/als_kpi_diario/`.
+- `als_kpi_backtest`: só se for revalidar.
+- **Em cada notebook, marque a célula 01 como célula de parâmetros:** clique nos `...` da célula → **Alternar célula de parâmetro** [S: rótulo]. Assim a pipeline pode passar valores para ela.
+
+### 3.3 Rodada oficial à mão (corte 01/12)
+1. `als_kpi_mensal` → **Executar tudo**. Deu certo se aparecem `G4 aprovado (todas as saídas): True`, `gold: [...]` (consumo, medidas de consumo, vendas, medidas de vendas) e, na última célula, **`GOLD PRONTA`**. Tempo estimado: 30–60 min [S].
+2. `als_kpi_diario` → **Executar tudo**. Deu certo se a última linha é **`CHECAGEM OK ... Gold completa e medidas conferidas`**.
+3. Se falhar: copie o final do erro (a partir de `RuntimeError` ou `Caused by:`) e mande ao agente. Não corrija o código no Fabric.
+
+### 3.4 Criar a pipeline mensal `als_pl_mensal`
+O Rafael cria. Um Data pipeline é item do Fabric, não do Power BI: com licença Free, ele pode ser criado num workspace de capacidade F [F, [licenças](https://learn.microsoft.com/en-us/fabric/enterprise/licenses)], e o papel no workspace precisa ser Contributor ou acima [S]. Se o botão não aparecer, o Caio cria seguindo os mesmos passos.
+
+1. Workspace → **Novo item** → **Pipeline de dados** → nome `als_pl_mensal`.
+2. **Atividade Notebook** → nome `mensal` → **Configurações**: workspace atual, notebook `als_kpi_mensal` (ou `als_kpi_completo`). **Geral**: tempo limite `0.03:00:00` (3 h), repetições `0`.
+3. **Atividade Notebook** → nome `diario` → notebook `als_kpi_diario`. **Geral**: tempo limite `0.01:00:00`, repetições `1`, intervalo `1800` s.
+4. Ligue `mensal` → `diario` pela seta **Ao concluir** (a cinza/azul, *On completion*), não pela verde. Se o KPI 2 falhar, o diário ainda fecha o mês anterior e os HTML de consumo saem; a pipeline continua marcada como Falha.
+5. **Aviso de falha** (escolha um):
+   - **Atividade Office 365 Outlook** (*Enviar e-mail*) ligada pela seta vermelha (**Em caso de falha**) de `mensal` e de `diario`; destinatários: Rafael e Caio (endereços internos); entra com a conta organizacional de quem edita [F, [alertas de pipeline](https://learn.microsoft.com/en-us/fabric/data-factory/create-alerts-for-pipeline-runs)];
+   - ou, se a atividade Outlook pedir consentimento que não temos, **Notificações de falha** na tela de agendamento (passo 6), que vale para execuções agendadas [F, [Job Scheduler](https://learn.microsoft.com/en-us/fabric/fundamentals/job-scheduler)].
+6. **Salvar** → **Agendar**: ligado; repetir **Mensal**, **dia 1**, **05:00**, fuso **(UTC-03:00) Brasília**; início hoje; fim 31/12/2027 [S: rótulos da tela].
+7. **Teste:** **Executar** uma vez agora. Isso regrava o corte 01/12, o que é seguro (`replaceWhere`). Confira no **Monitor**: `mensal` e `diario` concluídos.
+
+### 3.5 Criar a pipeline diária `als_pl_diaria`
+1. **Novo item** → **Pipeline de dados** → `als_pl_diaria`.
+2. **Atividade Se a condição** (*If condition*) → nome `nao_e_dia_1` → expressão (fuso de Brasília):
+   ```
+   @not(equals(dayOfMonth(convertFromUtc(utcNow(), 'E. South America Standard Time')), 1))
+   ```
+   [S: sintaxe do construtor de expressões não testada no tenant. Se der erro, use `@not(equals(dayOfMonth(utcNow()), 1))`: às 07:00 de Brasília ainda é o mesmo dia em UTC (10:00).]
+3. Dentro de **Verdadeiro**: atividade Notebook `diario` → `als_kpi_diario`, tempo limite 1 h, repetições `1`, intervalo `1800` s. **Falso**: vazio. No dia 1, quem roda o diário é a `als_pl_mensal`, logo depois do mensal.
+4. Aviso de falha igual ao 3.4 passo 5.
+5. **Agendar**: **Diário**, **07:00**, Brasília.
+6. **Teste:** **Executar** agora. Como hoje (01/12) é dia 1, o Se vai para **Falso** e nada roda: isso já prova a condição. O diário em si foi testado no 3.4 passo 7.
+
+### 3.6 Confirmar que o agendamento roda sozinho (ainda amanhã)
+1. Na `als_pl_diaria`, mude o agendamento para daqui a ~15 minutos e, só para o teste, troque a expressão do Se por `@true`. Salve.
+2. Espere a execução aparecer no **Monitor** como *Agendada*, concluída, e com `CHECAGEM OK` no diário.
+3. Volte a expressão do passo 3.5.2 e o horário 07:00. Salve.
+4. Em 02/12, às ~08:00, confira no Monitor a execução das 07:00 (aceite definitivo).
+
+### 3.7 Quem é a identidade das execuções
+Um notebook chamado por pipeline roda com a identidade de **quem modificou a pipeline por último**; um agendamento roda com a identidade de quem criou ou atualizou o agendamento [F, [How to use notebooks](https://learn.microsoft.com/en-us/fabric/data-engineering/how-to-use-notebook)]. Portanto:
+- a última pessoa a salvar as pipelines precisa ter acesso ao `LakehouseOel` e ao schema `ds_forecast`;
+- se o acesso do Rafael cair, o Caio **assume** as pipelines (*Take over*), faz uma edição pequena e salva, para virar o último editor [F, [Take ownership](https://learn.microsoft.com/en-us/fabric/fundamentals/item-ownership-take-over)].
+
+### 3.8 Desligar o que não é mais usado
+- Agendamentos diretos dos notebooks, se existirem (evita execução dobrada).
+- `als_kpi_vendas`: sem agendamento (o mensal já contém o KPI 2).
+- Backtest (`als_kpi_backtest`): sem pipeline; rodar à mão trimestralmente ou quando o modelo mudar.
+
+---
+
+## 4. Aceite (substitui o 30 §5 e o 29 §H.2 nos itens de semântico)
+
+- [ ] `als_kpi_mensal` termina com `GOLD PRONTA`.
+- [ ] `als_kpi_diario` termina com `CHECAGEM OK ... Gold completa e medidas conferidas`.
+- [ ] As 20 tabelas `als_fc_*` existem em `ds_forecast` (`backtest_metricas` só se o backtest já rodou).
+- [ ] Os 4 HTML estão em `Files/als_oilmodel/saida/relatorios/` com a data de leitura do dia anterior.
+- [ ] `als_pl_mensal` (dia 1, 05:00) e `als_pl_diaria` (todo dia, 07:00) estão salvas e agendadas, com aviso de falha.
+- [ ] Teste do 3.6 concluído (execução agendada sozinha); em 02/12, a execução das 07:00 concluída.
+- [ ] Depois de baixar `saida/`: `python scripts/conferir_saida.py` sai com 0.
+
+---
+
+## 5. Mensagem para o Caio (pronta)
+
+> Caio, mudança de rota: como nenhum de nós tem licença para editar os modelos semânticos, eles saíram da entrega. As medidas agora são calculadas nos próprios notebooks e gravadas em 3 tabelas novas, todas com o prefixo autorizado e no `ds_forecast`: `als_fc_medidas_consumo`, `als_fc_medidas_vendas` e `als_fc_medidas_diario`. Os 4 relatórios continuam iguais.
+> Os itens vazios `als_consumo` e `als_vendas` não serão usados; pode deixar ou apagar, como preferir.
+> Amanhã (01/12) eu crio duas pipelines no workspace: `als_pl_mensal` (dia 1, 05:00: mensal e depois diário) e `als_pl_diaria` (todo dia, 07:00: diário). Se eu não conseguir criar o item, peço para você criar seguindo o passo a passo. As execuções rodam com a identidade de quem salvou a pipeline por último; se meu acesso cair, você assume o item e salva uma vez.
+> Pode me confirmar a que horas termina a carga da Silver? Usei 07:00 supondo que termina até 05:00.
+
+---
+
+## 6. Riscos
+
+| Risco | Contingência |
+|---|---|
+| Medida em Python diverge do que o DAX daria | os nomes e as regras vêm do mesmo catálogo; o teste compara o catálogo; a conferência V6/D6 compara cada medida-chave com um SELECT independente |
+| Rafael não consegue criar a pipeline | o Caio cria com os mesmos passos (3.4 e 3.5) |
+| Expressão do Se com fuso falha | usar a versão em UTC (3.5 passo 2) |
+| Atividade Outlook exige consentimento | notificações de falha do agendamento (3.4 passo 5) e o Monitor |
+| Mensal passa de 2 h | o diário do dia 1 roda depois do mensal, na mesma pipeline; a diária pula o dia 1 |
+| Silver atrasada | o diário mostra a data de leitura; `repetições 1` depois de 30 min |
+| Primeira execução das tabelas de medidas | `gold.gravar` cria a tabela na primeira gravação (`saveAsTable`), como as demais `als_fc_*` |
