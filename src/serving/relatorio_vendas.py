@@ -6,8 +6,8 @@ Entradas (por `leitor_gold.ler`: Gold ou parquet): `forecast_vendas` (T60, obrig
 `mes_corrente` ({"data_leitura", "faturado_mes"}, do diário, T90).
 
 R3: previsão de 3 e 12 meses com faixa e comparação com o ano anterior, mês corrente contra o previsto, componentes
-(recorrente, não recorrente, churn) e recortes por segmento e por país, com um seletor (filtro) que redesenha os
-gráficos. R4: ponte e cobertura, H1 (oportunidades do Zoho), R$ por amostra, classes, componentes, backtest da regra
+(recorrente, não recorrente, churn) e filtros combináveis de segmento, país e laboratório principal, que recalculam
+cartões, gráficos e tabelas. R4: ponte e cobertura, H1 (oportunidades do Zoho), R$ por amostra, classes, componentes, backtest da regra
 e limitações. HTML estável (mesma entrada → mesmo texto). Sem nome de cliente: só agregados.
 """
 from __future__ import annotations
@@ -20,13 +20,17 @@ import numpy as np
 import pandas as pd
 
 from src.serving import layout_als, totais_relatorio, viz_als
+from src.serving.relatorio_executivo import SEM_LAB, SEM_PAIS, rotulos_lab
 from src.serving.relatorio_html import _kpi, _sec, _tab_html
 from src.serving.relatorio_texto import _mes, _mil, _n, _pct
 
 ARQ_EXECUTIVO = "vendas_executivo.html"
 ARQ_TECNICO = "vendas_tecnico.html"
 TABELAS = ("forecast_vendas", "vendas_mensal", "vendas_parametros", "vendas_classes", "resumo_cliente")
-SEM_PAIS = "sem país"
+SEM_SEG = "sem_segmento"
+FILTROS = (("seg", "Segmento"), ("pais", "País"), ("lab", "Laboratório"))
+COLS = (("p10", "faturamento_p10"), ("p50", "faturamento_p50"), ("p90", "faturamento_p90"), ("rec", "recorrente_base"),
+        ("nrec", "nao_recorrente"), ("churn", "churn"))
 C = viz_als.CORES
 
 
@@ -44,58 +48,112 @@ def _f(v, nd=0):
     return round(float(v), nd)
 
 
-def _opcoes(t: dict) -> list[dict]:
-    """Séries previstas por recorte: total, cada segmento e cada país (soma dos clientes; o churn não é por cliente)."""
+def _payload(t: dict) -> dict:
+    """Séries do total e de cada segmento (nível segmento) e o cubo segmento × país × laboratório (soma dos clientes,
+    sem churn). Só agregados: nenhum cliente vai para a página."""
     fv = t["forecast_vendas"].copy()
     fv["periodo"] = pd.to_datetime(fv["periodo"])
-    cols = ["faturamento_p10", "faturamento_p50", "faturamento_p90", "recorrente_base", "nao_recorrente", "churn"]
+    meses = sorted(fv.loc[fv["nivel"] == "total", "periodo"].unique())
+    cols = [c for _, c in COLS]
 
-    def serie(df: pd.DataFrame, oid: str, rot: str, grupo: str) -> dict:
-        g = df.groupby("periodo")[cols].sum().sort_index()
-        return {"id": oid, "rot": rot, "grupo": grupo, "m": [f"{p:%Y-%m-%d}" for p in g.index],
-                **{k: [_f(v) for v in g[c]] for k, c in (("p10", "faturamento_p10"), ("p50", "faturamento_p50"),
-                                                          ("p90", "faturamento_p90"), ("rec", "recorrente_base"),
-                                                          ("nrec", "nao_recorrente"), ("churn", "churn"))}}
+    def series(g: pd.DataFrame, nd: int = 0) -> dict:
+        g = g.groupby("periodo")[cols].sum().reindex(meses, fill_value=0.0)
+        return {k: [_f(v, nd) for v in g[c]] for k, c in COLS}
 
-    out = [serie(fv[fv["nivel"] == "total"], "total", "Total", "")]
     seg = fv[fv["nivel"] == "segmento"]
-    ordem = seg.groupby("entidade_id")["faturamento_p50"].sum().sort_values(ascending=False).index
-    out += [serie(seg[seg["entidade_id"] == s], f"seg:{s}", str(s), "Segmento") for s in ordem]
-    rc = t.get("resumo_cliente")
     cli = fv[fv["nivel"] == "cliente"]
-    if rc is not None and len(rc) and "pais" in rc and len(cli):
-        r = rc.drop_duplicates("cliente_id")
-        pais = pd.Series(r["pais"].to_numpy(), index=r["cliente_id"].astype(str))
-        cli = cli.assign(pais=cli["entidade_id"].astype(str).map(pais).fillna(SEM_PAIS))
-        ordem = cli.groupby("pais")["faturamento_p50"].sum().sort_values(ascending=False).index
-        out += [serie(cli[cli["pais"] == p], f"pais:{p}", str(p), "País") for p in ordem]
-    return out
+    ids = cli["entidade_id"].astype(str)
+    rc = t.get("resumo_cliente")
+    rc = pd.DataFrame(columns=["cliente_id"]) if rc is None else rc
+    rc = rc.assign(cliente_id=rc["cliente_id"].astype(str)).drop_duplicates("cliente_id").set_index("cliente_id")
+    unicos = pd.Index(ids.unique())
 
+    def atributo(col: str, vazio: str) -> pd.Series:
+        s = rc[col] if col in rc else pd.Series(dtype=object)
+        return s.reindex(unicos).fillna(vazio).astype(str)
 
-def _payload(t: dict) -> dict:
+    attr = pd.DataFrame({"seg": atributo("segmento", SEM_SEG), "pais": atributo("pais", SEM_PAIS),
+                         "lab": pd.Series(rotulos_lab(rc, unicos), index=unicos, dtype=object)}, index=unicos)
+    chaves = [k for k, _ in FILTROS]
+    cli = cli.assign(**{k: ids.map(attr[k]).to_numpy() for k in chaves})
+    nomes_seg = seg["entidade_id"].astype(str)
+    dims = {k: sorted(set(cli[k]) | (set(nomes_seg) if k == "seg" else set()), key=str.lower) for k in chaves}
+    pos = {k: {v: i for i, v in enumerate(dims[k])} for k in dims}
+    cubo = [{**{k: pos[k][v] for k, v in zip(chaves, chave)}, **series(g, 2)}
+            for chave, g in cli.groupby(chaves, sort=True)]
     vm = t.get("vendas_mensal")
     hist = {}
     if vm is not None and len(vm):
         v = vm.assign(periodo=pd.to_datetime(vm["periodo"])).sort_values("periodo").tail(36)
         hist = {"m": [f"{p:%Y-%m-%d}" for p in v["periodo"]], "r": [_f(x) for x in v["faturamento"]]}
-    return {"opcoes": _opcoes(t), "hist": hist}
+    return {"m": [f"{pd.Timestamp(p):%Y-%m-%d}" for p in meses], "dims": dims,
+            "filtros": [{"key": k, "label": r} for k, r in FILTROS if len(dims[k]) > 1],
+            "total": series(fv[fv["nivel"] == "total"]),
+            "ss": [{"seg": pos["seg"][s], **series(g, 2)} for s, g in seg.groupby(nomes_seg, sort=True)],
+            "cubo": cubo, "hist": hist}
 
 
-_JS = r"""<script>(function(){const D=window.ALS_VENDAS,A=window.ALS,C=A.C;
-const sel=document.getElementById('flt-recorte');
-function desenhar(){const o=D.opcoes.find(x=>x.id===sel.value)||D.opcoes[0];const tr=[];
- if(o.id==='total'&&D.hist.m)tr.push({type:'scatter',mode:'lines+markers',name:'realizado',x:D.hist.m,y:D.hist.r,line:{color:C.real,width:2},marker:{size:4}});
- tr.push({type:'scatter',mode:'lines',name:'p10',x:o.m,y:o.p10,line:{width:0},showlegend:false,hoverinfo:'skip'});
- tr.push({type:'scatter',mode:'lines',name:'faixa p10–p90',x:o.m,y:o.p90,fill:'tonexty',fillcolor:C.faixa,line:{width:0}});
- tr.push({type:'scatter',mode:'lines+markers',name:'previsão (p50)',x:o.m,y:o.p50,line:{color:C.prev,width:2,dash:'dash'},marker:{size:4}});
+_JS = r"""<script>(function(){const D=window.ALS_VENDAS,A=window.ALS,C=A.C,esc=A.esc,fi=A.fmtInt;
+const K=['p10','p50','p90','rec','nrec','churn'],CHAVES=['seg','pais','lab'],sel={},widgets=[];
+CHAVES.forEach(k=>sel[k]=new Set());
+const casa=(l,f,fora)=>CHAVES.every(k=>k===fora||!f[k].size||f[k].has(l[k]));
+// sem país nem laboratório: total ou nível segmento (com churn); com eles: soma dos clientes (sem churn)
+function calc(f){const porCli=f.pais.size>0||f.lab.size>0;
+ if(!porCli&&!f.seg.size)return D.total;
+ const linhas=porCli?D.cubo.filter(l=>casa(l,f)):D.ss.filter(l=>f.seg.has(l.seg));
+ const o={};K.forEach(k=>{o[k]=D.m.map((_,i)=>linhas.reduce((a,l)=>a+(l[k][i]||0),0));});return o;}
+const soma=(a,n)=>a.slice(0,n).reduce((x,y)=>x+(y||0),0);
+const filtrado=()=>CHAVES.some(k=>sel[k].size);
+const porCliente=()=>sel.pais.size>0||sel.lab.size>0;
+const descricao=()=>D.filtros.filter(f=>sel[f.key].size).map(f=>f.label+': '+[...sel[f.key]].map(v=>D.dims[f.key][v]).join(', ')).join(' · ');
+function grafico(o){const tr=[],x=D.m;
+ if(!filtrado()&&D.hist.m)tr.push({type:'scatter',mode:'lines+markers',name:'realizado',x:D.hist.m,y:D.hist.r,line:{color:C.real,width:2},marker:{size:4}});
+ tr.push({type:'scatter',mode:'lines',name:'p10',x,y:o.p10,line:{width:0},showlegend:false,hoverinfo:'skip'});
+ tr.push({type:'scatter',mode:'lines',name:'faixa p10–p90',x,y:o.p90,fill:'tonexty',fillcolor:C.faixa,line:{width:0}});
+ tr.push({type:'scatter',mode:'lines+markers',name:'previsão (p50)',x,y:o.p50,line:{color:C.prev,width:2,dash:'dash'},marker:{size:4}});
  A.draw('g-prev',tr,A.layout({height:360,margin:{l:80,r:20,t:10,b:40},xaxis:{type:'date',tickformat:'%b/%y'},yaxis:{title:{text:'R$'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}));
- const cp=[{type:'bar',name:'recorrente',x:o.m,y:o.rec,marker:{color:C.navy}},{type:'bar',name:'não recorrente ativo',x:o.m,y:o.nrec,marker:{color:C.claro}}];
- if(o.churn.some(v=>v>0))cp.push({type:'bar',name:'churn (perda)',x:o.m,y:o.churn.map(v=>-v),marker:{color:C.bad}});
- A.draw('g-comp',cp,A.layout({height:320,barmode:'relative',margin:{l:80,r:20,t:10,b:40},xaxis:{type:'date',tickformat:'%b/%y'},yaxis:{title:{text:'R$'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}));
- const s3=o.p50.slice(0,3).reduce((a,b)=>a+(b||0),0),s12=o.p50.reduce((a,b)=>a+(b||0),0);
- document.getElementById('rec-nota').textContent=o.rot+': previsão de 3 meses '+A.fmtInt(s3)+' R$ · 12 meses '+A.fmtInt(s12)+' R$'
-  +(o.grupo==='País'?' (soma dos clientes; o churn é só do total e dos segmentos)':'')+(o.id!=='total'?' · histórico realizado só no total':'');}
-sel.addEventListener('change',desenhar);desenhar();})();</script>"""
+ const cp=[{type:'bar',name:'recorrente',x,y:o.rec,marker:{color:C.navy}},{type:'bar',name:'não recorrente ativo',x,y:o.nrec,marker:{color:C.claro}}];
+ if(o.churn.some(v=>v>0))cp.push({type:'bar',name:'churn (perda)',x,y:o.churn.map(v=>-v),marker:{color:C.bad}});
+ A.draw('g-comp',cp,A.layout({height:320,barmode:'relative',margin:{l:80,r:20,t:10,b:40},xaxis:{type:'date',tickformat:'%b/%y'},yaxis:{title:{text:'R$'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}));}
+function tabela(id,k,titulo){const el=document.getElementById(id);
+ const linhas=D.dims[k].map((nome,v)=>{if(sel[k].size&&!sel[k].has(v))return null;const o=calc({...sel,[k]:new Set([v])});
+  return {nome,a:soma(o.p50,3),b:soma(o.p50,12)};}).filter(l=>l&&(l.a||l.b)).sort((x,y)=>y.b-x.b);
+ el.innerHTML=linhas.length?`<table><thead><tr><th>${titulo}</th><th class="r">previsão 3 meses (R$)</th><th class="r">previsão 12 meses (R$)</th></tr></thead><tbody>`
+  +linhas.map(l=>`<tr><td>${esc(l.nome)}</td><td class="r">${fi(l.a)}</td><td class="r">${fi(l.b)}</td></tr>`).join('')+'</tbody></table>'
+  :'<div class="empty-msg">Sem valores para os filtros selecionados.</div>';}
+function cartao(rot,o,n){return `<div class="kpi"><div class="kpi-label">${rot}</div><div class="kpi-value">R$ ${fi(soma(o.p50,n))}</div><div class="kpi-sub">faixa R$ ${fi(soma(o.p10,n))} a R$ ${fi(soma(o.p90,n))}</div></div>`;}
+function desenhar(){const o=calc(sel),f=filtrado();
+ widgets.forEach(w=>w.atualizar());
+ document.getElementById('kpi-total').hidden=f;
+ const kf=document.getElementById('kpi-filtro');kf.hidden=!f;
+ kf.innerHTML=f?cartao('Faturamento previsto · 3 meses',o,3)+cartao('Faturamento previsto · 12 meses',o,12):'';
+ grafico(o);tabela('tab-seg','seg','segmento');tabela('tab-pais','pais','país');tabela('tab-lab','lab','laboratório');
+ document.getElementById('rec-nota').textContent=!f?'Mostrando o total.':'Filtros: '+descricao()
+  +(porCliente()?'. Soma dos clientes filtrados (o churn é só do total e dos segmentos).':'.')
+  +' Realizado, mês corrente e R$ por amostra aparecem só sem filtro.';}
+// listas com busca; cada uma mostra só o que tem valor sob os outros filtros
+function disponiveis(k){const s=new Set(D.cubo.filter(l=>casa(l,sel,k)).map(l=>l[k]));
+ if(k==='seg'&&!porCliente())D.ss.forEach(l=>s.add(l.seg));return s;}
+function montar(f){const k=f.key,st=sel[k],g=document.createElement('div');g.className='filter-group';
+ g.innerHTML=`<label class="field-label" for="flt-${k}">${esc(f.label)}</label><div class="cbx"><button type="button" id="flt-${k}" class="cbx-trigger" aria-expanded="false"></button>
+ <div class="cbx-panel"><input type="text" class="cbx-search" placeholder="Buscar…"><div class="cbx-list"></div><div class="cbx-actions"><a>Limpar</a></div></div></div>`;
+ document.getElementById('filter-grid').appendChild(g);
+ const trig=g.querySelector('.cbx-trigger'),panel=g.querySelector('.cbx-panel'),busca=g.querySelector('.cbx-search'),lista=g.querySelector('.cbx-list');
+ function listar(){const q=busca.value.toLowerCase().trim(),d=disponiveis(k);
+  const it=D.dims[k].map((_,v)=>v).filter(v=>(d.has(v)||st.has(v))&&D.dims[k][v].toLowerCase().includes(q));
+  lista.innerHTML=it.map(v=>`<label class="cbx-item"><input type="checkbox" value="${v}" ${st.has(v)?'checked':''}><span>${esc(D.dims[k][v])}</span></label>`).join('')||'<div class="empty-msg" style="padding:12px">Nenhum item</div>';
+  lista.querySelectorAll('input').forEach(cb=>cb.addEventListener('change',()=>{if(cb.checked)st.add(+cb.value);else st.delete(+cb.value);desenhar();}));}
+ trig.addEventListener('click',ev=>{ev.stopPropagation();document.querySelectorAll('.cbx-panel.open').forEach(p=>{if(p!==panel)p.classList.remove('open');});
+  const aberto=panel.classList.toggle('open');trig.setAttribute('aria-expanded',aberto);if(aberto){busca.value='';listar();}});
+ panel.addEventListener('click',ev=>ev.stopPropagation());busca.addEventListener('input',listar);
+ g.querySelector('.cbx-actions a').addEventListener('click',()=>{st.clear();desenhar();});
+ widgets.push({atualizar(){trig.classList.toggle('has-selection',st.size>0);
+  trig.innerHTML=st.size?[...st].slice(0,3).map(v=>`<span class="fchip"><span class="fchip-text">${esc(D.dims[k][v])}</span></span>`).join('')+(st.size>3?`<span class="fchip">+${st.size-3}</span>`:''):'<span class="cbx-placeholder">Todos</span>';
+  if(panel.classList.contains('open'))listar();}});}
+document.addEventListener('click',()=>document.querySelectorAll('.cbx-panel.open').forEach(p=>p.classList.remove('open')));
+D.filtros.forEach(montar);
+document.getElementById('btn-limpar').addEventListener('click',()=>{CHAVES.forEach(k=>sel[k].clear());desenhar();});
+desenhar();})();</script>"""
 
 
 def _ano_anterior(vm: pd.DataFrame | None, meses: list[pd.Timestamp]) -> float | None:
@@ -146,47 +204,31 @@ def html_executivo(t: dict, fonte: str = "") -> str:
             cards.append(_kpi("R$ por amostra (12 meses)", _r(f["receita_por_amostra"].iloc[0]),
                               f"mediana por cliente {_r(f['mediana_por_entidade'].iloc[0])}"))
     pay = _payload(t)
-    opts, grupo = [], None
-    for o in pay["opcoes"]:
-        if o["grupo"] != grupo:
-            if grupo:
-                opts.append("</optgroup>")
-            if o["grupo"]:
-                opts.append(f"<optgroup label='{_h.escape(o['grupo'])}'>")
-            grupo = o["grupo"]
-        opts.append(f"<option value='{_h.escape(o['id'])}'>{_h.escape(o['rot'])}</option>")
-    if grupo:
-        opts.append("</optgroup>")
-    filtro = ("<div class='filter-group'><label class='field-label' for='flt-recorte'>Recorte (segmento ou país)</label>"
-              f"<select id='flt-recorte' class='cbx-trigger'>{''.join(opts)}</select></div>"
-              "<p class='muted' id='rec-nota'></p>")
-    seg = fv[fv["nivel"] == "segmento"].groupby("entidade_id")["faturamento_p50"].agg(
-        prev_3m=lambda s: s.head(3).sum(), prev_12m="sum").sort_values("prev_12m", ascending=False).reset_index()
-    seg = seg.rename(columns={"entidade_id": "segmento", "prev_3m": "previsão 3 meses (R$)",
-                              "prev_12m": "previsão 12 meses (R$)"})
-    paises = [o for o in pay["opcoes"] if o["grupo"] == "País"]
-    tab_pais = pd.DataFrame({"país": [o["rot"] for o in paises],
-                             "previsão 3 meses (R$)": [sum(x or 0 for x in o["p50"][:3]) for o in paises],
-                             "previsão 12 meses (R$)": [sum(x or 0 for x in o["p50"]) for o in paises]})
+    filtro = ("<div class='filter-bar'><div class='filter-head'><h3>Filtros</h3><div class='filter-actions'>"
+              "<button type='button' class='btn btn-sm' id='btn-limpar'>Limpar todos</button></div></div>"
+              "<div class='filter-grid' id='filter-grid'></div></div>")
     corpo = [
         "<header class='top'><div class='eyebrow'>ALS OilModel · vendas (KPI 2) · executivo</div>"
         f"<h1>Faturamento previsto · corte {corte:%d/%m/%Y}</h1></header>",
-        _sec("Visão geral", "<div class='kpi-row'>" + "".join(cards) + "</div><div class='purpose'><b>Como ler</b><ol>"
+        filtro,
+        _sec("Visão geral", "<p class='muted' id='rec-nota'></p><div class='kpi-row' id='kpi-total'>" + "".join(cards)
+             + "</div><div class='kpi-row' id='kpi-filtro' hidden></div><div class='purpose'><b>Como ler</b><ol>"
              "<li>Previsão = regra do Forecast 27 calculada dos dados: base dos clientes recorrentes e não recorrentes "
              "ativos menos a perda média com churn. Novos e reativados ficam fora (D3).</li>"
              "<li>Faixa p10–p90: quanto a regra errou nos últimos 12 meses (backtest), aplicada à previsão.</li>"
-             "<li>Use o recorte para ver um segmento ou um país. O realizado aparece só no total.</li></ol></div>",
-             "sec-geral"),
-        _sec("Previsão mensal", filtro + viz_als.figura("g-prev", "Faturamento mensal: realizado e previsão", [],
-                                                         nota="R$ por mês; faixa laranja = p10 a p90")
+             "<li>Use os filtros para combinar segmento, país e laboratório principal do cliente. O realizado aparece só "
+             "sem filtro.</li></ol></div>", "sec-geral"),
+        _sec("Previsão mensal", viz_als.figura("g-prev", "Faturamento mensal: realizado e previsão", [],
+                                                nota="R$ por mês; faixa laranja = p10 a p90")
              + viz_als.figura("g-comp", "Componentes da previsão", [], nota="recorrente + não recorrente − churn",
                               altura=320)),
-        _sec("Por segmento", _tab_html(seg)),
+        _sec("Por segmento", "<div class='scroll' id='tab-seg'></div>"),
+        _sec("Por país", "<div class='scroll' id='tab-pais'></div><p class='muted'>Soma dos clientes de cada país (país "
+             "pelo S360, T53). O faturamento vem do Protheus (Brasil, em R$): países sem ponte com o Protheus aparecem "
+             "sem valor ou não aparecem.</p>"),
+        _sec("Por laboratório", "<div class='scroll' id='tab-lab'></div><p class='muted'>Laboratório = o que mais "
+             "processou amostras do cliente em 12 meses; todo o faturamento do cliente conta nele.</p>"),
     ]
-    if len(tab_pais):
-        corpo.append(_sec("Por país", _tab_html(tab_pais) + "<p class='muted'>Soma dos clientes de cada país (país pelo "
-                          "S360, T53). O faturamento vem do Protheus (Brasil, em R$): países sem ponte com o Protheus "
-                          "aparecem sem valor ou não aparecem.</p>"))
     corpo.append(f"<footer>Fonte: {_h.escape(fonte or 'tabelas als_fc_* da Gold')}. EBIT fora (sem fonte, D2)."
                  "</footer>")
     dados = "<script>window.ALS_VENDAS=" + viz_als._json(pay) + ";</script>"

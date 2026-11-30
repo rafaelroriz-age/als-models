@@ -273,7 +273,7 @@ function renderCen(){
     hovertemplate:'<b>%{fullData.name} %{x}</b><br>%{y:+,.0f} amostras<br>%{customdata}<extra></extra>'};}).filter(t=>t.y.some(v=>v!=null));
   A.draw('g-cen',tr,A.layout({height:340,barmode:'group',margin:{l:70,r:20,t:10,b:40},yaxis:{title:{text:'amostras a mais ou a menos'},rangemode:'normal'},
     xaxis:{title:{text:'variação aplicada'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}),'Sem cenário pré-calculado para essa seleção.');
-  document.getElementById('g-cen-nota').textContent=`Mostrando ${um==='total'?'o total':'o segmento '+um} em ${h} meses. Os cenários existem para o total e por segmento: selecione um único segmento para vê-lo; filtros de cliente e laboratório não se aplicam aqui.`;
+  document.getElementById('g-cen-nota').textContent=`Mostrando ${um==='total'?'o total':'o segmento '+um} em ${h} meses. Os cenários existem para o total e por segmento: selecione um único segmento para vê-lo; filtros de país, laboratório e cliente não se aplicam aqui.`;
 }
 
 // ── ciclo de atualização ──

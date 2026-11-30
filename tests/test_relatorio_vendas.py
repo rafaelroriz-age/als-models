@@ -23,11 +23,25 @@ def tabelas(dados):  # noqa: F811
 def test_executivo_tem_previsao_recortes_e_e_estavel(tabelas):
     h1 = relatorio_vendas.html_executivo(tabelas, fonte="parquet")
     assert h1 == relatorio_vendas.html_executivo(tabelas, fonte="parquet")
-    assert "Faturamento previsto · 3 meses" in h1 and "flt-recorte" in h1 and "g-prev" in h1
-    assert "<optgroup label='Segmento'>" in h1 and "<optgroup label='País'>" in h1 and "Chile" in h1
+    assert "Faturamento previsto · 3 meses" in h1 and "filter-grid" in h1 and "g-prev" in h1
+    assert all(i in h1 for i in ("tab-seg", "tab-pais", "tab-lab")) and "Chile" in h1
     assert "CLIENTE SECRETO" not in h1                     # só agregados
     t = {**tabelas, "mes_corrente": {"data_leitura": CORTE + pd.Timedelta(days=9), "faturado_mes": 1500.0}}
     assert "Mês corrente (até 10/" in relatorio_vendas.html_executivo(t)
+
+
+def test_executivo_filtra_por_segmento_pais_e_laboratorio(tabelas):
+    rc = tabelas["resumo_cliente"]
+    rc = rc.assign(laboratorio_principal="1", laboratorio_principal_nome=["Lab Santiago", None][: len(rc)])
+    p = relatorio_vendas._payload({**tabelas, "resumo_cliente": rc})
+    assert {"pais", "lab"} <= {f["key"] for f in p["filtros"]}
+    assert "Lab Santiago" in p["dims"]["lab"] and "Chile" in p["dims"]["pais"]
+    fv = tabelas["forecast_vendas"]
+    soma_cli = fv.loc[fv["nivel"] == "cliente", "faturamento_p50"].sum()
+    assert sum(sum(c["p50"]) for c in p["cubo"]) == pytest.approx(soma_cli, abs=1)   # o cubo não perde nem duplica
+    assert all(set(c) == {"seg", "pais", "lab", "p10", "p50", "p90", "rec", "nrec", "churn"} for c in p["cubo"])
+    sem_rc = relatorio_vendas._payload({k: v for k, v in tabelas.items() if k != "resumo_cliente"})
+    assert sem_rc["dims"]["pais"] == ["sem país"] and sem_rc["dims"]["lab"] == ["sem laboratório"]
 
 
 def test_tecnico_tem_backtest_h1_e_limitacoes(tabelas):

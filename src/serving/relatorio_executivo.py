@@ -173,6 +173,16 @@ def _rotulo_lab(v) -> str:
     return f"Lab {s}" if s.isdigit() else s
 
 
+def rotulos_lab(rc: pd.DataFrame, ids) -> list[str]:
+    """Rótulo do laboratório principal de cada cliente (rc indexado por cliente_id); o mesmo nos dois executivos."""
+    labs = [_rotulo_lab(v) for v in rc["laboratorio_principal"].reindex(ids)] if "laboratorio_principal" in rc \
+        else [SEM_LAB] * len(ids)
+    if "laboratorio_principal_nome" in rc:     # T53: nome do laboratório no lugar do id
+        labs = [str(n) if pd.notna(n) and str(n) else lab
+                for n, lab in zip(rc["laboratorio_principal_nome"].reindex(ids), labs)]
+    return labs
+
+
 def _dim(valores: pd.Series, ordem: list[str] | None = None) -> tuple[list[str], list[int]]:
     """Valores categóricos → (lista ordenada de rótulos, índice de cada linha)."""
     vals = valores.astype(str)
@@ -215,11 +225,7 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cl = pd.DataFrame(index=pd.Index(ids, name="cliente_id"))
     cl["nome"] = rc["cliente_nome"].reindex(ids).fillna(base["entidade_nome"].reindex(ids)).fillna(pd.Series(ids, ids))
     cl["seg"] = rc["segmento"].reindex(ids).fillna(base["segmento"].reindex(ids)).fillna("sem_segmento")
-    cl["lab"] = [_rotulo_lab(v) for v in rc["laboratorio_principal"].reindex(ids)] if "laboratorio_principal" in rc \
-        else SEM_LAB
-    if "laboratorio_principal_nome" in rc:     # T53: nome do laboratório no lugar do id
-        nomes = rc["laboratorio_principal_nome"].reindex(ids)
-        cl["lab"] = [str(n) if pd.notna(n) and str(n) else lab for n, lab in zip(nomes, cl["lab"])]
+    cl["lab"] = rotulos_lab(rc, ids)
     cl["pais"] = (rc["pais"].reindex(ids) if "pais" in rc else pd.Series(None, ids, dtype=object)).fillna(SEM_PAIS).astype(str)
     cl["classe"] = [CLASSES.get(str(v), str(v)) if pd.notna(v) else "—" for v in
                     (rc["classe"].reindex(ids) if "classe" in rc else pd.Series(None, ids))]

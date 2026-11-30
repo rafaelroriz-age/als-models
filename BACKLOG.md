@@ -1349,6 +1349,7 @@ Tarefa T88 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3, scripts/relatorio_
 - **Toca:** src/serving/relatorios/, tests/
 - **Doc:** docs_fabric/26 §3
 - **Pronto:** `vendas_executivo.html` e `vendas_tecnico.html` com o conteúdo do 26 §3 (H1/H2, R$ por amostra, defasagem, componentes, backtest), a partir do semântico `als_vendas`; aproximações marcadas; testes.
+- **Nota:** 30/11 (D41): R3 com filtros combináveis de segmento, país e laboratório.
 - **Prompt:**
 ```text
 Tarefa T89 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §3, src/pipeline/vendas.py e src/features/receita.py. Gere R3 e R4 lendo pelo leitor da T86, com o mesmo layout de R1/R2. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
