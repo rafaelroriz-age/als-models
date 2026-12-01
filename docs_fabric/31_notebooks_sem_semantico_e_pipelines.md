@@ -62,8 +62,10 @@ Tudo num dia: colar, rodar a rodada oficial, criar as pipelines e ligar os agend
 
 ### 3.0 Nada rodou em 30/11: começar pela rodada de corte 01/11
 Em 30/11 os notebooks não foram executados (informado em 01/12). O diário de 01/12 fecha novembro e exige previsão de novembro na Gold; sem rodada de corte 01/11 ele falha com `nenhuma previsão para 2026-11`. Ordem de hoje, depois de colar (3.2):
-1. `als_kpi_mensal` com `data_corte = "2026-11-01"` na célula 01 → **Executar tudo** → `GOLD PRONTA`.
-2. Volte a linha para `data_corte = os.environ.get("ALS_DATA_CORTE", "")`, **salve** e siga o 3.3 (mensal e depois diário). A pipeline usa a célula salva: se `2026-11-01` ficar, todo mês sai com o corte errado.
+**Não edite o notebook que a pipeline usa:** ela executa a célula salva, e uma data fixa esquecida regravaria o corte 01/11 todo mês sem erro.
+1. Salve uma cópia de `als_kpi_mensal` como `als_kpi_mensal_carga_nov` (mesmo lakehouse padrão). Só na cópia, célula 01: `data_corte = "2026-11-01"` → **Executar tudo** → `GOLD PRONTA`. A cópia não entra em pipeline; pode ser apagada depois.
+2. Siga o 3.3 com o `als_kpi_mensal` original. A primeira saída tem de mostrar `corte=2026-12-01`.
+3. Se não for possível criar a cópia: edite o original, execute, restaure `data_corte = os.environ.get("ALS_DATA_CORTE", "")`, salve e confira `corte=2026-12-01` na execução do 3.3 antes de criar a pipeline.
 
 A rodada de corte 01/12 vem por último, para os arquivos em `saida/` ficarem com o corte oficial. A previsão de novembro assim gerada usa o histórico até 31/10, mas é retroativa: não apresentar como feita no início do mês. Os parâmetros vazios (`data_corte`, `data_leitura`) já resolvem para hoje: corte 01/12 e leitura 30/11.
 
