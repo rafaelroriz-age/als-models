@@ -9,8 +9,17 @@ gravado no mensal pelo als_51) e no relatório técnico (seção "Pendências de
   segmento_quase_duplicado  grafias do mesmo segmento que só diferem em maiúsculas, espaço ou pontuação (mesma chave da
                             auditoria, `_norm_rotulo`). Com as contas do Zoho cru (`contas`), a lista é a da origem (o que
                             a T115 padroniza no pipeline, mas segue duplicado no cadastro); sem elas, a das saídas.
-Base de clientes: `resumo_cliente` (cliente_id, cliente_nome, segmento, realizado_12m); sem ele, `pct_achieved` no
-nível cliente. Pandas puro: roda igual local e no Fabric.
+T122 (auditoria de 01/12, além do top 10) acrescenta mais três listas no mesmo CSV:
+  so_id_cru                 cliente que aparece só pelo ID (`s360:`, `zoho:` ou `protheus:`; nome vazio ou igual ao ID);
+                            o detalhe diz o que falta conforme o prefixo (ponte S360→Zoho, CNPJ/razão social no Zoho,
+                            conta Zoho para o código Protheus)
+  nome_repetido             o mesmo nome (chave `chave_rotulo`) em IDs diferentes, p.ex. VALE 33592510 (Mobile) ×
+                            33931478 (sem_segmento), e raiz de CNPJ fictícia (8 dígitos iguais ou 12345678, p.ex.
+                            TECHNICO NORTE em 11111111); `n_contas` = quantos IDs têm o nome; ordem pelo volume do grupo
+  achieved_acima_300        % Achieved (realizado 12m / potencial 12m, D6) acima de 300%: a frota cadastrada não explica
+                            o volume (frota de terceiros ou equipamento sem cadastro), p.ex. COSAN LUBRIFICANTES
+Base de clientes: `resumo_cliente` (cliente_id, cliente_nome, segmento, realizado_12m, potencial_12m); sem ele,
+`pct_achieved` no nível cliente. Tudo recalculado a cada rodada. Pandas puro: roda igual local e no Fabric.
 """
 from __future__ import annotations
 
@@ -21,10 +30,17 @@ import pandas as pd
 
 ARQUIVO = "pendencias_cadastro.csv"
 L_SEM_PONTE, L_SEM_SEGMENTO, L_DUPLICADO = "s360_sem_ponte", "sem_segmento", "segmento_quase_duplicado"
-LISTAS = (L_SEM_PONTE, L_SEM_SEGMENTO, L_DUPLICADO)
+L_SO_ID, L_NOME_REPETIDO, L_ACHIEVED_ALTO = "so_id_cru", "nome_repetido", "achieved_acima_300"   # T122
+LISTAS = (L_SEM_PONTE, L_SEM_SEGMENTO, L_DUPLICADO, L_SO_ID, L_NOME_REPETIDO, L_ACHIEVED_ALTO)
 TITULOS = {L_SEM_PONTE: "Clientes S360 sem cadastro no Zoho (sem ponte)",
            L_SEM_SEGMENTO: "Clientes sem segmento no Zoho",
-           L_DUPLICADO: "Rótulos de segmento quase duplicados"}
+           L_DUPLICADO: "Rótulos de segmento quase duplicados",
+           L_SO_ID: "Clientes que aparecem só pelo ID (sem nome)",
+           L_NOME_REPETIDO: "Nomes repetidos com IDs diferentes ou raiz de CNPJ fictícia",
+           L_ACHIEVED_ALTO: "Clientes com % Achieved acima de 300%"}
+LIMITE_ACHIEVED = 3.0   # T122: realizado 12m acima de 3× o potencial 12m
+RX_ID_CRU = re.compile(r"(s360|zoho|protheus):\S+")
+RAIZES_FICTICIAS = {"12345678"}
 COLUNAS = ["lista", "posicao", "chave", "nome", "segmento", "amostras_12m", "pct_amostras_12m", "n_contas", "detalhe",
            "data_corte"]
 SEM_SEGMENTO = "sem_segmento"
@@ -41,6 +57,27 @@ def sem_cadastro(cliente_id) -> bool:
     return isinstance(cliente_id, str) and cliente_id.startswith(PREFIXO_S360)
 
 
+def _txt(v) -> str:
+    return v.strip() if isinstance(v, str) else ""
+
+
+def id_cru(nome, cliente_id=None) -> bool:
+    """T122: o cliente aparece só pelo ID (`s360:`/`zoho:`/`protheus:`); nome vazio cai no id; a marca da T114 não conta."""
+    v = _txt(nome) or _txt(cliente_id)
+    v = v[:-len(MARCA)] if v.endswith(MARCA) else v
+    return bool(RX_ID_CRU.fullmatch(v))
+
+
+def raiz_ficticia(cliente_id) -> bool:
+    """T122: raiz de CNPJ de preenchimento (8 dígitos iguais, como 11111111, ou 12345678)."""
+    s = _txt(cliente_id) if isinstance(cliente_id, str) else str(cliente_id)
+    return bool(re.fullmatch(r"\d{8}", s)) and (len(set(s)) == 1 or s in RAIZES_FICTICIAS)
+
+
+def _fmt(x: float) -> str:
+    return f"{x:,.0f}".replace(",", ".")
+
+
 def rotulo_cliente(nome, cliente_id=None):
     """Nome para mostrar: o ID cru `s360:<id>` (sem nome porque não há ponte com o Zoho) vira
     "s360:<id> (sem cadastro no Zoho)". Nome vazio cai no id. Idempotente."""
@@ -55,21 +92,23 @@ def _colunas(df: pd.DataFrame, id_col: str, nome_col: str) -> pd.DataFrame:
     vazio = pd.Series(pd.NA, index=df.index, dtype=object)
     return pd.DataFrame({"chave": df[id_col], "nome": df[nome_col] if nome_col in df else vazio,
                          "segmento": df["segmento"] if "segmento" in df else vazio,
-                         "amostras_12m": df["realizado_12m"] if "realizado_12m" in df else vazio})
+                         "amostras_12m": df["realizado_12m"] if "realizado_12m" in df else vazio,
+                         "potencial_12m": df["potencial_12m"] if "potencial_12m" in df else vazio})
 
 
 def _base(saidas: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Uma linha por cliente: chave, nome, segmento, amostras_12m."""
+    """Uma linha por cliente: chave, nome, segmento, amostras_12m, potencial_12m."""
     rc = saidas.get("resumo_cliente")
     if rc is not None and len(rc):
         b = _colunas(rc, "cliente_id", "cliente_nome")
     else:
         pa = saidas.get("pct_achieved")
         if pa is None or not len(pa):
-            return pd.DataFrame(columns=["chave", "nome", "segmento", "amostras_12m"])
+            return pd.DataFrame(columns=["chave", "nome", "segmento", "amostras_12m", "potencial_12m"])
         pa = pa[pa["nivel"] == "cliente"] if "nivel" in pa else pa
         b = _colunas(pa, "entidade_id", "entidade_nome")
     b = b.assign(chave=b["chave"].astype(str), amostras_12m=pd.to_numeric(b["amostras_12m"], errors="coerce").fillna(0.0),
+                 potencial_12m=pd.to_numeric(b["potencial_12m"], errors="coerce"),
                  segmento=b["segmento"].fillna(SEM_SEGMENTO).astype(str))
     return b.sort_values("amostras_12m", ascending=False).drop_duplicates("chave").reset_index(drop=True)
 
@@ -121,6 +160,56 @@ def _duplicados(base: pd.DataFrame, contas: pd.DataFrame | None) -> pd.DataFrame
     return d.assign(_p=peso).sort_values(["_p", "chave", "amostras_12m"], ascending=[False, True, False]).drop(columns="_p")
 
 
+DETALHE_ID = {"s360": "cliente S360 sem ponte com o Zoho: cadastrar o código ERP/Protheus (id_cigam/codigo_legado) "
+                      "que case com uma conta Zoho",
+              "zoho": "conta Zoho sem CNPJ (entidade zoho:<id>) e sem razão social nas saídas: preencher CNPJ e "
+                      "razão social no Zoho",
+              "protheus": "código Protheus sem conta no Zoho: criar a conta (com erp_id) no Zoho"}
+
+
+def _so_id(b: pd.DataFrame) -> pd.DataFrame:
+    """T122: clientes que aparecem só pelo ID, por volume 12m."""
+    d = b.loc[[id_cru(n, k) for n, k in zip(b["nome"], b["chave"], strict=True)]].copy()
+    d["nome"] = [rotulo_cliente(n, k) for n, k in zip(d["nome"], d["chave"], strict=True)]
+    d["detalhe"] = [DETALHE_ID.get(k.split(":", 1)[0], "sem nome nas saídas") for k in d["chave"]]
+    return d
+
+
+def _nome_repetido(b: pd.DataFrame) -> pd.DataFrame:
+    """T122: o mesmo nome em IDs diferentes e raiz de CNPJ fictícia; grupos pelo volume somado, maior primeiro."""
+    d = b.loc[[not id_cru(n, k) for n, k in zip(b["nome"], b["chave"], strict=True)]].copy()
+    d["_g"] = d["nome"].map(lambda x: chave_rotulo(x) if isinstance(x, str) else "")
+    d = d[d["_g"] != ""]
+    d["n_contas"] = d.groupby("_g")["chave"].transform("nunique")
+    d["_f"] = d["chave"].map(raiz_ficticia).astype(bool)
+    d = d[(d["n_contas"] > 1) | d["_f"]]
+    if d.empty:
+        return d.drop(columns=["_g", "_f"])
+    d = d.assign(_p=d.groupby("_g")["amostras_12m"].transform("sum")).sort_values(
+        ["_p", "_g", "amostras_12m", "chave"], ascending=[False, True, False, True])
+    ids: dict[str, list[str]] = {}
+    for g, k, s in zip(d["_g"], d["chave"], d["segmento"], strict=True):
+        ids.setdefault(g, []).append(f"{k} ({s})")
+    det = []
+    for g, n, f, k in zip(d["_g"], d["n_contas"], d["_f"], d["chave"], strict=True):
+        partes = [f"mesmo nome em {n} IDs: {' | '.join(ids[g])}; unificar no Zoho (uma conta por cliente)"] if n > 1 else []
+        if f:
+            partes.append(f"raiz de CNPJ fictícia ({k}): corrigir o CNPJ no Zoho")
+        det.append("; ".join(partes))
+    return d.assign(detalhe=det).drop(columns=["_g", "_f", "_p"])
+
+
+def _achieved_alto(b: pd.DataFrame) -> pd.DataFrame:
+    """T122: % Achieved acima de `LIMITE_ACHIEVED` (só com potencial > 0), por volume 12m."""
+    pot = b["potencial_12m"]
+    d = b[(pot > 0) & (b["amostras_12m"] > LIMITE_ACHIEVED * pot)].copy()
+    d["nome"] = [rotulo_cliente(n, k) for n, k in zip(d["nome"], d["chave"], strict=True)]
+    d["detalhe"] = [f"% Achieved {_fmt(r / p * 100)}% ({_fmt(r)} amostras em 12 meses para potencial {_fmt(p)}): a "
+                    "frota cadastrada não explica o volume (frota de terceiros ou equipamento sem cadastro); conferir "
+                    "os equipamentos no S360" for r, p in zip(d["amostras_12m"], d["potencial_12m"], strict=True)]
+    return d
+
+
 def _corte(saidas: dict[str, pd.DataFrame]) -> str:
     for nome in ("resumo_cliente", "pct_achieved", "forecast_consumo"):
         df = saidas.get(nome)
@@ -131,7 +220,7 @@ def _corte(saidas: dict[str, pd.DataFrame]) -> str:
 
 def gerar(saidas: dict[str, pd.DataFrame], contas: pd.DataFrame | None = None,
           clientes: pd.DataFrame | None = None) -> pd.DataFrame:
-    """As três listas num DataFrame só (colunas `COLUNAS`), cada uma por volume 12m e numerada a partir de 1.
+    """As listas (`LISTAS`) num DataFrame só (colunas `COLUNAS`), cada uma por volume 12m e numerada a partir de 1.
     `contas`: contas Zoho cruas (coluna `segmento`), para a lista de rótulos da origem; `clientes`: cadastro S360
     (`cliente_id`, `id_cigam`, `codigo_legado`), para dizer por que o cliente ficou sem ponte."""
     b = _base(saidas)
@@ -145,7 +234,8 @@ def gerar(saidas: dict[str, pd.DataFrame], contas: pd.DataFrame | None = None,
     ss["nome"] = [rotulo_cliente(n, k) for n, k in zip(ss["nome"], ss["chave"], strict=True)]
     ss["detalhe"] = "sem segmento no Zoho" + pd.Series(
         [" (e sem ponte S360→Zoho)" if sem_cadastro(k) else "" for k in ss["chave"]], index=ss.index, dtype=object)
-    partes = [(L_SEM_PONTE, sp), (L_SEM_SEGMENTO, ss), (L_DUPLICADO, _duplicados(b, contas))]
+    partes = [(L_SEM_PONTE, sp), (L_SEM_SEGMENTO, ss), (L_DUPLICADO, _duplicados(b, contas)),
+              (L_SO_ID, _so_id(b)), (L_NOME_REPETIDO, _nome_repetido(b)), (L_ACHIEVED_ALTO, _achieved_alto(b))]
     out = [df.assign(lista=nome, posicao=range(1, len(df) + 1)) for nome, df in partes if len(df)]
     if not out:
         return pd.DataFrame(columns=COLUNAS)
@@ -176,12 +266,13 @@ def ler(pasta: Path) -> pd.DataFrame | None:
 def resumo(pend: pd.DataFrame | None) -> dict:
     """Contagens e participação no volume 12m por lista (para o texto do relatório)."""
     if pend is None or not len(pend):
-        return {L: {"n": 0, "pct": 0.0} for L in LISTAS}
+        return {L: {"n": 0, "pct": 0.0, "grupos": 0} for L in LISTAS}
     out = {}
-    for L in LISTAS:
+    for L in LISTAS:   # CSV de rodada anterior à T122 não tem as listas novas: contam 0
         d = pend[pend["lista"] == L]
         n = int(d["chave"].nunique()) if L == L_DUPLICADO else len(d)
-        out[L] = {"n": n, "pct": float(pd.to_numeric(d["pct_amostras_12m"], errors="coerce").sum())}
+        grupos = int(d["nome"].astype(str).map(chave_rotulo).nunique()) if L == L_NOME_REPETIDO else n
+        out[L] = {"n": n, "pct": float(pd.to_numeric(d["pct_amostras_12m"], errors="coerce").sum()), "grupos": grupos}
     return out
 
 
@@ -194,6 +285,9 @@ def top(pend: pd.DataFrame | None, n: int = 10) -> dict[str, pd.DataFrame]:
         d = pend[pend["lista"] == L]
         if L == L_DUPLICADO:
             d = d[d["chave"].isin(d["chave"].drop_duplicates().head(n))]
+        elif L == L_NOME_REPETIDO:   # top n nomes (grupos), com todos os IDs de cada um
+            g = d["nome"].astype(str).map(chave_rotulo)
+            d = d[g.isin(g.drop_duplicates().head(n))]
         else:
             d = d.head(n)
         if not len(d):
@@ -201,8 +295,10 @@ def top(pend: pd.DataFrame | None, n: int = 10) -> dict[str, pd.DataFrame]:
         t = pd.DataFrame({"cliente" if L != L_DUPLICADO else "grafia": d["nome"].astype(str),
                           "amostras 12m": pd.to_numeric(d["amostras_12m"], errors="coerce"),
                           "% do volume": pd.to_numeric(d["pct_amostras_12m"], errors="coerce") * 100})
-        if L == L_SEM_PONTE and d["detalhe"].nunique() > 1:   # sem o cadastro S360 o texto é igual para todos
-            t["o que falta"] = d["detalhe"].astype(str).to_numpy()
+        if L == L_NOME_REPETIDO:
+            t.insert(1, "id", d["chave"].astype(str).to_numpy())
+        if (L == L_SEM_PONTE and d["detalhe"].nunique() > 1) or L in (L_SO_ID, L_NOME_REPETIDO, L_ACHIEVED_ALTO):
+            t["o que falta"] = d["detalhe"].astype(str).to_numpy()   # sem ponte: sem o cadastro S360 o texto é igual
         elif L == L_DUPLICADO:
             t["contas no Zoho"] = pd.to_numeric(d["n_contas"], errors="coerce").to_numpy()
         out[L] = t.reset_index(drop=True)

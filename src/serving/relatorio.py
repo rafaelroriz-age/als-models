@@ -9,7 +9,8 @@ módulo conta o resultado como uma história curta, para quem não acompanhou o 
   5. Clientes            — maior potencial não capturado e distribuição do % Achieved
   6. Alertas             — quedas > 20% no mês do alerta (periodo de `alertas`), confirmadas em meses seguidos
   7. Cuidados de leitura — limitações calculadas a partir das próprias saídas
-  8. Pendências de cadastro — s360 sem ponte, sem_segmento e rótulos quase duplicados (T114, pendencias_cadastro)
+  8. Pendências de cadastro — s360 sem ponte, sem_segmento e rótulos quase duplicados (T114, pendencias_cadastro);
+                            só ID cru, nome repetido/raiz fictícia e % Achieved > 300% (T122)
   9. Apêndice técnico    — contrato G4, tabelas e níveis
 Sai em Markdown (copiar para o Teams/e-mail) e em HTML com gráfico (`displayHTML` no Fabric); grava `relatorio.md`
 e `relatorio.html` na pasta de saída. Texto e formatação em `relatorio_texto`, HTML em `relatorio_html`.
@@ -276,6 +277,11 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         f["pend_sem_ponte"], f["pend_sem_ponte_pct"] = rp["s360_sem_ponte"]["n"], rp["s360_sem_ponte"]["pct"]
         f["pend_sem_segmento"], f["pend_sem_segmento_pct"] = rp["sem_segmento"]["n"], rp["sem_segmento"]["pct"]
         f["pend_duplicados"] = rp["segmento_quase_duplicado"]["n"]
+        pc_ = pendencias_cadastro   # T122: só ID cru, nome repetido/raiz fictícia e % Achieved > 300%
+        f["pend_so_id"], f["pend_so_id_pct"] = rp[pc_.L_SO_ID]["n"], rp[pc_.L_SO_ID]["pct"]
+        f["pend_nome_repetido"] = rp[pc_.L_NOME_REPETIDO]["n"]
+        f["pend_nome_repetido_grupos"] = rp[pc_.L_NOME_REPETIDO]["grupos"]
+        f["pend_achieved_alto"], f["pend_achieved_alto_pct"] = rp[pc_.L_ACHIEVED_ALTO]["n"], rp[pc_.L_ACHIEVED_ALTO]["pct"]
     fv = saidas.get("forecast_vendas")
     f["tem_vendas"] = bool(fv is not None and len(fv)) or "forecast_vendas" in (ex.get("fora_da_rodada") or {})
     _extras(f, ex, hoje)
@@ -417,12 +423,18 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
 
 
 def pendencias_texto(f: dict) -> str:
-    """Uma frase com o tamanho das três listas de pendências (T114)."""
+    """Duas frases com o tamanho das listas de pendências (T114; a segunda, T122)."""
+    t122 = (f" Além disso, {_n(f.get('pend_so_id', 0))} clientes aparecem só pelo ID (s360:/zoho:/protheus:, "
+            f"{_pct(f.get('pend_so_id_pct', 0), 1)} das amostras), {_n(f.get('pend_nome_repetido', 0))} IDs repetem "
+            f"{_n(f.get('pend_nome_repetido_grupos', 0))} nome(s) ou usam raiz de CNPJ fictícia e "
+            f"{_n(f.get('pend_achieved_alto', 0))} clientes passam de 300% de % Achieved "
+            f"({_pct(f.get('pend_achieved_alto_pct', 0), 1)} das amostras): a frota cadastrada não explica o volume "
+            "(frota de terceiros ou equipamento sem cadastro).")
     return (f"{_n(f.get('pend_sem_ponte', 0))} clientes S360 sem cadastro no Zoho "
             f"({_pct(f.get('pend_sem_ponte_pct', 0), 1)} das amostras de 12 meses), "
             f"{_n(f.get('pend_sem_segmento', 0))} clientes sem segmento ({_pct(f.get('pend_sem_segmento_pct', 0), 1)}) e "
             f"{_n(f.get('pend_duplicados', 0))} segmento(s) com grafias quase duplicadas. Lista completa em "
-            f"`saida/{pendencias_cadastro.ARQUIVO}`; corrigir no Zoho/S360 tira esses clientes do `sem_segmento`.")
+            f"`saida/{pendencias_cadastro.ARQUIVO}`; corrigir no Zoho/S360 tira esses clientes do `sem_segmento`." + t122)
 
 
 def html(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, extras: dict | None = None) -> str:
