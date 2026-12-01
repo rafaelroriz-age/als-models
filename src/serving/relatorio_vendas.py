@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.serving import layout_als, totais_relatorio, viz_als
+from src.serving import avisos, layout_als, totais_relatorio, viz_als
 from src.serving.relatorio_executivo import SEM_LAB, SEM_PAIS, rotulos_lab
 from src.serving.relatorio_html import _kpi, _sec, _tab_html
 from src.serving.relatorio_texto import _mes, _mil, _n, _pct
@@ -163,7 +163,7 @@ function grafico(o){const tr=[],x=D.m;
  tr.push({type:'scatter',mode:'lines',name:'faixa p10–p90',x,y:o.p90,fill:'tonexty',fillcolor:C.faixa,line:{width:0}});
  tr.push({type:'scatter',mode:'lines+markers',name:'previsão (p50)',x,y:o.p50,line:{color:C.prev,width:2,dash:'dash'},marker:{size:4}});
  A.draw('g-prev',tr,A.layout({height:360,margin:{l:80,r:20,t:10,b:40},xaxis:{type:'date',tickformat:'%b/%y'},yaxis:{title:{text:'R$'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}));
- const cp=[{type:'bar',name:'recorrente',x,y:o.rec,marker:{color:C.navy}},{type:'bar',name:'não recorrente ativo',x,y:o.nrec,marker:{color:C.claro}}];
+ const cp=[{type:'bar',name:'recorrente (Forecast 27)',x,y:o.rec,marker:{color:C.navy}},{type:'bar',name:'não recorrente ativo',x,y:o.nrec,marker:{color:C.claro}}];
  if(o.churn.some(v=>v>0))cp.push({type:'bar',name:'churn (perda)',x,y:o.churn.map(v=>-v),marker:{color:C.bad}});
  A.draw('g-comp',cp,A.layout({height:320,barmode:'relative',margin:{l:80,r:20,t:10,b:40},xaxis:{type:'date',tickformat:'%b/%y'},yaxis:{title:{text:'R$'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}));}
 function tabela(id,k,titulo){const el=document.getElementById(id);
@@ -238,37 +238,40 @@ def aviso_escopo(t: dict) -> str | None:
             f"{_pct(b_tot, 1, True)}, então o realizado tende a ficar {lado} do p50.")
 
 
-LIMIAR_SAZONAL = 0.15
+LIMIAR_SAZONAL = avisos.LIMIAR_SAZONAL     # T120; T125: definido no helper comum
 
 
 def aviso_sazonal(t: dict, limiar: float = LIMIAR_SAZONAL) -> str | None:
     """T120: a previsão é plana (D44), mas há meses historicamente fracos ou fortes (dez/25 faturou R$ 4,93 mi contra
-    média de ~R$ 6,9 mi). Para os 3 primeiros meses previstos, compara o mesmo mês do ano anterior com a média dos 12
-    meses realizados mais recentes; acima de `limiar` de desvio, diz que o realizado tende a ficar abaixo/acima do p50.
+    média de ~R$ 6,9 mi). T125: a conta é a do helper comum aos dois KPIs (`avisos.meses_fora_do_padrao`): para os 3
+    primeiros meses previstos, o mesmo mês do ano anterior contra a média dos 12 meses fechados (antes do corte)
+    mais recentes; acima de `limiar` de desvio, diz que o realizado tende a ficar abaixo/acima do p50.
     None sem histórico ou sem desvio."""
     fv, vm = t.get("forecast_vendas"), t.get("vendas_mensal")
     if fv is None or not len(fv) or vm is None or len(vm) < 12:
         return None
     tot = fv[fv["nivel"] == "total"].assign(periodo=lambda x: pd.to_datetime(x["periodo"])).sort_values("periodo")
+    corte = pd.to_datetime(fv["data_corte"]).max()
     v = vm.assign(periodo=pd.to_datetime(vm["periodo"])).sort_values("periodo").set_index("periodo")["faturamento"]
-    media = float(v.tail(12).mean())
-    if not media > 0:
+    saz = avisos.meses_fora_do_padrao(v[v.index < corte], tot.set_index("periodo")["faturamento_p50"], limiar)
+    if saz is None:
         return None
-    partes, lados = [], set()
-    for r in tot.head(3).itertuples(index=False):
-        aa = r.periodo - pd.DateOffset(years=1)
-        if aa not in v.index or not np.isfinite(v[aa]):
-            continue
-        d = float(v[aa]) / media - 1
-        if abs(d) >= limiar:
-            lados.add("abaixo" if d < 0 else "acima")
-            partes.append(f"{_mes(aa)} faturou {_r(v[aa])} ({_pct(d, 0, True)} sobre a média), contra "
-                          f"{_r(r.faturamento_p50)} previstos para {_mes(r.periodo)}")
-    if not partes:
-        return None
-    lado = lados.pop() if len(lados) == 1 else "abaixo ou acima"
+    partes = [f"{_mes(m['mes_aa'])} faturou {_r(m['real_aa'])} ({_pct(m['desvio'], 0, True)} sobre a média), contra "
+              f"{_r(m['prev'])} previstos para {_mes(m['mes'])}" for m in saz["meses"]]
     return (f"Sazonalidade: a previsão é plana mês a mês, mas {'; '.join(partes)}. A média dos últimos 12 meses é "
-            f"{_r(media)}; nesses meses o realizado tende a ficar {lado} do p50.")
+            f"{_r(saz['media'])}; nesses meses o realizado tende a ficar {saz['lado']} do p50.")
+
+
+def frase_recorrente(t: dict) -> str | None:
+    """T125: "recorrente" no faturamento é a classe do Forecast 27 (Protheus), não a do S360 do consumo."""
+    vc = t.get("vendas_classes")
+    if vc is None or not len(vc) or "classe" not in vc:
+        return None
+    n = int(vc.loc[vc["classe"].astype(str) == "recorrente", "clientes"].sum())
+    return (f"\"Recorrente\" aqui é a classe do {avisos.ORIGEM_CLASSE['vendas']}, calculada sobre o faturamento do "
+            f"Protheus: {n} clientes faturaram em pelo menos 6 dos últimos 12 meses, o último nos últimos 90 dias. "
+            f"No relatório de consumo, \"recorrente\" é a classe do {avisos.ORIGEM_CLASSE['consumo']} (mesma regra "
+            "sobre as amostras), com outro universo de clientes: os dois números não se comparam.")
 
 
 def _ano_anterior(vm: pd.DataFrame | None, meses: list[pd.Timestamp]) -> float | None:
@@ -386,7 +389,8 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
         ["mês", "recorrente_base", "nao_recorrente", "churn", "var_mercado", "faturamento_p10", "faturamento_p50",
          "faturamento_p90"]]
     corpo.append(_sec("Componentes do total (Forecast 27)", _tab_html(comp)))
-    for nome, titulo in (("vendas_parametros", "R$ por amostra (12 meses)"), ("vendas_classes", "Classes de cliente")):
+    for nome, titulo in (("vendas_parametros", "R$ por amostra (12 meses)"),
+                         ("vendas_classes", f"Classes de cliente ({avisos.ORIGEM_CLASSE['vendas']})")):
         df = t.get(nome)
         if df is not None and len(df):
             df = df.drop(columns=[c for c in ("data_corte",) if c in df])
@@ -394,7 +398,8 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
                 df = df.assign(pct_receita=df["pct_receita"].map(_pct_auto))
             if "em_escopo" in df:
                 df = df.assign(em_escopo=df["em_escopo"].map(lambda v: "—" if pd.isna(v) else ("sim" if v else "não")))
-            corpo.append(_sec(titulo, _tab_html(df)))
+            nota = frase_recorrente(t) if nome == "vendas_classes" else None     # T125: universo da classe
+            corpo.append(_sec(titulo, _tab_html(df) + (f"<p class='muted'>{_h.escape(nota)}</p>" if nota else "")))
     btm = t.get("backtest_vendas_metricas")
     bt = t.get("backtest_vendas")
     if btm is not None and len(btm):

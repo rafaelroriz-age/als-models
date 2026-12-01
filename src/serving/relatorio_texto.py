@@ -277,6 +277,30 @@ def como_chegamos(f: dict) -> list[str]:
     return out
 
 
+def aviso_sazonal(f: dict) -> str | None:
+    """T125: como o T120 do vendas, avisa quando os primeiros meses previstos caem em meses que no ano anterior se
+    afastaram ≥ 15% da média dos 12 meses maduros e a previsão não repete esse desvio (`f["sazonal"]`, calculado por
+    `avisos.meses_fora_do_padrao`). None sem desvio."""
+    saz = f.get("sazonal")
+    if not saz:
+        return None
+    partes = [f"{_mes(m['mes_aa'])} teve {_mil(m['real_aa'])} amostras ({_pct(m['desvio'], 0, True)} sobre a média), "
+              f"contra {_mil(m['prev'])} previstas para {_mes(m['mes'])}" for m in saz["meses"]]
+    return (f"**Sazonalidade:** a previsão não repete o padrão do ano: {'; '.join(partes)}. A média dos 12 meses "
+            f"fechados é {_mil(saz['media'])}; nesses meses o realizado tende a ficar {saz['lado']} do p50.")
+
+
+def frase_recorrente(f: dict) -> str | None:
+    """T125: "recorrente" no consumo é a classe do S360; no faturamento é a do Forecast 27 (outro universo)."""
+    n = f.get("n_recorrente")
+    if n is None:
+        return None
+    return (f"**\"Recorrente\" aqui é a classe do S360:** {_n(n)} clientes mandaram amostra em pelo menos 6 dos "
+            "últimos 12 meses, a última nos últimos 90 dias. No relatório de vendas, \"recorrente\" é a classe do "
+            "Forecast 27 (mesma regra sobre o faturamento do Protheus), com outro universo de clientes: os dois "
+            "números não se comparam.")
+
+
 def cuidados(f: dict) -> list[str]:
     """Limitações que o leitor precisa ter em mente, calculadas a partir das saídas."""
     c = []
@@ -297,6 +321,9 @@ def cuidados(f: dict) -> list[str]:
             txt += (f" Na seção 3, a variação contra o mesmo mês do ano anterior vai de {_pct(f['var_aa_min'], 1, True)} "
                     f"a {_pct(f['var_aa_max'], 1, True)} só porque a previsão é plana e o ano passado não foi.")
         c.append(txt)
+    saz = aviso_sazonal(f)
+    if saz:
+        c.append(saz)
     if not _vazio(f.get("faixa_media")) and f["faixa_media"] >= 0.2:
         c.append(f"**A faixa provável é larga (±{_pct(f['faixa_media'])} do cenário central, em média).** Use o cenário "
                  "central para planejar e a faixa como alerta de risco.")
@@ -354,6 +381,9 @@ def cuidados(f: dict) -> list[str]:
     if f.get("alerta_zero"):
         c.append(f"**{f['alerta_zero']} alertas de queda têm mês atual com 0–1 amostra**: pode ser atraso de envio ou "
                  "troca de cadastro, não necessariamente perda do cliente.")
+    rec = frase_recorrente(f)
+    if rec:
+        c.append(rec)
     fora = [x for x, falta in (("métricas de backtest (rodar o notebook als_52)", not f.get("venc")),
                                 ("previsão de vendas/faturamento (KPI 2)", not f.get("tem_vendas")),
                                 ("churn de compartimento (depende de horímetro)", True)) if falta]
