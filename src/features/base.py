@@ -70,6 +70,18 @@ def _moda(s: pd.Series):
     return s.value_counts().sort_index().idxmax() if len(s) else pd.NA
 
 
+def padronizar_segmento(seg: pd.Series) -> pd.Series:
+    """Rótulos de segmento quase iguais viram um só (T115): mesma chave da auditoria (`_norm_rotulo`: minúsculas, só
+    [a-z0-9]), fica a grafia mais frequente; no empate, a primeira em ordem alfabética. Ex.: "Mid Stream" e
+    "Mid-stream"; "Extraction (Up-stream)" e "Extraction Up Stream"."""
+    s = seg.astype("string")
+    chave = s.str.lower().str.replace(r"[^a-z0-9]", "", regex=True)
+    cont = pd.DataFrame({"chave": chave, "rotulo": s}).dropna().value_counts().reset_index(name="n")
+    escolha = (cont.sort_values(["chave", "n", "rotulo"], ascending=[True, False, True])
+               .drop_duplicates("chave").set_index("chave")["rotulo"])
+    return chave.map(escolha).astype("string").where(s.notna())
+
+
 def mapa_zoho(accounts: pd.DataFrame) -> pd.DataFrame:
     """Uma linha por conta Zoho: zoho_id, raiz, erp_id, cod_protheus, nome, segmento, entidade (raiz ou `zoho:<id>`)."""
     z = accounts.copy()
@@ -78,6 +90,7 @@ def mapa_zoho(accounts: pd.DataFrame) -> pd.DataFrame:
     z["cod_protheus"] = codigo_protheus_zoho(z["erp_id"], z["conta"])
     z["nome"] = normalizar_nome(z["razao_social"]) if "razao_social" in z else pd.Series(pd.NA, index=z.index, dtype="string")
     z["segmento"] = z["segmento"].astype("string").str.strip().replace({"N/A": pd.NA, "": pd.NA})
+    z["segmento"] = padronizar_segmento(z["segmento"])   # T115: rótulos quase duplicados do Zoho
     z["entidade"] = z["raiz"].fillna("zoho:" + z["zoho_id"].astype("string"))
     return z[["zoho_id", "raiz", "erp_id", "cod_protheus", "nome", "segmento", "entidade"]]
 

@@ -129,3 +129,18 @@ def test_cobertura_ponderada_pelo_volume():
     pesos = pd.DataFrame({"k": ["a", "b", "c", "d"], "v": [60.0, 30.0, 10.0, 0.0]})
     c = cobertura_ponderada(mapa, pesos, "k", "v")
     assert (c["chaves"], c["chaves_com_ponte"], c["pct_chaves"], c["pct_peso"]) == (4, 2, 50.0, 70.0)
+
+
+def test_t115_segmentos_quase_duplicados_viram_um_rotulo():
+    from src.features.base import padronizar_segmento
+    s = pd.Series(["Mid Stream", "Mid-stream", "Mid-stream", "Extraction (Up-stream)", "Extraction Up Stream",
+                   "Extraction Up Stream", "Railway", None], dtype="string")
+    p = padronizar_segmento(s)
+    assert p.tolist()[:7] == ["Mid-stream"] * 3 + ["Extraction Up Stream"] * 3 + ["Railway"]
+    assert pd.isna(p.iat[7])
+    empate = padronizar_segmento(pd.Series(["B-x", "B x"], dtype="string"))
+    assert empate.nunique() == 1                       # empate: uma grafia só, estável
+    zz = pd.concat([_zoho(), _zoho().assign(zoho_id=lambda d: d["zoho_id"] + "b",
+                                            segmento=["railway", "N/A", "Lubricants", None])], ignore_index=True)
+    z = mapa_zoho(zz)
+    assert set(z["segmento"].dropna()) == {"Railway", "Lubricants"}
