@@ -156,3 +156,64 @@ def test_gravar_diario_valida_e_grava_parquet_e_json(tmp_path):
     ruim = d.assign(pct_previsto=9.0)
     assert not ac.gravar_diario(ruim, tmp_path / "x")["aprovado"]
     assert not (tmp_path / "x" / "acompanhamento_diario.parquet").exists()
+
+
+# ---------------------------------------------------------------- T104: atraso de lançamento no diário
+def _atraso(pares: dict[int, int]) -> pd.DataFrame:
+    """Resultado de sql_atraso_amostra: [dias, amostras] (dias entre coleta e entrada no laboratório)."""
+    return pd.DataFrame({"dias": list(pares), "amostras": list(pares.values())})
+
+
+def test_sql_atraso_amostra_le_so_meses_maduros():
+    sql = ac.sql_atraso_amostra(MES)
+    assert "DATEDIFF(a.data_entrada_laboratorio, a.data_coleta)" in sql
+    assert "a.data_coleta >= '2025-11-01'" in sql                 # 12 meses antes do mês acompanhado
+    assert "a.data_coleta < '2026-08-03'" in sql                  # só coletas que já tiveram 90 dias para entrar
+    assert "GROUP BY" in sql and "excluido" in sql
+
+
+def test_curva_atraso_relativa_ao_fim_e_vazia_sem_dado():
+    g = ac.curva_atraso(_atraso({0: 2, 10: 2, 200: 6}), max_dias=30)   # 200 dias passa do fim: fica de fora
+    assert g.index[0] == 0 and g.index[-1] == 30
+    assert g.loc[0] == pytest.approx(0.5) and g.loc[9] == pytest.approx(0.5) and g.loc[10] == pytest.approx(1.0)
+    assert ac.curva_atraso(_atraso({})) is None and ac.curva_atraso(None) is None
+
+
+def test_fracao_chegada_mes_coleta_uniforme():
+    sem_atraso = ac.curva_atraso(_atraso({0: 1}))
+    assert ac.fracao_chegada_mes(sem_atraso, 15, 30) == pytest.approx(0.5)      # sem atraso = dias corridos
+    assert ac.fracao_chegada_mes(None, 15, 30) == pytest.approx(0.5)
+    dez = ac.curva_atraso(_atraso({10: 1}))                                       # toda amostra leva 10 dias
+    assert ac.fracao_chegada_mes(dez, 30, 30) == pytest.approx(20 / 30)          # coletas dos dias 1–20
+    assert ac.fracao_chegada_mes(dez, 10, 30) == 0.0
+    assert ac.fracao_chegada_mes(dez, 0, 30) == 0.0
+
+
+def test_ultimo_dia_com_atraso_nao_vira_queda():
+    """Leitura de 30/11 (caso de 01/12/2026): com 10 dias de atraso só 2/3 do mês chegou; 66 de p50 100 está no ritmo."""
+    fim = pd.Timestamp("2026-11-30")
+    dez = ac.curva_atraso(_atraso({10: 1}))
+    sem = ac.acompanhamento_diario(_serie({"c1": 66, "c2": 66, "c3": 66}), _previsao(), fim)
+    assert (sem["alerta_tipo"] == "queda_no_mes").sum() == 3                    # sem curva: 66% do mês inteiro = queda
+    d = ac.acompanhamento_diario(_serie({"c1": 66, "c2": 66, "c3": 66}), _previsao(), fim, curva_atraso=dez)
+    c1 = d.set_index("entidade_id").loc["c1"]
+    assert c1["fracao_esperada"] == pytest.approx(20 / 30)
+    assert c1["esperado_ate_hoje"] == pytest.approx(100 * 20 / 30)
+    assert c1["pct_ritmo"] == pytest.approx(0.99) and c1["projecao_mes"] == pytest.approx(99)
+    assert c1["situacao"] == "dentro" and d["alerta_tipo"].isna().all()
+    assert aprovado(validar("acompanhamento_diario", d))
+
+
+def test_com_atraso_alerta_exige_esperado_minimo():
+    """Com 10 dias de atraso, no dia 13 só as coletas dos dias 1–3 podiam ter chegado (esperado 10 < 50/3):
+    zero amostras ainda não é queda. No dia 16 o esperado (20) já basta e zero amostras vira sem envio."""
+    dez = ac.curva_atraso(_atraso({10: 1}))
+    zeros = _serie({"c1": 0, "c2": 0, "c3": 0})
+    cedo = ac.acompanhamento_diario(zeros, _previsao(), pd.Timestamp("2026-11-13"), curva_atraso=dez)
+    assert cedo.set_index("entidade_id").at["c1", "esperado_ate_hoje"] == pytest.approx(10)
+    assert cedo["alerta_tipo"].isna().all()
+    sem = ac.acompanhamento_diario(zeros, _previsao(), pd.Timestamp("2026-11-13"))
+    assert (sem["alerta_tipo"] == "queda_no_mes").sum() == 3                   # sem curva, o mesmo dia alertava
+    d16 = ac.acompanhamento_diario(zeros, _previsao(), pd.Timestamp("2026-11-16"), curva_atraso=dez)
+    assert d16.set_index("entidade_id").at["c1", "esperado_ate_hoje"] == pytest.approx(20)
+    assert (d16["alerta_tipo"] == "sem_envio_no_mes").sum() == 3

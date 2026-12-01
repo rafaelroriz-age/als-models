@@ -1538,9 +1538,9 @@ Tarefa T103 do BACKLOG.md (humana). Siga docs_fabric/31 §3 passo a passo e mand
 ```
 
 ### T104 · Diário desconta o atraso de lançamento (curva de completude)
-- **Status:** todo
+- **Status:** done
 - **Papel:** @especialista-dados
-- **Depende:** T103
+- **Depende:** T101
 - **Ambiente:** offline
 - **Dificuldade:** media
 - **Toca:** src/pipeline/acompanhamento.py, notebooks/50_dev/als_56_diario.py, tests/test_acompanhamento.py

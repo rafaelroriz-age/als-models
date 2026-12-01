@@ -147,7 +147,53 @@ FRACAO_MIN_ALERTA = 1 / 3                      # antes de ~10 dias o ritmo do m�
 FRACAO_MIN_SEM_ENVIO = 0.5                     # "nada no mês" só alerta a partir da metade do mês
 LIMIAR_QUEDA_RITMO = 0.20                      # RN-05: mais de 20% abaixo do esperado até a leitura
 BASE_MIN_DIARIO = 50.0                         # previsão do mês mínima para alertar (mesma base mínima da T45)
+# T104: com atraso de lançamento, alerta só quando já devia ter chegado o mínimo que a regra sem atraso exigia
+# (base mínima × 1/3 do mês, ~17 amostras); abaixo disso, 0 ou poucas amostras ainda é atraso normal
+ESPERADO_MIN_ALERTA = BASE_MIN_DIARIO * FRACAO_MIN_ALERTA
+MAX_DIAS_ATRASO = max(DIAS_COMPLETUDE)          # mesma janela da curva mensal: o que passa de 90 dias não conta
 _IDENT_TABELA = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*){0,2}$")
+
+
+def sql_atraso_amostra(mes, meses: int = 12, max_dias: int = MAX_DIAS_ATRASO) -> str:
+    """Atraso de lançamento por amostra (T104): quantas amostras entraram no laboratório `dias` depois da coleta
+    (0 a `max_dias`; acima disso, `max_dias` + 1), nas coletas dos `meses` anteriores ao mês acompanhado que já
+    tiveram `max_dias` dias para entrar. Base da `curva_atraso` do diário."""
+    mes = pd.Timestamp(mes)
+    desde = mes - pd.DateOffset(months=int(meses))
+    ate = mes - pd.Timedelta(days=int(max_dias))
+    return f"""
+        SELECT LEAST(GREATEST(DATEDIFF(a.data_entrada_laboratorio, a.data_coleta), 0), {int(max_dias) + 1}) AS dias,
+               COUNT(*) AS amostras
+        FROM v_als_src_amostra a
+        WHERE COALESCE(CAST(a.excluido AS INT), 0) = 0 AND a.data_entrada_laboratorio IS NOT NULL
+          AND a.data_coleta >= '{desde:%Y-%m-%d}' AND a.data_coleta < '{ate:%Y-%m-%d}'
+        GROUP BY 1"""
+
+
+def curva_atraso(atraso: pd.DataFrame | None, max_dias: int = MAX_DIAS_ATRASO) -> pd.Series | None:
+    """G(x), x = 0..`max_dias`: fração das amostras que entram até x dias depois da coleta, relativa às que entram
+    até `max_dias` (mesma base da `completude` mensal). `atraso`: [dias, amostras] de `sql_atraso_amostra`.
+    None sem dado."""
+    if atraso is None or atraso.empty:
+        return None
+    n = (atraso.assign(dias=atraso["dias"].astype(int).clip(lower=0, upper=max_dias + 1))
+         .groupby("dias")["amostras"].sum().reindex(range(max_dias + 2), fill_value=0))
+    acum = n.cumsum().astype(float)
+    base = float(acum.iloc[max_dias])
+    if base <= 0:
+        return None
+    return (acum.iloc[: max_dias + 1] / base).clip(upper=1.0).rename("fracao").rename_axis("dias")
+
+
+def fracao_chegada_mes(curva: pd.Series | None, dias: int, dias_mes: int) -> float:
+    """Fração do mês inteiro que já devia estar na base no fim do dia `dias` (T104): coleta uniforme no mês; a
+    amostra coletada no dia c já entrou se o atraso ≤ dias − c. Sem curva, dias corridos (dias ÷ dias do mês)."""
+    dias = max(int(dias), 0)
+    if curva is None:
+        return min(dias, dias_mes) / dias_mes
+    g = curva.to_numpy(dtype=float)
+    lags = np.minimum(np.arange(min(dias, dias_mes)), len(g) - 1)   # dias − c, para c = 1..dias
+    return float(g[lags].sum() / dias_mes)
 
 
 def janela_diaria(data_leitura=None, hoje: pd.Timestamp | None = None):
@@ -188,15 +234,17 @@ def previsao_do_mes(previsao: pd.DataFrame, mes: pd.Timestamp) -> pd.DataFrame:
 
 
 def acompanhamento_diario(serie: pd.DataFrame, previsao: pd.DataFrame, data_leitura, dias_defasagem: int = 0,
-                          base_min: float = BASE_MIN_DIARIO) -> pd.DataFrame:
+                          base_min: float = BASE_MIN_DIARIO, curva_atraso: pd.Series | None = None) -> pd.DataFrame:
     """Realizado do mês corrente até `data_leitura` × previsão do mês inteiro (p50 da última rodada mensal).
 
     `serie`: [nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, y] (dev.series_mensais com o mês
     parcial; só o mês da leitura é usado). `previsao`: forecast_consumo (Gold ou parquet) com o mês da leitura.
-    Esperado até hoje = p50 × (dias decorridos − `dias_defasagem`) ÷ dias do mês (pro rata em dias corridos; a
-    defasagem desconta o que foi coletado e ainda não entrou na base). Alertas só no nível cliente, com previsão do
-    mês ≥ `base_min`: `sem_envio_no_mes` (até 1 amostra e metade do mês passada) e `queda_no_mes` (ritmo mais de 20%
-    abaixo do esperado, depois de 1/3 do mês). Churn continua no mensal (M4, `resumo_cliente`)."""
+    Esperado até hoje = p50 × fração do mês que já devia estar na base: com `curva_atraso` (T104), a
+    `fracao_chegada_mes` (coletas até a leitura que já entraram no laboratório); sem ela, dias corridos ÷ dias do
+    mês. `dias_defasagem` desconta, além disso, dias de carga da Silver atrasados. Alertas só no nível cliente, com
+    previsão do mês ≥ `base_min` e esperado até hoje ≥ `ESPERADO_MIN_ALERTA`: `sem_envio_no_mes` (até 1 amostra e
+    metade do mês passada) e `queda_no_mes` (ritmo mais de 20% abaixo do esperado, depois de 1/3 do mês). Churn
+    continua no mensal (M4, `resumo_cliente`)."""
     from src.serving.contrato import CONTRATOS_ACOMPANHAMENTO
     cols = CONTRATOS_ACOMPANHAMENTO["acompanhamento_diario"].nomes()
     leitura = pd.Timestamp(data_leitura).normalize()
@@ -225,7 +273,8 @@ def acompanhamento_diario(serie: pd.DataFrame, previsao: pd.DataFrame, data_leit
 
     dias_mes = int(mes.days_in_month)
     dias = int(leitura.day)
-    fr = max(dias - int(dias_defasagem), 0) / dias_mes
+    fr = fracao_chegada_mes(curva_atraso, dias - int(dias_defasagem), dias_mes)
+    fr_cal = dias / dias_mes                     # tempo decorrido do mês: só para liberar os alertas
     p50 = d["prev_p50"].astype(float)
     d["periodo"], d["data_leitura"] = mes, leitura
     d["dias_decorridos"], d["dias_no_mes"], d["fracao_esperada"] = dias, dias_mes, fr
@@ -237,8 +286,9 @@ def acompanhamento_diario(serie: pd.DataFrame, previsao: pd.DataFrame, data_leit
     d["situacao"] = np.select([p50.isna(), proj < d["prev_p10"], proj > d["prev_p90"]],
                               ["sem_previsao", "abaixo", "acima"], "dentro")
 
-    pode = (d["nivel"] == "cliente") & (p50 >= base_min) & (fr >= FRACAO_MIN_ALERTA)
-    sem_envio = pode & (fr >= FRACAO_MIN_SEM_ENVIO) & (d["realizado_mes"] <= 1)
+    pode = ((d["nivel"] == "cliente") & (p50 >= base_min) & (fr_cal >= FRACAO_MIN_ALERTA)
+            & (d["esperado_ate_hoje"] >= ESPERADO_MIN_ALERTA - 1e-9))
+    sem_envio = pode & (fr_cal >= FRACAO_MIN_SEM_ENVIO) & (d["realizado_mes"] <= 1)
     queda = pode & ~sem_envio & (d["pct_ritmo"] < 1 - LIMIAR_QUEDA_RITMO)
     tipo = pd.Series(None, index=d.index, dtype=object)
     tipo[queda] = "queda_no_mes"

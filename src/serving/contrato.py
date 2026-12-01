@@ -336,7 +336,8 @@ ACOMPANHAMENTO_DIARIO = Contrato(
         _c("dias_decorridos", "int", descricao="dias do mês até a data de leitura, inclusive"),
         _c("dias_no_mes", "int", descricao="dias do mês acompanhado"),
         _c("fracao_esperada", "float",
-           descricao="fração do mês que já devia ter chegado: (dias decorridos − defasagem) ÷ dias do mês"),
+           descricao="fração do mês que já devia estar na base na leitura: coletas até a leitura que já "
+                     "entraram no laboratório pela curva de atraso (T104); sem curva, dias corridos ÷ dias do mês"),
         _c("realizado_mes", "float", descricao="amostras coletadas no mês até a data de leitura (observado)"),
         _c("prev_p10", "float", True, "previsão do mês inteiro, percentil 10, da última rodada mensal"),
         _c("prev_p50", "float", True, "previsão do mês inteiro, cenário central, da última rodada mensal"),

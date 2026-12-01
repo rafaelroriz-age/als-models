@@ -260,7 +260,7 @@ function renderDia(st){
     hovertemplate:'%{customdata}<extra></extra>'}]:[],A.layout({height:Math.max(240,28*l.length+90),showlegend:false,margin:{l:10,r:50,t:10,b:40},
     xaxis:{tickformat:'.0%',gridcolor:C.grade,rangemode:'tozero'},yaxis:{automargin:true,tickformat:'',rangemode:'normal'},
     shapes:[{type:'line',xref:'x',yref:'paper',x0:1,x1:1,y0:0,y1:1,line:{color:C.neutro,width:1,dash:'dot'}}]}),'Sem leitura diária para os filtros selecionados.');
-  document.getElementById('g-dia-nota').textContent=`Ritmo = realizado do mês ÷ o que já devia ter chegado até ${A.fmtData(d.leitura)} pela previsão (100% = no ritmo). Vermelho: mais de 20% abaixo.`;
+  document.getElementById('g-dia-nota').textContent=`Ritmo = realizado do mês ÷ o que já devia ter chegado até ${A.fmtData(d.leitura)} pela previsão, descontado o atraso normal entre coleta e entrada no laboratório (100% = no ritmo). Vermelho: mais de 20% abaixo.`;
 }
 
 // ── cenários ──

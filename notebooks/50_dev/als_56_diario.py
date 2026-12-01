@@ -19,7 +19,8 @@ import os
 
 lakehouse = os.environ.get("ALS_LAKEHOUSE", "LakehouseOel")
 data_leitura = os.environ.get("ALS_DATA_LEITURA", "")     # vazio = ontem (último dia carregado na Silver)
-dias_defasagem = int(os.environ.get("ALS_DIAS_DEFASAGEM", "0"))  # dias coletados que ainda não entraram na base
+dias_defasagem = int(os.environ.get("ALS_DIAS_DEFASAGEM", "0"))  # dias de carga da Silver atrasados (o atraso de
+# lançamento do laboratório já sai da curva de atraso, T104)
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")       # "1"/"true" grava als_fc_acompanhamento_diario (D27)
 schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
 
@@ -72,10 +73,17 @@ else:
     previsao = pd.read_parquet(SAIDA / "forecast_consumo.parquet")
     print(f"previsão: {SAIDA / 'forecast_consumo.parquet'}")
 print(f"amostras do mês: {int(amostras['amostras'].sum()) if len(amostras) else 0}")
+# T104: atraso entre coleta e entrada no laboratório nos 12 meses anteriores (coletas maduras); sem ele, o fim do mês
+# compara um mês ainda chegando com a previsão inteira e tudo vira queda
+CURVA_ATRASO = acompanhamento.curva_atraso(spark.sql(acompanhamento.sql_atraso_amostra(MES)).toPandas())
+_fr = acompanhamento.fracao_chegada_mes(CURVA_ATRASO, LEITURA.day - dias_defasagem, MES.days_in_month)
+print(f"fração do mês que já devia estar na base em {LEITURA:%d/%m}: {_fr:.1%} "
+      f"(dias corridos: {LEITURA.day / MES.days_in_month:.1%})" + ("" if CURVA_ATRASO is not None else "; sem curva"))
 
 # %%
 # Etapa D3: % do previsto, ritmo e alertas do mês parcial; grava Files e (se ligado) a Gold
-diario = acompanhamento.acompanhamento_diario(serie, previsao, LEITURA, dias_defasagem=dias_defasagem)
+diario = acompanhamento.acompanhamento_diario(serie, previsao, LEITURA, dias_defasagem=dias_defasagem,
+                                             curva_atraso=CURVA_ATRASO)
 rel_diario = acompanhamento.gravar_diario(diario, SAIDA)
 rel_diario["gold"] = []
 if GOLD and rel_diario["aprovado"]:

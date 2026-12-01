@@ -143,7 +143,7 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 - [ ] Teste do 3.6 concluído (execução agendada sozinha); em 02/12, a execução das 07:00 concluída.
 - [ ] Depois de baixar `saida/`: `python scripts/conferir_saida.py` sai com 0.
 
-**Conferência da rodada de 01/12** (exportações `data/als_kpi_mensal.html` e `data/als_kpi_diario.html`, não versionadas): os dois notebooks terminaram sem erro; achados no [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3 ("Rodada oficial de 01/12") e tarefas T104–T105.
+**Conferência da rodada de 01/12** (exportações `data/als_kpi_mensal.html` e `data/als_kpi_diario.html`, não versionadas): os dois notebooks terminaram sem erro; achados no [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3 ("Rodada oficial de 01/12") e tarefas T104–T105. **T104 feita (D41):** recolar só o `als_kpi_diario` (`python scripts/fabric_mesclar.py als_kpi_diario --clipboard als_kpi_diario`) e rodar de novo; a etapa D2 passa a imprimir `fração do mês que já devia estar na base em 30/11: ~57%`.
 
 ---
 
