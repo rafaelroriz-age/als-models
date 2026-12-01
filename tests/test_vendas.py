@@ -84,6 +84,17 @@ def test_previsao_com_oportunidades_e_classes(dados):
     assert cob["faturamento_12m"] == pytest.approx(12 * 6400) and cob["pct_faturamento_com_entidade"] == 1.0
 
 
+def test_cobertura_traz_diagnostico_h1(dados):
+    """T112: o funil do H1 vai para a cobertura (cobertura.json) para explicar um 0% ou um vazio."""
+    dg = vendas.montar(**dados, corte=CORTE, h=3)["cobertura"]["h1_diagnostico"]
+    assert dg["negocios_no_horizonte"] == 1 and dg["entidades_em_escopo"] == 1   # só a z1 (90%, viva)
+    assert dg["vivos_no_corte"] == 2 and dg["deals_sem_entidade"] == 1          # z9 não casa com conta da ponte
+    assert dg["motivo"] == "poucas_oportunidades" and dg["opp_total"] == pytest.approx(7000)
+    d = dados["deals"].assign(conta_id=[7, 8, 9])                                 # conta_id de outro tipo: não casa
+    dg = vendas.montar(**{**dados, "deals": d}, corte=CORTE, h=3)["cobertura"]["h1_diagnostico"]
+    assert dg["motivo"] == "deals_sem_entidade"
+
+
 def test_relatorio_so_agregados_e_gravar(dados, tmp_path):
     r = vendas.montar(**dados, corte=CORTE)
     md = vendas.relatorio_markdown(r)

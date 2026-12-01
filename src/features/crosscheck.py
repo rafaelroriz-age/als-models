@@ -17,6 +17,14 @@ from src.features.regras import ParametrosRecorrencia, inicio_mes
 from src.models.baselines import regra_forecast27
 
 VARIANTES = ("base", "soma", "desconta_escopo", "desconta_parcial")
+MIN_NEGOCIOS_H1 = 5   # abaixo disso o % de dupla contagem não informa nada (T112): o relatório mostra "—" e o motivo
+
+
+def _vivo(d: pd.DataFrame, corte: pd.Timestamp) -> pd.Series:
+    """Negócio vivo no corte: criado até o corte, não perdido e não fechado até o corte."""
+    real = pd.to_datetime(d["data_fechamento_real"])
+    return (pd.to_datetime(d["data_criacao"]) <= corte + pd.Timedelta(days=1)) & d["estagio"].ne("Closed Lost") \
+        & (real.isna() | (real > corte))
 
 
 def oportunidades_conhecidas(deals: pd.DataFrame, corte, alvo, limiar: float = 80, estrito: bool = True,
@@ -30,11 +38,7 @@ def oportunidades_conhecidas(deals: pd.DataFrame, corte, alvo, limiar: float = 8
     corte, alvo = pd.Timestamp(corte), inicio_mes(pd.Timestamp(alvo))
     d = deals.dropna(subset=["entidade", "data_fechamento_prevista"]).copy()
     prob = pd.to_numeric(d["probabilidade"], errors="coerce")
-    d = d[(prob > limiar) if estrito else (prob >= limiar)]
-    real = pd.to_datetime(d["data_fechamento_real"])
-    vivo = (pd.to_datetime(d["data_criacao"]) <= corte + pd.Timedelta(days=1)) & d["estagio"].ne("Closed Lost") \
-        & (real.isna() | (real > corte))
-    d = d[vivo].copy()
+    d = d[((prob > limiar) if estrito else (prob >= limiar)) & _vivo(d, corte)].copy()
     ini = inicio_mes(pd.to_datetime(d["data_fechamento_prevista"]))
     valor = pd.to_numeric(d["valor"], errors="coerce").fillna(0.0)
     if ratear:
@@ -114,3 +118,46 @@ def risco_dupla_contagem(prev: pd.DataFrame, fat_ganhas: pd.DataFrame | None = N
         out["pct_ganhas_com_faturamento_no_mes"] = round(
             100 * float((fat_ganhas["faturamento_mes_fechamento"] > 0).mean()), 2)
     return out
+
+
+def diagnostico_h1(deals: pd.DataFrame, corte, meses, escopo, limiar: float = 80, estrito: bool = True) -> dict:
+    """Por que o H1 dá o que dá no corte (T112): funil dos negócios até as oportunidades do horizonte.
+
+    Num corte em tempo real as ganhas já fecharam antes do corte (saem por não estarem vivas) e o que sobra aberto
+    costuma estar no limiar (Follow-Up = 80%), que a regra estrita (> limiar) deixa fora. Sem o funil, o "0%" do
+    relatório parece erro. `meses`: meses-alvo do horizonte; `escopo`: entidades que a base do Forecast 27 projeta.
+    `motivo`: `deals_sem_entidade`, `sem_oportunidade_acima_do_limiar`, `poucas_oportunidades` (< MIN_NEGOCIOS_H1
+    negócios: o relatório não mostra %) ou `ok`.
+    """
+    corte = pd.Timestamp(corte)
+    meses = {inicio_mes(pd.Timestamp(m)) for m in meses}
+    d = deals[deals["entidade"].notna() & deals["data_fechamento_prevista"].notna()]
+    prob = pd.to_numeric(d["probabilidade"], errors="coerce")
+    viva = _vivo(d, corte)
+    acima = viva & ((prob > limiar) if estrito else (prob >= limiar))
+    no_h = acima & inicio_mes(pd.to_datetime(d["data_fechamento_prevista"])).isin(meses)
+    h = d[no_h]
+    ents = set(h["entidade"])
+    esc = ents & set(escopo)
+    opp = float(pd.to_numeric(h["valor"], errors="coerce").fillna(0.0).sum())
+    n_h, no_lim = int(no_h.sum()), int((viva & (prob == limiar)).sum())
+    out = {"limiar": limiar, "estrito": bool(estrito), "deals_com_entidade": int(len(d)),
+           "deals_sem_entidade": int(deals["entidade"].isna().sum()), "vivos_no_corte": int(viva.sum()),
+           "vivos_acima_limiar": int(acima.sum()), "vivos_no_limiar": no_lim, "negocios_no_horizonte": n_h,
+           "entidades_no_horizonte": len(ents), "entidades_em_escopo": len(esc), "opp_total": round(opp, 2)}
+    lim = f"{float(limiar):g}%"
+    fora = (f"{no_lim} vivas estão exatamente em {lim} (Follow-Up), fora pela regra estrita; as ganhas já fecharam "
+            "antes do corte" if estrito else "as ganhas já fecharam antes do corte")
+    if not len(d):
+        motivo, txt = "deals_sem_entidade", "nenhum negócio do Zoho casou com uma conta da ponte (conta_id ↔ zoho_id)"
+    elif not n_h:
+        motivo, txt = "sem_oportunidade_acima_do_limiar", (
+            f"nenhuma oportunidade viva no corte com probabilidade {'acima de' if estrito else 'a partir de'} {lim} "
+            f"e fechamento previsto no horizonte ({fora})")
+    elif n_h < MIN_NEGOCIOS_H1:
+        motivo, txt = "poucas_oportunidades", (
+            f"só {n_h} oportunidade(s) viva(s) acima de {lim} no horizonte, de {len(ents)} cliente(s), {len(esc)} da "
+            f"base ({fora})")
+    else:
+        motivo, txt = "ok", ""
+    return {**out, "motivo": motivo, "motivo_texto": txt}

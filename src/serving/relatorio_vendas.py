@@ -42,6 +42,39 @@ def _r(v) -> str:
     return "—" if v is None or (isinstance(v, float) and not np.isfinite(v)) else f"R$ {_mil(v)}"
 
 
+def _pct_auto(v) -> str:
+    """Fração → percentual com 1 casa abaixo de 10% (0,0083 → 0,8%; 0,7012 → 70%). Valor acima de 1,5 já é
+    percentual (pontos), como o pct_* do `risco_dupla_contagem`."""
+    if v is None or pd.isna(v):
+        return "—"
+    f = float(v) / 100 if abs(float(v)) > 1.5 else float(v)
+    return _pct(f, 1 if abs(f) < 0.1 else 0)
+
+
+def itens_h1(cob: dict) -> list[str]:
+    """Linhas do H1 (oportunidades do Zoho) do R4. Com poucas ou nenhuma oportunidade no horizonte o % não informa
+    nada (rodada de 01/12: "0% / 0%" de um só negócio): mostra "—" e o motivo do `h1_diagnostico` (T112)."""
+    dc = cob.get("dupla_contagem") or {}
+    dg = cob.get("h1_diagnostico") or {}
+    if not dc and not dg:
+        return []
+    lim = _n(cob.get("limiar_oportunidade", dg.get("limiar")))
+    valido = dg.get("motivo", "ok") == "ok" and bool(dc.get("opp_total"))
+    em, ja = (dc.get("pct_em_escopo"), dc.get("pct_ja_projetada")) if valido else (None, None)
+    pc = lambda v: "—" if v is None or pd.isna(v) else f"{_n(v)}%"  # noqa: E731
+    out = [f"Oportunidades acima de {lim}% de probabilidade: {pc(em)} são de clientes que a base já projeta "
+           "(risco de dupla contagem).",
+           f"{pc(ja)} do valor delas já está na base. Por isso a previsão não soma as oportunidades (variante base)."]
+    if not valido:
+        out.append(f"Sem % porque {_h.escape(dg.get('motivo_texto') or 'não há oportunidades acima do limiar no horizonte')}.")
+    if dg:
+        out.append(f"Funil no corte: {_n(dg.get('vivos_no_corte'))} negócios vivos; {_n(dg.get('vivos_acima_limiar'))} "
+                   f"acima de {lim}%; {_n(dg.get('vivos_no_limiar'))} exatamente em {lim}% (fora pela regra estrita); "
+                   f"{_n(dg.get('negocios_no_horizonte'))} no horizonte, de {_n(dg.get('entidades_no_horizonte'))} "
+                   f"clientes ({_n(dg.get('entidades_em_escopo'))} da base), {_r(dg.get('opp_total'))}.")
+    return out
+
+
 def _f(v, nd=0):
     if v is None or pd.isna(v) or not np.isfinite(float(v)):
         return None
@@ -255,13 +288,9 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
             f"{_pct(cob.get('pct_faturamento_com_entidade'))} do faturamento casa com um cliente da ponte.",
             f"{_pct(cob.get('pct_faturamento_de_quem_tem_amostras'))} do faturamento vem de quem também envia amostras.",
             f"CFOP excluídos (remessas): {_r(cob.get('cfop_excluido_12m'))} em 12 meses."])))
-        dc = cob.get("dupla_contagem") or {}
-        if dc:
-            corpo.append(_sec("H1 · oportunidades do Zoho", li([
-                f"Oportunidades acima de {_n(cob.get('limiar_oportunidade'))}% de probabilidade: "
-                f"{_n(dc.get('pct_em_escopo'))}% são de clientes que a base já projeta (risco de dupla contagem).",
-                f"{_n(dc.get('pct_ja_projetada'))}% do valor delas já está na base. Por isso a previsão não soma as "
-                "oportunidades (variante base)."])))
+        itens = itens_h1(cob)
+        if itens:
+            corpo.append(_sec("H1 · oportunidades do Zoho", li(itens)))
     comp = tot.assign(mês=[_mes(p) for p in tot["periodo"]])[
         ["mês", "recorrente_base", "nao_recorrente", "churn", "var_mercado", "faturamento_p10", "faturamento_p50",
          "faturamento_p90"]]
@@ -269,13 +298,23 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
     for nome, titulo in (("vendas_parametros", "R$ por amostra (12 meses)"), ("vendas_classes", "Classes de cliente")):
         df = t.get(nome)
         if df is not None and len(df):
-            corpo.append(_sec(titulo, _tab_html(df.drop(columns=[c for c in ("data_corte",) if c in df]))))
+            df = df.drop(columns=[c for c in ("data_corte",) if c in df])
+            if "pct_receita" in df:          # T112: fração (0,7) saía crua; em percentual
+                df = df.assign(pct_receita=df["pct_receita"].map(_pct_auto))
+            if "em_escopo" in df:
+                df = df.assign(em_escopo=df["em_escopo"].map(lambda v: "—" if pd.isna(v) else ("sim" if v else "não")))
+            corpo.append(_sec(titulo, _tab_html(df)))
     btm = t.get("backtest_vendas_metricas")
     bt = t.get("backtest_vendas")
     if btm is not None and len(btm):
-        tab = btm[["horizonte", "n", "wape", "bias_pct", "cobertura"]].assign(
+        cols = ["horizonte", "n", "wape", "bias_pct", "cobertura"] + (["pct_fora_escopo"] if "pct_fora_escopo" in btm
+                                                                      else [])
+        tab = btm[cols].assign(
             wape=lambda x: x["wape"].map(_pct), bias_pct=lambda x: x["bias_pct"].map(lambda v: _pct(v, 1, True)),
             cobertura=lambda x: x["cobertura"].map(_pct))
+        if "pct_fora_escopo" in tab:         # T111: parte do realizado de novos/reativados (fora da regra)
+            tab = tab.assign(pct_fora_escopo=tab["pct_fora_escopo"].map(_pct_auto)).rename(
+                columns={"pct_fora_escopo": "realizado fora do escopo"})
         fig = ""
         if bt is not None and len(bt):
             b = bt[bt["h"] == 1].assign(periodo=lambda x: pd.to_datetime(x["periodo"])).sort_values("periodo")
