@@ -28,7 +28,12 @@ _EXTRAS = {"vencedores": _PASTA_REL / "backtest" / "vencedores.parquet",
            "calibracao": _PASTA_REL / "backtest" / "calibracao.parquet",
            "erro_snapshots": _PASTA_REL / "erro_snapshots.parquet", "completude": _PASTA_REL / "completude.parquet"}
 extras_rel = {k: pd.read_parquet(v) for k, v in _EXTRAS.items() if v.exists()}
-extras_rel["fora_da_rodada"] = _fora_rel   # T107: KPI 2 existe mesmo sem o forecast_vendas desta rodada
+extras_rel["fora_da_rodada"] = _fora_rel
+from src.serving import pendencias_cadastro as _pc  # noqa: E402
+
+_pend_rel = _pc.ler(_PASTA_REL)   # T114: CSV gravado no als_51 (com o Zoho cru); sem ele, o relatório calcula
+if _pend_rel is not None:
+    extras_rel["pendencias_cadastro"] = _pend_rel   # T107: KPI 2 existe mesmo sem o forecast_vendas desta rodada
 res_rel = relatorio.checagens(saidas_rel, extras_rel.get("cobertura_calibrada"))
 texto_rel = relatorio.markdown(saidas_rel, res_rel, extras=extras_rel)
 html_rel = relatorio.html(saidas_rel, res_rel, extras=extras_rel)

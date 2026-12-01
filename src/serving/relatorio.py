@@ -9,7 +9,8 @@ módulo conta o resultado como uma história curta, para quem não acompanhou o 
   5. Clientes            — maior potencial não capturado e distribuição do % Achieved
   6. Alertas             — quedas > 20% no mês do alerta (periodo de `alertas`), confirmadas em meses seguidos
   7. Cuidados de leitura — limitações calculadas a partir das próprias saídas
-  8. Apêndice técnico    — contrato G4, tabelas e níveis
+  8. Pendências de cadastro — s360 sem ponte, sem_segmento e rótulos quase duplicados (T114, pendencias_cadastro)
+  9. Apêndice técnico    — contrato G4, tabelas e níveis
 Sai em Markdown (copiar para o Teams/e-mail) e em HTML com gráfico (`displayHTML` no Fabric); grava `relatorio.md`
 e `relatorio.html` na pasta de saída. Texto e formatação em `relatorio_texto`, HTML em `relatorio_html`.
 Pandas puro, roda igual local e no Fabric.
@@ -21,7 +22,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from src.serving import relatorio_html, totais_relatorio
+from src.serving import pendencias_cadastro, relatorio_html, totais_relatorio
 from src.serving.contrato import aprovado, validar_todas
 from src.serving.relatorio_texto import (
     MESES_PREV,
@@ -218,6 +219,7 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         out["maior_gap_potencial"] = top.assign(pct_achieved=top["pct_achieved"] * 100).rename(columns={
             "entidade_nome": "cliente", "realizado_12m": "realizado 12m", "potencial_12m": "potencial anual",
             "pct_achieved": "% Achieved", "gap": "não capturado"})
+        out["maior_gap_potencial"]["cliente"] = out["maior_gap_potencial"]["cliente"].map(_rotulo)   # T114
         sg = pa[pa["nivel"] == "segmento"] if "nivel" in pa else pd.DataFrame()
         if len(sg):
             s = sg.set_index("entidade_id")[["realizado_12m", "potencial_12m"]]
@@ -257,17 +259,33 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
                                    "variacao_pct"]].rename(columns={
             "entidade_nome": "cliente", "valor_base": "mesmo mês ano anterior", "valor_atual": "mês atual",
             "variacao_pct": "queda %"}).reset_index(drop=True)
+        out["maiores_quedas"]["cliente"] = out["maiores_quedas"]["cliente"].map(_rotulo)   # T114
     rc = saidas.get("resumo_cliente")
     if rc is not None and len(rc):   # T72: ação sugerida e laboratório principal por cliente
         acao = rc["acao_sugerida"].astype(str) if "acao_sugerida" in rc else pd.Series(dtype=str)
         f["rc_clientes"] = len(rc)
         f["rc_acao"] = int((~acao.str.lower().str.startswith("manter")).sum())
         f["rc_labs"] = int(rc["laboratorio_principal"].dropna().nunique()) if "laboratorio_principal" in rc else 0
+    # T114: pendências de cadastro (CSV da rodada, gravado no als_51; sem ele, calculadas das próprias saídas)
+    pend = ex.get("pendencias_cadastro")
+    if pend is None:
+        pend = pendencias_cadastro.gerar(saidas)
+    if len(pend):
+        out["pendencias_cadastro"] = pend
+        rp = pendencias_cadastro.resumo(pend)
+        f["pend_sem_ponte"], f["pend_sem_ponte_pct"] = rp["s360_sem_ponte"]["n"], rp["s360_sem_ponte"]["pct"]
+        f["pend_sem_segmento"], f["pend_sem_segmento_pct"] = rp["sem_segmento"]["n"], rp["sem_segmento"]["pct"]
+        f["pend_duplicados"] = rp["segmento_quase_duplicado"]["n"]
     fv = saidas.get("forecast_vendas")
     f["tem_vendas"] = bool(fv is not None and len(fv)) or "forecast_vendas" in (ex.get("fora_da_rodada") or {})
     _extras(f, ex, hoje)
     out["fatos"] = f
     return out
+
+
+def _rotulo(nome):
+    """T114: ID cru `s360:<id>` aparece como "s360:<id> (sem cadastro no Zoho)"."""
+    return pendencias_cadastro.rotulo_cliente(nome)
 
 
 MESMA_RODADA = ("forecast_vendas",)   # T105: saídas do KPI 2 que o KPI 1 lê antes de o KPI 2 regravar
@@ -386,12 +404,25 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
         p += ["### 6. Alertas de queda e sem envio", "", _md(t["alertas_por_tipo"].head(10)), "", f"Top {TOP} quedas (maior base):", "",
               _md(t["maiores_quedas"]), ""]
     p += ["### 7. Cuidados de leitura", ""] + [f"- {x}" for x in cuidados(f)] + [""]
-    p += ["### 8. Apêndice técnico", "", _md(t["tabelas"]), ""]
+    if "pendencias_cadastro" in t:
+        p += ["### 8. Pendências de cadastro", "", pendencias_texto(f), ""]
+        for lst, tab in pendencias_cadastro.top(t["pendencias_cadastro"], TOP).items():
+            p += [f"{pendencias_cadastro.TITULOS[lst]} (top {TOP}):", "", _md(tab), ""]
+    p += ["### 9. Apêndice técnico", "", _md(t["tabelas"]), ""]
     if "niveis" in t:
         p += [_md(t["niveis"]), ""]
     if not t["checagens"].empty:
         p += ["Checagens com falha:", "", _md(t["checagens"]), ""]
     return "\n".join(p)
+
+
+def pendencias_texto(f: dict) -> str:
+    """Uma frase com o tamanho das três listas de pendências (T114)."""
+    return (f"{_n(f.get('pend_sem_ponte', 0))} clientes S360 sem cadastro no Zoho "
+            f"({_pct(f.get('pend_sem_ponte_pct', 0), 1)} das amostras de 12 meses), "
+            f"{_n(f.get('pend_sem_segmento', 0))} clientes sem segmento ({_pct(f.get('pend_sem_segmento_pct', 0), 1)}) e "
+            f"{_n(f.get('pend_duplicados', 0))} segmento(s) com grafias quase duplicadas. Lista completa em "
+            f"`saida/{pendencias_cadastro.ARQUIVO}`; corrigir no Zoho/S360 tira esses clientes do `sem_segmento`.")
 
 
 def html(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, extras: dict | None = None) -> str:

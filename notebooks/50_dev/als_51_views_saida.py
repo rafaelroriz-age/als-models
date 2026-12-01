@@ -1,7 +1,8 @@
 """T30: recarrega as saídas de Files/als_oilmodel/saida/ como temp views `v_als_*` e revalida o contrato (G4/G5).
 
 Para consultar as saídas em SQL numa sessão nova (temp view só vive na sessão que a criou), sem tabela permanente.
-Lê só do Files do lakehouse padrão do notebook; grava apenas saida/relatorio_views.json.
+Lê só do Files do lakehouse padrão do notebook; grava apenas saida/relatorio_views.json e (T114)
+saida/pendencias_cadastro.csv.
 """
 # %% [parameters]
 import os
@@ -50,3 +51,16 @@ ausentes = [n for n in AUSENTES_NA_DEV if n not in saidas]
      "falhas": [r for r in res if not r["ok"]]}, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
 print(f"G4 aprovado (todas as saídas): {aprovado(res)}; falhas: {sum(not r['ok'] for r in res)}"
       + (f"; ainda não geradas (esperado na dev): {', '.join(ausentes)}" if ausentes else ""))
+
+# %%
+# T114: pendências de cadastro (s360 sem ponte, sem_segmento, rótulos de segmento quase duplicados) para o Caio, em
+# saida/pendencias_cadastro.csv. Aqui (e não no als_50) porque as listas saem das saídas validadas da rodada
+# (resumo_cliente: cliente_id `s360:<id>` = regra sem_ponte, segmento, volume 12m); no mensal a sessão ainda tem
+# `accounts` (Zoho cru) e `clientes` (S360) do als_50, que dão os rótulos da origem e os códigos que não casaram.
+from src.serving import pendencias_cadastro as pc  # noqa: E402
+
+_pend = pc.gerar(saidas, contas=globals().get("accounts"), clientes=globals().get("clientes"))
+_arq_pend = pc.gravar(_pend, SAIDA)
+_rp = pc.resumo(_pend)
+print(f"pendências de cadastro: {_arq_pend} · " + " · ".join(
+    f"{k}: {v['n']} ({v['pct'] * 100:.1f}% das amostras 12m)" for k, v in _rp.items()))
