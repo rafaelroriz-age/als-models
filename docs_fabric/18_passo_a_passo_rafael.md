@@ -182,6 +182,7 @@ Faz duas coisas: valida o contrato G4 (colunas, tipos, chaves únicas, p10 ≤ p
 - **Sai 0 e "G4 APROVADO"**: a saída é válida.
 - **Diferença até 5%** marcada `ok`; acima, `REVISAR`. Diferença pequena é esperada: o Fabric lê o dado de hoje, a referência é de uma extração anterior (data de corte do Fabric = 1º dia do mês corrente). Diferença grande em `linhas[cliente]` ou `soma realizado` é o sinal a investigar (chave S360 → Zoho, regras de data); envie a tabela ao Claude.
 - Relatório em `data/saida/conferencia.json`.
+- Desde a T116 também confere as tabelas `medidas_*` e a qualidade do texto dos 4 HTML de `relatorios/` e da `auditoria.html` (lista de problemas no fim, `REVISAR` se houver). Para conferir só HTML baixados (sem parquets): `python scripts/conferir_saida.py --html PASTA` (sai 0 se aprovado, 1 com problemas; grava `PASTA/conferencia.json`).
 
 ---
 
