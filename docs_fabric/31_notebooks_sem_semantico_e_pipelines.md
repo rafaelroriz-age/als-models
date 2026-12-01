@@ -56,18 +56,16 @@ WHERE recorte = 'total' AND periodo IS NULL
 
 ---
 
-## 3. Amanhã (ter 01/12, dia 1): passo a passo único
+## 3. Hoje (ter 01/12, dia 1): passo a passo único
 
 Tudo num dia: colar, rodar a rodada oficial, criar as pipelines e ligar os agendamentos. A confirmação de que o agendamento roda sozinho sai no mesmo dia com um horário de teste (passo 3.6) e, em definitivo, na execução das 07:00 de 02/12.
 
-### 3.0 Colagem em 30/11, execução em 01/12
-Em 30/11 o Rafael cola os notebooks (3.2). Executar no mesmo dia é opcional e recomendado: mensal com corte 01/11 (`data_corte` vazio até 21:00 de Brasília; depois disso o relógio em UTC [S] já é 01/12, então use `"2026-11-01"` e volte para vazio) e depois o diário. Se isso for feito, em 01/12 pule os passos 1 e 2 abaixo e siga direto o 3.3.
+### 3.0 Nada rodou em 30/11: começar pela rodada de corte 01/11
+Em 30/11 os notebooks não foram executados (informado em 01/12). O diário de 01/12 fecha novembro e exige previsão de novembro na Gold; sem rodada de corte 01/11 ele falha com `nenhuma previsão para 2026-11`. Ordem de hoje, depois de colar (3.2):
+1. `als_kpi_mensal` com `data_corte = "2026-11-01"` na célula 01 → **Executar tudo** → `GOLD PRONTA`.
+2. Volte a linha para `data_corte = os.environ.get("ALS_DATA_CORTE", "")`, **salve** e siga o 3.3 (mensal e depois diário). A pipeline usa a célula salva: se `2026-11-01` ficar, todo mês sai com o corte errado.
 
-**Se nada rodar em 30/11, antes da rodada oficial:** o diário de 01/12 fecha novembro e exige previsão de novembro na Gold. Sem rodada anterior de corte 01/11, ele falha com `nenhuma previsão para 2026-11`. Por isso, em 01/12:
-1. `als_kpi_mensal` com `data_corte = "2026-11-01"` na célula 01 → `GOLD PRONTA`.
-2. Volte para `data_corte = os.environ.get("ALS_DATA_CORTE", "")` e siga o 3.3 (rodada oficial e depois o diário).
-
-A ordem importa: a rodada de 01/12 vem por último, para os arquivos em `saida/` ficarem com o corte oficial. A previsão de novembro assim gerada usa o histórico até 31/10, mas é retroativa: não apresentar como feita no início do mês.
+A rodada de corte 01/12 vem por último, para os arquivos em `saida/` ficarem com o corte oficial. A previsão de novembro assim gerada usa o histórico até 31/10, mas é retroativa: não apresentar como feita no início do mês. Os parâmetros vazios (`data_corte`, `data_leitura`) já resolvem para hoje: corte 01/12 e leitura 30/11.
 
 ### 3.1 Local (antes de abrir o Fabric)
 ```powershell
@@ -113,7 +111,7 @@ O Rafael cria. Um Data pipeline é item do Fabric, não do Power BI: com licenç
 5. **Agendar**: **Diário**, **07:00**, Brasília.
 6. **Teste:** **Executar** agora. Como hoje (01/12) é dia 1, o Se vai para **Falso** e nada roda: isso já prova a condição. O diário em si foi testado no 3.4 passo 7.
 
-### 3.6 Confirmar que o agendamento roda sozinho (ainda amanhã)
+### 3.6 Confirmar que o agendamento roda sozinho (ainda hoje)
 1. Na `als_pl_diaria`, mude o agendamento para daqui a ~15 minutos e, só para o teste, troque a expressão do Se por `@true`. Salve.
 2. Espere a execução aparecer no **Monitor** como *Agendada*, concluída, e com `CHECAGEM OK` no diário.
 3. Volte a expressão do passo 3.5.2 e o horário 07:00. Salve.
@@ -147,7 +145,7 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 
 > Caio, mudança de rota: como nenhum de nós tem licença para editar os modelos semânticos, eles saíram da entrega. As medidas agora são calculadas nos próprios notebooks e gravadas em 3 tabelas novas, todas com o prefixo autorizado e no `ds_forecast`: `als_fc_medidas_consumo`, `als_fc_medidas_vendas` e `als_fc_medidas_diario`. Os 4 relatórios continuam iguais.
 > Os itens vazios `als_consumo` e `als_vendas` não serão usados; pode deixar ou apagar, como preferir.
-> Amanhã (01/12) eu crio duas pipelines no workspace: `als_pl_mensal` (dia 1, 05:00: mensal e depois diário) e `als_pl_diaria` (todo dia, 07:00: diário). Se eu não conseguir criar o item, peço para você criar seguindo o passo a passo. As execuções rodam com a identidade de quem salvou a pipeline por último; se meu acesso cair, você assume o item e salva uma vez.
+> Hoje (01/12) eu crio duas pipelines no workspace: `als_pl_mensal` (dia 1, 05:00: mensal e depois diário) e `als_pl_diaria` (todo dia, 07:00: diário). Se eu não conseguir criar o item, peço para você criar seguindo o passo a passo. As execuções rodam com a identidade de quem salvou a pipeline por último; se meu acesso cair, você assume o item e salva uma vez.
 > Pode me confirmar a que horas termina a carga da Silver? Usei 07:00 supondo que termina até 05:00.
 
 ---
