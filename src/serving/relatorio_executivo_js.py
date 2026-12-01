@@ -8,10 +8,10 @@ os gráficos e KPIs são recalculados a cada mudança. Depende de `window.ALS` (
 JS = r"""
 (function(){'use strict';
 const A=window.ALS,C=A.C,esc=A.esc,fi=A.fmtInt,fp=A.fmtPct,ok=A.ok;
-let D,N,M,LAST,I_MANTER,I_SEM_AL;
+let D,N,M,LAST,I_MANTER,I_SEM_AL,I_ALTA,I_INAT,PRI_COM;
 const sel={};
-const modo={serie:'mes',seg:'amostras',lab:'amostras',heat:'seg',lista:'acao',cen:'12'};
-let ordem={k:'r12',desc:true};
+const modo={serie:'mes',seg:'amostras',lab:'amostras',heat:'seg',lista:'pri',cen:'12'};
+let ordem={k:'ord',desc:false};
 const val=(k,i)=>k==='cli'?i:D.cli[k][i];
 const rot=(k,v)=>k==='cli'?D.cli.nome[v]:D.dims[k][v];
 const curto=(s,n)=>(s.length>n?s.slice(0,n-1)+'…':s);
@@ -99,8 +99,8 @@ function renderKpis(st,o){
   const ic=D.ic,nf=Math.min(12,M-ic),cmp=(a,b,txt)=>(ok(div(a,b))?`${fp(a/b-1,true)} ${txt}`:'');
   const p3=soma(o.p50,ic,ic+3),aa3=soma(o.r,ic-12,ic-9),p12=soma(o.p50,ic,ic+12),r12=soma(o.r,ic-12,ic);
   const r12a=ic>=24?soma(o.r,ic-24,ic-12):null;
-  let rr=0,pp=0,gap=0,nCli=0,nAcao=0,nAl=0;const al={};
-  for(let i=0;i<N;i++){if(!st.mask[i])continue;nCli++;if(D.cli.acao[i]!==I_MANTER)nAcao++;
+  let rr=0,pp=0,gap=0,nCli=0,nAcao=0,nAlta=0,nInat=0,nAl=0;const al={};
+  for(let i=0;i<N;i++){if(!st.mask[i])continue;nCli++;const pr=D.cli.pri[i];if(PRI_COM.has(pr))nAcao++;if(pr===I_ALTA)nAlta++;if(pr===I_INAT)nInat++;
     if(D.cli.alerta[i]!==I_SEM_AL){nAl++;const a=D.dims.alerta[D.cli.alerta[i]];al[a]=(al[a]||0)+1;}
     if(D.cli.pot[i]>0){const r=D.cli.r12[i]||0;rr+=r;pp+=D.cli.pot[i];gap+=Math.max(0,D.cli.pot[i]-r);}}
   const pa=div(rr,pp);
@@ -109,7 +109,7 @@ function renderKpis(st,o){
     tile(`Previsão próximos ${nf} meses`,fi(p12),`faixa ${fi(soma(o.p10,ic,ic+12))}–${fi(soma(o.p90,ic,ic+12))}`+(nf===12&&cmp(p12,r12,'vs últimos 12 meses')?' · '+cmp(p12,r12,'vs últimos 12 meses'):'')),
     tile('Realizado últimos 12 meses',fi(r12),cmp(r12,r12a,'vs 12 meses anteriores')||'amostras'),
     tile('% Achieved',fp(pa),pp?`potencial ${fi(pp)}/ano · ${fi(gap)} não capturadas nos clientes abaixo do potencial`:'sem potencial calculado',clsPa(pa)),
-    tile('Clientes',fi(nCli),`${fi(nAcao)} com ação sugerida`),
+    tile('Clientes',fi(nCli),`${fi(nAlta)} prioritários · ${fi(nAcao)} com ação · ${fi(nInat)} inativos`),
     tile('Clientes com alerta',fi(nAl),Object.entries(al).map(([a,n])=>`${fi(n)} ${a.toLowerCase()}`).join(' · ')||'nenhum',nAl?'warn':''),
   ].join('');
 }
@@ -213,30 +213,31 @@ function renderPotencial(st){
 }
 
 // ── clientes para agir ──
-const COLS=[['nome','Cliente'],['seg','Segmento'],['lab','Laboratório'],['classe','Classe'],['alerta','Alerta'],['acao','Ação sugerida'],
+const COLS=[['ord','#',1],['nome','Cliente'],['seg','Segmento'],['lab','Laboratório'],['classe','Classe'],['alerta','Alerta'],['pri','Prioridade'],['acao','Ação sugerida'],['jogo','Em jogo/ano',1],
   ['r12','Realizado 12m',1],['v12','Var. 12m',1],['p3','Previsão 3m',1],['v3','vs ano ant.',1],['pa','% Achieved',1],['expl','Explicação']];
 function renderClientes(st){
+  const I_ACAO_INAT=D.dims.acao.findIndex(a=>a.startsWith('Inativo'));
   const cont=new Map();for(let i=0;i<N;i++)if(st.mask[i])cont.set(D.cli.acao[i],(cont.get(D.cli.acao[i])||0)+1);
   const ac=[...cont].sort((a,b)=>a[1]-b[1]);
   A.draw('g-acoes',ac.length?[{type:'bar',orientation:'h',y:ac.map(([a])=>curto(D.dims.acao[a],60)),x:ac.map(([,n])=>n),customdata:ac.map(([a])=>D.dims.acao[a]),
-    marker:{color:ac.map(([a])=>a===I_MANTER?C.neutro:C.navy)},text:ac.map(([,n])=>fi(n)),textposition:'outside',cliponaxis:false,
+    marker:{color:ac.map(([a])=>a===I_MANTER||a===I_ACAO_INAT?C.neutro:C.navy)},text:ac.map(([,n])=>fi(n)),textposition:'outside',cliponaxis:false,
     hovertemplate:'<b>%{customdata}</b><br>%{x:,.0f} clientes<extra></extra>'}]:[],
     A.layout({height:Math.max(220,30*ac.length+80),showlegend:false,margin:{l:10,r:50,t:10,b:40},xaxis:{gridcolor:C.grade},yaxis:{automargin:true,tickformat:'',rangemode:'normal'}}));
-  document.getElementById('g-acoes-nota').textContent='Uma ação por cliente, pela primeira regra que vale: sem envio, queda acima de 20%, parado há mais de 6 meses, abaixo de 50% do potencial, previsão abaixo do ano anterior; senão, manter acompanhamento.';
-  const linhas=[];for(let i=0;i<N;i++){if(!st.mask[i])continue;if(modo.lista==='acao'&&D.cli.acao[i]===I_MANTER)continue;
-    const c=D.cli;linhas.push({i,nome:c.nome[i],seg:D.dims.seg[c.seg[i]],lab:D.dims.lab[c.lab[i]],classe:D.dims.classe[c.classe[i]],alerta:D.dims.alerta[c.alerta[i]],
+  document.getElementById('g-acoes-nota').textContent='Uma ação por cliente, pela primeira regra que vale: inativo (sem amostra em 12 meses, fora da lista de contato), sem envio, queda acima de 20%, parado há mais de 6 meses, abaixo de 50% do potencial, previsão abaixo do ano anterior; senão, manter acompanhamento.';
+  const linhas=[];for(let i=0;i<N;i++){if(!st.mask[i])continue;const pr=D.cli.pri[i];if(modo.lista==='pri'&&pr!==I_ALTA)continue;if(modo.lista==='acao'&&!PRI_COM.has(pr))continue;
+    const c=D.cli;linhas.push({i,ord:c.ord[i],pri:D.dims.pri[pr],jogo:c.jogo[i],nome:c.nome[i],seg:D.dims.seg[c.seg[i]],lab:D.dims.lab[c.lab[i]],classe:D.dims.classe[c.classe[i]],alerta:D.dims.alerta[c.alerta[i]],
       acao:D.dims.acao[c.acao[i]],r12:c.r12[i],v12:div(c.r12[i],c.r12a[i])!=null?c.r12[i]/c.r12a[i]-1:null,p3:c.p3[i],
       v3:div(c.p3[i],c.aa3[i])!=null?c.p3[i]/c.aa3[i]-1:null,pa:div(c.r12[i],c.pot[i]),expl:c.expl[i]});}
   const k=ordem.k,s=ordem.desc?-1:1;
   linhas.sort((a,b)=>{const x=a[k],y=b[k];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==='string'?x.localeCompare(y,'pt-BR'):x-y)*s;});
   const vis=linhas.slice(0,100);
-  const fmt=(c,v)=>(c==='r12'||c==='p3'?fi(v):c==='v12'||c==='v3'?fp(v,true):c==='pa'?fp(v):esc(v));
+  const fmt=(c,v)=>(c==='r12'||c==='p3'||c==='jogo'||c==='ord'?(v==null?'':fi(v)):c==='v12'||c==='v3'?fp(v,true):c==='pa'?fp(v):esc(v));
   const cab=COLS.map(([c,t,n])=>`<th class="sort${n?' r':''}${c===k?' on':''}" data-k="${c}">${esc(t)}${c===k?(ordem.desc?' ▾':' ▴'):''}</th>`).join('');
   const corpo=vis.map(l=>'<tr>'+COLS.map(([c,,n])=>`<td class="${n?'r':''}${c==='expl'?' expl':''}">${fmt(c,l[c])}</td>`).join('')+'</tr>').join('');
   const el=document.getElementById('lista');
   el.innerHTML=vis.length?`<table><thead><tr>${cab}</tr></thead><tbody>${corpo}</tbody></table>`:'<div class="empty-msg">Nenhum cliente para os filtros selecionados.</div>';
   el.querySelectorAll('th.sort').forEach(th=>th.addEventListener('click',()=>{const c=th.dataset.k;ordem=ordem.k===c?{k:c,desc:!ordem.desc}:{k:c,desc:true};renderClientes(LAST);}));
-  document.getElementById('lista-nota').textContent=`${fi(linhas.length)} clientes`+(linhas.length>vis.length?`; mostrando os ${vis.length} primeiros pela ordem escolhida (clique no título da coluna para ordenar).`:'. Clique no título da coluna para ordenar.');
+  document.getElementById('lista-nota').textContent=`${fi(linhas.length)} clientes. Prioridade pelas amostras/ano em jogo: alta = os que somam 80% das amostras em jogo e todo alerta do mês; média = até 95%; inativos (12 meses sem amostra) ficam fora`+(linhas.length>vis.length?`; mostrando os ${vis.length} primeiros pela ordem escolhida (clique no título da coluna para ordenar).`:'. Clique no título da coluna para ordenar.');
 }
 
 // ── mês corrente (leitura diária) ──
@@ -292,6 +293,7 @@ function refresh(){LAST=compute();for(const w of Object.values(widgets)){w.rende
 async function init(){
   D=await A.gunzipJson('payload');N=D.cli.id.length;M=D.meses.length;
   I_MANTER=D.dims.acao.indexOf(D.manter);I_SEM_AL=D.dims.alerta.indexOf(D.sem_alerta);
+  I_ALTA=D.dims.pri.indexOf(D.pri_alta);I_INAT=D.dims.pri.indexOf(D.inativo);PRI_COM=new Set(D.pri_com.map(p=>D.dims.pri.indexOf(p)).filter(i=>i>=0));
   for(const f of D.filtros)sel[f.key]=new Set();for(const k of ['seg'])sel[k]=sel[k]||new Set();
   LAST=compute();buildFilters();
   document.getElementById('btn-limpar').addEventListener('click',()=>{for(const s of Object.values(sel))s.clear();refresh();});

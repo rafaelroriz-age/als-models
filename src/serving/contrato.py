@@ -23,6 +23,7 @@ NIVEIS_CONSUMO = ("segmento", "cliente", "equipamento")
 NIVEIS_VENDAS = ("total", "segmento", "cliente")
 GRANULARIDADES = ("mes", "semana")
 TIPOS_ALERTA = ("queda", "sem_envio", "churn")
+PRIORIDADES = ("alta", "media", "baixa", "inativo", "manter")   # T113 (resumo_cliente.priorizar)
 CLASSES_CLIENTE = ("recorrente", "nao_recorrente_ativo", "novo", "reativado", "churn")
 FAIXAS_RISCO = ("baixo", "medio", "alto")
 COBERTURA_DECLARADA = 0.80      # intervalo p10–p90
@@ -243,13 +244,19 @@ RESUMO_CLIENTE = Contrato(
         _c("pct_achieved", "float", True, "realizado_12m ÷ potencial_12m (fração, pode passar de 1)"),
         _c("alerta_tipo", "str", True, "queda (> 20% sobre a base) | sem_envio (mês com até 1 amostra) | vazio",
            dominio=("queda", "sem_envio")),
-        _c("alerta_variacao_pct", "float", True, "queda do último mês sobre a base (fração)"),
+        _c("alerta_variacao_pct", "float", True, "queda do mês do alerta sobre a base (fração)"),
+        _c("alerta_mes", "date", True, "mês avaliado pelo alerta (último mês maduro, T106; pode ser corte − 2)"),
         _c("prob_churn_3m", "float", True, "probabilidade calibrada de parar de mandar amostra em 3 meses (M4)"),
         _c("faixa_risco_churn", "str", True, "baixo (< 20%) | medio (20–50%) | alto (≥ 50%)", dominio=FAIXAS_RISCO),
         _c("fatores_churn", "str", True, "3 fatores que mais pesaram no risco de churn"),
         _c("frascos_saldo_estimado", "float", True, "frascos estimados em estoque no cliente (M6, aproximação)"),
         _c("frascos_dias_ate_acabar", "float", True, "dias até acabar os frascos pelo consumo previsto (M6)"),
         _c("acao_sugerida", "str", descricao="ação recomendada pela regra do resumo (uma por cliente)"),
+        _c("amostras_em_jogo", "float", descricao="amostras/ano que a ação defende ou captura (0 em manter e inativo; T113)"),
+        _c("prioridade", "str", dominio=PRIORIDADES,
+           descricao="alta (80% das amostras em jogo + alertas do mês) | media (até 95%) | baixa | inativo "
+                     "(sem amostra em 12 meses) | manter (T113)"),
+        _c("ordem_prioridade", "int", True, "posição na lista de contato (1 = primeiro; vazio em manter e inativo)"),
         _c("explicacao", "str", descricao="frase curta com os números do cliente, sempre comparados"),
         _c("data_corte", "date", descricao="data de corte da rodada"),
         _c("versao_modelo", "str", descricao="modelo de consumo + hash dos dados"),
@@ -259,7 +266,7 @@ RESUMO_CLIENTE = Contrato(
     corte="uma data_corte por arquivo",
     nao_negativas=("realizado_ultimo_mes", "realizado_12m", "realizado_12m_anterior", "prev_3m_p10", "prev_3m_p50",
                    "prev_3m_p90", "realizado_3m_ano_anterior", "prev_12m_p10", "prev_12m_p50", "prev_12m_p90",
-                   "potencial_12m", "pct_achieved", "prob_churn_3m", "pct_laboratorio_principal",
+                   "potencial_12m", "pct_achieved", "prob_churn_3m", "pct_laboratorio_principal", "amostras_em_jogo",
                    "frascos_dias_ate_acabar"),
     quantis=(("prev_3m_p10", "prev_3m_p50", "prev_3m_p90"), ("prev_12m_p10", "prev_12m_p50", "prev_12m_p90")),
 )
@@ -635,6 +642,9 @@ def _regras_especificas(nome: str, df: pd.DataFrame, cobertura_calibrada: pd.Dat
         reg("G4", "faixa_com_probabilidade", "faixa_risco_churn", sem == 0, f"{sem} probabilidades sem faixa")
         vazia = int(df["explicacao"].fillna("").str.contains("nan|None").sum())
         reg("G4", "explicacao_sem_vazio", "explicacao", vazia == 0, f"{vazia} frases com valor vazio")
+        if "prioridade" in df:
+            inat = int(((df["prioridade"] == "inativo") != ~(df["realizado_12m"].fillna(0) > 0)).sum())
+            reg("G4", "inativo_sem_amostra_12m", "prioridade", inat == 0, f"{inat} linhas com inativo incoerente (T113)")
     elif nome == "acompanhamento_diario":
         calc = df["realizado_mes"] / df["prev_p50"].where(df["prev_p50"] > 0)
         ambos = df["pct_previsto"].notna() | calc.notna()

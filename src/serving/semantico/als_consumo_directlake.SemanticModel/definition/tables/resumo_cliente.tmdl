@@ -242,12 +242,21 @@ table resumo_cliente
 
 		annotation SummarizationSetBy = User
 
-	/// queda do último mês sobre a base (fração)
+	/// queda do mês do alerta sobre a base (fração)
 	column alerta_variacao_pct
 		dataType: double
 		formatString: #,##0.00
 		summarizeBy: none
 		sourceColumn: alerta_variacao_pct
+
+		annotation SummarizationSetBy = User
+
+	/// mês avaliado pelo alerta (último mês maduro, T106; pode ser corte − 2)
+	column alerta_mes
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: alerta_mes
 
 		annotation SummarizationSetBy = User
 
@@ -299,6 +308,32 @@ table resumo_cliente
 		dataType: string
 		summarizeBy: none
 		sourceColumn: acao_sugerida
+
+		annotation SummarizationSetBy = User
+
+	/// amostras/ano que a ação defende ou captura (0 em manter e inativo; T113)
+	column amostras_em_jogo
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: amostras_em_jogo
+
+		annotation SummarizationSetBy = User
+
+	/// alta (80% das amostras em jogo + alertas do mês) | media (até 95%) | baixa | inativo (sem amostra em 12 meses) | manter (T113)
+	column prioridade
+		dataType: string
+		summarizeBy: none
+		sourceColumn: prioridade
+
+		annotation SummarizationSetBy = User
+
+	/// posição na lista de contato (1 = primeiro; vazio em manter e inativo)
+	column ordem_prioridade
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: ordem_prioridade
 
 		annotation SummarizationSetBy = User
 

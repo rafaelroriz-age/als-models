@@ -8,8 +8,17 @@ sugerida e uma frase de explicação a partir dos números.
 Regras (documentadas no doc 10 §3.3):
 - Faixas de 3 e 12 meses = soma dos p10 e p90 mensais (faixa conservadora, mais larga que a do período).
 - Classe = recorrência das amostras (`regras.classificar_clientes` com valor = amostras), no último dia antes do corte.
-- Ação sugerida (primeira regra que vale): sem envio → queda > 20% → parado há mais de 6 meses (classe churn) →
-  risco de churn alto → abaixo de 50% do potencial → previsão 3m mais de 20% abaixo do mesmo período do ano anterior → manter acompanhamento.
+- Ação sugerida (primeira regra que vale): sem amostra nos 12 meses antes do corte (inativo, T113: fora da lista de
+  contato; inclui quem nunca mandou amostra, que a classe trata como churn) → sem envio → queda > 20% → parado há mais
+  de 6 meses (classe churn) → risco de churn alto → abaixo de 50% do potencial → previsão 3m mais de 20% abaixo do mesmo
+  período do ano anterior → manter acompanhamento.
+- Prioridade (T113, `priorizar`): cada ação tem as amostras/ano em jogo (queda, sem envio e parado: realizado 12m;
+  risco alto: probabilidade × realizado 12m; potencial: potencial − realizado 12m; previsão: 4 × a falta de 3 meses
+  contra o ano anterior). Entre os clientes com ação, do maior para o menor em jogo: alta = os que entram antes de
+  acumular 80% do total em jogo (Pareto) e todo alerta do mês (queda, sem envio); média = antes de 95%; baixa = o
+  resto. `ordem_prioridade` 1..N segue alta → média → baixa e, dentro, o maior em jogo.
+- Alerta: o do `periodo` mais recente da saída `alertas` antes do corte, que desde a T106 é o último mês maduro (pode
+  ser corte − 2); `alerta_mes` leva esse mês e a frase cita ele, não o `ultimo_mes` (corte − 1).
 - Frase: todo número vem comparado (com o ano anterior, com o potencial ou com a base do alerta); sem nome de função.
 
 Pandas puro: roda igual local e no Fabric.
@@ -20,12 +29,15 @@ import numpy as np
 import pandas as pd
 
 from src.features.regras import ParametrosRecorrencia, classificar_clientes
-from src.serving.contrato import CONTRATOS
+from src.serving.contrato import CONTRATOS, PRIORIDADES  # noqa: F401 (PRIORIDADES reexportado)
 
 LIMIAR_POTENCIAL = 0.5        # abaixo disso de % Achieved = oportunidade
 LIMIAR_PREVISAO = -0.20       # previsão 3m mais de 20% abaixo do mesmo período do ano anterior
+PARETO_ALTA = 0.80            # T113: alta = clientes que somam os primeiros 80% das amostras em jogo
+PARETO_MEDIA = 0.95           # média = até 95%; baixa = o resto
 FAIXAS_CHURN = ((0.0, 0.2, "baixo"), (0.2, 0.5, "medio"), (0.5, 1.01, "alto"))
 ACOES = {
+    "inativo": "Inativo: sem amostra nos últimos 12 meses (revisar o cadastro; fora da lista de contato)",
     "sem_envio": "Confirmar envio com o cliente: o último mês teve até 1 amostra",
     "queda": "Contato comercial: consumo caiu mais de 20% sobre a base",
     "parado": "Cliente parado há mais de 6 meses: tentar reativar ou revisar o cadastro",
@@ -77,6 +89,8 @@ def _classe(hist: pd.DataFrame, corte: pd.Timestamp) -> pd.Series:
 
 
 def acao(r: dict) -> str:
+    if "realizado_12m" in r and not (_ok(r["realizado_12m"]) and r["realizado_12m"] > 0):
+        return ACOES["inativo"]
     if r.get("alerta_tipo") == "sem_envio":
         return ACOES["sem_envio"]
     if r.get("alerta_tipo") == "queda":
@@ -90,6 +104,51 @@ def acao(r: dict) -> str:
     if _ok(r.get("variacao_prev_3m")) and r["variacao_prev_3m"] < LIMIAR_PREVISAO:
         return ACOES["previsao"]
     return ACOES["manter"]
+
+
+def _num(df: pd.DataFrame, c: str) -> pd.Series:
+    return pd.to_numeric(df[c], errors="coerce").astype(float) if c in df else pd.Series(np.nan, df.index)
+
+
+def amostras_em_jogo(df: pd.DataFrame) -> pd.Series:
+    """Amostras por ano que a ação sugerida de cada cliente defende ou captura (0 em manter e inativo)."""
+    a = df["acao_sugerida"]
+    r12 = _num(df, "realizado_12m").fillna(0.0)
+    v = pd.Series(0.0, index=df.index)
+    m = a.isin([ACOES["sem_envio"], ACOES["queda"], ACOES["parado"]])
+    v[m] = r12[m]
+    m = a == ACOES["churn"]
+    v[m] = (_num(df, "prob_churn_3m").fillna(0.0) * r12)[m]
+    m = a == ACOES["potencial"]
+    v[m] = (_num(df, "potencial_12m") - r12)[m]
+    m = a == ACOES["previsao"]
+    v[m] = (4 * (_num(df, "realizado_3m_ano_anterior") - _num(df, "prev_3m_p50")))[m]
+    return v.fillna(0.0).clip(lower=0.0)
+
+
+def priorizar(df: pd.DataFrame) -> pd.DataFrame:
+    """`amostras_em_jogo`, `prioridade` e `ordem_prioridade` a partir de colunas do contrato `resumo_cliente`
+    (acao_sugerida, realizado_12m, prob_churn_3m, potencial_12m, prev_3m_p50, realizado_3m_ano_anterior,
+    alerta_tipo, cliente_id). Regra no docstring do módulo (T113)."""
+    df = df.copy()
+    df["amostras_em_jogo"] = amostras_em_jogo(df)
+    pri = pd.Series("baixa", index=df.index, dtype=object)
+    pri[df["acao_sugerida"] == ACOES["manter"]] = "manter"
+    pri[df["acao_sugerida"] == ACOES["inativo"]] = "inativo"
+    com = pri == "baixa"
+    c = df.loc[com, ["cliente_id", "amostras_em_jogo"]].assign(_id=lambda x: x["cliente_id"].astype(str))
+    c = c.sort_values(["amostras_em_jogo", "_id"], ascending=[False, True])
+    tot = float(c["amostras_em_jogo"].sum())
+    antes = (c["amostras_em_jogo"].cumsum() - c["amostras_em_jogo"]) / tot if tot > 0 else pd.Series(1.0, c.index)
+    alerta = df.get("alerta_tipo", pd.Series(None, index=df.index)).isin(["queda", "sem_envio"])
+    pri[c.index[antes < PARETO_MEDIA]] = "media"
+    pri[c.index[antes < PARETO_ALTA]] = "alta"
+    pri[com & alerta] = "alta"
+    df["prioridade"] = pri
+    nivel = pri[c.index].map({"alta": 0, "media": 1, "baixa": 2})
+    c = c.assign(_n=nivel).sort_values(["_n", "amostras_em_jogo", "_id"], ascending=[True, False, True])
+    df["ordem_prioridade"] = pd.Series(range(1, len(c) + 1), index=c.index).reindex(df.index).astype("Int64")
+    return df
 
 
 def explicacao(r: dict, corte: pd.Timestamp) -> str:
@@ -108,10 +167,11 @@ def explicacao(r: dict, corte: pd.Timestamp) -> str:
     if _ok(r.get("pct_achieved")) and _ok(r.get("potencial_12m")):
         t += f", {_p(r['pct_achieved'])} do potencial estimado de {_n(r['potencial_12m'])} por ano"
     partes.append(t)
+    mes = r.get("alerta_mes") if _ok(r.get("alerta_mes")) else r["ultimo_mes"]
     if r.get("alerta_tipo") == "queda" and _ok(r.get("alerta_variacao_pct")):
-        partes.append(f"Em {_m(r['ultimo_mes'])} caiu {_p(r['alerta_variacao_pct'])} sobre a base de comparação")
+        partes.append(f"Em {_m(mes)} caiu {_p(r['alerta_variacao_pct'])} sobre a base de comparação")
     elif r.get("alerta_tipo") == "sem_envio":
-        partes.append(f"Em {_m(r['ultimo_mes'])} mandou até 1 amostra, contra a média habitual")
+        partes.append(f"Em {_m(mes)} mandou até 1 amostra, contra a média habitual")
     if _ok(r.get("prob_churn_3m")):
         partes.append(f"Risco de parar de mandar amostra em 3 meses: {_p(r['prob_churn_3m'])} ({r['faixa_risco_churn']})")
     if _ok(r.get("frascos_dias_ate_acabar")):
@@ -170,13 +230,18 @@ def montar(saidas: dict[str, pd.DataFrame], corte: pd.Timestamp, mix_lab: pd.Dat
     r["classe"] = r["classe"].fillna("churn")
 
     al = saidas.get("alertas")
-    r["alerta_tipo"], r["alerta_variacao_pct"] = None, np.nan
+    r["alerta_tipo"], r["alerta_variacao_pct"], r["alerta_mes"] = None, np.nan, pd.NaT
     if al is not None and len(al):
-        a = al[(al["nivel"] == "cliente") & al["tipo"].isin(["queda", "sem_envio"])]
+        a = al[(al["nivel"] == "cliente") & al["tipo"].isin(["queda", "sem_envio"])].copy()
+        a["periodo"] = pd.to_datetime(a["periodo"])
+        a = a[a["periodo"] < corte]                        # T106: mês maduro (pode ser corte − 2); só o mais recente
+        a = a[a["periodo"] == a["periodo"].max()]
         a = a.sort_values("tipo", key=lambda s: s.map({"sem_envio": 0, "queda": 1})).drop_duplicates("entidade_id")
         a = a.set_index("entidade_id")
         r["alerta_tipo"] = a["tipo"].reindex(r.index)
         r["alerta_variacao_pct"] = a["variacao_pct"].reindex(r.index)
+        r["alerta_mes"] = a["periodo"].reindex(r.index)
+    r["alerta_mes"] = pd.to_datetime(r["alerta_mes"])
 
     r["laboratorio_principal"], r["pct_laboratorio_principal"] = None, np.nan
     if mix_lab is not None and len(mix_lab):
@@ -216,6 +281,7 @@ def montar(saidas: dict[str, pd.DataFrame], corte: pd.Timestamp, mix_lab: pd.Dat
     regs = r.to_dict("records")
     r["acao_sugerida"] = [acao(x) for x in regs]
     r["explicacao"] = [explicacao(x, corte) for x in regs]
+    r = priorizar(r)
     r["data_corte"] = corte
     r["versao_modelo"] = fc["versao_modelo"].iat[0]
     return r[cols].sort_values("realizado_12m", ascending=False).reset_index(drop=True)
