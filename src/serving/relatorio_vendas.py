@@ -81,9 +81,27 @@ def _f(v, nd=0):
     return round(float(v), nd)
 
 
+def _ratear_churn(cli: pd.DataFrame, tot: pd.DataFrame) -> pd.DataFrame:
+    """T120: o nível cliente vem sem churn (forecast_vendas); rateia o churn do total pela base (recorrente + não
+    recorrente) de cada cliente no mês e reescala p10/p50/p90 para que a soma dos clientes bata com o total. Assim o
+    filtro por país/laboratório com tudo marcado dá o mesmo total que sem filtro (antes: R$ 6,46 mi → 6,65 mi)."""
+    if not len(cli) or not len(tot):
+        return cli
+    cli = cli.copy()
+    base = cli["recorrente_base"].fillna(0) + cli["nao_recorrente"].fillna(0)
+    soma_base = base.groupby(cli["periodo"]).transform("sum")
+    t = tot.groupby("periodo")[["churn", "faturamento_p10", "faturamento_p50", "faturamento_p90"]].sum()
+    cli["churn"] = (cli["periodo"].map(t["churn"]).fillna(0) * (base / soma_base.where(soma_base > 0))).fillna(0.0)
+    for c in ("faturamento_p10", "faturamento_p50", "faturamento_p90"):
+        soma = cli.groupby("periodo")[c].transform("sum")
+        fator = (cli["periodo"].map(t[c]) / soma.where(soma > 0)).fillna(1.0)
+        cli[c] = cli[c] * fator
+    return cli
+
+
 def _payload(t: dict) -> dict:
     """Séries do total e de cada segmento (nível segmento) e o cubo segmento × país × laboratório (soma dos clientes,
-    sem churn). Só agregados: nenhum cliente vai para a página."""
+    com o churn do total rateado pela base de cada um, T120). Só agregados: nenhum cliente vai para a página."""
     fv = t["forecast_vendas"].copy()
     fv["periodo"] = pd.to_datetime(fv["periodo"])
     meses = sorted(fv.loc[fv["nivel"] == "total", "periodo"].unique())
@@ -94,7 +112,7 @@ def _payload(t: dict) -> dict:
         return {k: [_f(v, nd) for v in g[c]] for k, c in COLS}
 
     seg = fv[fv["nivel"] == "segmento"]
-    cli = fv[fv["nivel"] == "cliente"]
+    cli = _ratear_churn(fv[fv["nivel"] == "cliente"], fv[fv["nivel"] == "total"])
     ids = cli["entidade_id"].astype(str)
     rc = t.get("resumo_cliente")
     rc = pd.DataFrame(columns=["cliente_id"]) if rc is None else rc
@@ -130,7 +148,7 @@ _JS = r"""<script>(function(){const D=window.ALS_VENDAS,A=window.ALS,C=A.C,esc=A
 const K=['p10','p50','p90','rec','nrec','churn'],CHAVES=['seg','pais','lab'],sel={},widgets=[];
 CHAVES.forEach(k=>sel[k]=new Set());
 const casa=(l,f,fora)=>CHAVES.every(k=>k===fora||!f[k].size||f[k].has(l[k]));
-// sem país nem laboratório: total ou nível segmento (com churn); com eles: soma dos clientes (sem churn)
+// sem país nem laboratório: total ou nível segmento; com eles: soma dos clientes (churn do total rateado pela base, T120)
 function calc(f){const porCli=f.pais.size>0||f.lab.size>0;
  if(!porCli&&!f.seg.size)return D.total;
  const linhas=porCli?D.cubo.filter(l=>casa(l,f)):D.ss.filter(l=>f.seg.has(l.seg));
@@ -162,7 +180,7 @@ function desenhar(){const o=calc(sel),f=filtrado();
  kf.innerHTML=f?cartao('Faturamento previsto · 3 meses',o,3)+cartao('Faturamento previsto · 12 meses',o,12):'';
  grafico(o);tabela('tab-seg','seg','segmento');tabela('tab-pais','pais','país');tabela('tab-lab','lab','laboratório');
  document.getElementById('rec-nota').textContent=!f?'Mostrando o total.':'Filtros: '+descricao()
-  +(porCliente()?'. Soma dos clientes filtrados (o churn é só do total e dos segmentos).':'.')
+  +(porCliente()?'. Soma dos clientes filtrados, com o churn rateado pela base de cada cliente.':'.')
   +' Realizado, mês corrente e R$ por amostra aparecem só sem filtro.';}
 // listas com busca; cada uma mostra só o que tem valor sob os outros filtros
 function disponiveis(k){const s=new Set(D.cubo.filter(l=>casa(l,sel,k)).map(l=>l[k]));
@@ -220,6 +238,39 @@ def aviso_escopo(t: dict) -> str | None:
             f"{_pct(b_tot, 1, True)}, então o realizado tende a ficar {lado} do p50.")
 
 
+LIMIAR_SAZONAL = 0.15
+
+
+def aviso_sazonal(t: dict, limiar: float = LIMIAR_SAZONAL) -> str | None:
+    """T120: a previsão é plana (D44), mas há meses historicamente fracos ou fortes (dez/25 faturou R$ 4,93 mi contra
+    média de ~R$ 6,9 mi). Para os 3 primeiros meses previstos, compara o mesmo mês do ano anterior com a média dos 12
+    meses realizados mais recentes; acima de `limiar` de desvio, diz que o realizado tende a ficar abaixo/acima do p50.
+    None sem histórico ou sem desvio."""
+    fv, vm = t.get("forecast_vendas"), t.get("vendas_mensal")
+    if fv is None or not len(fv) or vm is None or len(vm) < 12:
+        return None
+    tot = fv[fv["nivel"] == "total"].assign(periodo=lambda x: pd.to_datetime(x["periodo"])).sort_values("periodo")
+    v = vm.assign(periodo=pd.to_datetime(vm["periodo"])).sort_values("periodo").set_index("periodo")["faturamento"]
+    media = float(v.tail(12).mean())
+    if not media > 0:
+        return None
+    partes, lados = [], set()
+    for r in tot.head(3).itertuples(index=False):
+        aa = r.periodo - pd.DateOffset(years=1)
+        if aa not in v.index or not np.isfinite(v[aa]):
+            continue
+        d = float(v[aa]) / media - 1
+        if abs(d) >= limiar:
+            lados.add("abaixo" if d < 0 else "acima")
+            partes.append(f"{_mes(aa)} faturou {_r(v[aa])} ({_pct(d, 0, True)} sobre a média), contra "
+                          f"{_r(r.faturamento_p50)} previstos para {_mes(r.periodo)}")
+    if not partes:
+        return None
+    lado = lados.pop() if len(lados) == 1 else "abaixo ou acima"
+    return (f"Sazonalidade: a previsão é plana mês a mês, mas {'; '.join(partes)}. A média dos últimos 12 meses é "
+            f"{_r(media)}; nesses meses o realizado tende a ficar {lado} do p50.")
+
+
 def _ano_anterior(vm: pd.DataFrame | None, meses: list[pd.Timestamp]) -> float | None:
     if vm is None or not len(vm):
         return None
@@ -258,9 +309,16 @@ def html_executivo(t: dict, fonte: str = "") -> str:
                           f"{_pct(r12 / r12a - 1, 1, True)} vs 12 meses anteriores" if r12a else ""))
     mc = t.get("mes_corrente")
     if mc and mc.get("faturado_mes") is not None and len(tot):
-        prev_mes = float(tot.iloc[0]["faturamento_p50"])
-        cards.append(_kpi(f"Mês corrente (até {pd.Timestamp(mc['data_leitura']):%d/%m})", _r(mc["faturado_mes"]),
-                          f"{_pct(mc['faturado_mes'] / prev_mes)} do previsto para o mês ({_r(prev_mes)})" if prev_mes else ""))
+        leitura = pd.Timestamp(mc["data_leitura"])
+        mes_lido = leitura.normalize().replace(day=1)
+        linha = tot[tot["periodo"] == mes_lido]      # T120: só compara com a previsão do próprio mês da leitura
+        prev_mes = float(linha["faturamento_p50"].iloc[0]) if len(linha) else None
+        if prev_mes:
+            sub = f"{_pct(mc['faturado_mes'] / prev_mes)} do previsto para o mês ({_r(prev_mes)})"
+        else:
+            sub = (f"{_mes(mes_lido)} sem previsão nesta rodada; a previsão começa em {_mes(tot['periodo'].iloc[0])}"
+                   if mes_lido < tot["periodo"].iloc[0] else f"{_mes(mes_lido)} sem previsão nesta rodada")
+        cards.append(_kpi(f"Mês corrente (até {leitura:%d/%m})", _r(mc["faturado_mes"]), sub))
     pr = t.get("vendas_parametros")
     if pr is not None and len(pr):
         f = pr[pr["alvo"] == "faturamento"]
@@ -280,7 +338,8 @@ def html_executivo(t: dict, fonte: str = "") -> str:
              "<li>Previsão = regra do Forecast 27 calculada dos dados: base dos clientes recorrentes e não recorrentes "
              "ativos menos a perda média com churn. Novos e reativados ficam fora (D3).</li>"
              "<li>Faixa p10–p90: quanto a regra errou nos últimos 12 meses (backtest), aplicada à previsão.</li>"
-             + (f"<li>{_h.escape(aviso_escopo(t))}</li>" if aviso_escopo(t) else "") +
+             + (f"<li>{_h.escape(aviso_escopo(t))}</li>" if aviso_escopo(t) else "")
+             + (f"<li>{_h.escape(aviso_sazonal(t))}</li>" if aviso_sazonal(t) else "") +
              "<li>Use os filtros para combinar segmento, país e laboratório principal do cliente. O realizado aparece só "
              "sem filtro.</li></ol></div>", "sec-geral"),
         _sec("Previsão mensal", viz_als.figura("g-prev", "Faturamento mensal: realizado e previsão", [],
@@ -372,7 +431,9 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
     corpo.append(_sec("Limitações", li([
         "EBIT fora: não há fonte de custo (D2).",
         aviso_escopo(t) or "Novos e reativados fora do escopo (D3); a previsão é da base atual.",
-        "Churn é uma perda agregada: rateado entre segmentos pela base de cada um e fora do nível cliente.",
+        *([aviso_sazonal(t)] if aviso_sazonal(t) else []),
+        "Churn é uma perda agregada: rateado entre segmentos pela base de cada um e fora do nível cliente da Gold; "
+        "no executivo, o filtro por país/laboratório rateia o churn do total pela base de cada cliente (T120).",
         "Faturamento do Protheus (Brasil, em R$). Clientes de Chile, México, Tchéquia e Turquia sem ponte com o "
         "Protheus não têm faturamento aqui (H7, consultas 9–11 do doc 27).",
         "Variação de mercado = 0 (sem fonte automática)."])))
