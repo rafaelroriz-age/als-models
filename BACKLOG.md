@@ -1788,3 +1788,27 @@ Tarefa T122 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 
 ```text
 Tarefa T91 do BACKLOG.md. Leia AGENTS.md e docs_fabric/26 §7. Estenda scripts/conferir_saida.py para os 4 relatórios e marque o aceite com o resultado da execução agendada. Siga a "Regra de pronto" do BACKLOG.md.
 ```
+
+### T123 · Auditoria de explicabilidade do M4 (SHAP e LIME)
+- **Status:** done
+- **Papel:** @cientista-dados
+- **Depende:** T76
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** scripts/auditoria_xai_churn.py, tests/test_auditoria_xai_churn.py, docs_fabric/33_auditoria_xai_churn.md
+- **Doc:** docs_fabric/33, docs_fabric/16 §7, docs_fabric/13 §3
+- **Pronto:** script reproduzível grava `data/churn/auditoria_xai/` (resumo.json, 4 PNG, casos_lime.csv fora do git); 33 com fidelidade dos fatores × SHAP, importância, direção, estabilidade, segmento, AUC por subconjunto e concordância LIME × SHAP; testes com dado sintético.
+
+### T124 · Texto dos fatores de churn sem "fator" que reduz o risco
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T123
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/models/churn.py, tests/test_churn.py
+- **Doc:** docs_fabric/33 §9, docs_fabric/16 §7
+- **Pronto:** `churn.fatores` escreve "sem fator de risco relevante" quando nenhuma contribuição SHAP é positiva (hoje 115 clientes recebem o atributo que menos reduz como fator) e só lista fatores na faixa média/alta (prob ≥ 0,2); teste com cliente de risco baixo.
+- **Prompt:**
+```text
+Tarefa T124 do BACKLOG.md. Leia AGENTS.md e docs_fabric/33 §9. Ajuste churn.fatores (src/models/churn.py) para não escrever como fator de risco um atributo que reduz o risco, e para clientes com prob < 0,2 escrever "sem fator de risco relevante". Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```

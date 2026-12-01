@@ -303,6 +303,13 @@ A auditoria leu os payloads dos executivos, além do texto. Os 5 HTML são das 1
 - **"Recorrente" com dois sentidos:** no consumo são 720 clientes (classe do S360) e no faturamento são 222 (classe do Forecast 27). Os rótulos são iguais e os universos são diferentes; deixar isso claro nos dois técnicos.
 - **Coerências que passaram:** a soma dos clientes bate com o total de segmentos (p50 3m 234.256 × 234.275), os segmentos de vendas somam o total em todos os componentes, o realizado de 12 meses de vendas bate com a série mensal (R$ 83,32 mi) e não há valor negativo. Nenhum cliente parado (1.335) tem previsão maior que zero.
 
+### Auditoria de explicabilidade do M4 churn (T123, 01/12; [33](33_auditoria_xai_churn.md))
+
+- **Os `fatores_churn` são TreeSHAP exato** (diferença 0 entre `pred_contrib` e `shap.TreeExplainer`). A calibração Platt (a = 0,95) não inverte a ordem dos fatores.
+- **O modelo aprendeu frequência e recência:** meses com amostra em 3m e em 12m, recência, volume em 3m e maior intervalo somam ~64% da importância; 10 de 11 atributos têm a direção esperada (`variacao_ano` não tem direção e pesa 1,6%). A importância é estável em 5 cortes (correlação de postos ≥ 0,87). Recência + meses com amostra em 12m dão AUC 0,888 contra 0,898 do modelo completo.
+- **O LIME concorda com o SHAP:** mesmo fator nº 1 em 85% de 60 clientes (100% no risco alto) e sinal igual em 99%; R² local de 0,45.
+- **Achados:** 115 clientes (7%) sem nenhum fator que eleve o risco recebem como "fator" um atributo que o reduz (texto a corrigir); 748 com prob < 0,2 recebem "fatores de risco"; Power plants é subestimado em 18 p.p. no corte 2026-07 (n = 53); "sem segmento" é 42% dos ativos. Nada disso bloqueia 03/12.
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |

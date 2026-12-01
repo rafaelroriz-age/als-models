@@ -251,3 +251,5 @@ Calibração (todos os cortes juntos, LightGBM, faixa de 0,1): prob. média × t
 **Escolha:** LightGBM calibrado como padrão (`churn.PADRAO`), logística como reserva. Ganho sobre a regra de recência é modesto (AUC +0,02, precisão top-50 +8 p.p.): a maior parte do sinal está em "há quanto tempo não manda"; o modelo acrescenta calibração (probabilidade utilizável na faixa do resumo) e fatores por cliente. Rodar na base de 36 meses do `dev` leva ~12 s (corte 2026-10: 1.675 clientes ativos, mediana da probabilidade 0,29).
 
 **Limitações:** rótulo de 3 meses não é o churn de 6 meses do Forecast 27 (parte dos positivos volta depois; não medido aqui); sem atributo de faturamento, CRM ou frota (só amostras e segmento); cortes de 2025-08 a 2026-07 só (12), sem 2024; números da base local da T14, a conferir no Fabric na próxima rodada.
+
+**Explicabilidade (T123, 01/12):** auditoria com SHAP e LIME no [33](33_auditoria_xai_churn.md). Os fatores são TreeSHAP exato; a lógica é frequência e recência, estável entre cortes e com o LIME de acordo (fator nº 1 igual em 85%). O texto dos fatores precisa de ajuste para clientes sem fator de risco (7%) e de risco baixo.
