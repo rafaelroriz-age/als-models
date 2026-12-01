@@ -11,6 +11,12 @@ cortes anteriores, horizontes juntos), quantis 10 e 90, aplicadas ao p50 de todo
 faixa de ±15%. O backtest sai também como métricas (WAPE, viés, cobertura) por horizonte no formato de
 `backtest_metricas` (kpi = faturamento), gravado só em `saida/vendas/` para não sobrescrever o backtest de consumo na
 Gold. EBIT fica vazio (sem fonte, D2).
+
+T111 (D44, "medir certo + avisar"): o `realizado` do backtest é o faturamento de quem estava no escopo na origem
+(recorrente + não recorrente ativo, `receita.realizado_por_corte`), o mesmo universo que a regra prevê; WAPE, viés e
+faixa saem do erro no escopo. O faturamento total e a parte de novos/reativados (fora da previsão, D3) ficam à parte:
+`realizado_total` e `pct_fora_escopo` nos pares e `fora_escopo_por_horizonte` (com o viés contra o total, para o
+aviso nos relatórios). O contrato `backtest_metricas` não muda.
 """
 from __future__ import annotations
 
@@ -20,7 +26,7 @@ import pandas as pd
 from src.backtest.comparacao import rotular_segmento
 from src.backtest.harness import metricas
 from src.backtest.snapshot import versao_dados
-from src.features.receita import CLASSES_ESCOPO, classes_no_corte, componentes_forecast27
+from src.features.receita import CLASSES_ESCOPO, classes_no_corte, componentes_forecast27, realizado_por_corte
 from src.features.regras import ParametrosRecorrencia, inicio_mes
 from src.models.baselines import regra_forecast27
 from src.serving.contrato import CONTRATOS
@@ -29,6 +35,9 @@ MODELO = "forecast27"
 FAIXA_PADRAO = (0.85, 1.15)
 N_ORIGENS = 12
 COMP = ["recorrente_base", "nao_recorrente", "novos", "reativados", "churn", "var_mercado"]
+# pares do backtest: realizado = em escopo na origem (T111); realizado_total inclui novos/reativados (fora, D3)
+COLS_BACKTEST = ["origem", "h", "periodo", "previsto", "realizado", "realizado_total", "pct_fora_escopo"]
+COLS_FORA_ESCOPO = ["horizonte", "n", "realizado_escopo", "realizado_total", "pct_fora_escopo", "bias_total_pct"]
 
 
 def _total(comp: pd.DataFrame) -> np.ndarray:
@@ -38,12 +47,14 @@ def _total(comp: pd.DataFrame) -> np.ndarray:
 def backtest(serie_fat: pd.DataFrame, corte, h: int = 3, n_origens: int = N_ORIGENS,
              p: ParametrosRecorrencia = ParametrosRecorrencia()) -> pd.DataFrame:
     """Pares previsto × realizado da regra no total: origens = os `n_origens` meses anteriores ao último mês completo
-    com 12 meses de histórico antes; alvo = meses já fechados. [origem, h, periodo, previsto, realizado]"""
+    com 12 meses de histórico antes; alvo = meses já fechados. `realizado` = faturamento de quem estava no escopo na
+    origem (recorrente + não recorrente ativo, T111); `realizado_total` = todos; `pct_fora_escopo` = 1 − escopo ÷ total
+    (novos e reativados, que a regra zera, D3). Colunas em `COLS_BACKTEST`."""
     m = serie_fat.assign(periodo=inicio_mes(serie_fat["periodo"]))
     ult = inicio_mes(pd.Timestamp(corte)) - pd.DateOffset(months=1)        # último mês fechado
     real = m.groupby("periodo")["valor"].sum()
     if real.empty:
-        return pd.DataFrame(columns=["origem", "h", "periodo", "previsto", "realizado"])
+        return pd.DataFrame(columns=COLS_BACKTEST)
     linhas = []
     for k in range(1, n_origens + 1):
         orig = ult - pd.DateOffset(months=k)                              # último mês visto pela origem
@@ -53,16 +64,35 @@ def backtest(serie_fat: pd.DataFrame, corte, h: int = 3, n_origens: int = N_ORIG
         hist = m[m["periodo"] <= orig]
         comp = componentes_forecast27(hist, ref, h, p=p)
         prev = _total(comp)
-        for j, mes in enumerate(comp["mes"]):
-            if mes > ult:
-                break
-            linhas.append({"origem": orig, "h": j + 1, "periodo": mes, "previsto": float(prev[j]),
-                           "realizado": float(real.get(mes, 0.0))})
-    return pd.DataFrame(linhas, columns=["origem", "h", "periodo", "previsto", "realizado"])
+        alvo = pd.DatetimeIndex([mes for mes in comp["mes"] if mes <= ult])
+        if not len(alvo):
+            continue
+        rz = realizado_por_corte(m, ref, alvo, p).set_index("mes")
+        for j, mes in enumerate(alvo):
+            esc, tot = float(rz.at[mes, "realizado_escopo"]), float(rz.at[mes, "realizado_total"])
+            linhas.append({"origem": orig, "h": j + 1, "periodo": mes, "previsto": float(prev[j]), "realizado": esc,
+                           "realizado_total": tot, "pct_fora_escopo": 1.0 - esc / tot if tot > 0 else 0.0})
+    return pd.DataFrame(linhas, columns=COLS_BACKTEST)
+
+
+def fora_escopo_por_horizonte(bt: pd.DataFrame) -> pd.DataFrame:
+    """Aviso da T111 por horizonte: quanto do faturamento realizado veio de fora do escopo (novos/reativados) e o viés
+    da regra contra o faturamento total. pct_fora_escopo = 1 − Σ realizado_escopo ÷ Σ realizado_total;
+    bias_total_pct = Σ(previsto − realizado_total) ÷ Σ realizado_total. Colunas em `COLS_FORA_ESCOPO`."""
+    if bt is None or not len(bt):
+        return pd.DataFrame(columns=COLS_FORA_ESCOPO)
+    out = []
+    for hh, g in bt.groupby("h"):
+        esc, tot, prev = float(g["realizado"].sum()), float(g["realizado_total"].sum()), float(g["previsto"].sum())
+        out.append({"horizonte": int(hh), "n": int(len(g)), "realizado_escopo": esc, "realizado_total": tot,
+                    "pct_fora_escopo": 1.0 - esc / tot if tot > 0 else np.nan,
+                    "bias_total_pct": (prev - tot) / tot if tot > 0 else np.nan})
+    return pd.DataFrame(out, columns=COLS_FORA_ESCOPO)
 
 
 def faixa(bt: pd.DataFrame) -> tuple[float, float]:
-    """(multiplicador p10, multiplicador p90) das razões realizado ÷ previsto; nunca cruza o p50."""
+    """(multiplicador p10, multiplicador p90) das razões realizado ÷ previsto (realizado em escopo, T111); nunca
+    cruza o p50."""
     b = bt[(bt["previsto"] > 0)] if len(bt) else bt
     if len(b) < 4:
         return FAIXA_PADRAO
