@@ -289,8 +289,10 @@ def test_gerar_com_completude_muda_modelo_e_alertas_nao_o_realizado(serie):
     assert sel(fc1)["prev_p50"].dropna().iat[0] > sel(fc0)["prev_p50"].dropna().iat[0]
     pd.testing.assert_series_equal(sel(fc0)["realizado"].reset_index(drop=True), sel(fc1)["realizado"].reset_index(drop=True))
     assert aprovado(validar("forecast_consumo", fc1))
-    # alerta que continua depois de completar: valor_atual é o observado e o detalhe mostra o completado
+    # alerta que continua depois de completar: valor_atual é o observado e o detalhe mostra o completado.
+    # T106: o mês só é avaliado com ≥ 95% lançado; aos 45 dias (97%) ainda há um fator pequeno de completude
     s.loc[cli & (s["periodo"] == ult), "y"] = round(base * 0.3)
+    leitura = ult + pd.offsets.MonthEnd(0) + pd.Timedelta(days=45)
     al = dev.gerar(s, CORTE, completude=_curva(), leitura=leitura, **kw)["alertas"].set_index("entidade_id")
     assert al.loc["11111111", "valor_atual"] == round(base * 0.3)
     assert "completado" in al.loc["11111111", "detalhe"] and aprovado(validar("alertas", al.reset_index()))
