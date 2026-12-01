@@ -1818,7 +1818,7 @@ Tarefa T124 do BACKLOG.md. Leia AGENTS.md e docs_fabric/33 §9. Ajuste churn.fat
 ```
 
 ### T125 · Consumo: aviso de sazonalidade e "recorrente" com o universo explícito
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T107, T120
 - **Ambiente:** offline
