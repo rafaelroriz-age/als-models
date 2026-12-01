@@ -7,7 +7,7 @@ módulo conta o resultado como uma história curta, para quem não acompanhou o 
   3. Total mensal        — o que esperar mês a mês, comparado ao mesmo mês do ano anterior
   4. Segmentos           — onde está o volume e o espaço para crescer (% Achieved, potencial não capturado)
   5. Clientes            — maior potencial não capturado e distribuição do % Achieved
-  6. Alertas             — quedas > 20% no último mês fechado
+  6. Alertas             — quedas > 20% no mês do alerta (periodo de `alertas`), confirmadas em meses seguidos
   7. Cuidados de leitura — limitações calculadas a partir das próprias saídas
   8. Apêndice técnico    — contrato G4, tabelas e níveis
 Sai em Markdown (copiar para o Teams/e-mail) e em HTML com gráfico (`displayHTML` no Fabric); grava `relatorio.md`
@@ -15,6 +15,8 @@ e `relatorio.html` na pasta de saída. Texto e formatação em `relatorio_texto`
 Pandas puro, roda igual local e no Fabric.
 """
 from __future__ import annotations
+
+import re
 
 import numpy as np
 import pandas as pd
@@ -32,6 +34,8 @@ from src.serving.relatorio_texto import (
     como_ler,
     cuidados,
     frases_resumo,
+    nota_sem_sazonalidade,
+    sem_sazonalidade,
 )
 
 AUSENTES_NA_DEV = ("forecast_vendas", "backtest_metricas", "mix_laboratorio")   # não geradas na versão dev (docs_fabric/09 §6)
@@ -71,13 +75,52 @@ def _faixa_total_calibrada(tot: pd.DataFrame, corte, cal: pd.DataFrame | None) -
     return tot
 
 
+FRACAO_MADURO = 0.90    # T107/D43: mês com ≥ 90% lançado (relativo ao fim da curva de completude) é maduro
+                        # (mesmo limiar de acompanhamento.FRACAO_ALERTA, T106): entra em 12m, último mês e ritmo
+
+
+def _hoje(h) -> pd.Timestamp:
+    return pd.Timestamp.now().normalize() if h is None else pd.Timestamp(h).normalize()
+
+
+def _maduros(hist: pd.DataFrame, comp: pd.DataFrame | None, hoje: pd.Timestamp) -> tuple[pd.DataFrame, list[dict]]:
+    """(histórico até o último mês maduro, [meses do fim ainda chegando: mes, real, fracao, final]) pela curva de
+    `completude` (fração relativa ao fim da curva, como em `acompanhamento.fatores_completude`). Sem curva, tudo maduro."""
+    if comp is None or not len(comp) or not len(hist):
+        return hist, []
+    from src.pipeline.acompanhamento import fracao_chegada
+    fim = float(comp["fracao"].iloc[-1]) or 1.0
+    dias = (hoje - (hist.index + pd.offsets.MonthEnd(0))).days
+    fr = pd.Series([fracao_chegada(comp, max(int(d), 0)) / fim for d in dias], index=hist.index)
+    mad = fr[fr >= FRACAO_MADURO]
+    if mad.empty:              # data de leitura anterior ao histórico (re-render de rodada antiga): não corta nada
+        return hist, []
+    ult = mad.index.max()
+    inc = [{"mes": m, "real": float(hist.at[m, "realizado"]), "fracao": float(fr[m]),
+            "final": float(hist.at[m, "realizado"]) / float(fr[m]) if fr[m] > 0 else np.nan}
+           for m in hist.index if m > ult]
+    return hist[hist.index <= ult], inc
+
+
+def _confirmacao(detalhe: pd.Series) -> int:
+    """Meses seguidos exigidos na queda (T67, `features/alertas.confirmar_queda`), lidos do `detalhe` da saída
+    `alertas` ("...; confirmada em 3 meses"); sem a marca, 1 (só o mês do alerta)."""
+    for d in detalhe.dropna().astype(str):
+        m = re.search(r"confirmad\w*\s+em\s+(\d+)\s+mes", d)
+        if m:
+            return int(m.group(1))
+    return 1
+
+
 def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, extras: dict | None = None) -> dict:
     """Tabelas e fatos do relatório, por nome. `resultados` = checagens(saidas) (recalcula se None).
     Tabelas (DataFrame): checagens, tabelas, niveis, total_mensal, prev_por_segmento, segmentos, pct_achieved_resumo,
     pct_faixas, maior_gap_potencial, alertas_por_tipo, maiores_quedas. Fatos (dict): `fatos`.
     `extras` (fora do contrato, opcionais): vencedores, cobertura_calibrada e calibracao (faixa do total) do backtest (als_52), erro_snapshots
     (erro das previsões de meses anteriores) e completude (defasagem de lançamento)."""
-    res = checagens(saidas, (extras or {}).get("cobertura_calibrada")) if resultados is None else resultados
+    ex = extras or {}
+    res = checagens(saidas, ex.get("cobertura_calibrada")) if resultados is None else resultados
+    hoje = _hoje(ex.get("hoje"))
     out: dict = {}
     f: dict = {"g4_ok": aprovado(res), "g4_total": len(res), "g4_falhas": sum(not r["ok"] for r in res)}
     out["checagens"] = pd.DataFrame([{"gate": r.get("gate"), "checagem": r.get("checagem"), "alvo": r.get("alvo"),
@@ -108,10 +151,16 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         hist, prev = tot[tot.index < corte], tot[tot.index >= corte]
         f["hist_ini"], f["hist_fim"] = (hist.index.min(), hist.index.max()) if len(hist) else (None, None)
         f["amostras_hist"] = hist["realizado"].sum()
-        f["real_12m"] = hist["realizado"].tail(12).sum() if len(hist) >= 12 else np.nan
-        f["real_12m_ant"] = hist["realizado"].iloc[-24:-12].sum() if len(hist) >= 24 else np.nan
-        f["ultimo_mes"], f["ultimo_real"] = (hist.index.max(), hist["realizado"].iat[-1]) if len(hist) else (None, np.nan)
-        f["media_6m"] = hist["realizado"].tail(6).mean() if len(hist) else np.nan
+        # T107: 12m, último mês e ritmo só com meses maduros (fração lançada ≥ FRACAO_MADURO); os de fim avisam
+        hm, f["meses_incompletos"] = _maduros(hist, ex.get("completude"), hoje)
+        f["ultimo_obs"] = hist.index.max() if len(hist) else None
+        f["real_12m"] = hm["realizado"].tail(12).sum() if len(hm) >= 12 else np.nan
+        f["real_12m_ant"] = hm["realizado"].iloc[-24:-12].sum() if len(hm) >= 24 else np.nan
+        f["ini_12m"], f["fim_12m"] = (hm.index[-12], hm.index[-1]) if len(hm) >= 12 else (None, None)
+        f["ultimo_mes"], f["ultimo_real"] = (hm.index.max(), hm["realizado"].iat[-1]) if len(hm) else (None, np.nan)
+        f["media_6m"] = hm["realizado"].tail(6).mean() if len(hm) else np.nan
+        f["media_12m"] = hm["realizado"].tail(12).mean() if len(hm) >= 12 else np.nan
+        f["sem_sazonalidade"] = sem_sazonalidade(f["modelo"])
 
         # mês a mês: previsão contra o mesmo mês do ano anterior
         p = prev.head(MESES_PREV).copy()
@@ -129,6 +178,8 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
             f[f"aa_{k}"] = q["ano_anterior"].sum(min_count=1)
             f[f"n_{k}"], f[f"ini_{k}"], f[f"fim_{k}"] = len(q), (q.index.min() if len(q) else None), (
                 q.index.max() if len(q) else None)
+        f["ritmo_3m"] = f["media_12m"] * f["n_3m"] if f["n_3m"] else np.nan   # T107: ritmo recente (12m maduros)
+        f["var_aa_min"], f["var_aa_max"] = (p["var_aa"].min(), p["var_aa"].max()) if len(p) else (np.nan, np.nan)
         f["faixa_media"] = p["faixa_pct"].mean() if len(p) else np.nan
         f["potencial_anual"] = prev["potencial"].head(12).sum(min_count=1) if len(prev) else np.nan
 
@@ -181,6 +232,8 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
             if len(com_pot) and com_pot["não capturado"].sum() > 0:
                 top_gap = com_pot["não capturado"].sort_values(ascending=False)
                 f["gap_segmentos_top3"] = list((top_gap / top_gap.sum()).head(3).items())
+            r = (s["realizado_12m"] / s["potencial_12m"].where(s["potencial_12m"] > 0)).dropna()
+            f["seg_acima_100"] = list(r[r > 1].sort_values(ascending=False).items())   # T107: benchmark curto
             f["real_12m_pa"] = s["realizado_12m"].sum()
             f["pot_12m_pa"] = s["potencial_12m"].sum(min_count=1)
 
@@ -194,6 +247,7 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
             f["alerta_perda"] = (q["valor_base"] - q["valor_atual"]).sum()
             f["alerta_seg_top"] = q["segmento"].value_counts().head(3).to_dict()
             f["alerta_zero"] = int((q["valor_atual"] <= 1).sum())
+            f["alerta_confirmar"] = _confirmacao(q["detalhe"] if "detalhe" in q else pd.Series(dtype=str))
         out["alertas_por_tipo"] = (al.groupby(["tipo", "segmento"]).size().rename("alertas").reset_index()
                                    .sort_values("alertas", ascending=False) if len(al) else
                                    pd.DataFrame(columns=["tipo", "segmento", "alertas"]))
@@ -209,13 +263,15 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         f["rc_clientes"] = len(rc)
         f["rc_acao"] = int((~acao.str.lower().str.startswith("manter")).sum())
         f["rc_labs"] = int(rc["laboratorio_principal"].dropna().nunique()) if "laboratorio_principal" in rc else 0
-    _extras(f, extras or {})
+    fv = saidas.get("forecast_vendas")
+    f["tem_vendas"] = bool(fv is not None and len(fv)) or "forecast_vendas" in (ex.get("fora_da_rodada") or {})
+    _extras(f, ex, hoje)
     out["fatos"] = f
     return out
 
 
 MESMA_RODADA = ("forecast_vendas",)   # T105: saídas do KPI 2 que o KPI 1 lê antes de o KPI 2 regravar
-FRACAO_ACERTO = 1 / 1.05               # T105: "Como acertamos" só com o mês ≥ ~95% lançado (fator ≤ 1,05)
+FRACAO_ACERTO = FRACAO_MADURO          # T105/D43: "Como acertamos" só com o mês maduro (≥ 90% lançado)
 
 
 def da_rodada(saidas: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], dict[str, str]]:
@@ -239,23 +295,43 @@ def da_rodada(saidas: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame],
 
 def _extras(f: dict, ex: dict, hoje: pd.Timestamp | None = None) -> None:
     """Fatos de confiabilidade e de completude a partir dos arquivos fora do contrato.
-    "Como acertamos" (T105) sai do resumo quando a previsão é retroativa ou o mês avaliado ainda está chegando."""
+    "Como acertamos" (T107) avalia o mês maduro mais recente: entre os erros de `erro_snapshots`, o par (corte,
+    horizonte) cujo mês avaliado (corte + horizonte) é o último mês maduro, de snapshot não retroativo, com o corte
+    mais recente. Sem esse par, vale a regra da T105 (último snapshot no horizonte mínimo: retroativo ou mês ainda
+    chegando saem do resumo e viram cuidado)."""
     v = ex.get("vencedores")
     if v is not None and len(v):
         f["venc"] = v.to_dict("records")
     c = ex.get("cobertura_calibrada")
     if c is not None and len(c):
         f["cob_min"], f["cob_max"] = c["cobertura_calibrada"].min(), c["cobertura_calibrada"].max()
-    hoje = pd.Timestamp.now().normalize() if hoje is None else pd.Timestamp(hoje).normalize()
+    hoje = _hoje(hoje)
     comp = ex.get("completude")
     fr_rel = np.nan
-    if comp is not None and len(comp) and f.get("ultimo_mes") is not None:
+    ref = f.get("ultimo_obs") or f.get("ultimo_mes")     # T107: o último mês observado, maduro ou não
+    if comp is not None and len(comp) and ref is not None:
         from src.pipeline.acompanhamento import fracao_chegada
-        dias = (hoje - (pd.Timestamp(f["ultimo_mes"]) + pd.offsets.MonthEnd(0))).days
+        dias = (hoje - (pd.Timestamp(ref) + pd.offsets.MonthEnd(0))).days
         f["fracao_ultimo"] = fracao_chegada(comp, dias)
         fim = float(comp["fracao"].iloc[-1])
         fr_rel = f["fracao_ultimo"] / fim if fim > 0 else np.nan
     e = ex.get("erro_snapshots")
+    if "ultimo_obs" in f:                                  # resumo já separou os meses maduros
+        maduro = f.get("ultimo_mes")
+    else:
+        maduro = ref if ref is not None and (np.isnan(fr_rel) or fr_rel >= FRACAO_ACERTO) else None
+    if e is not None and len(e) and maduro is not None:
+        mes = pd.to_datetime(e["corte"])
+        mes = pd.DatetimeIndex([c + pd.DateOffset(months=int(h)) for c, h in zip(mes, e["horizonte"], strict=True)])
+        ok = (mes == pd.Timestamp(maduro))
+        if "retroativo" in e:
+            ok &= ~e["retroativo"].fillna(False).astype(bool).to_numpy()
+        cand = e[ok]
+        if len(cand):
+            ult = pd.to_datetime(cand["corte"]).max()
+            cand = cand[pd.to_datetime(cand["corte"]) == ult].assign(corte=ult)
+            f["erro_snap"] = cand.assign(mes=pd.Timestamp(maduro)).to_dict("records")
+            return
     if e is not None and len(e):
         e = e[e["horizonte"] == e["horizonte"].min()]
         ult = pd.to_datetime(e["corte"]).max()
@@ -263,7 +339,7 @@ def _extras(f: dict, ex: dict, hoje: pd.Timestamp | None = None) -> None:
         alvo = ult + pd.DateOffset(months=int(e["horizonte"].iat[0]))
         if "retroativo" in e and bool(e["retroativo"].any()):
             f["erro_snap_retro"] = {"corte": ult, "mes": alvo, "gerado_em": pd.Timestamp(e["gerado_em"].max())}
-        elif (f.get("ultimo_mes") is not None and alvo == pd.Timestamp(f["ultimo_mes"]) and not np.isnan(fr_rel)
+        elif (ref is not None and alvo == pd.Timestamp(ref) and not np.isnan(fr_rel)
               and fr_rel < FRACAO_ACERTO):
             f["erro_snap_pendente"] = {"mes": alvo, "fracao": fr_rel}
         else:
@@ -293,9 +369,12 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
             tab = tab.drop(columns="variação")
         hist = t["total_mensal"]
         hist = hist[hist["realizado"].notna()]
+        nota = nota_sem_sazonalidade(f)
+        inc = {pd.Timestamp(m["mes"]) for m in f.get("meses_incompletos") or []}
         p += ["### 3. Total mensal: o que esperar", "",
-              "Realizado recente: " + " · ".join(f"{_mes(m)} {_n(v)}" for m, v in zip(hist["periodo"], hist["realizado"])) + ".",
-              "", _md(tab), ""]
+              "Realizado recente: " + " · ".join(f"{_mes(m)} {_n(v)}" + (" (incompleto)" if m in inc else "")
+                                                 for m, v in zip(hist["periodo"], hist["realizado"])) + ".",
+              "", _md(tab), ""] + ([f"_{nota}_", ""] if nota else [])
     if "segmentos" in t:
         p += ["### 4. Segmentos: volume e espaço para crescer", "", _md(t["segmentos"].head(15)), ""]
     elif "prev_por_segmento" in t:
