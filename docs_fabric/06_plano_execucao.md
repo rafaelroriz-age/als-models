@@ -128,7 +128,7 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 - **T56:** tabelas `als_dev_*`, só com autorização por escrito.
 - **T61:** rotina mensal: roteiro de uma página, quem roda, quando colar de novo, o que conferir, e agendamento do notebook pelo Caio, se ele aceitar.
 - [x] **T69:** validador e pacote de auditoria das tabelas para o medalhão (camada proposta, gates EXP/G4/G5/XT/DIAG/MED), para o Luis auditar ([24](24_validacao_medalhao.md)). [x] **T70 (24/11):** a mesma auditoria como célula final do `als_kpi_completo`, sobre os dados completos.
-- **T62:** reduzir a colagem, subindo o código como arquivo em `Files/` (opcional, depende da T55).
+- **T62:** reduzir a colagem, subindo o código como arquivo em `Files/`. **01/12: fica para depois de 03/12**; desenho no [17](17_plano_operacao_sem_licenca.md) §8 e no BACKLOG (notebook de 3 células colado uma vez, código num zip em `Files/als_oilmodel/codigo/`).
 - **Pronta quando:** semântico publicado com refresh medido, rotina mensal executada em uma virada de mês e CU informado pelo Caio.
 
 ### Fora deste plano (adiado, D25)
@@ -318,7 +318,7 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [ ] **T59** Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2 com número.
 - [x] **T60** `forecast_vendas` mensal por componente, com backtest, contrato, relatório e TMDL de vendas (25/11; rodar no Fabric com o `als_kpi_vendas`).
 - [ ] **T61** Rotina mensal de operação: roteiro de uma página e agendamento com o Caio.
-- [ ] **T62** Reduzir a colagem: código como arquivo em `Files/` (opcional, depende da T55).
+- [ ] **T62** Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12; passo 0 = teste de upload em `Files/`).
 
 #### FinOps: custo × acurácia por modelo (T22, 27/10/2026)
 

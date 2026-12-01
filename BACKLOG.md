@@ -939,18 +939,18 @@ Tarefa T60 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16 (KPI 2), os resultados 
 Tarefa T61 do BACKLOG.md. Leia AGENTS.md, docs_fabric/06 §3, docs_fabric/17, docs_fabric/18 e docs_fabric/13 §6 (passos para operacionalizar). Escreva em docs_fabric/18 uma seção "Rotina mensal" de uma página com: quem executa; quando (depois do fechamento do mês); os parâmetros (`data_corte` vazio); o que conferir no relatório (G4, cobertura, alertas, erro dos snapshots anteriores); quando é preciso colar de novo (só se o código mudou; o MANIFESTO diz quais células); e quem avisar. Redija para o Caio a pergunta sobre agendar o notebook pela interface do Fabric (sem API). Registre a primeira virada de mês executada. Não envie nada. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
-### T62 · Reduzir a colagem: código como arquivo em `Files/` (opcional)
+### T62 · Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12)
 - **Status:** todo
 - **Papel:** @engenheiro-software
-- **Depende:** T55
+- **Depende:** T91
 - **Ambiente:** offline
 - **Dificuldade:** media
 - **Toca:** scripts/fabric_colar.py, scripts/fabric_bundle.py, tests/test_fabric_colar.py, docs_fabric/18_passo_a_passo_rafael.md
 - **Doc:** docs_fabric/17_plano_operacao_sem_licenca.md, docs_fabric/18_passo_a_passo_rafael.md
-- **Pronto:** feita só se a T55 confirmar que o Rafael ou o Caio consegue subir arquivo em `Files/als_oilmodel/` pelo portal. O `fabric_colar.py` ganha uma opção que gera um único arquivo de código (zip ou wheel) para upload e um notebook de 2–3 células (parâmetros, carregar o código do `Files/`, executar). Um teste garante que o código carregado é idêntico ao de `src/`. O modo atual de colagem continua como padrão.
+- **Pronto:** feita depois da entrega de 03/12 (decisão do Rafael em 01/12: nada muda antes). Passo 0 (1 minuto): o Rafael tenta subir um arquivo qualquer em `LakehouseOel > Files > als_oilmodel/codigo/` pelo portal; se não conseguir, o Caio faz os uploads. Motivo: em 01/12 o pacote tem 48 + 36 + 28 células e, no diário, 30 das 36 só gravam `src/` em `/tmp/als_bundle`. Importar o `.ipynb` não resolve, porque cria um item novo e as pipelines `als_pl_mensal`/`als_pl_diaria` continuam apontando para o antigo. O `fabric_colar.py` ganha o modo `--arquivo`, que gera `dist/codigo/als_codigo.zip` (fecho de `src/`, `.py` das etapas, logo de `data/assets/` e `VERSAO.json` com commit e hash) e notebooks de 3 células (parâmetros; carregador, que extrai o zip do `Files/` e confere a versão; execução das etapas, com erro propagando para a pipeline). Essas 3 células são coladas uma única vez nos itens que as pipelines já usam; depois, cada atualização é só o upload de 1 arquivo. Um teste garante que o zip contém o fecho de `src/` e passa pela barreira. Validar numa cópia do diário (`conferir_saida.py` igual ao notebook atual) antes de trocar nos itens das pipelines. O modo de células continua disponível.
 - **Prompt:**
 ```text
-Tarefa T62 do BACKLOG.md. Só começar se a T55 confirmar upload em Files/ pelo portal. Leia AGENTS.md, scripts/fabric_colar.py, scripts/fabric_bundle.py e docs_fabric/17 §5. Acrescente um modo `--arquivo`, que gera dist/colar/als_oilmodel_src.zip (ou wheel) para subir em Files/als_oilmodel/codigo/ e notebooks curtos (parâmetros, carregar o código do Files via sys.path, executar), mantendo o modo de células como padrão. Teste que o conteúdo do pacote é idêntico a src/. Atualize docs_fabric/18 com o passo de upload. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T62 do BACKLOG.md. Só começar depois de 03/12 e com o passo 0 (teste de upload em Files/) feito. Leia AGENTS.md, scripts/fabric_colar.py, scripts/fabric_bundle.py e docs_fabric/17 §5. Acrescente um modo `--arquivo`, que gera dist/colar/als_oilmodel_src.zip (ou wheel) para subir em Files/als_oilmodel/codigo/ e notebooks curtos (parâmetros, carregar o código do Files via sys.path, executar), mantendo o modo de células como padrão. Teste que o conteúdo do pacote é idêntico a src/. Atualize docs_fabric/18 com o passo de upload. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ---
