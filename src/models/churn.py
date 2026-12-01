@@ -359,21 +359,31 @@ def _fator(nome: str, x: pd.Series) -> str:
     return f"segmento {v}" if isinstance(v, str) and v.strip() else "segmento não informado"
 
 
-def fatores(aj: Ajuste, X: pd.DataFrame, n: int = 3) -> pd.Series:
-    """Os `n` atributos que mais elevam o risco de cada cliente, em texto separado por '; '."""
+SEM_FATOR = "sem fator de risco relevante"
+PROB_MIN_FATORES = 0.2   # início da faixa "medio" de resumo_cliente.FAIXAS_CHURN (T124)
+
+
+def fatores(aj: Ajuste, X: pd.DataFrame, n: int = 3, prob_min: float = PROB_MIN_FATORES) -> pd.Series:
+    """Até `n` atributos que elevam o risco de cada cliente (contribuição > 0), em texto separado por '; '.
+
+    T124 (achados 1 e 2 do doc 33 §9): atributo com contribuição ≤ 0 reduz o risco e nunca vira fator; sem
+    nenhuma contribuição positiva, ou com probabilidade calibrada < `prob_min` (faixa baixa), o texto é `SEM_FATOR`.
+    """
     c = aj.contribuicoes(X)
+    prob = np.asarray(aj.prob(X), float)
     nomes = c.columns.to_numpy()
-    ordem = np.argsort(-c.to_numpy(), axis=1)[:, :n]
+    v = c.to_numpy()
+    ordem = np.argsort(-v, axis=1)[:, :n]
     out = []
-    for i, (idx, x) in enumerate(X.iterrows()):
-        sel = [nomes[j] for j in ordem[i] if c.iat[i, j] > 0] or [nomes[ordem[i][0]]]
-        out.append("; ".join(_fator(s, x) for s in sel))
+    for i, (_, x) in enumerate(X.iterrows()):
+        sel = [nomes[j] for j in ordem[i] if v[i, j] > 0]
+        out.append("; ".join(_fator(s, x) for s in sel) if sel and prob[i] >= prob_min else SEM_FATOR)
     return pd.Series(out, index=X.index)
 
 
 # ------------------------------------------------------------------ produção e backtest
 def prever(mensal: pd.DataFrame, corte, p: ParametrosChurn = ParametrosChurn(), modelo: str = PADRAO) -> pd.DataFrame:
-    """Probabilidade calibrada e 3 fatores por cliente ativo no corte (vazio se o histórico não dá treino)."""
+    """Probabilidade calibrada e até 3 fatores de risco por cliente ativo no corte (vazio se o histórico não dá treino)."""
     corte = pd.Timestamp(corte)
     m = mensal[pd.to_datetime(mensal["periodo"]) < corte]
     if m.empty:

@@ -141,6 +141,73 @@ def test_historico_curto_devolve_vazio():
     assert out.empty and list(out.columns[:3]) == ["cliente_id", "prob_churn_3m", "fatores_churn"]
 
 
+class _AjusteFalso:
+    """Só o que `churn.fatores` usa: contribuições SHAP e probabilidade calibrada."""
+
+    def __init__(self, contrib: pd.DataFrame, prob):
+        self.c, self.p = contrib, np.asarray(prob, float)
+
+    def contribuicoes(self, X):
+        return self.c
+
+    def prob(self, X):
+        return self.p
+
+
+def _x_fatores():
+    X = pd.DataFrame({c: [1.0] * 4 for c in ch.NUMERICOS}, index=list("abcd"))
+    X["meses_sem_amostra"] = [4.0, 0.0, 5.0, 3.0]
+    X["meses_com_amostra_3m"] = [0.0, 3.0, 0.0, 1.0]
+    X["segmento"] = "Mining"
+    c = pd.DataFrame(0.0, index=X.index, columns=ch.NUMERICOS + ["segmento"])
+    c.loc["a", ["meses_sem_amostra", "meses_com_amostra_3m", "idade_meses"]] = [1.2, 0.8, -0.5]
+    c.loc["b"] = -0.1                                  # nada eleva o risco
+    c.loc["b", "meses_com_amostra_3m"] = -0.01         # o que "menos reduz" (antes virava fator)
+    c.loc["c", ["meses_sem_amostra", "meses_com_amostra_3m"]] = [0.9, 0.4]
+    c.loc["d", ["meses_sem_amostra", "segmento"]] = [0.6, -0.3]
+    return X, c
+
+
+def test_fatores_so_com_contribuicao_positiva():
+    """T124: atributo que reduz o risco nunca vira fator; sem contribuição positiva, texto padrão."""
+    X, c = _x_fatores()
+    f = ch.fatores(_AjusteFalso(c, [0.7, 0.6, 0.1, 0.3]), X)
+    assert f["a"] == "4 meses sem amostra; nenhuma amostra nos últimos 3 meses"
+    assert f["b"] == ch.SEM_FATOR == "sem fator de risco relevante"
+    assert f["d"] == "3 meses sem amostra"             # segmento reduz: fica de fora
+
+
+def test_fatores_baixo_risco_sem_fator():
+    """T124: prob < 0,2 (faixa baixa do resumo) escreve "sem fator de risco relevante" mesmo com SHAP positivo."""
+    X, c = _x_fatores()
+    f = ch.fatores(_AjusteFalso(c, [0.7, 0.6, 0.1, 0.2]), X)
+    assert f["c"] == ch.SEM_FATOR
+    assert f["d"] == "3 meses sem amostra"             # 0,2 já é faixa média
+    assert ch.PROB_MIN_FATORES == rc.FAIXAS_CHURN[1][0]
+
+
+@pytest.mark.parametrize("modelo", ["logistica", "lightgbm"])
+def test_prever_fatores_coerentes_com_contribuicoes(mensal, modelo):
+    if modelo == "lightgbm":
+        pytest.importorskip("lightgbm")
+    corte = pd.Timestamp("2025-06-01")
+    out = ch.prever(mensal, corte, modelo=modelo).set_index("cliente_id")
+    m = mensal[mensal["periodo"] < corte]
+    W, seg = ch.matriz(m)
+    aj = ch.treinar(W, seg, corte, modelo=modelo)
+    X = ch.atributos(W, seg, corte)
+    X.index = X.index.astype(str)
+    c = aj.contribuicoes(X)
+    baixo = out["prob_churn_3m"] < ch.PROB_MIN_FATORES
+    assert (out.loc[baixo, "fatores_churn"] == ch.SEM_FATOR).all()
+    sem_pos = c.max(axis=1) <= 0
+    assert (out.loc[sem_pos[sem_pos].index, "fatores_churn"] == ch.SEM_FATOR).all()
+    resto = out.index[~baixo & ~sem_pos.reindex(out.index).to_numpy()]
+    assert len(resto) and (out.loc[resto, "fatores_churn"] != ch.SEM_FATOR).all()
+    npos = (c.loc[resto] > 0).sum(axis=1).clip(upper=3)
+    assert (out.loc[resto, "fatores_churn"].str.count("; ") + 1 == npos).all()
+
+
 # ------------------------------------------------------------ backtest
 @pytest.fixture(scope="module")
 def bt(mensal):
