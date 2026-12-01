@@ -81,6 +81,7 @@ Objetivo: descobrir, em segundos e sem custo, se o ambiente lê as tabelas, tem 
 | **Importar o `.ipynb`** | você pode criar item no workspace | Workspace → importar notebook (do computador) → `dist/colar/als_49_diagnostico.ipynb`; abrir; **anexar `LakehouseOel`** como padrão (painel *Explorer/Lakehouses* → *Add*) |
 | **Colar célula a célula (portal)** | o notebook vazio é do Caio | abrir o notebook; para cada arquivo `NN_*.py` do `MANIFESTO.md`, na ordem: **+ Code**, colar o conteúdo inteiro (`Ctrl+A`, `Ctrl+C` no arquivo; `Ctrl+V` na célula). Não há célula de texto para colar |
 | **VS Code (cenário A)** | você tem edição + execução | extensão → *Notebooks* → *Open Notebook Folder* (VFS); colar as células no editor do VS Code; **salvar grava no Fabric** |
+| **Substituir o notebook inteiro (01/12, em teste)** | o notebook já existe e está nas pipelines | `python scripts/fabric_colar.py --producao` e `python scripts/fabric_mesclar.py <nb> --clipboard <nb>` (gera `dist/fabric/<nb>.ipynb` com as células novas e os metadados do notebook do Fabric: lakehouse e warehouses). No VS Code, abrir `/Workspaces/O&L Global - Prod - DA/Notebooks/<nb>/<nb>.ipynb` pela extensão → botão direito na aba → *Reopen Editor With… → Text Editor* → `Ctrl+A`, `Ctrl+V`, `Ctrl+S`. O mesmo item, o mesmo id: as pipelines não mudam. Com a pasta local (*Download Notebook*), `--local` grava por cima e basta *Publish Notebook* |
 
 **Executar:** cenário A: kernel *Microsoft Fabric Runtime* → *Run All*. Cenário B/C: peça ao Caio "Executar tudo" no `als_49_diagnostico`.
 
