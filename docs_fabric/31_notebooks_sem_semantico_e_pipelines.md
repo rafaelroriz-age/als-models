@@ -145,6 +145,8 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 
 **Conferência da rodada de 01/12** (exportações `data/als_kpi_mensal.html` e `data/als_kpi_diario.html`, não versionadas): os dois notebooks terminaram sem erro; achados no [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3 ("Rodada oficial de 01/12") e tarefas T104–T105. **T104 feita (D41):** recolar só o `als_kpi_diario` (`python scripts/fabric_mesclar.py als_kpi_diario --clipboard als_kpi_diario`) e rodar de novo; a etapa D2 passa a imprimir `fração do mês que já devia estar na base em 30/11: ~57%`. **T105 feita (D42):** recolar também o `als_kpi_mensal` (`python scripts/fabric_mesclar.py als_kpi_mensal --clipboard als_kpi_mensal`); não precisa rodar de novo hoje, vale a partir da próxima rodada (ou rode para regerar o técnico sem o "Como acertamos" de novembro).
 
+**T118 (faixa do executivo de consumo):** a etapa D4 do `als_kpi_diario` passa `pasta=SAIDA` também quando lê a Gold, e `relatorio_executivo.ler_tabelas` lê `saida/backtest/calibracao.parquet` (ou `als_fc_calibracao`, se um dia existir). Sem filtro, o `consumo_executivo.html` mostra a mesma faixa do técnico (rodada de 01/12: 184,5–254,8 mil em 3 meses, não 67,7–363 mil). Com filtro, a faixa é a soma das faixas, escrita como "soma das faixas … (mais larga que a real)", e mês sem p10/p90 (ou com p10 = p50 = p90, como os segmentos de jun/27 em diante) fica sem faixa. Passo humano: recolar o `als_kpi_diario` (`python scripts/fabric_mesclar.py als_kpi_diario --clipboard als_kpi_diario`); vale na próxima execução, sem rodar o mensal.
+
 ---
 
 ## 5. Mensagem para o Caio (pronta)
