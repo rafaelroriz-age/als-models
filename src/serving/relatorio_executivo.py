@@ -339,6 +339,10 @@ def _diario(d: pd.DataFrame | None, pos_seg: dict, pos_cli: dict) -> dict | None
            "cli": linhas(d[d["nivel"] == "cliente"], "c", pos_cli, "entidade_id")}
     if len(tot):
         out["tot"] = linhas(tot.assign(_t="t"), "t", {"t": 0}, "_t")
+    # T121: projeção acima do teto de sanidade sai vazia no diário; o cartão mostra "aguardar" em vez de 0
+    proj = tot["projecao_mes"] if len(tot) else d["projecao_mes"]
+    if proj.isna().all() and float(d["realizado_mes"].sum()) > 0:
+        out["semproj"] = True
     return out
 
 

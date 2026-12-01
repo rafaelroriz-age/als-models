@@ -88,6 +88,53 @@ def completar(serie: pd.DataFrame, corte: pd.Timestamp, curva: pd.DataFrame | No
     return s
 
 
+# ---------------------------------------------------------------- teto de sanidade do fechamento (T121)
+# Na rodada de 01/12/2026 a curva dizia ~56% de novembro lançado e a conta direta deu ~101 mil, +39% sobre nov/25 com
+# ago–out/26 6% abaixo do ano anterior. Duas leituras sucessivas de setembro e outubro mostraram que a curva superestima
+# o que ainda chega (~metade do previsto), por isso a estimativa passa por um teto antes de virar número no texto.
+MARGEM_TETO = 0.20       # folga sobre a referência (mesmo mês do ano anterior × tendência a/a dos meses maduros)
+MESES_TENDENCIA = 3      # meses maduros mais recentes que medem a tendência contra o ano anterior
+MESES_MEDIA_TETO = 6     # sem o ano anterior: média dos últimos meses maduros
+FRACAO_CONFERIR = 0.85   # data a partir da qual a curva espera ≥ 85% lançado: "aguardar a leitura de ~dd/mm"
+
+
+def referencia_fechamento(realizado: pd.Series, mes, maduros) -> float:
+    """Fechamento plausível do `mes` (T121): o mesmo mês do ano anterior × a variação a/a dos `MESES_TENDENCIA`
+    últimos meses `maduros` (soma deles ÷ soma dos mesmos meses do ano anterior); sem a tendência, só o ano anterior;
+    sem o ano anterior, a média dos `MESES_MEDIA_TETO` últimos maduros. `realizado`: total por mês (índice = 1º dia).
+    NaN sem mês maduro."""
+    r = pd.Series(realizado, dtype=float)
+    r.index = pd.to_datetime(r.index)
+    mes = pd.Timestamp(mes)
+    mad = r[r.index.isin(pd.to_datetime(pd.Index(list(maduros)))) & (r.index < mes)].dropna().sort_index()
+    if mad.empty:
+        return float("nan")
+    ly = r.get(mes - pd.DateOffset(months=12), np.nan)
+    if not pd.isna(ly) and ly > 0:
+        ult = mad.tail(MESES_TENDENCIA)
+        ant = r.reindex(pd.DatetimeIndex([m - pd.DateOffset(months=12) for m in ult.index]))
+        if len(ult) == MESES_TENDENCIA and ant.notna().all() and ant.sum() > 0:
+            return float(ly * ult.sum() / ant.sum())
+        return float(ly)
+    return float(mad.tail(MESES_MEDIA_TETO).mean())
+
+
+def teto_fechamento(realizado: pd.Series, mes, maduros, margem: float = MARGEM_TETO) -> float:
+    """Teto de sanidade do fechamento estimado (T121): `referencia_fechamento` × (1 + `margem`). NaN sem referência."""
+    return referencia_fechamento(realizado, mes, maduros) * (1 + margem)
+
+
+def dia_conferir(curva: pd.DataFrame | None, mes, alvo: float = FRACAO_CONFERIR) -> pd.Timestamp | None:
+    """Primeiro dia em que a curva de `completude` espera ≥ `alvo` do `mes` lançado (relativo ao fim da curva)."""
+    if curva is None or curva.empty or float(curva["fracao"].iloc[-1]) <= 0:
+        return None
+    rel = np.maximum.accumulate(curva["fracao"].to_numpy(dtype=float) / float(curva["fracao"].iloc[-1]))
+    if rel[-1] < alvo:
+        return None
+    dias = 0.0 if rel[0] >= alvo else float(np.interp(alvo, rel, curva["dias"].to_numpy(dtype=float)))
+    return pd.Timestamp(mes) + pd.offsets.MonthEnd(0) + pd.Timedelta(days=int(np.ceil(dias - 1e-9)))
+
+
 FRACAO_ALERTA = 0.90   # mês maduro (T106, D43): ≥ 90% lançado; no dia 1 cai em corte − 2 (out/26 em 01/12: 94,4%).
 # Mesma régua do "Como acertamos" (relatorio.FRACAO_ACERTO)
 MESES_ALERTA_MAX = 12  # trava: nunca recua mais que isso
@@ -243,6 +290,49 @@ def fracao_chegada_mes(curva: pd.Series | None, dias: int, dias_mes: int) -> flo
     return float(g[lags].sum() / dias_mes)
 
 
+def fracao_mes_lancada(curva: pd.Series | None, mes, leitura) -> float:
+    """Fração de um mês qualquer (`mes`) já na base na `leitura` pela curva de atraso por amostra (T121): coleta
+    uniforme; a coletada no dia c entrou se o atraso ≤ leitura − c. Igual à `fracao_chegada_mes` no mês da leitura.
+    Sem curva, a fração de dias do mês até a leitura."""
+    dias = pd.date_range(pd.Timestamp(mes), periods=int(pd.Timestamp(mes).days_in_month), freq="D")
+    lags = np.asarray((pd.Timestamp(leitura).normalize() - dias).days)
+    if curva is None:
+        return float((lags >= 0).mean())
+    g = curva.to_numpy(dtype=float)
+    return float(np.where(lags >= 0, g[np.clip(lags, 0, len(g) - 1)], 0.0).sum() / len(dias))
+
+
+def sql_total_mensal(mes, meses: int = 13) -> str:
+    """Total de amostras por mês nos `meses` anteriores ao mês acompanhado (T121), com as regras de data e exclusão de
+    `dev.sql_amostras_mes`: base do teto de sanidade da projeção do diário. Inclui clientes sem ponte Zoho, que a
+    série do diário descarta (diferença pequena diante da folga do teto)."""
+    from src.pipeline import dev
+    mes = pd.Timestamp(mes)
+    return (f"SELECT ano, mes, SUM(amostras) AS amostras FROM ({dev.sql_amostras_mes(mes - pd.DateOffset(months=meses), mes)}"
+            ") t GROUP BY ano, mes")
+
+
+def total_mensal(df: pd.DataFrame | None) -> pd.Series | None:
+    """[ano, mes, amostras] de `sql_total_mensal` → total por mês (índice = 1º dia). None sem dado."""
+    if df is None or df.empty:
+        return None
+    d = df.dropna(subset=["ano", "mes"])
+    per = pd.to_datetime(dict(year=d["ano"].astype(int), month=d["mes"].astype(int), day=1))
+    return d["amostras"].astype(float).groupby(per.to_numpy()).sum().sort_index()
+
+
+def teto_diario(historico: pd.Series | None, mes, leitura, curva: pd.Series | None) -> float:
+    """Teto do fechamento do mês acompanhado (T121): `teto_fechamento` com os meses do `historico` já ≥
+    `FRACAO_ALERTA` lançados na leitura (`fracao_mes_lancada`). NaN sem histórico."""
+    if historico is None or not len(historico):
+        return float("nan")
+    h = pd.Series(historico, dtype=float)
+    h.index = pd.to_datetime(h.index)
+    h = h[h.index < pd.Timestamp(mes)]
+    maduros = [m for m in h.index if fracao_mes_lancada(curva, m, leitura) >= FRACAO_ALERTA]
+    return teto_fechamento(h, mes, maduros)
+
+
 def janela_diaria(data_leitura=None, hoje: pd.Timestamp | None = None):
     """(início do mês acompanhado, limite exclusivo do SQL, corte da série, data de leitura).
     Leitura = último dia com dado (padrão: ontem, porque a Silver carrega de madrugada). No dia 1 a leitura cai no
@@ -281,7 +371,8 @@ def previsao_do_mes(previsao: pd.DataFrame, mes: pd.Timestamp) -> pd.DataFrame:
 
 
 def acompanhamento_diario(serie: pd.DataFrame, previsao: pd.DataFrame, data_leitura, dias_defasagem: int = 0,
-                          base_min: float = BASE_MIN_DIARIO, curva_atraso: pd.Series | None = None) -> pd.DataFrame:
+                          base_min: float = BASE_MIN_DIARIO, curva_atraso: pd.Series | None = None,
+                          historico: pd.Series | None = None) -> pd.DataFrame:
     """Realizado do mês corrente até `data_leitura` × previsão do mês inteiro (p50 da última rodada mensal).
 
     `serie`: [nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, y] (dev.series_mensais com o mês
@@ -291,7 +382,11 @@ def acompanhamento_diario(serie: pd.DataFrame, previsao: pd.DataFrame, data_leit
     mês. `dias_defasagem` desconta, além disso, dias de carga da Silver atrasados. Alertas só no nível cliente, com
     previsão do mês ≥ `base_min` e esperado até hoje ≥ `ESPERADO_MIN_ALERTA`: `sem_envio_no_mes` (até 1 amostra e
     metade do mês passada) e `queda_no_mes` (ritmo mais de 20% abaixo do esperado, depois de 1/3 do mês). Churn
-    continua no mensal (M4, `resumo_cliente`)."""
+    continua no mensal (M4, `resumo_cliente`).
+    `historico` (T121): total por mês antes do mês acompanhado (`total_mensal`). Quando a projeção do total passa do
+    `teto_diario`, a curva de atraso não sustenta um número: `projecao_mes` fica vazia em todas as linhas e a
+    `situacao` só marca `abaixo` (a projeção, que tende a sair alta, já está abaixo de p10) ou `acima` (o realizado
+    já passou de p90)."""
     from src.serving.contrato import CONTRATOS_ACOMPANHAMENTO
     cols = CONTRATOS_ACOMPANHAMENTO["acompanhamento_diario"].nomes()
     leitura = pd.Timestamp(data_leitura).normalize()
@@ -330,7 +425,14 @@ def acompanhamento_diario(serie: pd.DataFrame, previsao: pd.DataFrame, data_leit
     d["pct_ritmo"] = d["realizado_mes"] / d["esperado_ate_hoje"].where(d["esperado_ate_hoje"] > 0)
     d["projecao_mes"] = d["realizado_mes"] / fr if fr > 0 else np.nan
     proj = d["projecao_mes"]
-    d["situacao"] = np.select([p50.isna(), proj < d["prev_p10"], proj > d["prev_p90"]],
+    teto = teto_diario(historico, mes, leitura, curva_atraso)
+    proj_tot = float(proj[d["nivel"] == "total"].iat[0])
+    if not np.isnan(teto) and proj_tot > teto:           # T121: acima do teto de sanidade, sem número
+        d["projecao_mes"] = np.nan
+        acima = d["realizado_mes"] > d["prev_p90"]
+    else:
+        acima = proj > d["prev_p90"]
+    d["situacao"] = np.select([p50.isna(), proj < d["prev_p10"], acima],
                               ["sem_previsao", "abaixo", "acima"], "dentro")
 
     pode = ((d["nivel"] == "cliente") & (p50 >= base_min) & (fr_cal >= FRACAO_MIN_ALERTA)
