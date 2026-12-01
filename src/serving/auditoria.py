@@ -12,7 +12,8 @@ grão, chave, camada **proposta** (a decisão é do engenheiro de dados) e o res
 - MED  prontidão para Delta: nomes, esquema declarado, chave, linhagem, partição, colunas todas nulas, rótulos
        quase duplicados.
 
-Pandas puro (roda local e no Fabric). Nada é gravado em tabela: a camada é proposta, não executada (D13/D25).
+Pandas puro (roda local e no Fabric). A auditoria não grava tabela; as saídas auditadas viram as tabelas Delta
+`als_fc_*` do schema `ds_forecast` (D27, D38) e as medidas, `als_fc_medidas_*` (D40, sem modelo semântico).
 Status de cada checagem: ok | falha | aviso | inconclusivo (amostra truncada não permite concluir).
 
 Duas entradas (T70): os CSV exportados à mão (`data/resultados/`, nomes do catálogo) ou a própria pasta
@@ -43,9 +44,9 @@ BLOQUEANTES = ("G4",)
 CAMADAS: dict[str, tuple[str, str]] = {
     "fonte": ("Bronze/Silver existentes", "LakehouseOel: bronze_/silver_ de S360, Protheus e Zoho. Só leitura (D7)."),
     "silver_proj": ("Silver do projeto (proposta)",
-                    "Grão fino, reprocessável a partir da fonte; insumo das métricas. Não vai ao semântico."),
+                    "Grão fino, reprocessável a partir da fonte; insumo das métricas. Não vira tabela als_fc_*."),
     "gold_fato": ("Gold · fatos de consumo (proposta)",
-                  "Saídas com contrato G4 que alimentam o semântico (T35) e o relatório."),
+                  "Saídas com contrato G4, gravadas como tabelas als_fc_* (ds_forecast); delas saem as medidas (als_fc_medidas_*) e os 4 relatórios."),
     "gold_modelo": ("Gold · qualidade do modelo (proposta)",
                     "Métricas e decisões do backtest que governam qual modelo é publicado."),
     "diagnostico": ("Fora do medalhão · diagnóstico",
@@ -104,7 +105,7 @@ CATALOGO: tuple[Item, ...] = (
     Item("back_metricas.csv", "backtest_metricas", "gold_modelo", contrato="backtest_metricas",
          origem=f"{_ORIG_BT} · backtest_metricas()", grao=_K["backtest_metricas"].granularidade,
          chave=_K["backtest_metricas"].chave, saida_fabric="backtest_metricas",
-         papel="Métricas por modelo × nível × segmento × horizonte; é o contrato que o semântico lê."),
+         papel="Métricas por modelo × nível × segmento × horizonte; é o contrato que as medidas e o relatório técnico leem."),
     Item("previsoes.csv", "previsoes", "silver_proj", contrato="previsoes", origem=f"{_ORIG_BT} · rodar()",
          grao=_B["previsoes"].granularidade, chave=_B["previsoes"].chave,
          papel="Previsões longas do rolling origin; tudo do backtest é agregado a partir dela."),

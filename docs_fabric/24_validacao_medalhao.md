@@ -90,3 +90,5 @@ A última etapa do `als_kpi_completo` (Etapa 4, `notebooks/relatorio/auditoria_s
 - A célula mostra a página com `displayHTML`, imprime o resumo por gate e grava só `saida/auditoria.html`. Nenhuma tabela.
 - Teste local com os parquet de `data/serving/` (forecast 247.920 linhas, `resumo_cliente` 5.629): G4 180 ok; XT 5 ok e nenhum inconclusivo; EXP 4 ok; MED 19 ok e 8 avisos de linhagem e rótulo.
 - Testes: `tests/test_auditoria.py` (3 novos: leitura de parquet e backtest, nada inconclusivo, grava só o HTML) e `tests/test_fabric_colar.py::test_auditoria_e_a_celula_final_do_kpi_completo`.
+
+**T109 (01/12/2026, D40):** os textos da auditoria deixaram de citar o modelo semântico e o "nada disso é tabela". A auditoria agora diz que as saídas de contrato são as tabelas `als_fc_*` do `ds_forecast` (D27, D38) e que as medidas ficam em `als_fc_medidas_*` (D40). Os textos estão em `src/serving/auditoria.py` (docstring, `CAMADAS`, papel do `backtest_metricas`) e `auditoria_html.py` (rodapé das camadas). Teste de regressão: `tests/test_auditoria.py::test_t109_textos_sem_semantico_e_com_a_gold`.

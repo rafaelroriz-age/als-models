@@ -72,9 +72,9 @@ def _fluxo(aud: dict) -> str:
  <div class='card' style='--c:var(--gm)'><h3>{_e(cam['gold_modelo']['titulo'])}</h3>
   <div class='mut'>{_e(cam['gold_modelo']['descricao'])}</div><div>{lista('gold_modelo')}</div></div>
 </div>
-<p class='mut'>Hoje nada disso é tabela: as saídas são parquet em <code>Files/als_oilmodel/saida/</code> e temp views
-<code>v_als_*</code> (D13/D25). As camadas são <b>proposta</b> para auditoria. Consumo: semântico em Import (T35) e
-relatório na tela. Fora do medalhão: {lista('diagnostico')} {lista('obsoleta')}</p>"""
+<p class='mut'>As saídas ficam em <code>Files/als_oilmodel/saida/</code> e, as de contrato, nas tabelas Delta
+<code>als_fc_*</code> do schema <code>ds_forecast</code> (D27, D38). As medidas dos relatórios são calculadas nos notebooks e
+gravadas em <code>als_fc_medidas_*</code> (D40). Fora do medalhão: {lista('diagnostico')} {lista('obsoleta')}</p>"""
 
 
 def _achados(aud: dict) -> str:

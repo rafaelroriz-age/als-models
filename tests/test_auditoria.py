@@ -193,3 +193,13 @@ def test_auditar_saida_grava_html_so_na_pasta_de_saida(tmp_path):
     assert depois == antes and (saida / "auditoria.html").read_text(encoding="utf-8") == pagina
     assert "forecast_consumo_v2.csv" in pagina and "forecast_consumo.parquet" in pagina
     assert isinstance(aud["aprovado"], bool)
+
+
+def test_t109_textos_sem_semantico_e_com_a_gold(tmp_path):
+    """D40: não há modelo semântico; D27: as saídas viram tabelas als_fc_* no ds_forecast."""
+    from src.serving.auditoria_html import html
+    pagina = html(au.auditar(_pasta(tmp_path)))
+    textos = " ".join(d for _, d in au.CAMADAS.values()) + " ".join(i.papel for i in au.CATALOGO)
+    for proibido in ("semântico", "Import (T35)", "nada disso é tabela"):
+        assert proibido not in pagina and proibido not in textos, proibido
+    assert "als_fc_" in pagina and "als_fc_medidas_" in pagina
