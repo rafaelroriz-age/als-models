@@ -1566,7 +1566,7 @@ Tarefa T105 do BACKLOG.md. Leia AGENTS.md e docs_fabric/13 §3 "Rodada oficial d
 ```
 
 ### T106 · Alertas mensais no último mês maduro
-- **Status:** todo
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T105
 - **Ambiente:** offline
@@ -1580,7 +1580,7 @@ Tarefa T106 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T107 · Relatório de consumo: comparações honestas e textos atualizados
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T105
 - **Ambiente:** offline
@@ -1594,7 +1594,7 @@ Tarefa T107 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T109 · Auditoria sem texto de semântico
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
@@ -1608,7 +1608,7 @@ Tarefa T109 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T111 · Vendas: viés medido no escopo e faixa p10–p90
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1622,7 +1622,7 @@ Tarefa T111 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T112 · Vendas: diagnóstico do H1 do Zoho, formatação e frases
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
@@ -1636,7 +1636,7 @@ Tarefa T112 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T113 · Ações sugeridas priorizadas no executivo
-- **Status:** todo
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1650,7 +1650,7 @@ Tarefa T113 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T115 · Segmentos padronizados na entrada
-- **Status:** todo
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1664,7 +1664,7 @@ Tarefa T115 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T114 · Pendências de cadastro para o Caio
-- **Status:** todo
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** T107, T115
 - **Ambiente:** offline
@@ -1678,7 +1678,7 @@ Tarefa T114 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T116 · Conferência automática da qualidade dos relatórios
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T106, T107, T112
 - **Ambiente:** offline
@@ -1706,7 +1706,7 @@ Tarefa T117 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T118 · Executivo de consumo: faixa do total calibrada também na leitura pela Gold
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
@@ -1734,7 +1734,7 @@ Tarefa T119 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 
 ```
 
 ### T120 · Vendas: mês corrente contra a previsão do próprio mês, filtro sem salto e dezembro
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T111, T112
 - **Ambiente:** offline
@@ -1748,7 +1748,7 @@ Tarefa T120 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 
 ```
 
 ### T121 · Sanidade do fechamento estimado do mês incompleto
-- **Status:** todo
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -1762,7 +1762,7 @@ Tarefa T121 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 
 ```
 
 ### T122 · Pendências de cadastro e potencial: itens além do top 10
-- **Status:** todo
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** T114
 - **Ambiente:** offline
