@@ -357,6 +357,14 @@ def test_mix_laboratorio_sem_coluna_e_sem_laboratorio():
     assert set(mix["laboratorio_id"]) == {"sem_laboratorio"} and mix["principal"].all()
 
 
+def test_tabela_laboratorios_usa_o_rotulo_unico_de_sem_laboratorio():
+    """T119: um só rótulo ("sem laboratório") no pipeline e nos relatórios; variantes de caixa se juntam."""
+    from src.pipeline import laboratorio
+    tab = dev.tabela_laboratorios(None).set_index("laboratorio_id")
+    assert tab.at["sem_laboratorio", "laboratorio_nome"] == laboratorio.ROTULO_SEM_LAB == "sem laboratório"
+    assert laboratorio.unificar_rotulos_lab(["Sem laboratório", "sem laboratorio", "Santiago", "santiago", "Santiago"])         == ["sem laboratório", "sem laboratório", "Santiago", "Santiago", "Santiago"]
+
+
 def _dois_paises():
     """Cliente 1 no laboratório 1 (Brasil); cliente 2 no 5 (Chile) e, em parte, sem laboratório com operação CHILE;
     cliente 3 sem amostra em laboratório conhecido e cadastro TURKEY."""
