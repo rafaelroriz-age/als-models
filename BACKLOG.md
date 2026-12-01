@@ -1565,6 +1565,146 @@ Tarefa T104 do BACKLOG.md. Leia AGENTS.md, docs_fabric/13 §3 "Rodada oficial de
 Tarefa T105 do BACKLOG.md. Leia AGENTS.md e docs_fabric/13 §3 "Rodada oficial de 01/12". Ajuste a ordem das células do mensal e a regra do "Como acertamos". Testes primeiro; regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
+### T106 · Alertas mensais no último mês maduro
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T105
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/dev.py, src/pipeline/acompanhamento.py, tests/test_dev.py
+- **Doc:** docs_fabric/10 (acompanhamento/alertas), docs_fabric/14 §1–2
+- **Pronto:** o mês dos alertas de queda/sem_envio (`dev.alertas`, hoje corte − 1) passa a ser o último mês fechado com fração lançada ≥ 0,95 pela curva `completude` (mesma regra do `FRACAO_ACERTO` da T105); `alertas_observados` usa o mesmo mês; `leitura` padrão = corte (não `now()`), para a rodada ser reprodutível; testes: nov a 57% → alertas em out; mês completo → corte − 1.
+- **Prompt:**
+```text
+Tarefa T106 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. O mensal marcou 28 quedas em nov/26 (MRS −96%, WEG −99%) com novembro só ~57% lançado. Mude o mês do alerta em src/pipeline/dev.py (alertas, ~l.328-336) e src/pipeline/acompanhamento.py (alertas_observados, ~l.96) para o último mês fechado com fração lançada ≥ 0,95 (curva completude; veja fatores_completude e relatorio.FRACAO_ACERTO); leitura padrão = corte. Não mexa em relatorio*.py nem em resumo_cliente.py (outras tarefas). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T107 · Relatório de consumo: comparações honestas e textos atualizados
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T105
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/relatorio.py, src/serving/relatorio_texto.py, src/serving/relatorio_html.py
+- **Doc:** docs_fabric/10 (relatórios), docs_fabric/05
+- **Pronto:** com modelo de segmento/total sem sazonalidade (media_movel_*, ingênuo) a previsão de 3 meses é comparada com o ritmo recente (média dos últimos 12 meses maduros × 3), e a comparação com o ano anterior fica só na tabela §3 com a nota "previsão sem sazonalidade"; 12m e "último mês" usam só meses maduros (fração ≥ 0,95) e avisam o mês incompleto; "Fora desta versão" só lista o que não existe (sem KPI 2 quando há forecast_vendas); texto dos alertas cita o mês do alerta (periodo da saída alertas) e a confirmação de 3 meses (features/alertas.confirmar_queda); nota do potencial cita os segmentos acima de 100%.
+- **Prompt:**
+```text
+Tarefa T107 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. O técnico de consumo mostrou "+25,8% vs ano anterior" com previsão plana (78.092/mês, segmento media_movel_12) contra dez–fev fracos, ao lado de "−6,8% em 12m" puxado pelo novembro incompleto; e ainda diz "Fora desta versão: previsão de vendas (KPI 2)". Corrija em src/serving/relatorio.py (~l.111-139, _extras), relatorio_texto.py (como_ler, frases_resumo, como_chegamos, cuidados ~l.263) e relatorio_html.py (tiles ~l.67-73, §3 ~l.179-185). Não mexa em dev.py nem auditoria. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T109 · Auditoria sem texto de semântico
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/serving/auditoria.py, src/serving/auditoria_html.py
+- **Doc:** docs_fabric/24
+- **Pronto:** textos alinhados a D27/D40 (Gold `als_fc_*` no ds_forecast, medidas em `als_fc_medidas_*`, sem semântico): auditoria.py docstring e CAMADAS (~l.15, 46, 48, 107) e auditoria_html.py (~l.75-77); teste de regressão: o HTML não contém "semântico" nem "Import (T35)".
+- **Prompt:**
+```text
+Tarefa T109 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. A auditoria ainda diz "Consumo: semântico em Import (T35)" e "Hoje nada disso é tabela". Atualize os textos de src/serving/auditoria.py e auditoria_html.py para D27/D40. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T111 · Vendas: viés medido no escopo e faixa p10–p90
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/forecast_vendas.py, tests/test_forecast_vendas.py
+- **Doc:** docs_fabric/10 (KPI 2), docs_fabric/05
+- **Pronto:** `backtest` compara a regra com o faturamento de quem está no escopo (`receita.realizado_por_corte`, coluna `realizado_escopo`) e as métricas trazem à parte a participação de novos e reativados no realizado total (`pct_fora_escopo`); a `faixa` sai do erro no escopo (fica mais simétrica); a D3 não muda (novos/reativados continuam fora da previsão).
+- **Prompt:**
+```text
+Tarefa T111 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. Decisão do usuário (01/12): medir certo + avisar. Hoje o backtest de vendas (src/pipeline/forecast_vendas.py ~l.38-70) compara a regra com o faturamento total, inclusive novos e reativados que a regra zera (D3): viés −7% a −11% e faixa assimétrica (p10 −2%, p90 +21%). Faça o backtest usar realizado_escopo (src/features/receita.py realizado_por_corte ~l.163) e reportar pct_fora_escopo; a faixa vem do erro no escopo. Não mexa em vendas.py, crosscheck.py nem relatorio_vendas.py (outra tarefa). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T112 · Vendas: diagnóstico do H1 do Zoho, formatação e frases
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/features/crosscheck.py, src/pipeline/vendas.py, src/serving/relatorio_vendas.py
+- **Doc:** docs_fabric/10 (KPI 2), docs_fabric/04
+- **Pronto:** `cobertura.json` ganha o diagnóstico do H1 (oportunidades lidas, acima do limiar, casadas com entidade, em escopo, por mês da janela); o relatório mostra "—" com o motivo quando nada casa, nunca "0%" sem contexto; colunas fração (`pct_receita`, `var_mercado`, `pct_fora_escopo` se existir) em %; tile/frase "a regra não inclui novos e reativados (~X% do faturamento) e é plana: o realizado tende a ficar acima do p50" quando o viés do backtest for negativo.
+- **Prompt:**
+```text
+Tarefa T112 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. O técnico de vendas de 01/12 mostrou H1 "0% / 0%" (num run local de corte 01/10 era 63%/13%: investigar no código por que zera — janela, limiar estrito >80, casamento conta_id↔zoho_id, escopo) e pct_receita como 0,2/0,7. Corrija em src/features/crosscheck.py, src/pipeline/vendas.py e src/serving/relatorio_vendas.py (_tab_html das classes ~l.269). Não mexa em forecast_vendas.py (T111). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T113 · Ações sugeridas priorizadas no executivo
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/resumo_cliente.py, src/serving/relatorio_executivo.py, src/serving/relatorio_executivo_js.py, src/serving/contrato.py
+- **Doc:** docs_fabric/10 (resumo_cliente), docs_fabric/14 §1–2
+- **Pronto:** cliente sem nenhum mês com amostra vira classe `inativo` (fora da lista de ações), não "parado"; `resumo_cliente` ganha `prioridade` (posição no ranking por score = não capturado + amostras perdidas na queda/sem envio) com contrato G4 atualizado; o executivo mostra por padrão o top 50 por prioridade ("Todos" continua); texto "2.586 de 3.016" vira "N prioritários".
+- **Prompt:**
+```text
+Tarefa T113 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. 2.586 de 3.016 clientes (86%) têm ação diferente de manter: a lista não prioriza. Ajuste src/serving/resumo_cliente.py (acao ~l.79-92; fillna('churn') ~l.170 trata quem nunca teve amostra como parado), relatorio_executivo.py e relatorio_executivo_js.py (lista ~l.226-238). Atualize o contrato em src/serving/contrato.py. Se o contrato mudar, rode python -m src.serving.semantico.gerar. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T115 · Segmentos padronizados na entrada
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/features/base.py, tests/test_base.py
+- **Doc:** docs_fabric/04, docs_fabric/08
+- **Pronto:** `mapa_zoho` normaliza o segmento pela mesma chave de `auditoria._norm_rotulo` (minúsculas, só [a-z0-9]) e fica com a grafia mais frequente: "Mid Stream"/"Mid-stream" e "Extraction (Up-stream)"/"Extraction Up Stream" viram um rótulo cada; teste com os dois pares.
+- **Prompt:**
+```text
+Tarefa T115 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. A auditoria acusa rótulos de segmento quase duplicados vindos do Zoho. Padronize em src/features/base.py (mapa_zoho) sem importar de src/serving (copie a regra de normalização). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T114 · Pendências de cadastro para o Caio
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** T107, T115
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/pendencias_cadastro.py, notebooks/50_dev/als_51_views_saida.py, tests/test_pendencias_cadastro.py
+- **Doc:** docs_fabric/04
+- **Pronto:** `saida/pendencias_cadastro.csv` gravado em toda rodada mensal com três listas (clientes `s360:` sem ponte por volume 12m, clientes `sem_segmento` por volume, rótulos de segmento quase duplicados); no técnico, ID cru aparece como "s360:8698 (sem cadastro no Zoho)" e há uma seção curta "Pendências de cadastro" com o top 10 de cada lista.
+- **Prompt:**
+```text
+Tarefa T114 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. sem_segmento pesa 8,7% (meta ≤ 5%) e o top 10 do técnico mostra IDs crus (s360:8698). Crie src/serving/pendencias_cadastro.py, chame no als_51 e mostre no técnico (relatorio.py/relatorio_html.py, já ajustados pela T107). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T116 · Conferência automática da qualidade dos relatórios
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T106, T107, T112
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** scripts/conferir_saida.py, tests/test_qualidade_relatorios.py
+- **Doc:** docs_fabric/31 §4
+- **Pronto:** `conferir_saida.py` também confere as tabelas de medidas (parquets `medidas_*`) e uma lista de frases proibidas nos 4 HTML ("Como acertamos" com mês < 95% lançado, alertas no mês incompleto, "Fora desta versão" citando KPI 2 com vendas presente, "0%" do H1 sem diagnóstico, "semântico" na auditoria); sai com 1 se achar; teste com rodada sintética de novembro incompleto.
+- **Prompt:**
+```text
+Tarefa T116 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. Transforme os achados da revisão de 01/12 em checagem automática em scripts/conferir_saida.py, para a versão final não regredir. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T117 · Fechamento do lote T106–T116
+- **Status:** todo
+- **Papel:** @organizador
+- **Depende:** T106, T107, T109, T111, T112, T113, T114, T115, T116
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/06_plano_execucao.md, docs_fabric/12_plano_trabalho_esboco.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/LEIA-ME.md, docs_fabric/31_notebooks_sem_semantico_e_pipelines.md
+- **Doc:** docs_fabric/13, docs_fabric/31
+- **Pronto:** pytest verde na main; `fabric_colar.py --producao` regerado; decisões D43 (mês do alerta), D44 (viés de vendas no escopo), D45 (prioridade das ações) no 13 §1; 06/12/LEIA-ME consolidados; 31 com o passo humano (recolar mensal e diário, rodar o mensal de novo).
+- **Prompt:**
+```text
+Tarefa T117 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. Feche o lote T106–T116 conforme o "Fechamento de lote" do BACKLOG.md. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
 ### T91 · Aceite da entrega final (03/12)
 - **Status:** todo
 - **Papel:** @gestor-projetos
