@@ -77,6 +77,8 @@ python scripts/fabric_colar.py --producao      # dist/colar/: als_kpi_mensal (48
 Não é mais preciso rodar `semantico_pacote.py`.
 
 ### 3.2 Colar os 3 notebooks
+**Jeito rápido (validado em 01/12), um passo por notebook:** `python scripts/fabric_mesclar.py <nb> --clipboard <nb>`, abrir o `.ipynb` do `<nb>` pela extensão com *Open With… → Text Editor*, `Ctrl+A`, `Ctrl+V`, `Ctrl+S` ([18](18_passo_a_passo_rafael.md)). A célula de parâmetros já vai marcada. A colagem célula a célula abaixo fica como reserva.
+
 Como no [30](30_guia_centralizado_entrega.md) §4: uma célula de código por arquivo, na ordem do `MANIFESTO.md`, com o `LakehouseOel` como lakehouse padrão.
 - `als_kpi_completo` (ou `als_kpi_mensal`, se o Caio renomeou): apague as células antigas e cole `dist/colar/als_kpi_mensal/`.
 - `als_kpi_diario`: apague e cole `dist/colar/als_kpi_diario/`.
