@@ -304,9 +304,17 @@ def cuidados(f: dict) -> list[str]:
     inc = f.get("meses_incompletos") or []
     if inc:
         for m in inc:
-            c.append(f"**{_mes(m['mes'])} ainda está chegando:** pela defasagem medida, só ~{_pct(m['fracao'])} das "
-                     f"amostras dele estavam lançadas nesta data; o número final deve ficar perto de {_mil(m['final'])}. "
-                     "Ele fica fora dos 12 meses, do último mês fechado e do ritmo recente.")
+            txt = (f"**{_mes(m['mes'])} ainda está chegando:** pela defasagem medida, só ~{_pct(m['fracao'])} das "
+                   "amostras dele estavam lançadas nesta data; ")
+            if m.get("acima_teto"):      # T121: a conta direta passa do teto de sanidade, sem número final
+                quando = (f"aguardar a leitura de ~{pd.Timestamp(m['conferir']):%d/%m}, quando a curva espera 85% "
+                          "lançado" if m.get("conferir") is not None else "aguardar as próximas leituras")
+                txt += ("a conta direta pela curva passa do teto de sanidade (mesmo mês do ano anterior ajustado pela "
+                        "tendência dos últimos meses fechados, mais 20%), então ainda não há um número final: o mês "
+                        f"deve fechar na faixa de {_mil(m['real'])} (já lançado) a {_mil(m['teto'])}; {quando}. ")
+            else:
+                txt += f"o número final deve ficar perto de {_mil(m['final'])}. "
+            c.append(txt + "Ele fica fora dos 12 meses, do último mês fechado e do ritmo recente.")
         al = f.get("alerta_mes")
         m = next((x for x in inc if al is not None and pd.Timestamp(x["mes"]) == pd.Timestamp(al)), None)
         if m and f.get("alertas"):

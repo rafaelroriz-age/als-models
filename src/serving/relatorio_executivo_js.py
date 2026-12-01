@@ -265,12 +265,13 @@ function renderDia(st){
   if(!st.porCliente){const R=d.seg;for(let i=0;i<R.s.length;i++){if(sel.seg.size&&!sel.seg.has(R.s[i]))continue;add(seg(R.s[i]),R,i);if(sel.seg.size)add(t,R,i);}
     if(!sel.seg.size&&d.tot)add(t,d.tot,0);}
   else{const R=d.cli;for(let i=0;i<R.c.length;i++){const c=R.c[i];if(!st.mask[c])continue;add(t,R,i);add(seg(D.cli.seg[c]),R,i);}}
-  const sit=t.p50?(t.proj<t.p10?['abaixo da faixa','bad']:t.proj>t.p90?['acima da faixa','warn']:['dentro da faixa','ok']):['sem previsão',''];
+  const sit=d.semproj?['curva de lançamento acima do teto de sanidade: o fechamento fica acima de '+fi(t.r)+', sem número ainda','']
+    :t.p50?(t.proj<t.p10?['abaixo da faixa','bad']:t.proj>t.p90?['acima da faixa','warn']:['dentro da faixa','ok']):['sem previsão',''];
   document.getElementById('kpis-dia').innerHTML=[
     tile('Realizado no mês',fi(t.r),`até ${A.fmtData(d.leitura)} (${d.dias} de ${d.ndias} dias)`),
     tile('Esperado até a leitura',fi(t.esp),t.esp?`ritmo ${fp(t.r/t.esp)} do esperado`:''),
     tile('% da previsão do mês',fp(div(t.r,t.p50)),`previsão ${fi(t.p50)} (faixa ${fi(t.p10)}–${fi(t.p90)})`),
-    tile('Projeção do fechamento',fi(t.proj),sit[0],sit[1])].join('');
+    tile('Projeção do fechamento',d.semproj?'aguardar':fi(t.proj),sit[0],sit[1])].join('');
   const l=[...porSeg].map(([c,o])=>({nome:D.dims.seg[c],...o,rt:div(o.r,o.esp)})).filter(x=>ok(x.rt)).sort((a,b)=>a.rt-b.rt);
   const cor=v=>(v<0.8?C.bad:v<=1.2?C.ok:C.navy);
   A.draw('g-dia',l.length?[{type:'bar',orientation:'h',y:l.map(x=>curto(x.nome,40)),x:l.map(x=>x.rt),marker:{color:l.map(x=>cor(x.rt))},text:l.map(x=>fp(x.rt)),

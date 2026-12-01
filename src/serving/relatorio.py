@@ -86,11 +86,14 @@ def _hoje(h) -> pd.Timestamp:
 
 
 def _maduros(hist: pd.DataFrame, comp: pd.DataFrame | None, hoje: pd.Timestamp) -> tuple[pd.DataFrame, list[dict]]:
-    """(histórico até o último mês maduro, [meses do fim ainda chegando: mes, real, fracao, final]) pela curva de
-    `completude` (fração relativa ao fim da curva, como em `acompanhamento.fatores_completude`). Sem curva, tudo maduro."""
+    """(histórico até o último mês maduro, [meses do fim ainda chegando: mes, real, fracao, final, teto, acima_teto,
+    conferir]) pela curva de `completude` (fração relativa ao fim da curva, como em
+    `acompanhamento.fatores_completude`). Sem curva, tudo maduro. T121: `final` (real ÷ fração) é comparado com o teto
+    de sanidade (`acompanhamento.teto_fechamento`, mesmo mês do ano anterior × tendência dos meses maduros + folga);
+    `conferir` = dia em que a curva espera ≥ 85% lançado."""
     if comp is None or not len(comp) or not len(hist):
         return hist, []
-    from src.pipeline.acompanhamento import fracao_chegada
+    from src.pipeline.acompanhamento import dia_conferir, fracao_chegada, teto_fechamento
     fim = float(comp["fracao"].iloc[-1]) or 1.0
     dias = (hoje - (hist.index + pd.offsets.MonthEnd(0))).days
     fr = pd.Series([fracao_chegada(comp, max(int(d), 0)) / fim for d in dias], index=hist.index)
@@ -98,9 +101,15 @@ def _maduros(hist: pd.DataFrame, comp: pd.DataFrame | None, hoje: pd.Timestamp) 
     if mad.empty:              # data de leitura anterior ao histórico (re-render de rodada antiga): não corta nada
         return hist, []
     ult = mad.index.max()
-    inc = [{"mes": m, "real": float(hist.at[m, "realizado"]), "fracao": float(fr[m]),
-            "final": float(hist.at[m, "realizado"]) / float(fr[m]) if fr[m] > 0 else np.nan}
-           for m in hist.index if m > ult]
+    maduros = hist.index[hist.index <= ult]
+    inc = []
+    for m in hist.index[hist.index > ult]:
+        real = float(hist.at[m, "realizado"])
+        final = real / float(fr[m]) if fr[m] > 0 else np.nan
+        teto = teto_fechamento(hist["realizado"], m, maduros)
+        inc.append({"mes": m, "real": real, "fracao": float(fr[m]), "final": final, "teto": teto,
+                    "acima_teto": bool(not np.isnan(teto) and not np.isnan(final) and final > teto),
+                    "conferir": dia_conferir(comp, m)})
     return hist[hist.index <= ult], inc
 
 
