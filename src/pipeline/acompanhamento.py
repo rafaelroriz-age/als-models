@@ -88,7 +88,8 @@ def completar(serie: pd.DataFrame, corte: pd.Timestamp, curva: pd.DataFrame | No
     return s
 
 
-FRACAO_ALERTA = 0.95   # T106: alerta só em mês ≥ 95% lançado (mesma régua do "Como acertamos", relatorio.FRACAO_ACERTO)
+FRACAO_ALERTA = 0.90   # mês maduro (T106, D43): ≥ 90% lançado; no dia 1 cai em corte − 2 (out/26 em 01/12: 94,4%).
+# Mesma régua do "Como acertamos" (relatorio.FRACAO_ACERTO)
 MESES_ALERTA_MAX = 12  # trava: nunca recua mais que isso
 
 

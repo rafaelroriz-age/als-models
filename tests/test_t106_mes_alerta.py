@@ -36,7 +36,7 @@ def test_mes_alerta_pula_mes_ainda_chegando():
     assert ac.mes_alerta(CORTE, _curva()) == AGO                               # leitura = corte: set. ~55% lançado
     assert ac.mes_alerta(CORTE, _curva(), leitura=pd.Timestamp("2026-10-31")) == SET   # 31 dias: ≥ 95%
     assert ac.mes_alerta(CORTE, _curva(), leitura=pd.Timestamp("2026-10-31"), fracao_min=0.99) == AGO
-    assert ac.FRACAO_ALERTA == 0.95
+    assert ac.FRACAO_ALERTA == 0.90
 
 
 def test_mes_alerta_relativo_ao_fim_da_curva():
