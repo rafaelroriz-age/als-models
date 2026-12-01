@@ -1798,6 +1798,10 @@ Tarefa T91 do BACKLOG.md. Leia AGENTS.md e docs_fabric/26 §7. Estenda scripts/c
 - **Toca:** scripts/auditoria_xai_churn.py, tests/test_auditoria_xai_churn.py, docs_fabric/33_auditoria_xai_churn.md
 - **Doc:** docs_fabric/33, docs_fabric/16 §7, docs_fabric/13 §3
 - **Pronto:** script reproduzível grava `data/churn/auditoria_xai/` (resumo.json, 4 PNG, casos_lime.csv fora do git); 33 com fidelidade dos fatores × SHAP, importância, direção, estabilidade, segmento, AUC por subconjunto e concordância LIME × SHAP; testes com dado sintético.
+- **Prompt:**
+```text
+Tarefa T123 do BACKLOG.md. Leia AGENTS.md. Rode python scripts/auditoria_xai_churn.py --casos 60 --amostras-lime 3000 (precisa de shap, lime e lightgbm) e atualize docs_fabric/33 com os números novos. Siga a "Regra de pronto" do BACKLOG.md.
+```
 
 ### T124 · Texto dos fatores de churn sem "fator" que reduz o risco
 - **Status:** todo
