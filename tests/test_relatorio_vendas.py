@@ -143,3 +143,51 @@ def test_d44_aviso_de_escopo_no_tecnico_e_no_executivo(tabelas):
     sem = {k: v for k, v in tabelas.items() if k != "backtest_vendas"}
     assert relatorio_vendas.aviso_escopo(sem) is None                       # sem pares: sem aviso, sem erro
     relatorio_vendas.html_tecnico(sem)
+
+
+def _kpi_mes(h: str) -> str:
+    i = h.index("Mês corrente")
+    return h[i:i + 400]
+
+
+def test_t120_mes_corrente_so_compara_com_a_previsao_do_mesmo_mes(tabelas):
+    """T120 (1): na rodada de 01/12 a leitura era de novembro (30/11) e o cartão comparava com o p50 de dezembro
+    (primeiro mês previsto), daí os "110%". Só compara quando a previsão é do mês da leitura."""
+    mesmo = {**tabelas, "mes_corrente": {"data_leitura": CORTE + pd.Timedelta(days=9), "faturado_mes": 1500.0}}
+    assert "do previsto para o mês" in _kpi_mes(relatorio_vendas.html_executivo(mesmo))
+    antes = {**tabelas, "mes_corrente": {"data_leitura": CORTE - pd.Timedelta(days=1), "faturado_mes": 1500.0}}
+    s = _kpi_mes(relatorio_vendas.html_executivo(antes))
+    assert "Mês corrente (até 30/09)" in s and "do previsto" not in s and "%" not in s.split("kpi-sub")[-1][:80]
+    assert "a previsão começa em out/26" in s
+
+
+def test_t120_filtro_rateia_o_churn_e_bate_com_o_total(tabelas):
+    """T120 (2): com país/laboratório o executivo somava os clientes sem churn e o total pulava (R$ 6,46 mi → 6,65 mi
+    na rodada de 01/12). O churn do total é rateado pela base de cada cliente: tudo marcado = total sem filtro."""
+    fv = tabelas["forecast_vendas"].copy()
+    tot = fv["nivel"] == "total"
+    churn = fv.loc[tot, "faturamento_p50"] * 0.03
+    fv.loc[tot, "churn"] = churn
+    for c in ("faturamento_p10", "faturamento_p50", "faturamento_p90"):
+        fv.loc[tot, c] = fv.loc[tot, c] * 0.97
+    p = relatorio_vendas._payload({**tabelas, "forecast_vendas": fv})
+    n = len(p["m"])
+    for k in ("p10", "p50", "p90", "churn"):
+        soma = [sum(c[k][i] for c in p["cubo"]) for i in range(n)]
+        assert soma == pytest.approx(p["total"][k], rel=1e-6, abs=0.05), k
+    assert sum(p["total"]["churn"]) > 0
+    exe = relatorio_vendas.html_executivo({**tabelas, "forecast_vendas": fv})
+    assert "o churn é só do total" not in exe and "churn rateado" in exe
+
+
+def test_t120_aviso_de_sazonalidade_quando_o_mes_do_ano_anterior_foi_baixo(tabelas):
+    """T120 (3): dez/25 faturou R$ 4,93 mi contra R$ 6,46 mi previstos para dez/26 (previsão plana)."""
+    assert relatorio_vendas.aviso_sazonal(tabelas) is None              # série plana no fixture: sem aviso
+    vm = tabelas["vendas_mensal"].copy()
+    mes_aa = pd.to_datetime(vm["periodo"]) == CORTE - pd.DateOffset(years=1)
+    vm.loc[mes_aa, "faturamento"] = vm.loc[mes_aa, "faturamento"] * 0.6
+    t = {**tabelas, "vendas_mensal": vm}
+    av = relatorio_vendas.aviso_sazonal(t)
+    assert av and "out/25" in av and "out/26" in av and "plana" in av and "abaixo" in av
+    assert av in relatorio_vendas.html_executivo(t) and av in relatorio_vendas.html_tecnico(t)
+    assert relatorio_vendas.aviso_escopo(t).split(":")[0] in relatorio_vendas.html_executivo(t)   # D44 intacto
