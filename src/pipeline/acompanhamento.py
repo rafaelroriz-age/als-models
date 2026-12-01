@@ -88,16 +88,44 @@ def completar(serie: pd.DataFrame, corte: pd.Timestamp, curva: pd.DataFrame | No
     return s
 
 
+FRACAO_ALERTA = 0.95   # T106: alerta só em mês ≥ 95% lançado (mesma régua do "Como acertamos", relatorio.FRACAO_ACERTO)
+MESES_ALERTA_MAX = 12  # trava: nunca recua mais que isso
+
+
+def mes_alerta(corte: pd.Timestamp, curva: pd.DataFrame | None, leitura: pd.Timestamp | None = None,
+               fracao_min: float = FRACAO_ALERTA) -> pd.Timestamp:
+    """Mês avaliado pelos alertas do mensal (T106): o último mês fechado antes de `corte` com fração já lançada
+    (relativa ao fim da curva de `completude`, como em `fatores_completude`) ≥ `fracao_min` na `leitura`
+    (padrão: o próprio corte). Sem curva, o último mês fechado. Na rodada de 01/12, novembro estava ~57% lançado
+    e virou 28 quedas falsas; com a curva de 24/11 e leitura em 01/12, outubro está a 94,4% e o alerta é de
+    setembro (outubro passa de 95% a partir de 05/12)."""
+    mes = pd.Timestamp(corte).normalize().replace(day=1) - pd.DateOffset(months=1)
+    if curva is None or curva.empty:
+        return mes
+    leitura = pd.Timestamp(corte if leitura is None else leitura).normalize()
+    fim = float(curva["fracao"].iloc[-1])
+    if fim <= 0:
+        return mes
+    for _ in range(MESES_ALERTA_MAX):
+        dias = (leitura - (mes + pd.offsets.MonthEnd(0))).days
+        if dias >= 0 and fracao_chegada(curva, dias) / fim >= fracao_min:
+            return mes
+        mes = mes - pd.DateOffset(months=1)
+    return mes
+
+
 def alertas_observados(al: pd.DataFrame, serie: pd.DataFrame, corte: pd.Timestamp) -> pd.DataFrame:
-    """Alertas detectados na série completada (T63): `valor_atual` volta ao observado em `serie` e o `detalhe`
-    registra o valor completado usado na comparação (a `variacao_pct` continua a da série completada)."""
+    """Alertas detectados na série completada (T63): `valor_atual` volta ao observado em `serie` (no `periodo` de
+    cada alerta, que desde a T106 pode ser anterior ao último mês fechado) e o `detalhe` registra o valor completado
+    usado na comparação (a `variacao_pct` continua a da série completada)."""
     if al.empty:
         return al
-    mes = corte - pd.DateOffset(months=1)
-    obs = serie[(serie["nivel"] == "cliente") & (serie["periodo"] == mes)].set_index("entidade_id")["y"]
+    cli = serie[serie["nivel"] == "cliente"]
+    obs = cli.set_index(["entidade_id", pd.to_datetime(cli["periodo"])])["y"]
     al = al.copy()
     completado = al["valor_atual"].to_numpy()
-    al["valor_atual"] = al["entidade_id"].map(obs).fillna(0).astype(float).to_numpy()
+    chave = pd.MultiIndex.from_arrays([al["entidade_id"], pd.to_datetime(al["periodo"])])
+    al["valor_atual"] = obs.reindex(chave).fillna(0).astype(float).to_numpy()
     al["detalhe"] = [f"{d}; mês completado pela defasagem: {c:.0f}" if abs(c - v) > 1e-9 else d
                      for d, c, v in zip(al["detalhe"], completado, al["valor_atual"], strict=True)]
     return al
