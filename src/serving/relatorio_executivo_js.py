@@ -230,7 +230,7 @@ function renderPotencial(st){
 }
 
 // ── clientes para agir ──
-const COLS=[['ord','#',1],['nome','Cliente'],['seg','Segmento'],['lab','Laboratório'],['classe','Classe'],['alerta','Alerta'],['pri','Prioridade'],['acao','Ação sugerida'],['jogo','Em jogo/ano',1],
+const COLS=[['ord','#',1],['nome','Cliente'],['seg','Segmento'],['lab','Laboratório'],['classe','Classe (S360)'],['alerta','Alerta'],['pri','Prioridade'],['acao','Ação sugerida'],['jogo','Em jogo/ano',1],
   ['r12','Realizado 12m',1],['v12','Var. 12m',1],['p3','Previsão 3m',1],['v3','vs ano ant.',1],['pa','% Achieved',1],['expl','Explicação']];
 function renderClientes(st){
   const I_ACAO_INAT=D.dims.acao.findIndex(a=>a.startsWith('Inativo'));

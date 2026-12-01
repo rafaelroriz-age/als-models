@@ -23,7 +23,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from src.serving import pendencias_cadastro, relatorio_html, totais_relatorio
+from src.serving import avisos, pendencias_cadastro, relatorio_html, totais_relatorio
 from src.serving.contrato import aprovado, validar_todas
 from src.serving.relatorio_texto import (
     MESES_PREV,
@@ -172,6 +172,8 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         f["media_6m"] = hm["realizado"].tail(6).mean() if len(hm) else np.nan
         f["media_12m"] = hm["realizado"].tail(12).mean() if len(hm) >= 12 else np.nan
         f["sem_sazonalidade"] = sem_sazonalidade(f["modelo"])
+        # T125: mês do ano anterior fora do padrão contra a previsão (só meses maduros, D43; helper comum com vendas)
+        f["sazonal"] = avisos.meses_fora_do_padrao(hm["realizado"], prev["prev_p50"])
 
         # mês a mês: previsão contra o mesmo mês do ano anterior
         p = prev.head(MESES_PREV).copy()
@@ -274,6 +276,8 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
     if rc is not None and len(rc):   # T72: ação sugerida e laboratório principal por cliente
         acao = rc["acao_sugerida"].astype(str) if "acao_sugerida" in rc else pd.Series(dtype=str)
         f["rc_clientes"] = len(rc)
+        if "classe" in rc:          # T125: "recorrente" do consumo = classe do S360 (universo explícito)
+            f["n_recorrente"] = int((rc["classe"].astype(str) == "recorrente").sum())
         f["rc_acao"] = int((~acao.str.lower().str.startswith("manter")).sum())
         f["rc_labs"] = int(rc["laboratorio_principal"].dropna().nunique()) if "laboratorio_principal" in rc else 0
     # T114: pendências de cadastro (CSV da rodada, gravado no als_51; sem ele, calculadas das próprias saídas)

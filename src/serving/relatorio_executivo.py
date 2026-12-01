@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 from src.pipeline.laboratorio import ROTULO_SEM_LAB, unificar_rotulos_lab
-from src.serving import layout_als, totais_relatorio, viz_als
+from src.serving import avisos, layout_als, totais_relatorio, viz_als
 from src.serving.contrato import contrato
 from src.serving.relatorio_executivo_js import JS
 
@@ -64,7 +64,7 @@ SEM_ALERTA = "Sem alerta"
 PRIORIDADES = {"alta": "Alta", "media": "Média", "baixa": "Baixa", "inativo": "Inativo (12 meses sem amostra)",
                "manter": "Manter"}   # T113 (resumo_cliente.priorizar)
 SITUACOES = ("abaixo", "dentro", "acima", "sem_previsao")
-FILTROS = (("pais", "País"), ("lab", "Laboratório"), ("seg", "Segmento"), ("classe", "Classe do cliente"), ("porte", "Porte"),
+FILTROS = (("pais", "País"), ("lab", "Laboratório"), ("seg", "Segmento"), ("classe", "Classe do cliente (S360)"), ("porte", "Porte"),
            ("alerta", "Alerta"), ("pri", "Prioridade"), ("acao", "Ação sugerida"), ("cli", "Cliente"))
 
 
@@ -111,6 +111,13 @@ def _calibracao_pasta(pasta: str | Path) -> pd.DataFrame | None:
     return None
 
 
+def _completude_pasta(pasta: str | Path) -> pd.DataFrame | None:
+    """Curva de completude da rodada (als_50, fora do contrato), para o aviso de sazonalidade só com meses maduros
+    (T125, D43). Sem ela, todos os meses contam como maduros."""
+    arq = Path(pasta) / "completude.parquet"
+    return pd.read_parquet(arq) if arq.exists() else None
+
+
 def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | None = None) -> dict[str, pd.DataFrame]:
     """Entradas do relatório. Com `spark` + `schema_gold`: Gold `<schema>.als_fc_<nome>` (opcionais ausentes ficam de
     fora) e a `calibracao` de `pasta/backtest/` (ou de `als_fc_calibracao`, se existir na Gold; T118). Só com `pasta`:
@@ -131,6 +138,9 @@ def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | 
                 cal = cal[d == d.max()].reset_index(drop=True)
         if cal is not None:      # T118: a faixa do total também na leitura pela Gold (o diário)
             out["calibracao"] = cal
+        comp = _completude_pasta(pasta) if pasta is not None else None
+        if comp is not None:     # T125
+            out["completude"] = comp
     elif pasta is not None:
         for nome in (*OBRIGATORIAS, *OPCIONAIS):
             arq = Path(pasta) / contrato(nome).arquivo
@@ -141,6 +151,9 @@ def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | 
         cal = _calibracao_pasta(pasta)
         if cal is not None:
             out["calibracao"] = cal
+        comp = _completude_pasta(pasta)
+        if comp is not None:     # T125
+            out["completude"] = comp
     else:
         raise ValueError("informe spark + schema_gold (Fabric) ou pasta (parquets do contrato)")
     validar_entrada(out)
@@ -150,8 +163,9 @@ def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | 
 def de_saidas(saidas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """Entradas a partir das saídas já na memória do notebook (mesmo recorte da leitura)."""
     t = {n: _filtrar(n, df) for n, df in saidas.items() if n in (*OBRIGATORIAS, *OPCIONAIS) and df is not None}
-    if saidas.get("calibracao") is not None:
-        t["calibracao"] = saidas["calibracao"]
+    for extra in ("calibracao", "completude"):        # fora do contrato: faixa do total (T118), meses maduros (T125)
+        if saidas.get(extra) is not None:
+            t[extra] = saidas[extra]
     validar_entrada(t)
     return t
 
@@ -394,12 +408,37 @@ def _seg(chave: str, opcoes: list[tuple[str, str]]) -> str:
         f'<button type="button" data-v="{v}">{layout_als.esc(r)}</button>' for v, r in opcoes) + "</div>")
 
 
+def aviso_sazonal(t: dict[str, pd.DataFrame]) -> str | None:
+    """T125: o mesmo aviso do técnico (`relatorio_texto.aviso_sazonal`), no total (soma dos segmentos), com a média
+    só dos meses maduros (curva `completude`, lida na data da leitura diária ou no corte). None sem desvio."""
+    from src.serving.relatorio import _maduros
+    from src.serving.relatorio_texto import aviso_sazonal as _texto
+    fc = t["forecast_consumo"]
+    seg = fc[fc["nivel"] == "segmento"]
+    if "granularidade" in seg:
+        seg = seg[seg["granularidade"] == "mes"]
+    if seg.empty:
+        return None
+    corte = pd.to_datetime(fc["data_corte"]).max()
+    tot = seg.assign(periodo=pd.to_datetime(seg["periodo"])).groupby("periodo")[["realizado", "prev_p50"]].sum(
+        min_count=1)
+    d = t.get("acompanhamento_diario")
+    hoje = corte
+    if d is not None and len(d) and "data_leitura" in d:
+        hoje = max(corte, pd.to_datetime(d["data_leitura"]).max().normalize())
+    hm, _ = _maduros(tot[tot.index < corte], t.get("completude"), hoje)
+    saz = avisos.meses_fora_do_padrao(hm["realizado"], tot.loc[tot.index >= corte, "prev_p50"])
+    txt = _texto({"sazonal": saz})
+    return txt.replace("**", "") if txt else None
+
+
 def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
     """Página completa e estável do relatório executivo a partir das tabelas de entrada."""
     validar_entrada(tabelas)
     p = payload(tabelas)
     corte = pd.Timestamp(p["corte"])
     mes = _mes_ano(corte)
+    saz = aviso_sazonal(tabelas)
     secoes = [
         f"<header class='top'><div class='eyebrow'>ALS OilModel · consumo de amostras</div>"
         f"<h1>Previsão de consumo de amostras · {mes}</h1>"
@@ -413,7 +452,9 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
         "<div class='purpose'><b>Como ler.</b> Previsão = cenário central (p50) dos próximos meses; faixa provável = "
         "p10 a p90 (8 em cada 10 meses caem dentro). Realizado = amostras coletadas. % Achieved = realizado de 12 meses "
         "÷ potencial da frota (benchmark de clientes parecidos). Toda variação compara com o mesmo período do ano "
-        "anterior.</div><div class='kpi-row' id='kpis'></div>"
+        "anterior.</div>"
+        + (f"<div class='notice'>{layout_als.esc(saz)} Vale para o total, sem filtro.</div>" if saz else "")
+        + "<div class='kpi-row' id='kpis'></div>"
         + _bloco("g-serie", "Consumo mensal: realizado e previsão", "", _seg("serie", [("mes", "Mês"), ("tri", "Trimestre")]),
                  360) + "</section>",
     ]
