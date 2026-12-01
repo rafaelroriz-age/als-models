@@ -163,3 +163,25 @@ def test_gerar_grava_o_arquivo(tabelas, tmp_path):
     assert txt == rx.html(rx.ler_tabelas(pasta=tmp_path), "parquets do contrato (als_fc_*)")
     assert rx.gerar(out, pasta=tmp_path).read_text(encoding="utf-8") == txt          # estável
     assert out.name == "relatorio_executivo.html"
+
+
+def test_lista_de_clientes_prioriza(tabelas):
+    """T113: prioridade e amostras em jogo vão para a página; a lista abre nos prioritários, na ordem do resumo."""
+    t = rx.de_saidas(tabelas)
+    d = _dados(rx.html(t))
+    rc = t["resumo_cliente"].set_index("cliente_id")
+    n = len(d["cli"]["id"])
+    assert all(len(d["cli"][k]) == n for k in ("pri", "ord", "jogo"))
+    assert set(d["dims"]["pri"]) <= set(rx.PRIORIDADES.values()) and d["pri_alta"] == rx.PRIORIDADES["alta"]
+    for i, c in enumerate(d["cli"]["id"]):
+        assert d["dims"]["pri"][d["cli"]["pri"][i]] == rx.PRIORIDADES[rc.at[c, "prioridade"]]
+        o = rc.at[c, "ordem_prioridade"]
+        assert d["cli"]["ord"][i] == (None if pd.isna(o) else int(o))
+    h = rx.html(t)
+    assert "Prioritários" in h and "modo.lista==='pri'" in h and "ordem={k:'ord',desc:false}" in h
+
+
+def test_resumo_antigo_sem_prioridade_e_priorizado_no_relatorio(tabelas):
+    rc = tabelas["resumo_cliente"].drop(columns=["prioridade", "ordem_prioridade", "amostras_em_jogo"])
+    d = _dados(rx.html(rx.de_saidas({**tabelas, "resumo_cliente": rc})))
+    assert len(d["cli"]["pri"]) == len(d["cli"]["id"]) and set(d["dims"]["pri"]) <= set(rx.PRIORIDADES.values())

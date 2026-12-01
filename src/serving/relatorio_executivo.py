@@ -2,7 +2,7 @@
 (`relatorio_entrada_producao.html`: layout ALS, painel de filtros com busca, gráficos Plotly, KPIs em cartão).
 
 Filtros (listas com busca, como os slicers do Power BI: cada lista mostra só o que tem dado nos demais filtros):
-laboratório principal, segmento, classe do cliente, porte, alerta, ação sugerida e cliente. Seções: visão geral
+laboratório principal, segmento, classe do cliente, porte, alerta, prioridade (T113), ação sugerida e cliente. Seções: visão geral
 (KPIs e série mensal realizado × previsão com faixa), mês corrente (se houver leitura diária), segmentos e
 laboratórios, mapa de calor por mês, potencial e % Achieved, clientes para agir e cenários (se houver).
 
@@ -58,9 +58,11 @@ CLASSES = {"recorrente": "Recorrente", "nao_recorrente_ativo": "Não recorrente 
            "reativado": "Reativado", "churn": "Parado (churn)"}
 ALERTAS = {"queda": "Queda > 20%", "sem_envio": "Sem envio"}
 SEM_ALERTA = "Sem alerta"
+PRIORIDADES = {"alta": "Alta", "media": "Média", "baixa": "Baixa", "inativo": "Inativo (12 meses sem amostra)",
+               "manter": "Manter"}   # T113 (resumo_cliente.priorizar)
 SITUACOES = ("abaixo", "dentro", "acima", "sem_previsao")
 FILTROS = (("pais", "País"), ("lab", "Laboratório"), ("seg", "Segmento"), ("classe", "Classe do cliente"), ("porte", "Porte"),
-           ("alerta", "Alerta"), ("acao", "Ação sugerida"), ("cli", "Cliente"))
+           ("alerta", "Alerta"), ("pri", "Prioridade"), ("acao", "Ação sugerida"), ("cli", "Cliente"))
 
 
 class EntradaInvalida(ValueError):
@@ -200,6 +202,17 @@ def _resumo(t: dict[str, pd.DataFrame], corte: pd.Timestamp) -> pd.DataFrame:
     return resumo_cliente.montar(saidas, corte)
 
 
+def _prioridade(rc: pd.DataFrame) -> pd.DataFrame:
+    """Prioridade do resumo (T113); resumo de antes da T113 (sem as colunas) é priorizado aqui pela mesma regra."""
+    cols = ["prioridade", "ordem_prioridade", "amostras_em_jogo"]
+    if all(c in rc for c in cols):
+        return rc[cols]
+    if "acao_sugerida" not in rc:
+        return pd.DataFrame({"prioridade": "manter", "ordem_prioridade": pd.NA, "amostras_em_jogo": 0.0}, index=rc.index)
+    from src.serving import resumo_cliente
+    return resumo_cliente.priorizar(rc.rename_axis("cliente_id").reset_index()).set_index("cliente_id")[cols]
+
+
 def payload(t: dict[str, pd.DataFrame]) -> dict:
     """Dados do relatório num dicionário compacto (colunas em listas, categorias como índice)."""
     fc = t["forecast_consumo"].copy()
@@ -235,6 +248,10 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cl["acao"] = (rc["acao_sugerida"].reindex(ids) if "acao_sugerida" in rc else pd.Series(None, ids)).fillna(MANTER)
     cl["expl"] = (rc["explicacao"].reindex(ids) if "explicacao" in rc else pd.Series(None, ids)).fillna("")
     cl["pot"] = pd.to_numeric(rc["potencial_12m"].reindex(ids), errors="coerce") if "potencial_12m" in rc else np.nan
+    pr = _prioridade(rc)
+    cl["pri"] = pr["prioridade"].reindex(ids).fillna("manter").map(PRIORIDADES)
+    cl["ord"] = pr["ordem_prioridade"].reindex(ids)
+    cl["jogo"] = pd.to_numeric(pr["amostras_em_jogo"].reindex(ids), errors="coerce")
 
     def janela(col: str, a: int, b: int) -> pd.Series:   # soma por cliente dos meses [a, b) relativos ao corte
         lo, hi = corte + pd.DateOffset(months=a), corte + pd.DateOffset(months=b)
@@ -252,15 +269,18 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     segs = sorted(set(cl["seg"]) | set(seg_s["segmento"].astype(str)), key=lambda x: x.lower())
     dims: dict[str, list[str]] = {"seg": segs}
     cli_cols: dict[str, list] = {}
-    for k in ("pais", "lab", "classe", "porte", "alerta", "acao"):
+    for k in ("pais", "lab", "classe", "porte", "alerta", "pri", "acao"):
         ordem = None
         if k == "alerta":
             ordem = [v for v in (*ALERTAS.values(), SEM_ALERTA) if v in set(cl[k])]
+        elif k == "pri":
+            ordem = [v for v in PRIORIDADES.values() if v in set(cl[k])]
         dims[k], cli_cols[k] = _dim(cl[k], ordem)
     _, cli_cols["seg"] = _dim(cl["seg"], segs)
     cli = {"id": list(cl["cliente_id"]), "nome": [str(v) for v in cl["nome"]], **cli_cols,
            "r12": _col(cl["r12"], 0), "r12a": _col(cl["r12a"], 0), "p3": _col(cl["p3"]), "aa3": _col(cl["aa3"], 0),
-           "p12": _col(cl["p12"]), "pot": _col(cl["pot"]), "expl": [str(v) for v in cl["expl"]]}
+           "p12": _col(cl["p12"]), "pot": _col(cl["pot"]), "expl": [str(v) for v in cl["expl"]],
+           "ord": [None if pd.isna(v) else int(v) for v in cl["ord"]], "jogo": _col(cl["jogo"], 0)}
 
     def serie(df: pd.DataFrame, chave: str, pos: dict) -> dict:
         v = df[["realizado", "prev_p10", "prev_p50", "prev_p90", "potencial"]]
@@ -276,7 +296,8 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     out = {"corte": f"{corte:%Y-%m-%d}", "ic": ic, "versao": versao, "meses": [f"{pd.Timestamp(m):%Y-%m-%d}" for m in meses],
            "dims": dims, "cli": cli, "ss": ss, "sc": sc,
            "filtros": [{"key": k, "label": r} for k, r in FILTROS if k == "cli" or len(dims[k]) > 1],
-           "manter": MANTER, "sem_alerta": SEM_ALERTA}
+           "manter": MANTER, "sem_alerta": SEM_ALERTA, "pri_alta": PRIORIDADES["alta"],
+           "pri_com": [PRIORIDADES[k] for k in ("alta", "media", "baixa")], "inativo": PRIORIDADES["inativo"]}
     fx = faixa_total(t.get("calibracao"))
     if fx:
         out["faixa_total"] = fx
@@ -386,7 +407,8 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
         "<section id='sec-cli' hidden><h2>Clientes para agir</h2>"
         + _bloco("g-acoes", "Ações sugeridas", "", "", 300)
         + "<figure class='chart-block'><div class='chart-head'><figcaption>Lista de clientes</figcaption>"
-          "<div class='head-controls'>" + _seg("lista", [("acao", "Com ação sugerida"), ("todos", "Todos")])
+          "<div class='head-controls'>" + _seg("lista", [("pri", "Prioritários"), ("acao", "Com ação sugerida"),
+                                                      ("todos", "Todos")])
         + "</div></div><p class='chart-sub' id='lista-nota'></p><div class='scroll' id='lista'></div></figure></section>",
     ]
     if "cen" in p:
