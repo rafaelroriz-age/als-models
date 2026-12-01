@@ -135,13 +135,15 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 
 ## 4. Aceite (substitui o 30 §5 e o 29 §H.2 nos itens de semântico)
 
-- [ ] `als_kpi_mensal` termina com `GOLD PRONTA`.
-- [ ] `als_kpi_diario` termina com `CHECAGEM OK ... Gold completa e medidas conferidas`.
-- [ ] As 19 tabelas `als_fc_*` existem em `ds_forecast` (`backtest_metricas` só se o backtest já rodou).
-- [ ] Os 4 HTML estão em `Files/als_oilmodel/saida/relatorios/` com a data de leitura do dia anterior.
+- [x] `als_kpi_mensal` termina com `GOLD PRONTA`. (01/12, corte 01/12; G4 327/328, falha só G5 calibração 6/13, já conhecida)
+- [x] `als_kpi_diario` termina com `CHECAGEM OK ... Gold completa e medidas conferidas`. (01/12, leitura 30/11; 12/12 medidas ok)
+- [x] As 19 tabelas `als_fc_*` existem em `ds_forecast` (`backtest_metricas` só se o backtest já rodou). (01/12: 19, com as rodadas 01/11 e 01/12)
+- [x] Os 4 HTML estão em `Files/als_oilmodel/saida/relatorios/` com a data de leitura do dia anterior. (01/12, leitura 30/11)
 - [ ] `als_pl_mensal` (dia 1, 05:00) e `als_pl_diaria` (todo dia, 07:00) estão salvas e agendadas, com aviso de falha.
 - [ ] Teste do 3.6 concluído (execução agendada sozinha); em 02/12, a execução das 07:00 concluída.
 - [ ] Depois de baixar `saida/`: `python scripts/conferir_saida.py` sai com 0.
+
+**Conferência da rodada de 01/12** (exportações `data/als_kpi_mensal.html` e `data/als_kpi_diario.html`, não versionadas): os dois notebooks terminaram sem erro; achados no [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3 ("Rodada oficial de 01/12") e tarefas T104–T105.
 
 ---
 

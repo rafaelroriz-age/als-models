@@ -279,6 +279,15 @@ Detalhe em [24](24_validacao_medalhao.md). `scripts/auditar_resultados.py` sobre
 - **Execução no Fabric de 24/11** (`data/resultados/resultados_2411_1034/`, corte 01/11), até aqui sem registro: cliente LightGBM, WAPE 40,9% × 46,6% da MM3; segmento fica na MM12 (21,3%), então o p50 total sai plano; cobertura calibrada do cliente 54–55% (alvo 80%; segmento 80%, total 78%), G5 reprovado em 6/13 recortes e G4 137/138. Diverge do backtest local da T66 (cliente 80%): causa não apurada. O `falso_positivo_alertas` dessa execução não tem a coluna `confirmar`, então os 3 meses da T67 seguem sem medição no Fabric.
 - **`consumo_tecnico.html` só muda no mensal:** o diário copia o da última rodada (`als_56_diario`, etapa D5).
 
+### Rodada oficial de 01/12 (corte 01/12, leitura 30/11; conferida pelas exportações dos notebooks)
+
+- **Ambos terminaram:** `als_kpi_mensal` com `GOLD PRONTA` (G4 327/328; a única falha é a G5 de calibração, 6/13 recortes, igual à de 24/11) e `als_kpi_diario` com `CHECAGEM OK` (12/12 medidas iguais ao SELECT na origem; 4 HTML regravados). 19 tabelas em `ds_forecast`; as de fato têm 2 rodadas (01/11 da cópia `als_kpi_mensal_carga_nov` e 01/12), como previsto no 31 §3.0.
+- **Novembro ainda está incompleto na base:** fator de completude de nov/26 = **1,76** (só ~57% lançado em 30/11; out = 1,06, set = 1,01). Realizado observado 56,9 mil contra 82–87 mil nos meses anteriores; o próprio relatório estima o fechamento perto de 101 mil.
+- **O diário ignora esse atraso:** `dias_defasagem = 0` e, na leitura do último dia, esperado = p50 do mês inteiro (75,8 mil). Sai ritmo 75%, projeção = realizado (56,9 mil) e **156 clientes em `queda_no_mes`** + 11 `sem_envio_no_mes`, em boa parte efeito de lançamento, não de queda (T104).
+- **"Como acertamos" do mensal usa o novembro incompleto e a previsão retroativa:** "previsão feita em nov/26 ... errou 60,1% no cliente (viés +33,8%)" e "34,3% no segmento (viés +33,5%)". A previsão de novembro foi gerada em 01/12 com histórico até 31/10 (31 §3.0) e comparada com 57% do mês: não divulgar esses números. "Últimos 12 meses −6,8%" também carrega o atraso de novembro.
+- **Ordem no mensal:** as views do KPI 1 (G4 e apêndice do técnico) leem `forecast_vendas.parquet` antes de o KPI 2 regravá-lo; nesta rodada mostram o de corte 01/11 (11.496 linhas, contra 11.592 no de 01/12). Os relatórios de vendas usam o certo (T105).
+- **Diferenças pequenas e esperadas:** amostras 1.143.012 (consumo) × 1.143.014 (vendas) e 12m 888.040 × 888.044, base viva entre as duas leituras; `backtest_metricas` segue com corte 01/11 (backtest à mão, 31 §3.8).
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |

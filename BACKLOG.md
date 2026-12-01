@@ -1537,6 +1537,34 @@ Tarefa T102 do BACKLOG.md (concluída).
 Tarefa T103 do BACKLOG.md (humana). Siga docs_fabric/31 §3 passo a passo e mande ao agente o texto de qualquer erro.
 ```
 
+### T104 · Diário desconta o atraso de lançamento (curva de completude)
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T103
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/acompanhamento.py, notebooks/50_dev/als_56_diario.py, tests/test_acompanhamento.py
+- **Doc:** docs_fabric/13 §3 (Rodada oficial de 01/12), docs_fabric/10
+- **Pronto:** `esperado_ate_hoje` e `projecao_mes` usam `fracao_chegada` da curva de completude (não só dias corridos), para que a leitura de 30/11 (57% lançado) não gere ritmo 75% e 156 alertas de queda; testes com a curva.
+- **Prompt:**
+```text
+Tarefa T104 do BACKLOG.md. Leia AGENTS.md, docs_fabric/13 §3 "Rodada oficial de 01/12" e src/pipeline/acompanhamento.py (completude, fracao_chegada, acompanhamento_diario). Faça o esperado e a projeção do diário descontarem o atraso de lançamento pela curva. Testes primeiro; regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T105 · Mensal: views do KPI 1 depois do KPI 2; "Como acertamos" sem mês incompleto
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T103
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** scripts/fabric_bundle.py, src/serving/relatorio_texto.py, tests/test_fabric_colar.py
+- **Doc:** docs_fabric/13 §3 (Rodada oficial de 01/12)
+- **Pronto:** o G4/apêndice do KPI 1 lê o `forecast_vendas` da rodada corrente; o "Como acertamos" não compara com mês de fator de completude > 1,05 (ou avisa) nem apresenta previsão retroativa como feita no início do mês.
+- **Prompt:**
+```text
+Tarefa T105 do BACKLOG.md. Leia AGENTS.md e docs_fabric/13 §3 "Rodada oficial de 01/12". Ajuste a ordem das células do mensal e a regra do "Como acertamos". Testes primeiro; regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
 ### T91 · Aceite da entrega final (03/12)
 - **Status:** todo
 - **Papel:** @gestor-projetos
