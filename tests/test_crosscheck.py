@@ -1,6 +1,7 @@
 import pandas as pd
 
-from src.features.crosscheck import metricas, oportunidades_conhecidas, previsoes_corte, risco_dupla_contagem
+from src.features.crosscheck import (diagnostico_h1, metricas, oportunidades_conhecidas, previsoes_corte,
+                                     risco_dupla_contagem)
 
 
 def _deals():
@@ -63,3 +64,41 @@ def test_metricas_e_risco():
     assert round(todos.loc["base", "wape"], 4) == 0.2 and round(todos.loc["soma", "vies"], 4) == 0.3
     r = risco_dupla_contagem(prev, pd.DataFrame({"faturamento_mes_fechamento": [0.0, 5.0]}))
     assert r["pct_em_escopo"] == 50.0 and r["pct_ja_projetada"] == 20.0 and r["pct_ganhas_com_faturamento_no_mes"] == 50.0
+
+
+def _deals_corte_atual():
+    """Situação do corte em tempo real (T112): as ganhas já fecharam antes do corte e o Follow-Up fica em 80%."""
+    return pd.DataFrame({
+        "entidade": ["A", "A", "N", "B", None],
+        "estagio": ["Closed Won", "Follow-Up", "Negotiation", "Follow-Up", "Negotiation"],
+        "probabilidade": [100, 80, 90, 80, 95],
+        "valor": [1000.0, 500.0, 70.0, 300.0, 50.0],
+        "prazo_meses": [1, 1, 1, 1, 1],
+        "data_criacao": pd.to_datetime(["2025-01-01"] * 5),
+        "data_fechamento_prevista": pd.to_datetime(["2025-06-10", "2025-07-15", "2025-07-15", "2025-08-15", "2025-07-15"]),
+        "data_fechamento_real": pd.to_datetime(["2025-06-12", None, None, None, None]),
+    })
+
+
+def test_diagnostico_h1_explica_zero_por_cento():
+    meses = pd.date_range("2025-07-01", periods=3, freq="MS")
+    dg = diagnostico_h1(_deals_corte_atual(), "2025-06-30", meses, escopo={"A", "B"}, limiar=80)
+    assert dg["deals_com_entidade"] == 4 and dg["deals_sem_entidade"] == 1
+    assert dg["vivos_no_corte"] == 3                     # a ganha fechou antes do corte
+    assert dg["vivos_acima_limiar"] == 1 and dg["vivos_no_limiar"] == 2   # Follow-Up em 80% fica fora (> estrito)
+    assert dg["negocios_no_horizonte"] == 1 and dg["entidades_no_horizonte"] == 1
+    assert dg["entidades_em_escopo"] == 0 and dg["opp_total"] == 70.0
+    assert dg["motivo"] == "poucas_oportunidades" and "80" in dg["motivo_texto"]
+    assert dg["limiar"] == 80 and dg["estrito"] is True
+
+
+def test_diagnostico_h1_sem_oportunidade_e_com_amostra_suficiente():
+    meses = pd.date_range("2025-07-01", periods=3, freq="MS")
+    d = _deals_corte_atual()
+    vazio = diagnostico_h1(d[d["probabilidade"] <= 80], "2025-06-30", meses, escopo={"A"}, limiar=80)
+    assert vazio["opp_total"] == 0 and vazio["motivo"] == "sem_oportunidade_acima_do_limiar"
+    muitos = pd.concat([d.iloc[[2]]] * 6, ignore_index=True).assign(entidade=list("AAABBN"))
+    ok = diagnostico_h1(muitos, "2025-06-30", meses, escopo={"A", "B"}, limiar=80)
+    assert ok["motivo"] == "ok" and ok["entidades_em_escopo"] == 2 and ok["negocios_no_horizonte"] == 6
+    sem = diagnostico_h1(d.assign(entidade=None), "2025-06-30", meses, escopo={"A"}, limiar=80)
+    assert sem["motivo"] == "deals_sem_entidade" and sem["deals_com_entidade"] == 0

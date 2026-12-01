@@ -51,6 +51,49 @@ def test_tecnico_tem_backtest_h1_e_limitacoes(tabelas):
     assert "CLIENTE SECRETO" not in h
 
 
+def _h1(h: str) -> str:
+    i = h.index("<h2>H1 · oportunidades")
+    return h[i:h.index("</section>", i)] if "</section>" in h[i:] else h[i:i + 2000]
+
+
+def test_tecnico_h1_mostra_traco_e_motivo_quando_ha_poucas_oportunidades(tabelas):
+    """T112: 0%/0% de 1 negócio não informa nada; mostra "—" e o funil (o caso da rodada de 01/12)."""
+    dg = {"limiar": 80, "estrito": True, "vivos_no_corte": 40, "vivos_acima_limiar": 1, "vivos_no_limiar": 30,
+          "negocios_no_horizonte": 1, "entidades_no_horizonte": 1, "entidades_em_escopo": 0, "opp_total": 70.0,
+          "motivo": "poucas_oportunidades", "motivo_texto": "só 1 oportunidade(s) viva(s) acima de 80% no horizonte"}
+    cob = {**tabelas["cobertura"], "dupla_contagem": {"opp_total": 70.0, "pct_em_escopo": 0.0, "pct_ja_projetada": 0.0},
+           "h1_diagnostico": dg}
+    s = _h1(relatorio_vendas.html_tecnico({**tabelas, "cobertura": cob}))
+    assert "— são de clientes" in s and " 0% " not in s and "só 1 oportunidade" in s
+    assert "30" in s                                         # vivas no limiar exato, fora pela regra estrita
+    sem = {**cob, "dupla_contagem": {"opp_total": 0.0, "pct_em_escopo": None, "pct_ja_projetada": None},
+           "h1_diagnostico": {**dg, "motivo": "sem_oportunidade_acima_do_limiar", "motivo_texto": "nenhuma viva"}}
+    s = _h1(relatorio_vendas.html_tecnico({**tabelas, "cobertura": sem}))
+    assert "—" in s and "nenhuma viva" in s
+    ok = {**cob, "dupla_contagem": {"opp_total": 9e5, "pct_em_escopo": 63.18, "pct_ja_projetada": 12.7},
+          "h1_diagnostico": {**dg, "motivo": "ok", "motivo_texto": ""}}
+    s = _h1(relatorio_vendas.html_tecnico({**tabelas, "cobertura": ok}))
+    assert "63%" in s and "13%" in s
+    antigo = {k: v for k, v in ok.items() if k != "h1_diagnostico"}           # cobertura.json de rodada antiga
+    assert "63%" in _h1(relatorio_vendas.html_tecnico({**tabelas, "cobertura": antigo}))
+
+
+def test_tecnico_classes_em_percentual_e_fora_do_escopo_no_backtest(tabelas):
+    """T112: pct_receita é fração (0,7) e saía crua; vira 70%. T111 (opcional): pct_fora_escopo no backtest."""
+    cl = pd.DataFrame({"classe": ["recorrente", "novo"], "clientes": [222, 141], "receita_12m": [5.9e7, 7.0e5],
+                       "receita_mensal": [4.9e6, 5.8e4], "pct_receita": [0.7012, 0.0083], "em_escopo": [True, False],
+                       "data_corte": CORTE})
+    h = relatorio_vendas.html_tecnico({**tabelas, "vendas_classes": cl})
+    i = h.index("<h2>Classes de cliente")
+    s = h[i:h.index("</section>", i)]
+    assert "70%" in s and "0,8%" in s and "0,7" not in s.replace("70%", "")
+    assert ">sim<" in s and ">não<" in s
+    btm = tabelas["backtest_vendas_metricas"]
+    assert "realizado fora do escopo" not in relatorio_vendas.html_tecnico(tabelas)      # tolera a ausência (antes da T111)
+    h = relatorio_vendas.html_tecnico({**tabelas, "backtest_vendas_metricas": btm.assign(pct_fora_escopo=0.05)})
+    assert "realizado fora do escopo" in h and "5,0%" in h[h.index("<h2>Backtest da regra"):]
+
+
 def test_sem_forecast_e_entrada_invalida(tabelas):
     t = {k: v for k, v in tabelas.items() if k != "forecast_vendas"}
     with pytest.raises(relatorio_vendas.EntradaInvalida):

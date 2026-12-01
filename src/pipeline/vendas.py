@@ -15,8 +15,10 @@ import numpy as np
 import pandas as pd
 
 from src.features.base import ParametrosBase, mapa_zoho, mapear_protheus, mapear_s360
-from src.features.crosscheck import VARIANTES, previsoes_corte, risco_dupla_contagem
-from src.features.receita import CLASSES_ESCOPO, correlacao_defasada, decompor_receita, receita_por_amostra, receita_por_tipo
+from src.features.crosscheck import VARIANTES, diagnostico_h1, previsoes_corte, risco_dupla_contagem
+from src.features.receita import (CLASSES_ESCOPO, classes_no_corte, correlacao_defasada, decompor_receita,
+                                  receita_por_amostra, receita_por_tipo)
+from src.features.regras import inicio_mes
 from src.pipeline import dev, forecast_vendas
 from src.serving.relatorio_texto import _md, _mes, _mil, _n, _pct
 
@@ -64,6 +66,11 @@ def sql_faturado_mes(mes: pd.Timestamp, limite: pd.Timestamp, excluir: tuple[str
         SELECT COALESCE(SUM(total), 0) AS faturado_mes, COUNT(*) AS itens
         FROM v_als_src_notassaida
         WHERE emissao >= '{pd.Timestamp(mes):%Y-%m-%d}' AND emissao < '{pd.Timestamp(limite):%Y-%m-%d}'{filtro}"""
+
+
+def _id_texto(s: pd.Series) -> pd.Series:
+    """Identificador do Zoho como texto aparado, sem o ".0" que o pandas põe em inteiro de coluna com nulo."""
+    return s.astype("string").str.strip().str.replace(r"\.0$", "", regex=True).replace("", pd.NA)
 
 
 def _periodo(df: pd.DataFrame) -> pd.Series:
@@ -120,9 +127,19 @@ def montar(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.Data
         columns={"entidade": "cliente", "faturamento": "valor"})
     classes = decompor_receita(serie_fat, ref) if len(serie_fat) else pd.DataFrame(
         columns=["classe", "clientes", "receita_12m", "receita_mensal", "pct_receita", "em_escopo"])
-    d = deals.merge(z[["zoho_id", "entidade"]].rename(columns={"zoho_id": "conta_id"}), on="conta_id", how="left")
+    # T112: conta_id e zoho_id como texto aparado (bigint × string, ou "123.0" de coluna com nulo, não casavam)
+    zc = z[["zoho_id", "entidade"]].assign(conta_id=_id_texto(z["zoho_id"])).drop(columns="zoho_id") \
+        .drop_duplicates("conta_id")
+    d = deals.assign(conta_id=_id_texto(deals["conta_id"])).merge(zc, on="conta_id", how="left")
     prev = previsoes_corte(serie_fat, d, ref, h, limiar=limiar) if len(serie_fat) else pd.DataFrame()
     risco = risco_dupla_contagem(prev) if len(prev) else {}
+    if len(serie_fat):
+        cl = classes_no_corte(serie_fat[serie_fat["periodo"] <= ref], ref)
+        escopo = set(cl.loc[cl["classe"].isin(CLASSES_ESCOPO), "cliente"])
+    else:
+        escopo = set()
+    meses_h1 = pd.date_range(inicio_mes(ref) + pd.DateOffset(months=1), periods=h, freq="MS")
+    diag_h1 = diagnostico_h1(d, ref, meses_h1, escopo, limiar=limiar)
     seg = z.dropna(subset=["segmento"]).groupby("entidade")["segmento"].agg(lambda s: s.value_counts().idxmax())
     if len(serie_fat):
         fv, bt, btm = forecast_vendas.gerar(serie_fat, corte, h_forecast, seg)
@@ -147,7 +164,7 @@ def montar(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.Data
         "clientes_com_amostras_12m": len(com_am), "clientes_com_faturamento_12m": len(com_fat),
         "clientes_com_os_dois_12m": len(com_am & com_fat),
         "deals_lidos": int(len(deals)), "deals_sem_conta": int(d["entidade"].isna().sum()),
-        "limiar_oportunidade": limiar, "horizonte": h, "dupla_contagem": risco,
+        "limiar_oportunidade": limiar, "horizonte": h, "dupla_contagem": risco, "h1_diagnostico": diag_h1,
     }
     return {"mensal": mensal, "receita_por_amostra": rpa, "correlacao": corr, "classes": classes,
             "previsao": prev, "cobertura": cobertura, "forecast_vendas": fv, "backtest_vendas": bt,
@@ -201,7 +218,10 @@ def relatorio_markdown(r: dict) -> str:
               f"Somar todas as oportunidades muda a previsão do período em {_pct(soma / base - 1, 1, True) if base else '—'} "
               "contra a base."]
         dc = c.get("dupla_contagem") or {}
-        if dc.get("opp_total"):
+        dg = c.get("h1_diagnostico") or {}
+        if dg.get("motivo", "ok") != "ok":      # T112: sem % de 1 ou 2 negócios; o motivo explica
+            l += [f"Sem % de dupla contagem: {dg.get('motivo_texto')}."]
+        elif dc.get("opp_total"):
             l += [f"Das oportunidades somadas, {_n(dc.get('pct_em_escopo'))}% são de clientes que a base já projeta "
                   f"(risco de contar duas vezes) e {_n(dc.get('pct_ja_projetada'))}% do valor já está na base."]
         l += [""]
