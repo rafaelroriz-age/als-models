@@ -1705,6 +1705,76 @@ Tarefa T116 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 Tarefa T117 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (data/resultados/resultados_0112_1520/) e docs_fabric/13 §3 "Rodada oficial de 01/12". Leia AGENTS.md antes. Feche o lote T106–T116 conforme o "Fechamento de lote" do BACKLOG.md. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
+### T118 · Executivo de consumo: faixa do total calibrada também na leitura pela Gold
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/relatorio_executivo.py, src/serving/relatorio_executivo_js.py, notebooks/50_dev/als_56_diario.py, tests/test_relatorio_executivo.py
+- **Doc:** docs_fabric/13 §3, docs_fabric/31
+- **Pronto:** com `spark` + `schema_gold`, `ler_tabelas` também carrega `calibracao` (de `pasta`/`saida/backtest/` ou de uma Gold, se existir) e o payload traz `faixa_total`; o diário passa a pasta. Sem filtro, o executivo mostra a mesma faixa do técnico (rodada de 01/12: 184,5–254,8 mil em 3 meses, não 67,7–363 mil). Com filtro, mês sem p10/p90 não vira faixa de largura zero (de jun/27 em diante p10 = p50 = p90 = 78.092) e a soma de quantis dos clientes não passa como faixa sem aviso. Teste com tabelas sintéticas pelos dois caminhos.
+- **Prompt:**
+```text
+Tarefa T118 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 (docs_fabric/13 §3, "Auditoria complementar de 01/12"). Leia AGENTS.md antes. O consumo_executivo.html é gerado pelo diário via Gold (relatorio_executivo.ler_tabelas com spark) e esse caminho não lê calibracao: o payload sai sem faixa_total e o JS soma os quantis dos segmentos (dez/26: 28,2–113,3 mil contra 61,5–84,9 mil no técnico) e, de jun/27 em diante, usa p50 no lugar de p10/p90 (faixa de largura zero). Corrija em src/serving/relatorio_executivo.py, relatorio_executivo_js.py e notebooks/50_dev/als_56_diario.py. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T119 · Rótulo único para cliente sem laboratório
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/pipeline/laboratorio.py, src/serving/relatorio_executivo.py, src/serving/relatorio_vendas.py, tests/test_relatorio_executivo.py
+- **Doc:** docs_fabric/13 §3
+- **Pronto:** um só rótulo ("sem laboratório") nos filtros dos dois executivos; na rodada de 01/12 havia "Sem laboratório" (20 clientes, de `laboratorio.py`) e "sem laboratório" (1.037, de `relatorio_executivo.SEM_LAB`), também no executivo de vendas. Teste que a dimensão `lab` não tem rótulos iguais sem diferenciar maiúsculas.
+- **Prompt:**
+```text
+Tarefa T119 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 (docs_fabric/13 §3, "Auditoria complementar de 01/12"). Leia AGENTS.md antes. O filtro de laboratório dos executivos mostra "Sem laboratório" e "sem laboratório" como duas opções. Unifique o rótulo (src/pipeline/laboratorio.py SEM_LAB/laboratorio_nome e src/serving/relatorio_executivo.py SEM_LAB). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T120 · Vendas: mês corrente contra a previsão do próprio mês, filtro sem salto e dezembro
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T111, T112
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/serving/relatorio_vendas.py, tests/test_relatorio_vendas.py
+- **Doc:** docs_fabric/13 §3
+- **Pronto:** (1) o cartão "Mês corrente" só compara com a previsão quando ela é do mesmo mês da leitura; na rodada de 01/12 comparou novembro realizado (R$ 7,12 mi) com o p50 de dezembro (R$ 6,46 mi), daí os "110%". (2) Filtrar por país ou laboratório troca a soma com churn pela soma dos clientes sem churn: com todos marcados o total pula de R$ 6,46 mi para R$ 6,65 mi; avisar no filtro ou ratear o churn. (3) Frase de sazonalidade: dez/25 faturou R$ 4,93 mi, contra R$ 6,46 mi previstos para dez/26 (previsão plana). Testes.
+- **Prompt:**
+```text
+Tarefa T120 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 (docs_fabric/13 §3, "Auditoria complementar de 01/12"). Leia AGENTS.md antes. Em src/serving/relatorio_vendas.py: o cartão "Mês corrente" usa tot.iloc[0] (primeiro mês previsto) mesmo quando a leitura é do mês anterior; o filtro por país/laboratório soma o cubo sem churn e o total salta; falta avisar que dezembro historicamente fica bem abaixo da média (dez/25 R$ 4,93 mi). Corrija e teste. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T121 · Sanidade do fechamento estimado do mês incompleto
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/acompanhamento.py, src/serving/relatorio_texto.py, tests/test_acompanhamento.py
+- **Doc:** docs_fabric/04, docs_fabric/13 §3
+- **Pronto:** a estimativa "o número final deve ficar perto de X" (e a projeção do diário da T104) passa por um teto de sanidade contra o mesmo mês do ano anterior e a média dos meses maduros; na rodada de 01/12 a curva (54% lançado no dia 0) levou novembro a ~101 mil, contra 72,5 mil em nov/25, 80,6 mil em nov/24 e outubro/26 −9% sobre o ano anterior. Quando a estimativa passar do teto, o texto diz "faixa" ou "aguardar" em vez de um número. Conferir a curva pela leitura do diário de ~15/12 (a curva espera ~85% lançado). Teste.
+- **Prompt:**
+```text
+Tarefa T121 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 (docs_fabric/13 §3, "Auditoria complementar de 01/12"). Leia AGENTS.md antes. O técnico diz que novembro/26 deve fechar perto de 101 mil (56,8 mil ÷ ~56%), o que seria o maior mês da série e +39% sobre nov/25, com set/out em queda. Verifique a curva de completude (src/pipeline/acompanhamento.py completude/fatores_completude) e ponha um teto de sanidade na frase de relatorio_texto.py (cuidados) e na projeção do diário. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T122 · Pendências de cadastro e potencial: itens além do top 10
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** T114
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/serving/pendencias_cadastro.py, tests/test_pendencias_cadastro.py
+- **Doc:** docs_fabric/04, docs_fabric/13 §3
+- **Pronto:** a lista da T114 inclui também: (a) 1.036 clientes (34%) que aparecem só pelo ID (`s360:`/`zoho:`), com 37,6 mil amostras em 12 meses; (b) nomes repetidos com IDs diferentes (VALE 33592510 Mobile × 33931478 sem_segmento; TECHNICO NORTE com raiz 11111111; PAULO DE ARAUJO RODRIGUES E OUTROS ×4); (c) clientes com % Achieved > 300% (33; COSAN LUBRIFICANTES 19.967 amostras para potencial 85; RUMO MALHA PAULISTA 673%), em que a frota cadastrada não explica o volume (frota de terceiros ou equipamento sem cadastro). Teste.
+- **Prompt:**
+```text
+Tarefa T122 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 (docs_fabric/13 §3, "Auditoria complementar de 01/12"). Leia AGENTS.md antes. Estenda src/serving/pendencias_cadastro.py (T114) com: clientes só com ID cru, nomes repetidos com IDs diferentes ou raiz fictícia (11111111) e clientes com % Achieved > 300%. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
 ### T91 · Aceite da entrega final (03/12)
 - **Status:** todo
 - **Papel:** @gestor-projetos
