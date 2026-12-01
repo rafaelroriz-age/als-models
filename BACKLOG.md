@@ -1804,7 +1804,7 @@ Tarefa T123 do BACKLOG.md. Leia AGENTS.md. Rode python scripts/auditoria_xai_chu
 ```
 
 ### T124 · Texto dos fatores de churn sem "fator" que reduz o risco
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T123
 - **Ambiente:** offline
