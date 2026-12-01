@@ -77,7 +77,7 @@ table acompanhamento_diario
 
 		annotation SummarizationSetBy = User
 
-	/// fração do mês que já devia ter chegado: (dias decorridos − defasagem) ÷ dias do mês
+	/// fração do mês que já devia estar na base na leitura: coletas até a leitura que já entraram no laboratório pela curva de atraso (T104); sem curva, dias corridos ÷ dias do mês
 	column fracao_esperada
 		dataType: double
 		formatString: #,##0.00
