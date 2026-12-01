@@ -185,3 +185,116 @@ def test_resumo_antigo_sem_prioridade_e_priorizado_no_relatorio(tabelas):
     rc = tabelas["resumo_cliente"].drop(columns=["prioridade", "ordem_prioridade", "amostras_em_jogo"])
     d = _dados(rx.html(rx.de_saidas({**tabelas, "resumo_cliente": rc})))
     assert len(d["cli"]["pri"]) == len(d["cli"]["id"]) and set(d["dims"]["pri"]) <= set(rx.PRIORIDADES.values())
+
+
+# ---------------------------------------------------------------- T118: faixa do total também pela Gold
+CAL = pd.DataFrame({"nivel": ["total", "segmento"], "q_lo": [0.79, 0.5], "q_hi": [1.09, 1.6]})
+
+
+def _gold(tabelas):
+    fc = tabelas["forecast_consumo"]
+    return {"gold.als_fc_forecast_consumo": fc[fc["nivel"].isin(["segmento", "cliente"])],
+            "gold.als_fc_resumo_cliente": tabelas["resumo_cliente"]}
+
+
+def test_ler_tabelas_pela_gold_le_a_calibracao_da_pasta(tabelas, tmp_path):
+    """O diário lê a Gold; a faixa do total (calibracao) vem de saida/backtest/ e o payload traz `faixa_total`."""
+    (tmp_path / "backtest").mkdir()
+    CAL.to_parquet(tmp_path / "backtest" / "calibracao.parquet")
+    t = rx.ler_tabelas(spark=_Spark(_gold(tabelas)), schema_gold="gold", pasta=tmp_path)
+    assert "calibracao" in t
+    assert _dados(rx.html(t))["faixa_total"] == [0.79, 1.09]
+    # pela pasta, o mesmo resultado
+    for nome in ("forecast_consumo", "resumo_cliente"):
+        tabelas[nome].to_parquet(tmp_path / f"{nome}.parquet")
+    assert _dados(rx.html(rx.ler_tabelas(pasta=tmp_path)))["faixa_total"] == [0.79, 1.09]
+
+
+def test_ler_tabelas_pela_gold_le_a_calibracao_da_gold(tabelas, tmp_path):
+    velho = CAL.assign(q_lo=0.5, data_corte=CORTE - pd.DateOffset(months=1))
+    sp = _Spark({**_gold(tabelas), "gold.als_fc_calibracao": pd.concat([velho, CAL.assign(data_corte=CORTE)])})
+    t = rx.ler_tabelas(spark=sp, schema_gold="gold", pasta=tmp_path / "sem_backtest")
+    assert _dados(rx.html(t))["faixa_total"] == [0.79, 1.09]
+    assert "faixa_total" not in _dados(rx.html(rx.ler_tabelas(spark=_Spark(_gold(tabelas)), schema_gold="gold")))
+
+
+def test_quantis_degenerados_saem_do_payload(tabelas):
+    """p10 = p50 = p90 com p50 > 0 não é faixa (jun/27 em diante na rodada de 01/12): vai como null."""
+    fc = tabelas["forecast_consumo"].copy()
+    fut = (pd.to_datetime(fc["periodo"]) >= CORTE + pd.DateOffset(months=6)) & (fc["prev_p50"] > 0)
+    fc.loc[fut, ["prev_p10", "prev_p90"]] = fc.loc[fut, ["prev_p50", "prev_p50"]].to_numpy()
+    d = _dados(rx.html(rx.de_saidas({**tabelas, "forecast_consumo": fc})))
+    for S in (d["ss"], d["sc"]):
+        for m, p10, p50, p90 in zip(S["m"], S["p10"], S["p50"], S["p90"]):
+            if m >= d["ic"] + 6 and p50:
+                assert p10 is None and p90 is None
+            if p10 is not None and p50:
+                assert p90 is not None and p90 > p10 or p10 == p50 == 0
+
+
+def test_diario_passa_a_pasta_ao_executivo():
+    from pathlib import Path
+    txt = (Path(__file__).resolve().parents[1] / "notebooks" / "50_dev" / "als_56_diario.py").read_text(encoding="utf-8")
+    chamada = re.search(r"relatorio_executivo\.gerar\((.*?)\)\n", txt, re.S).group(1)
+    assert "pasta=SAIDA" in chamada and "pasta=None" not in chamada
+
+
+# ---- o JS da série (node): faixa calibrada sem filtro; com filtro, sem largura zero e com aviso de soma
+def _js_func(nome: str) -> str:
+    from src.serving.relatorio_executivo_js import JS
+    i = JS.index(f"function {nome}(")
+    return JS[i:JS.index("\n}\n", i) + 2]
+
+
+def _node(payload: dict, cenas: list[dict]) -> list:
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node não instalado")
+    from src.serving.relatorio_executivo_js import JS
+    linha = lambda p: next(ln for ln in JS.splitlines() if ln.startswith(p))  # noqa: E731
+    src = ("const A={ok:v=>v!=null&&isFinite(v),fmtInt:v=>(v!=null&&isFinite(v))?String(Math.round(v)):'—',"
+           "mesAno:iso=>iso.slice(5,7)+'/'+iso.slice(2,4)};const ok=A.ok,fi=A.fmtInt;\n"
+           + linha("const soma=") + "\n" + linha("const LIM_SEM_FAIXA=") + "\n"
+           + f"const D={json.dumps(payload)};const M=D.meses.length;let sel={{}};\n"
+           + _js_func("serie") + _js_func("faixaTxt")
+           + f"const out=[];for(const c of {json.dumps(cenas)}){{sel={{seg:new Set(c.seg)}};"
+           "const st={porCliente:c.porCliente,mask:new Uint8Array(c.mask||[])};const o=serie(st);"
+           "out.push({p10:Array.from(o.p10).map(v=>isFinite(v)?v:null),p50:Array.from(o.p50),"
+           "p90:Array.from(o.p90).map(v=>isFinite(v)?v:null),cal:o.calibrada,t3:faixaTxt(o,D.ic,D.ic+3),"
+           "t6:faixaTxt(o,D.ic,D.ic+6)});}console.log(JSON.stringify(out));")
+    r = subprocess.run([node, "-e", src], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def _payload_js():
+    """2 segmentos × 6 meses de previsão (ic = 1); do 4º mês em diante os segmentos não têm p10/p90."""
+    meses = ["2026-11-01"] + [f"2026-12-01"] + [f"2027-0{i}-01" for i in range(1, 6)]
+    ss = {"s": [], "m": [], "r": [], "p10": [], "p50": [], "p90": [], "pot": []}
+    for s in (0, 1):
+        ss["s"].append(s); ss["m"].append(0); ss["r"].append(50); ss["p10"].append(None)  # noqa: E702
+        ss["p50"].append(None); ss["p90"].append(None); ss["pot"].append(None)  # noqa: E702
+        for m in range(1, 7):
+            tem = m <= 3
+            ss["s"].append(s); ss["m"].append(m); ss["r"].append(None); ss["pot"].append(None)  # noqa: E702
+            ss["p50"].append(100); ss["p10"].append(60 if tem else None); ss["p90"].append(150 if tem else None)  # noqa: E702
+    sc = {"c": [0, 1], "m": [1, 1], "r": [None, None], "p10": [10, 20], "p50": [50, 50], "p90": [90, 80], "pot": [None, None]}
+    return {"meses": meses, "ic": 1, "ss": ss, "sc": sc, "faixa_total": [0.8, 1.1]}
+
+
+def test_js_faixa_sem_filtro_calibrada_e_com_filtro_sem_largura_zero():
+    sem, seg, cli = _node(_payload_js(), [{"seg": [], "porCliente": False}, {"seg": [0], "porCliente": False},
+                                          {"seg": [], "porCliente": True, "mask": [1, 1]}])
+    # sem filtro: p50 × razões do total em todos os meses, inclusive os sem p10/p90 nos segmentos (igual ao técnico)
+    assert sem["cal"] is True
+    assert sem["p10"][1:] == pytest.approx([160.0] * 6) and sem["p90"][1:] == pytest.approx([220.0] * 6)
+    assert sem["t6"] == "faixa 960–1320"
+    # com filtro de segmento: soma das faixas, avisada; meses sem p10/p90 ficam sem faixa (não p10 = p50 = p90)
+    assert seg["cal"] is False
+    assert seg["p10"][1:4] == [60, 60, 60] and seg["p10"][4:] == [None, None, None] and seg["p90"][4:] == [None] * 3
+    assert "soma das faixas" in seg["t3"] and "180–450" in seg["t3"] and "mais larga" in seg["t3"]
+    assert seg["t6"].startswith("sem faixa") and "03/27" in seg["t6"]
+    # por cliente: soma dos quantis dos clientes, com aviso
+    assert cli["cal"] is False and cli["p10"][1] == 30 and cli["p90"][1] == 170 and "soma das faixas" in cli["t3"]

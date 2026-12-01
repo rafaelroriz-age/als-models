@@ -108,10 +108,11 @@ print(med_diario[med_diario["recorte"] == "total"][["medida", "valor"]].to_strin
 
 # %%
 # Etapa D4 (D35): relatório executivo com filtros a partir das tabelas als_fc_* (Gold, ou os parquets da saída)
+# T118: a pasta vai também com a Gold, para a faixa do total vir calibrada (saida/backtest/calibracao.parquet)
 from src.serving import relatorio_executivo  # noqa: E402
 
 _html = relatorio_executivo.gerar(SAIDA / relatorio_executivo.ARQUIVO_HTML, spark=spark if GOLD else None,
-                                  schema_gold=schema_gold if GOLD else None, pasta=None if GOLD else SAIDA)
+                                  schema_gold=schema_gold if GOLD else None, pasta=SAIDA)
 print(f"relatório: {_html} ({_html.stat().st_size // 1024} KB)")
 
 # %%
