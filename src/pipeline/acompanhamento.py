@@ -115,9 +115,14 @@ def snapshot(fc: pd.DataFrame) -> pd.DataFrame:
     return montar_snapshot(prev, fc["data_corte"].iat[0], v.split("+")[0], v, v.split("+")[-1])
 
 
-def gravar_snapshot(fc: pd.DataFrame, raiz: Path) -> Path:
-    """Grava em <raiz>/corte=AAAA-MM-DD/snapshot.parquet (regravar o mesmo corte substitui)."""
+RETROATIVO_DIAS = 7   # T105: snapshot gerado mais de 7 dias depois do corte é previsão retroativa (carga atrasada)
+
+
+def gravar_snapshot(fc: pd.DataFrame, raiz: Path, gerado_em=None) -> Path:
+    """Grava em <raiz>/corte=AAAA-MM-DD/snapshot.parquet (regravar o mesmo corte substitui), com `gerado_em`
+    (padrão: agora) para o `erro_snapshots` separar a previsão feita no prazo da retroativa (T105)."""
     snap = snapshot(fc)
+    snap["gerado_em"] = pd.Timestamp.now() if gerado_em is None else pd.Timestamp(gerado_em)
     pasta = Path(raiz) / f"corte={pd.Timestamp(snap['corte'].iat[0]):%Y-%m-%d}"
     pasta.mkdir(parents=True, exist_ok=True)
     snap.to_parquet(pasta / "snapshot.parquet", index=False, coerce_timestamps="us", allow_truncated_timestamps=True)
@@ -127,15 +132,28 @@ def gravar_snapshot(fc: pd.DataFrame, raiz: Path) -> Path:
 def erro_snapshots(raiz: Path, serie: pd.DataFrame, corte: pd.Timestamp) -> pd.DataFrame:
     """Erro das previsões congeladas em cortes anteriores contra o realizado de hoje (só meses já fechados):
     MAPE/WAPE/MAE/viés por corte × nível × horizonte. Vazio se não houver snapshot anterior."""
-    snaps = [pd.read_parquet(a) for a in sorted(Path(raiz).glob("corte=*/snapshot.parquet"))]
-    snaps = [s for s in snaps if len(s) and pd.Timestamp(s["corte"].iat[0]) < corte]
+    snaps = []
+    for a in sorted(Path(raiz).glob("corte=*/snapshot.parquet")):
+        s = pd.read_parquet(a)
+        if not len(s) or pd.Timestamp(s["corte"].iat[0]) >= corte:
+            continue
+        if "gerado_em" not in s:   # snapshot anterior à T105: vale a data do arquivo
+            s["gerado_em"] = pd.Timestamp(a.stat().st_mtime, unit="s")
+        snaps.append(s)
     if not snaps:
         return pd.DataFrame()
     snap = pd.concat(snaps, ignore_index=True)
     snap = snap[pd.to_datetime(snap["periodo"]) < corte].assign(nivel=lambda d: d["id"].str.split(":").str[0])
     real = serie[serie["nivel"].isin(NIVEIS_SNAPSHOT)]
     real = pd.DataFrame({"id": real["nivel"] + ":" + real["entidade_id"], "periodo": real["periodo"], "y": real["y"]})
-    return erro_por(snap, real, ["corte", "nivel", "horizonte"])
+    err = erro_por(snap, real, ["corte", "nivel", "horizonte"])
+    if err.empty:
+        return err
+    ger = snap.groupby("corte")["gerado_em"].max()
+    err["gerado_em"] = pd.to_datetime(err["corte"].map(ger))
+    err["retroativo"] = (err["gerado_em"].dt.normalize()
+                         > pd.to_datetime(err["corte"]) + pd.Timedelta(days=RETROATIVO_DIAS))
+    return err
 
 
 # ---------------------------------------------------------------- acompanhamento diário (T81, D34)

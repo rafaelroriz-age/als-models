@@ -21,6 +21,7 @@ from src.serving.contrato import CONTRATOS  # noqa: E402
 
 _PASTA_REL = Path(globals().get("pasta") or (pasta_dados(RAIZ) / "saida"))
 saidas_rel = {k.nome: pd.read_parquet(_PASTA_REL / k.arquivo) for k in CONTRATOS.values() if (_PASTA_REL / k.arquivo).exists()}
+saidas_rel, _ = relatorio.da_rodada(saidas_rel)   # T105: sem o forecast_vendas da rodada anterior
 # extras fora do contrato: escolha do backtest, erro das previsões anteriores e completude do último mês
 _EXTRAS = {"vencedores": _PASTA_REL / "backtest" / "vencedores.parquet",
            "cobertura_calibrada": _PASTA_REL / "backtest" / "cobertura_calibrada.parquet",

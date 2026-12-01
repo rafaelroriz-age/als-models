@@ -241,6 +241,15 @@ def cuidados(f: dict) -> list[str]:
         c.append(f"**O último mês fechado ({_mes(f['ultimo_mes'])}) está {_pct(1 - f['ultimo_real'] / f['media_6m'])} "
                  "abaixo da média dos 6 meses anteriores.** Parte pode ser lançamento tardio de amostras; confirme "
                  "antes de tratar como queda real.")
+    pend = f.get("erro_snap_pendente")
+    if pend:
+        c.append(f"**O acerto da previsão de {_mes(pend['mes'])} sai na próxima rodada:** só ~{_pct(pend['fracao'])} "
+                 "do mês estava lançado nesta data, e comparar a previsão com o mês incompleto exageraria o erro e o viés.")
+    retro = f.get("erro_snap_retro")
+    if retro:
+        c.append(f"**A previsão de {_mes(retro['mes'])} foi gerada em {pd.Timestamp(retro['gerado_em']):%d/%m/%Y}, "
+                 f"depois do corte de {pd.Timestamp(retro['corte']):%d/%m/%Y}** (carga atrasada). Ela não entra em "
+                 "\"Como acertamos\": não é a previsão que a gestão tinha no início do mês.")
     if f.get("clientes_com_pot") is not None:
         if f["clientes_com_pot"] == 0:
             c.append("**Potencial vazio:** esta execução não calculou o potencial; % Achieved e não capturado ficam em branco.")
@@ -271,6 +280,6 @@ def confiabilidade(f: dict) -> list[str]:
         s.append(f"**Faixa p10–p90 calibrada:** cobriu o realizado em {_pct(f['cob_min'])} a {_pct(f['cob_max'])} dos "
                  "casos no backtest (alvo 80%).")
     for e in f.get("erro_snap", []):
-        s.append(f"**Como acertamos:** a previsão feita em {_mes(e['corte'])} para o mês seguinte errou "
+        s.append(f"**Como acertamos:** a previsão feita em {_mes(e['corte'])} para {_mes(e.get('mes', e['corte']))} errou "
                  f"{_pct(e['wape'], 1)} no nível {e['nivel']} (viés {_pct(e['bias_pct'], 1, True)}).")
     return s

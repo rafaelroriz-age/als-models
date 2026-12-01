@@ -22,17 +22,19 @@ from pyspark.sql import SparkSession  # noqa: E402
 from src.pipeline import dev  # noqa: E402
 from src.pipeline.fabric import pasta_dados  # noqa: E402
 from src.serving.contrato import CONTRATOS, aprovado  # noqa: E402
-from src.serving.relatorio import AUSENTES_NA_DEV, checagens  # noqa: E402
+from src.serving.relatorio import AUSENTES_NA_DEV, checagens, da_rodada  # noqa: E402
 
 PASTA_FABRIC = "saida"
 spark = SparkSession.builder.getOrCreate()
 SAIDA = Path(pasta) if pasta else pasta_dados(RAIZ) / PASTA_FABRIC
 
-saidas = {}
+saidas = {k.nome: pd.read_parquet(SAIDA / k.arquivo) for k in CONTRATOS.values() if (SAIDA / k.arquivo).exists()}
+# T105: o forecast_vendas ainda é o da rodada anterior (o KPI 2 regrava depois, com G4 próprio): fica fora daqui
+saidas, _outra_rodada = da_rodada(saidas)
+for _n, _c in _outra_rodada.items():
+    print(f"{CONTRATOS[_n].pre_consulta}: fora (corte {_c}, de outra rodada; o KPI 2 regrava e valida)")
 for k in CONTRATOS.values():
-    arq = SAIDA / k.arquivo
-    if arq.exists():
-        saidas[k.nome] = pd.read_parquet(arq)
+    if k.nome in saidas:
         try:
             dev.criar_view(spark, saidas[k.nome], k.pre_consulta)
         except Exception as e:  # noqa: BLE001

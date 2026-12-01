@@ -1551,15 +1551,15 @@ Tarefa T103 do BACKLOG.md (humana). Siga docs_fabric/31 §3 passo a passo e mand
 Tarefa T104 do BACKLOG.md. Leia AGENTS.md, docs_fabric/13 §3 "Rodada oficial de 01/12" e src/pipeline/acompanhamento.py (completude, fracao_chegada, acompanhamento_diario). Faça o esperado e a projeção do diário descontarem o atraso de lançamento pela curva. Testes primeiro; regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
-### T105 · Mensal: views do KPI 1 depois do KPI 2; "Como acertamos" sem mês incompleto
-- **Status:** todo
+### T105 · Mensal: KPI 1 sem o forecast_vendas de outra rodada; "Como acertamos" sem mês incompleto
+- **Status:** done
 - **Papel:** @engenheiro-software
-- **Depende:** T103
+- **Depende:** T101
 - **Ambiente:** offline
 - **Dificuldade:** baixa
 - **Toca:** scripts/fabric_bundle.py, src/serving/relatorio_texto.py, tests/test_fabric_colar.py
 - **Doc:** docs_fabric/13 §3 (Rodada oficial de 01/12)
-- **Pronto:** o G4/apêndice do KPI 1 lê o `forecast_vendas` da rodada corrente; o "Como acertamos" não compara com mês de fator de completude > 1,05 (ou avisa) nem apresenta previsão retroativa como feita no início do mês.
+- **Pronto:** o G4/apêndice do KPI 1 não usa `forecast_vendas` de outra rodada (reordenar foi descartado, D42); o "Como acertamos" não compara com mês de fator de completude > 1,05 (ou avisa) nem apresenta previsão retroativa como feita no início do mês.
 - **Prompt:**
 ```text
 Tarefa T105 do BACKLOG.md. Leia AGENTS.md e docs_fabric/13 §3 "Rodada oficial de 01/12". Ajuste a ordem das células do mensal e a regra do "Como acertamos". Testes primeiro; regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.

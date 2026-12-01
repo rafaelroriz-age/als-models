@@ -214,24 +214,60 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
     return out
 
 
-def _extras(f: dict, ex: dict) -> None:
-    """Fatos de confiabilidade e de completude a partir dos arquivos fora do contrato."""
+MESMA_RODADA = ("forecast_vendas",)   # T105: saídas do KPI 2 que o KPI 1 lê antes de o KPI 2 regravar
+FRACAO_ACERTO = 1 / 1.05               # T105: "Como acertamos" só com o mês ≥ ~95% lançado (fator ≤ 1,05)
+
+
+def da_rodada(saidas: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], dict[str, str]]:
+    """Tira de `saidas` as de `MESMA_RODADA` com `data_corte` diferente da do `forecast_consumo` (T105): no mensal,
+    o KPI 1 valida e publica antes de o KPI 2 regravar o `forecast_vendas`, que ainda é o da rodada anterior.
+    Devolve (saídas mantidas, {saída descartada: corte dela})."""
+    fc = saidas.get("forecast_consumo")
+    if fc is None or not len(fc) or "data_corte" not in fc:
+        return dict(saidas), {}
+    ref = pd.to_datetime(fc["data_corte"]).max()
+    out, fora = dict(saidas), {}
+    for nome in MESMA_RODADA:
+        df = out.get(nome)
+        if df is not None and len(df) and "data_corte" in df:
+            c = pd.to_datetime(df["data_corte"]).max()
+            if c != ref:
+                fora[nome] = f"{c:%Y-%m-%d}"
+                del out[nome]
+    return out, fora
+
+
+def _extras(f: dict, ex: dict, hoje: pd.Timestamp | None = None) -> None:
+    """Fatos de confiabilidade e de completude a partir dos arquivos fora do contrato.
+    "Como acertamos" (T105) sai do resumo quando a previsão é retroativa ou o mês avaliado ainda está chegando."""
     v = ex.get("vencedores")
     if v is not None and len(v):
         f["venc"] = v.to_dict("records")
     c = ex.get("cobertura_calibrada")
     if c is not None and len(c):
         f["cob_min"], f["cob_max"] = c["cobertura_calibrada"].min(), c["cobertura_calibrada"].max()
+    hoje = pd.Timestamp.now().normalize() if hoje is None else pd.Timestamp(hoje).normalize()
+    comp = ex.get("completude")
+    fr_rel = np.nan
+    if comp is not None and len(comp) and f.get("ultimo_mes") is not None:
+        from src.pipeline.acompanhamento import fracao_chegada
+        dias = (hoje - (pd.Timestamp(f["ultimo_mes"]) + pd.offsets.MonthEnd(0))).days
+        f["fracao_ultimo"] = fracao_chegada(comp, dias)
+        fim = float(comp["fracao"].iloc[-1])
+        fr_rel = f["fracao_ultimo"] / fim if fim > 0 else np.nan
     e = ex.get("erro_snapshots")
     if e is not None and len(e):
         e = e[e["horizonte"] == e["horizonte"].min()]
         ult = pd.to_datetime(e["corte"]).max()
-        f["erro_snap"] = e[pd.to_datetime(e["corte"]) == ult].assign(corte=ult).to_dict("records")
-    comp = ex.get("completude")
-    if comp is not None and len(comp) and f.get("ultimo_mes") is not None:
-        from src.pipeline.acompanhamento import fracao_chegada
-        dias = (pd.Timestamp.now().normalize() - (pd.Timestamp(f["ultimo_mes"]) + pd.offsets.MonthEnd(0))).days
-        f["fracao_ultimo"] = fracao_chegada(comp, dias)
+        e = e[pd.to_datetime(e["corte"]) == ult].assign(corte=ult)
+        alvo = ult + pd.DateOffset(months=int(e["horizonte"].iat[0]))
+        if "retroativo" in e and bool(e["retroativo"].any()):
+            f["erro_snap_retro"] = {"corte": ult, "mes": alvo, "gerado_em": pd.Timestamp(e["gerado_em"].max())}
+        elif (f.get("ultimo_mes") is not None and alvo == pd.Timestamp(f["ultimo_mes"]) and not np.isnan(fr_rel)
+              and fr_rel < FRACAO_ACERTO):
+            f["erro_snap_pendente"] = {"mes": alvo, "fracao": fr_rel}
+        else:
+            f["erro_snap"] = e.assign(mes=alvo).to_dict("records")
 
 
 # ---------------------------------------------------------------- saída Markdown
