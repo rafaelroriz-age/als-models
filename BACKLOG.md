@@ -1816,3 +1816,17 @@ Tarefa T123 do BACKLOG.md. Leia AGENTS.md. Rode python scripts/auditoria_xai_chu
 ```text
 Tarefa T124 do BACKLOG.md. Leia AGENTS.md e docs_fabric/33 §9. Ajuste churn.fatores (src/models/churn.py) para não escrever como fator de risco um atributo que reduz o risco, e para clientes com prob < 0,2 escrever "sem fator de risco relevante". Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
+
+### T125 · Consumo: aviso de sazonalidade e "recorrente" com o universo explícito
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T107, T120
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/serving/relatorio.py, src/serving/relatorio_texto.py, src/serving/relatorio_executivo.py, src/serving/relatorio_vendas.py, tests/test_t125_sazonal_recorrente.py
+- **Doc:** docs_fabric/13 §3 ("Auditoria complementar de 01/12": sazonalidade e "recorrente"), docs_fabric/05
+- **Pronto:** (1) os dois relatórios de consumo avisam, como o de vendas (T120, `aviso_sazonal`, limiar 15%), quando os primeiros meses previstos caem em meses que no ano anterior ficaram ≥ 15% abaixo (ou acima) da média dos 12 meses maduros: a previsão é plana e o realizado tende a ficar abaixo do p50 (rodada de 01/12: 78,1 mil previstos contra 55–64 mil em dez–fev dos últimos 3 anos). Sem número fixo no código: calculado do histórico de cada rodada. (2) "Recorrente" deixa claro o universo: no consumo, classe do S360 (720 clientes); no faturamento, classe do Forecast 27 (222 clientes); uma frase em cada técnico e o rótulo da classe com a origem. Testes.
+- **Prompt:**
+```text
+Tarefa T125 do BACKLOG.md. Leia AGENTS.md e docs_fabric/13 §3 "Auditoria complementar de 01/12". Reaproveite a regra de src/serving/relatorio_vendas.py aviso_sazonal (T120) para o consumo (técnico e executivo) e deixe explícito o universo de "recorrente" nos dois técnicos. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
