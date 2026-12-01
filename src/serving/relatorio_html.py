@@ -24,11 +24,13 @@ from src.serving.relatorio_texto import (
     _mil,
     _n,
     _pct,
+    _ritmo,
     _vazio,
     como_chegamos,
     como_ler,
     cuidados,
     frases_resumo,
+    nota_sem_sazonalidade,
 )
 
 ARQUIVO_HTML = "relatorio_tecnico.html"
@@ -66,16 +68,22 @@ def _cartoes(f: dict) -> str:
     c = []
     if f.get("n_3m"):
         sub = ("= mesmo período do ano anterior" if _ingenuo(f) else
+               f"{_pct(f['prev_3m'] / f['ritmo_3m'] - 1, 1, True)} vs ritmo recente" if _ritmo(f) else
                f"{_pct(f['prev_3m'] / f['aa_3m'] - 1, 1, True)} vs ano anterior" if f.get("aa_3m") else "")
         c.append(_kpi("Previsão próximos 3 meses", _mil(f["prev_3m"]), f"faixa {_faixa(f['prev_3m_p10'], f['prev_3m_p90'])}", sub))
     if not _vazio(f.get("real_12m")):
         sub = (f"{_pct(f['real_12m'] / f['real_12m_ant'] - 1, 1, True)} vs 12m anteriores" if f.get("real_12m_ant") else "")
-        c.append(_kpi("Realizado últimos 12 meses", _mil(f["real_12m"]), "amostras", sub))
+        inc = ", ".join(_mes(m["mes"]) for m in f.get("meses_incompletos") or [])
+        sub = " · ".join(x for x in (sub, f"{inc} incompleto" if inc else "") if x)
+        ate = f"amostras até {_mes(f['fim_12m'])}" if f.get("fim_12m") is not None else "amostras"
+        c.append(_kpi("Realizado últimos 12 meses", _mil(f["real_12m"]), ate, sub))
     if f.get("pot_12m_pa"):
         c.append(_kpi("% Achieved", _pct(f["real_12m_pa"] / f["pot_12m_pa"]), f"potencial {_mil(f['pot_12m_pa'])}/ano",
                       f"{_mil(f.get('gap_total'))} não capturadas"))
     if f.get("alertas") is not None:
-        c.append(_kpi("Alertas de queda > 20%", _n(f["alertas"]), f"clientes em {_mes(f['alerta_mes'])}" if f.get("alertas") else "",
+        conf = f", {f['alerta_confirmar']} meses seguidos" if (f.get("alerta_confirmar") or 1) > 1 else ""
+        c.append(_kpi("Alertas de queda > 20%", _n(f["alertas"]),
+                      f"clientes em {_mes(f['alerta_mes'])}{conf}" if f.get("alertas") else "",
                       (f"−{_mil(f.get('alerta_perda'))} amostras" if f.get("alertas") else "")
                       + (f" · {f['alertas_sem_envio']} sem envio" if f.get("alertas_sem_envio") else "")))
     return "<div class='kpi-row'>" + "".join(c) + "</div>"
@@ -182,7 +190,9 @@ def render(t: dict) -> str:
                             "variação": [_pct(v, 1, True) for v in pm["var_aa"]]})
         if pm["var_aa"].abs().max() < 0.005:   # ingênuo sazonal: previsão = ano anterior, a coluna não informa
             tab = tab.drop(columns="variação")
-        corpo.append(_sec("3. Total mensal: o que esperar", _grafico_total(t["serie_grafico"], f["corte"]) + _tab_html(tab)))
+        nota = nota_sem_sazonalidade(f)
+        corpo.append(_sec("3. Total mensal: o que esperar", _grafico_total(t["serie_grafico"], f["corte"]) + _tab_html(tab)
+                          + (f"<p class='nota'><i>{_md_inline(nota)}</i></p>" if nota else "")))
     if "segmentos" in t:
         corpo.append(_sec("4. Segmentos: volume e espaço para crescer",
                           _grafico_segmentos(t["segmentos"]) + _tab_html(t["segmentos"].head(15))))

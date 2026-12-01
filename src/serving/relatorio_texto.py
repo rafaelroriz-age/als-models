@@ -83,6 +83,44 @@ def _ingenuo(f: dict) -> bool:
     return bool(ms) and all(m.startswith("ingenuo") for m in ms)
 
 
+def _modelo_total(modelo) -> str:
+    """Modelo que forma o total do relatório (soma dos segmentos): o do nível `total` ou `segmento` em
+    'cliente=lgbm,segmento=media_movel_12'; sem rótulo por nível, o próprio nome."""
+    rot = str(modelo or "").split("+")[0]
+    d = dict(x.split("=", 1) for x in rot.split(",") if "=" in x)
+    return d.get("total") or d.get("segmento") or ("" if d else rot)
+
+
+def sem_sazonalidade(modelo) -> bool:
+    """T107: o total vem de um modelo plano (média móvel ou ingênuo não sazonal): comparar a previsão com o mesmo
+    período do ano anterior mede a sazonalidade do ano passado, não crescimento."""
+    m = _modelo_total(modelo)
+    return m.startswith("media_movel") or (m.startswith("ingenuo") and "sazonal" not in m)
+
+
+def _ritmo(f: dict) -> bool:
+    """Comparar a previsão com o ritmo recente (modelo sem sazonalidade e ritmo calculado)."""
+    return bool(f.get("sem_sazonalidade") and f.get("n_3m") and not _vazio(f.get("ritmo_3m")) and f["ritmo_3m"])
+
+
+def nota_sem_sazonalidade(f: dict) -> str:
+    """Nota da tabela mensal (seção 3) quando a previsão não tem sazonalidade."""
+    if not f.get("sem_sazonalidade"):
+        return ""
+    return (f"Previsão sem sazonalidade: o modelo do total (`{_modelo_total(f.get('modelo'))}`) prevê o mesmo volume "
+            "todo mês. A coluna do mesmo mês do ano anterior mostra a sazonalidade do ano passado; a variação não é "
+            "crescimento esperado. Compare a previsão com o ritmo recente (média dos últimos 12 meses fechados).")
+
+
+def _alerta_conf(f: dict) -> int:
+    return int(f.get("alerta_confirmar") or 1)
+
+
+def _incompletos(f: dict) -> str:
+    """'nov/26 (~58% lançado)' para os meses do fim ainda chegando."""
+    return ", ".join(f"{_mes(m['mes'])} (~{_pct(m['fracao'])} lançado)" for m in f.get("meses_incompletos") or [])
+
+
 _DESCR = {"ingenuo_sazonal": "repete o mesmo mês do ano anterior", "media_movel_3": "média dos últimos 3 meses",
           "media_movel_12": "média dos últimos 12 meses", "theta": "Theta (tendência amortecida + sazonalidade)",
           "tsb": "TSB (consumo intermitente)", "lgbm": "LightGBM global (aprende com todas as séries ao mesmo tempo)"}
@@ -100,7 +138,11 @@ def _faixa(a, b) -> str:
 
 def como_ler(f: dict) -> list[str]:
     """Caixa "Como ler" (T57, doc 21): 5 linhas para quem não é de dados, cada número com uma comparação ao lado."""
-    if f.get("n_3m") and not _vazio(f.get("aa_3m")) and f["aa_3m"]:
+    if _ritmo(f):
+        prev = (f"Próximos {f['n_3m']} meses: {_mil(f['prev_3m'])} amostras, contra {_mil(f['ritmo_3m'])} no ritmo "
+                f"recente, a média dos 12 meses fechados até {_mes(f['fim_12m'])} vezes {f['n_3m']} "
+                f"({_pct(f['prev_3m'] / f['ritmo_3m'] - 1, 1, True)}).")
+    elif f.get("n_3m") and not _vazio(f.get("aa_3m")) and f["aa_3m"]:
         prev = (f"Próximos {f['n_3m']} meses: {_mil(f['prev_3m'])} amostras, contra {_mil(f['aa_3m'])} no mesmo "
                 f"período do ano anterior ({_pct(f['prev_3m'] / f['aa_3m'] - 1, 1, True)}).")
     elif f.get("n_3m"):
@@ -114,7 +156,9 @@ def como_ler(f: dict) -> list[str]:
         pot = "O potencial não veio nesta execução, então o % Achieved fica vazio."
     n_cli = f.get("n_clientes")
     if f.get("alertas") is not None and n_cli:
-        ale = f"Neste corte: {_n(f['alertas'])} clientes em alerta de {_n(n_cli)} clientes com previsão ({_pct(f['alertas'] / n_cli, 1)})."
+        quando = f"Em {_mes(f['alerta_mes'])}" if f.get("alerta_mes") is not None else "Neste corte"
+        ale = (f"{quando}: {_n(f['alertas'])} clientes em alerta de {_n(n_cli)} clientes com previsão "
+               f"({_pct(f['alertas'] / n_cli, 1)}).")
     else:
         ale = "Sem alertas calculados nesta execução."
     if f.get("share_sem_segmento") is not None:
@@ -130,7 +174,8 @@ def como_ler(f: dict) -> list[str]:
     return [
         f"**Previsão**: o número do meio (p50) é o mais provável e a **faixa** (p10 a p90) é onde o real deve cair. {prev}",
         f"**Potencial** é o que a frota comportaria; **% Achieved** é o consumo real dividido pelo potencial. {pot}",
-        f"**Alerta**: queda de mais de 20% contra o mesmo mês do ano anterior. {ale}",
+        "**Alerta**: queda de mais de 20% contra o mesmo mês do ano anterior"
+        + (f", por {_alerta_conf(f)} meses seguidos" if _alerta_conf(f) > 1 else "") + f". {ale}",
         f"**Sem segmento**: cliente sem segmento no cadastro comercial. {seg}",
         f"**Por cliente**: cada cliente traz uma **ação sugerida** e uma frase que explica o número. {cli}",
     ]
@@ -149,15 +194,22 @@ def frases_resumo(f: dict) -> list[str]:
             if not _vazio(tend) and abs(tend) >= 0.03:
                 txt += (f" Como os últimos 12 meses ficaram {_pct(tend, 1, True)} contra os 12 anteriores, a previsão "
                         f"tende a estar {'otimista' if tend < 0 else 'conservadora'}.")
+        elif _ritmo(f):
+            txt += (f" Fica {_pct(f['prev_3m'] / f['ritmo_3m'] - 1, 1, True)} contra o ritmo recente "
+                    f"({_mil(f['ritmo_3m'])}: média mensal de {_mes(f['ini_12m'])} a {_mes(f['fim_12m'])} vezes "
+                    f"{f['n_3m']}). O modelo do total não tem sazonalidade; a comparação mês a mês está na seção 3.")
         elif not _vazio(f.get("aa_3m")) and f["aa_3m"]:
             txt += f" No mesmo período do ano anterior foram {_mil(f['aa_3m'])} ({_pct(f['prev_3m'] / f['aa_3m'] - 1, 1, True)})."
         s.append(txt)
     if not _vazio(f.get("real_12m")):
-        txt = f"**Últimos 12 meses: {_mil(f['real_12m'])} amostras realizadas**"
+        per = f" ({_mes(f['ini_12m'])} a {_mes(f['fim_12m'])})" if f.get("ini_12m") is not None else ""
+        txt = f"**Últimos 12 meses fechados{per}: {_mil(f['real_12m'])} amostras realizadas**"
         if not _vazio(f.get("real_12m_ant")) and f["real_12m_ant"]:
             txt += f", {_pct(f['real_12m'] / f['real_12m_ant'] - 1, 1, True)} contra os 12 meses anteriores"
         txt += f"; o último mês fechado ({_mes(f['ultimo_mes'])}) teve {_mil(f['ultimo_real'])}, contra média de " \
-               f"{_mil(f['media_6m'])} nos últimos 6 meses."
+               f"{_mil(f['media_6m'])} nos 6 meses até ele."
+        if f.get("meses_incompletos"):
+            txt += f" {_incompletos(f)}: mês incompleto, fora dessas contas."
         s.append(txt)
     if not _vazio(f.get("pot_12m_pa")) and f.get("pot_12m_pa"):
         pa = f["real_12m_pa"] / f["pot_12m_pa"]
@@ -171,14 +223,18 @@ def frases_resumo(f: dict) -> list[str]:
         s.append("**Potencial ainda não calculado nesta execução** (% Achieved vazio).")
     if f.get("alertas"):
         segs = ", ".join(f"{k} ({v})" for k, v in f.get("alerta_seg_top", {}).items())
-        txt = (f"**{f['alertas']} clientes caíram mais de 20%** em {_mes(f['alerta_mes'])} contra o mesmo mês do ano "
-               f"anterior, somando {_mil(f['alerta_perda'])} amostras a menos; mais frequentes em {segs}.")
+        k, m = _alerta_conf(f), pd.Timestamp(f["alerta_mes"])
+        conf = (f" e também nos {k - 1} meses anteriores ({k} meses seguidos, de "
+                f"{_mes(m - pd.DateOffset(months=k - 1))} a {_mes(m)})" if k > 1 else "")
+        txt = (f"**{f['alertas']} clientes caíram mais de 20%** em {_mes(m)} contra o mesmo mês do ano anterior"
+               f"{conf}, somando {_mil(f['alerta_perda'])} amostras a menos em {_mes(m)}; mais frequentes em {segs}.")
         if f.get("alertas_sem_envio"):
-            txt += (f" Outros {f['alertas_sem_envio']} clientes grandes não mandaram amostra no mês (`sem_envio`): "
-                    "checar atraso ou cadastro antes de tratar como perda.")
+            txt += (f" Outros {f['alertas_sem_envio']} clientes grandes não mandaram amostra em {_mes(m)} "
+                    "(`sem_envio`): checar atraso ou cadastro antes de tratar como perda.")
         s.append(txt)
     elif f.get("alertas") == 0:
-        s.append("Nenhum cliente com queda acima de 20% no último mês fechado.")
+        s.append("Nenhum cliente com queda acima de 20% "
+                 + (f"em {_mes(f['alerta_mes'])}." if f.get("alerta_mes") is not None else "no último mês fechado."))
     s += confiabilidade(f)
     s.append(f"Validação do contrato das saídas (G4): **{'aprovada' if f['g4_ok'] else 'REPROVADA'}** "
              f"({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens).")
@@ -211,9 +267,13 @@ def como_chegamos(f: dict) -> list[str]:
                "12 meses) faria se cada cliente amostrasse como os 25% melhores clientes parecidos (mesmo segmento, "
                "família de equipamento e porte de frota). A faixa vem da reamostragem desses clientes parecidos. "
                "**% Achieved** = realizado dos últimos 12 meses ÷ potencial anual (decisão D6).")
-    out.append("**Alertas:** `queda` = cliente com coleta no último mês fechado mais de 20% abaixo do mesmo mês do ano "
-               "anterior (RN-05); `sem_envio` = cliente que mandou 0 ou 1 amostra no mês. Só clientes com base de pelo "
-               "menos 50 amostras, para tirar o ruído dos pequenos.")
+    mes = _mes(f["alerta_mes"]) if f.get("alerta_mes") is not None else "o último mês fechado"
+    k = _alerta_conf(f)
+    conf = (f" e também nos {k - 1} meses anteriores ({k} meses seguidos; a confirmação corta os falsos positivos "
+            "de um mês só)" if k > 1 else "")
+    out.append(f"**Alertas:** `queda` = cliente com coleta em {mes} mais de 20% abaixo do mesmo mês do ano "
+               f"anterior (RN-05){conf}; `sem_envio` = cliente que mandou 0 ou 1 amostra em {mes}. Só clientes com "
+               "base de pelo menos 50 amostras, para tirar o ruído dos pequenos.")
     return out
 
 
@@ -229,11 +289,30 @@ def cuidados(f: dict) -> list[str]:
         c.append(f"**A previsão não acompanha a tendência:** o realizado dos últimos 12 meses ficou {_pct(tend, 1, True)} "
                  "contra os 12 anteriores, mas o modelo desta versão repete o ano anterior. O modelo do backtest (T15) "
                  "precisa capturar essa tendência para ser adotado.")
+    if f.get("sem_sazonalidade"):
+        txt = (f"**Previsão sem sazonalidade:** o modelo do total (`{_modelo_total(f.get('modelo'))}`) prevê o mesmo "
+               "volume todo mês, por isso o resumo compara a previsão com o ritmo recente (média dos 12 meses "
+               "fechados), não com o ano anterior.")
+        if not _vazio(f.get("var_aa_min")) and not _vazio(f.get("var_aa_max")):
+            txt += (f" Na seção 3, a variação contra o mesmo mês do ano anterior vai de {_pct(f['var_aa_min'], 1, True)} "
+                    f"a {_pct(f['var_aa_max'], 1, True)} só porque a previsão é plana e o ano passado não foi.")
+        c.append(txt)
     if not _vazio(f.get("faixa_media")) and f["faixa_media"] >= 0.2:
         c.append(f"**A faixa provável é larga (±{_pct(f['faixa_media'])} do cenário central, em média).** Use o cenário "
                  "central para planejar e a faixa como alerta de risco.")
     fr = f.get("fracao_ultimo")
-    if not _vazio(fr) and 0 < fr < 0.98:
+    inc = f.get("meses_incompletos") or []
+    if inc:
+        for m in inc:
+            c.append(f"**{_mes(m['mes'])} ainda está chegando:** pela defasagem medida, só ~{_pct(m['fracao'])} das "
+                     f"amostras dele estavam lançadas nesta data; o número final deve ficar perto de {_mil(m['final'])}. "
+                     "Ele fica fora dos 12 meses, do último mês fechado e do ritmo recente.")
+        al = f.get("alerta_mes")
+        m = next((x for x in inc if al is not None and pd.Timestamp(x["mes"]) == pd.Timestamp(al)), None)
+        if m and f.get("alertas"):
+            c.append(f"**Os alertas são de {_mes(m['mes'])}, mês ainda incompleto** (~{_pct(m['fracao'])} lançado): "
+                     "parte das quedas pode ser só lançamento atrasado.")
+    elif not _vazio(fr) and 0 < fr < 0.98:
         c.append(f"**O último mês fechado ({_mes(f['ultimo_mes'])}) ainda está chegando:** pela defasagem medida, só "
                  f"~{_pct(fr)} das amostras dele já estavam lançadas nesta data; o número final deve ficar perto de "
                  f"{_mil(f['ultimo_real'] / fr)}.")
@@ -254,16 +333,23 @@ def cuidados(f: dict) -> list[str]:
         if f["clientes_com_pot"] == 0:
             c.append("**Potencial vazio:** esta execução não calculou o potencial; % Achieved e não capturado ficam em branco.")
         else:
-            c.append("**Potencial é referência, não meta:** é o ritmo dos 25% melhores clientes parecidos. Cliente "
-                     "acima de 100% já amostra mais que o benchmark. O critério (quantil 75%) ainda será validado "
-                     "com o negócio.")
+            txt = ("**Potencial é referência, não meta:** é o ritmo dos 25% melhores clientes parecidos. Cliente "
+                   "acima de 100% já amostra mais que o benchmark. O critério (quantil 75%) ainda será validado "
+                   "com o negócio.")
+            acima = f.get("seg_acima_100") or []
+            if acima:
+                lst = ", ".join(f"{k} ({_pct(v)})" for k, v in acima[:8]) + (
+                    f" e mais {len(acima) - 8}" if len(acima) > 8 else "")
+                txt += (f" Segmentos acima de 100%: {lst}. Neles o benchmark fica abaixo do que já se faz, o não "
+                        "capturado conta 0 e o potencial deve ser lido com cautela.")
+            c.append(txt)
     if f.get("alerta_zero"):
         c.append(f"**{f['alerta_zero']} alertas de queda têm mês atual com 0–1 amostra**: pode ser atraso de envio ou "
                  "troca de cadastro, não necessariamente perda do cliente.")
-    fora = "previsão de vendas/faturamento (KPI 2) e churn de compartimento (depende de horímetro)"
-    if not f.get("venc"):
-        fora = "métricas de backtest (rodar o notebook als_52), " + fora
-    c.append(f"**Fora desta versão:** {fora}.")
+    fora = [x for x, falta in (("métricas de backtest (rodar o notebook als_52)", not f.get("venc")),
+                                ("previsão de vendas/faturamento (KPI 2)", not f.get("tem_vendas")),
+                                ("churn de compartimento (depende de horímetro)", True)) if falta]
+    c.append(f"**Fora desta versão:** {', '.join(fora[:-1]) + ' e ' + fora[-1] if len(fora) > 1 else fora[0]}.")
     return c
 
 
