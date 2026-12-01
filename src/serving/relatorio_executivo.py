@@ -33,6 +33,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src.pipeline.laboratorio import ROTULO_SEM_LAB, unificar_rotulos_lab
 from src.serving import layout_als, totais_relatorio, viz_als
 from src.serving.contrato import contrato
 from src.serving.relatorio_executivo_js import JS
@@ -54,7 +55,7 @@ COLUNAS_ENTRADA: dict[str, tuple[str, ...]] = {
 }
 MESES_HIST = 36          # meses de histórico no payload (mais o horizonte da previsão)
 MANTER = "Manter acompanhamento"
-SEM_LAB = "sem laboratório"
+SEM_LAB = ROTULO_SEM_LAB          # T119: um rótulo só, definido em src/pipeline/laboratorio.py
 SEM_PAIS = "sem país"
 CLASSES = {"recorrente": "Recorrente", "nao_recorrente_ativo": "Não recorrente ativo", "novo": "Novo",
            "reativado": "Reativado", "churn": "Parado (churn)"}
@@ -200,7 +201,7 @@ def rotulos_lab(rc: pd.DataFrame, ids) -> list[str]:
     if "laboratorio_principal_nome" in rc:     # T53: nome do laboratório no lugar do id
         labs = [str(n) if pd.notna(n) and str(n) else lab
                 for n, lab in zip(rc["laboratorio_principal_nome"].reindex(ids), labs)]
-    return labs
+    return unificar_rotulos_lab(labs)          # T119: variantes de caixa/acento viram uma opção só
 
 
 def _dim(valores: pd.Series, ordem: list[str] | None = None) -> tuple[list[str], list[int]]:

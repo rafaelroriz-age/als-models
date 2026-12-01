@@ -187,6 +187,28 @@ def test_resumo_antigo_sem_prioridade_e_priorizado_no_relatorio(tabelas):
     assert len(d["cli"]["pri"]) == len(d["cli"]["id"]) and set(d["dims"]["pri"]) <= set(rx.PRIORIDADES.values())
 
 
+def _sem_repetidos(rotulos) -> bool:
+    import unicodedata
+    def chave(x):
+        return "".join(c for c in unicodedata.normalize("NFKD", x) if not unicodedata.combining(c)).casefold().strip()
+    return len({chave(r) for r in rotulos}) == len(rotulos)
+
+
+VARIANTES_LAB = ["Sem laboratório", "SEM LABORATÓRIO", None, "sem laboratorio", "Santiago", "santiago"]
+
+
+def test_dimensao_lab_sem_rotulos_iguais_ignorando_caixa(tabelas):
+    """T119: "Sem laboratório" (pipeline) e "sem laboratório" (relatório) viravam duas opções no filtro."""
+    from src.pipeline import laboratorio
+    assert rx.SEM_LAB == laboratorio.ROTULO_SEM_LAB == "sem laboratório"
+    rc = tabelas["resumo_cliente"].copy()
+    rc["laboratorio_principal"] = ["sem_laboratorio" if i % 3 == 0 else "5" for i in range(len(rc))]
+    rc["laboratorio_principal_nome"] = [VARIANTES_LAB[i % len(VARIANTES_LAB)] for i in range(len(rc))]
+    d = _dados(rx.html(rx.de_saidas({**tabelas, "resumo_cliente": rc})))
+    assert _sem_repetidos(d["dims"]["lab"]), d["dims"]["lab"]
+    assert rx.SEM_LAB in d["dims"]["lab"] and "Sem laboratório" not in d["dims"]["lab"]
+
+
 # ---------------------------------------------------------------- T118: faixa do total também pela Gold
 CAL = pd.DataFrame({"nivel": ["total", "segmento"], "q_lo": [0.79, 0.5], "q_hi": [1.09, 1.6]})
 

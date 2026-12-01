@@ -44,6 +44,16 @@ def test_executivo_filtra_por_segmento_pais_e_laboratorio(tabelas):
     assert sem_rc["dims"]["pais"] == ["sem país"] and sem_rc["dims"]["lab"] == ["sem laboratório"]
 
 
+def test_executivo_lab_sem_rotulos_iguais_ignorando_caixa(tabelas):
+    """T119: o filtro de laboratório não mostra "Sem laboratório" e "sem laboratório" como duas opções."""
+    from tests.test_relatorio_executivo import _sem_repetidos
+    rc = tabelas["resumo_cliente"]
+    rc = rc.assign(laboratorio_principal="sem_laboratorio",
+                   laboratorio_principal_nome=["Sem laboratório", None, "SEM LABORATÓRIO"][: len(rc)])
+    p = relatorio_vendas._payload({**tabelas, "resumo_cliente": rc})
+    assert _sem_repetidos(p["dims"]["lab"]) and p["dims"]["lab"] == ["sem laboratório"]
+
+
 def test_tecnico_tem_backtest_h1_e_limitacoes(tabelas):
     h = relatorio_vendas.html_tecnico(tabelas)
     for txt in ("Componentes do total", "Backtest da regra", "Limitações", "Ponte e cobertura", "EBIT fora"):

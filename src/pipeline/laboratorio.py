@@ -8,12 +8,16 @@ serve (Santiago está cadastrado com o fuso de São Paulo).
 """
 from __future__ import annotations
 
+import unicodedata
+from collections import Counter
+
 import numpy as np
 import pandas as pd
 
 from src.features.base import mapa_zoho, mapear_s360
 
 SEM_LAB = "sem_laboratorio"
+ROTULO_SEM_LAB = "sem laboratório"     # T119: o único rótulo de "sem laboratório" (pipeline e os dois executivos)
 # operacao_id do S360 → rótulo do país (bronze_s360.laboratorio, consulta 1 de 25/11)
 PAIS_OPERACAO = {"BRASIL": "Brasil", "CHILE": "Chile", "MEXICO": "México", "CZECH_REPUBLIC": "Rep. Tcheca",
                  "TURKEY": "Turquia", "EUA": "EUA", "SAUDI_ARABIA": "Arábia Saudita", "UK": "Reino Unido"}
@@ -40,7 +44,7 @@ def tabela_laboratorios(labs: pd.DataFrame | None) -> pd.DataFrame:
     """[laboratorio_id, laboratorio_nome, pais, grupo_lab, lab_principal] da `bronze_s360.laboratorio`
     (`id, nome, operacao_id`), mais a linha `sem_laboratorio`. grupo_lab = nome do laboratório principal ou `outros`."""
     cols = ["laboratorio_id", "laboratorio_nome", "pais", "grupo_lab", "lab_principal"]
-    sem = pd.DataFrame([{"laboratorio_id": SEM_LAB, "laboratorio_nome": "Sem laboratório", "pais": None,
+    sem = pd.DataFrame([{"laboratorio_id": SEM_LAB, "laboratorio_nome": ROTULO_SEM_LAB, "pais": None,
                          "grupo_lab": SEM_LAB, "lab_principal": False}])
     if labs is None or not len(labs):
         return sem[cols]
@@ -50,6 +54,24 @@ def tabela_laboratorios(labs: pd.DataFrame | None) -> pd.DataFrame:
     t["lab_principal"] = t["laboratorio_id"].isin(LABS_PRINCIPAIS)
     t["grupo_lab"] = np.where(t["lab_principal"], t["laboratorio_nome"], "outros")
     return pd.concat([t[cols], sem[cols]], ignore_index=True).drop_duplicates("laboratorio_id")
+
+
+def _chave_rotulo(v: str) -> str:
+    """Rótulo sem acento, caixa, `_` nem espaços repetidos: "Sem_Laboratorio" e "sem laboratório" dão a mesma chave."""
+    s = "".join(c for c in unicodedata.normalize("NFKD", str(v)) if not unicodedata.combining(c))
+    return " ".join(s.replace("_", " ").casefold().split())
+
+
+def unificar_rotulos_lab(rotulos) -> list[str]:
+    """T119: junta variantes de caixa/acento do mesmo laboratório num rótulo só (a forma mais frequente; empate → a
+    menor em ordem); qualquer variante de "sem laboratório" vira ROTULO_SEM_LAB."""
+    rot = [str(r) for r in rotulos]
+    sem = _chave_rotulo(ROTULO_SEM_LAB)
+    grupos: dict[str, Counter] = {}
+    for r in rot:
+        grupos.setdefault(_chave_rotulo(r), Counter())[r] += 1
+    canon = {k: ROTULO_SEM_LAB if k == sem else min(c, key=lambda r: (-c[r], r)) for k, c in grupos.items()}
+    return [canon[_chave_rotulo(r)] for r in rot]
 
 
 def _moda(s: pd.Series):
