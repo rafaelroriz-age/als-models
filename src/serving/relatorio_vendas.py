@@ -189,6 +189,37 @@ document.getElementById('btn-limpar').addEventListener('click',()=>{CHAVES.forEa
 desenhar();})();</script>"""
 
 
+def _fora_escopo(t: dict) -> pd.DataFrame | None:
+    """Por horizonte (T111): parte do realizado de novos/reativados e viés da regra contra o faturamento total, dos
+    pares do backtest (`realizado` = base em escopo, `realizado_total`). None sem pares ou sem as colunas."""
+    bt = t.get("backtest_vendas")
+    if bt is None or not len(bt) or not {"realizado_total", "previsto", "realizado"} <= set(bt.columns):
+        return None
+    g = bt.groupby("h")[["previsto", "realizado", "realizado_total"]].sum()
+    g = g[g["realizado_total"] > 0]
+    if g.empty:
+        return None
+    return pd.DataFrame({"horizonte": g.index.astype(int), "pct_fora_escopo": 1 - g["realizado"] / g["realizado_total"],
+                         "bias_total_pct": (g["previsto"] - g["realizado_total"]) / g["realizado_total"]}
+                        ).reset_index(drop=True)
+
+
+def aviso_escopo(t: dict) -> str | None:
+    """Frase da D44 ("medir certo + avisar"): a regra cobre só a base; erro na base, peso de novos/reativados e viés
+    contra o total, médias do backtest. None sem os pares do backtest."""
+    fe = _fora_escopo(t)
+    btm = t.get("backtest_vendas_metricas")
+    if fe is None or btm is None or not len(btm) or "bias_pct" not in btm:
+        return None
+    b_base, fora, b_tot = float(btm["bias_pct"].mean()), float(fe["pct_fora_escopo"].mean()), float(
+        fe["bias_total_pct"].mean())
+    lado = "acima" if b_tot < 0 else "abaixo"
+    return (f"A previsão cobre só a base de clientes (recorrentes e não recorrentes ativos) e é plana mês a mês: "
+            f"no backtest, dentro da base ela errou {_pct(b_base, 1, True)} em média; novos e reativados, fora da "
+            f"previsão por regra (D3), foram ~{_pct(fora)} do faturamento. Contra o faturamento total o viés foi "
+            f"{_pct(b_tot, 1, True)}, então o realizado tende a ficar {lado} do p50.")
+
+
 def _ano_anterior(vm: pd.DataFrame | None, meses: list[pd.Timestamp]) -> float | None:
     if vm is None or not len(vm):
         return None
@@ -249,6 +280,7 @@ def html_executivo(t: dict, fonte: str = "") -> str:
              "<li>Previsão = regra do Forecast 27 calculada dos dados: base dos clientes recorrentes e não recorrentes "
              "ativos menos a perda média com churn. Novos e reativados ficam fora (D3).</li>"
              "<li>Faixa p10–p90: quanto a regra errou nos últimos 12 meses (backtest), aplicada à previsão.</li>"
+             + (f"<li>{_h.escape(aviso_escopo(t))}</li>" if aviso_escopo(t) else "") +
              "<li>Use os filtros para combinar segmento, país e laboratório principal do cliente. O realizado aparece só "
              "sem filtro.</li></ol></div>", "sec-geral"),
         _sec("Previsão mensal", viz_als.figura("g-prev", "Faturamento mensal: realizado e previsão", [],
@@ -315,12 +347,23 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
         if "pct_fora_escopo" in tab:         # T111: parte do realizado de novos/reativados (fora da regra)
             tab = tab.assign(pct_fora_escopo=tab["pct_fora_escopo"].map(_pct_auto)).rename(
                 columns={"pct_fora_escopo": "realizado fora do escopo"})
+        fe = _fora_escopo(t)
+        if fe is not None and "realizado fora do escopo" not in tab:   # D44: dos pares do backtest
+            tab = tab.merge(fe.assign(pct_fora_escopo=fe["pct_fora_escopo"].map(_pct),
+                                      bias_total_pct=fe["bias_total_pct"].map(lambda v: _pct(v, 1, True))),
+                            on="horizonte", how="left").rename(columns={
+                "pct_fora_escopo": "realizado fora do escopo", "bias_total_pct": "viés contra o total",
+                "bias_pct": "viés na base"})
         fig = ""
         if bt is not None and len(bt):
             b = bt[bt["h"] == 1].assign(periodo=lambda x: pd.to_datetime(x["periodo"])).sort_values("periodo")
             fig = viz_als.figura("g-bt", "Backtest (1 mês à frente): previsto × realizado", [
-                {"type": "scatter", "mode": "lines+markers", "name": "realizado", "x": [f"{p:%Y-%m-%d}" for p in b["periodo"]],
+                {"type": "scatter", "mode": "lines+markers", "name": "realizado (base)" if "realizado_total" in b
+                 else "realizado", "x": [f"{p:%Y-%m-%d}" for p in b["periodo"]],
                  "y": [_f(v) for v in b["realizado"]], "line": {"color": C["navy"]}},
+                *([{"type": "scatter", "mode": "lines", "name": "realizado total (com novos e reativados)",
+                    "x": [f"{p:%Y-%m-%d}" for p in b["periodo"]], "y": [_f(v) for v in b["realizado_total"]],
+                    "line": {"color": C["navy"], "dash": "dot", "width": 1}}] if "realizado_total" in b else []),
                 {"type": "scatter", "mode": "lines+markers", "name": "previsto", "x": [f"{p:%Y-%m-%d}" for p in b["periodo"]],
                  "y": [_f(v) for v in b["previsto"]], "line": {"dash": "dash"}}],
                 {"xaxis": {"type": "date", "tickformat": "%b/%y"}, "yaxis": {"title": {"text": "R$"}}}, altura=300)
@@ -328,7 +371,7 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
                           "anteriores ao corte; a faixa p10–p90 usa os quantis 10 e 90 de realizado ÷ previsto.</p>"))
     corpo.append(_sec("Limitações", li([
         "EBIT fora: não há fonte de custo (D2).",
-        "Novos e reativados fora do escopo (D3); a previsão é da base atual.",
+        aviso_escopo(t) or "Novos e reativados fora do escopo (D3); a previsão é da base atual.",
         "Churn é uma perda agregada: rateado entre segmentos pela base de cada um e fora do nível cliente.",
         "Faturamento do Protheus (Brasil, em R$). Clientes de Chile, México, Tchéquia e Turquia sem ponte com o "
         "Protheus não têm faturamento aqui (H7, consultas 9–11 do doc 27).",

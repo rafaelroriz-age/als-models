@@ -89,8 +89,9 @@ def test_tecnico_classes_em_percentual_e_fora_do_escopo_no_backtest(tabelas):
     assert "70%" in s and "0,8%" in s and "0,7" not in s.replace("70%", "")
     assert ">sim<" in s and ">não<" in s
     btm = tabelas["backtest_vendas_metricas"]
-    assert "realizado fora do escopo" not in relatorio_vendas.html_tecnico(tabelas)      # tolera a ausência (antes da T111)
-    h = relatorio_vendas.html_tecnico({**tabelas, "backtest_vendas_metricas": btm.assign(pct_fora_escopo=0.05)})
+    sem_pares = {**tabelas, "backtest_vendas": tabelas["backtest_vendas"].drop(columns=["realizado_total"])}
+    assert "realizado fora do escopo" not in relatorio_vendas.html_tecnico(sem_pares)    # tolera a ausência (antes da T111)
+    h = relatorio_vendas.html_tecnico({**sem_pares, "backtest_vendas_metricas": btm.assign(pct_fora_escopo=0.05)})
     assert "realizado fora do escopo" in h and "5,0%" in h[h.index("<h2>Backtest da regra"):]
 
 
@@ -124,3 +125,21 @@ def test_leitor_parquet_ultima_rodada_e_gerar(tabelas, tmp_path):
 def test_sql_faturado_mes_so_leitura():
     sql = vendas.sql_faturado_mes(pd.Timestamp("2026-11-01"), pd.Timestamp("2026-11-25"))
     assert sql.lstrip().upper().startswith("SELECT") and "'554'" in sql and "emissao < '2026-11-25'" in sql
+
+
+def test_d44_aviso_de_escopo_no_tecnico_e_no_executivo(tabelas):
+    """D44 (T111/T112): a regra cobre só a base; o aviso dá o erro na base, a parte de novos/reativados e o viés
+    contra o total, nos dois relatórios; a tabela do backtest ganha as duas colunas por horizonte."""
+    bt = tabelas["backtest_vendas"]
+    assert {"realizado_total", "pct_fora_escopo"} <= set(bt.columns)      # vem do backtest da T111
+    av = relatorio_vendas.aviso_escopo(tabelas)
+    assert av and "novos e reativados" in av and "D3" in av
+    tec = relatorio_vendas.html_tecnico(tabelas)
+    sec = tec[tec.index("<h2>Backtest da regra"):]
+    assert "fora do escopo" in sec and "viés contra o total" in sec and "realizado (base)" in sec
+    assert av.split(":")[0] in tec
+    exe = relatorio_vendas.html_executivo(tabelas)
+    assert "novos e reativados" in exe and av.split(":")[0] in exe
+    sem = {k: v for k, v in tabelas.items() if k != "backtest_vendas"}
+    assert relatorio_vendas.aviso_escopo(sem) is None                       # sem pares: sem aviso, sem erro
+    relatorio_vendas.html_tecnico(sem)
