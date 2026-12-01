@@ -207,10 +207,16 @@ def render(t: dict) -> str:
         corpo.append(_sec("6. Alertas de queda e sem envio", _tab_html(t["alertas_por_tipo"].head(10))
                           + f"<h3>Top {TOP} quedas (maior base)</h3>" + _tab_html(t["maiores_quedas"])))
     corpo.append(_sec("7. Cuidados de leitura", li(cuidados(f))))
+    if "pendencias_cadastro" in t:   # T114: o que corrigir no Zoho/S360, top 10 de cada lista
+        from src.serving import pendencias_cadastro as pc
+        from src.serving.relatorio import pendencias_texto
+        tabs = "".join(f"<h3>{_h.escape(pc.TITULOS[k])} (top {TOP})</h3>" + _tab_html(v)
+                       for k, v in pc.top(t["pendencias_cadastro"], TOP).items())
+        corpo.append(_sec("8. Pendências de cadastro", f"<p>{_md_inline(pendencias_texto(f))}</p>" + tabs, "sec-pendencias"))
     apend = _tab_html(t["tabelas"]) + (_tab_html(t["niveis"]) if "niveis" in t else "")
     if not t["checagens"].empty:
         apend += "<p>Checagens com falha:</p>" + _tab_html(t["checagens"])
-    corpo.append(_sec("8. Apêndice técnico", f"<details><summary>Tabelas, níveis e checagens</summary>{apend}</details>"))
+    corpo.append(_sec("9. Apêndice técnico", f"<details><summary>Tabelas, níveis e checagens</summary>{apend}</details>"))
     corpo.append("<footer>Previsão = cenário central (p50); faixa provável = p10 a p90. Gerado pelo notebook "
                  "als_kpi_completo a partir de Files/als_oilmodel/saida/.</footer>")
     return layout_als.pagina("Relatório técnico · previsão de consumo", "".join(corpo),
