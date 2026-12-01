@@ -1692,7 +1692,7 @@ Tarefa T116 do BACKLOG.md. Contexto: revisão dos 5 HTML da rodada de 01/12 (dat
 ```
 
 ### T117 · Fechamento do lote T106–T116
-- **Status:** todo
+- **Status:** done
 - **Papel:** @organizador
 - **Depende:** T106, T107, T109, T111, T112, T113, T114, T115, T116
 - **Ambiente:** offline
@@ -1720,7 +1720,7 @@ Tarefa T118 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 
 ```
 
 ### T119 · Rótulo único para cliente sem laboratório
-- **Status:** todo
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
