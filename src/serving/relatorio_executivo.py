@@ -14,7 +14,9 @@ Regras de agregação:
   técnico); com filtro de laboratório, classe, porte, alerta, ação ou cliente, vêm da soma dos clientes filtrados.
 - Laboratório = laboratório principal do cliente (o que mais processou amostras dele em 12 meses).
 - Faixa p10–p90 do total (sem filtro) = p50 × razões calibradas no próprio total (`calibracao` do backtest, nível
-  `total`, T66), igual ao relatório técnico; em qualquer recorte, soma das faixas (conservadora).
+  `total`, T66), igual ao relatório técnico, também quando a entrada é a Gold (T118: a calibração vem de
+  `saida/backtest/`). Em qualquer recorte, soma das faixas, avisada na página como mais larga que a real; mês em que
+  mais de 1% do p50 do recorte não tem p10/p90 (ou tem p10 = p50 = p90) fica sem faixa, em vez de largura zero.
 O HTML é estável (mesma entrada → mesmo texto; a data de emissão é preenchida pelo navegador), com os dados
 compactados (gzip + base64) dentro da página. Biblioteca de gráficos embutida (T97: abre sem internet) e bloco de
 totais de conferência (`totais_relatorio`, T96).
@@ -101,9 +103,18 @@ def _filtrar(nome: str, df: pd.DataFrame) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
+def _calibracao_pasta(pasta: str | Path) -> pd.DataFrame | None:
+    """Calibração do backtest (fora do contrato: só a faixa do total, T66): `<pasta>/backtest/` ou `<pasta>/`."""
+    for arq in (Path(pasta) / "backtest" / "calibracao.parquet", Path(pasta) / "calibracao.parquet"):
+        if arq.exists():
+            return pd.read_parquet(arq)
+    return None
+
+
 def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | None = None) -> dict[str, pd.DataFrame]:
     """Entradas do relatório. Com `spark` + `schema_gold`: Gold `<schema>.als_fc_<nome>` (opcionais ausentes ficam de
-    fora). Com `pasta`: parquets do contrato. Valida o contrato de entrada no fim."""
+    fora) e a `calibracao` de `pasta/backtest/` (ou de `als_fc_calibracao`, se existir na Gold; T118). Só com `pasta`:
+    parquets do contrato. Valida o contrato de entrada no fim."""
     out: dict[str, pd.DataFrame] = {}
     if spark is not None:
         from src.serving import gold
@@ -112,6 +123,14 @@ def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | 
             tabela = f"{schema}.{gold.nome_tabela(nome)}"
             if spark.catalog.tableExists(tabela):
                 out[nome] = _filtrar(nome, spark.sql(sql_entrada(nome, tabela)).toPandas())
+        cal = _calibracao_pasta(pasta) if pasta is not None else None
+        if cal is None and spark.catalog.tableExists(tab_cal := f"{schema}.{gold.nome_tabela('calibracao')}"):
+            cal = spark.sql(f"SELECT * FROM {tab_cal}").toPandas()
+            if "data_corte" in cal and len(cal):
+                d = pd.to_datetime(cal["data_corte"])
+                cal = cal[d == d.max()].reset_index(drop=True)
+        if cal is not None:      # T118: a faixa do total também na leitura pela Gold (o diário)
+            out["calibracao"] = cal
     elif pasta is not None:
         for nome in (*OBRIGATORIAS, *OPCIONAIS):
             arq = Path(pasta) / contrato(nome).arquivo
@@ -119,10 +138,9 @@ def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | 
                 continue
             filtros = [("nivel", "in", ["segmento", "cliente"])] if nome == "forecast_consumo" else None
             out[nome] = _filtrar(nome, pd.read_parquet(arq, filters=filtros))
-        for arq in (Path(pasta) / "backtest" / "calibracao.parquet", Path(pasta) / "calibracao.parquet"):
-            if arq.exists():        # fora do contrato: só a faixa do total (T66)
-                out["calibracao"] = pd.read_parquet(arq)
-                break
+        cal = _calibracao_pasta(pasta)
+        if cal is not None:
+            out["calibracao"] = cal
     else:
         raise ValueError("informe spark + schema_gold (Fabric) ou pasta (parquets do contrato)")
     validar_entrada(out)
@@ -286,9 +304,11 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     def serie(df: pd.DataFrame, chave: str, pos: dict) -> dict:
         v = df[["realizado", "prev_p10", "prev_p50", "prev_p90", "potencial"]]
         df = df[v.fillna(0).abs().sum(axis=1) > 0]
+        # T118: p10 = p50 = p90 com p50 > 0 não é faixa (modelo sem quantis naquele horizonte): vai como null
+        sem_q = (df["prev_p50"] > 0) & (df["prev_p10"] == df["prev_p50"]) & (df["prev_p90"] == df["prev_p50"])
         return {chave: [pos[x] for x in df["_k"]], "m": [im[pd.Timestamp(p)] for p in df["periodo"]],
-                "r": _col(df["realizado"], 0), "p10": _col(df["prev_p10"]), "p50": _col(df["prev_p50"]),
-                "p90": _col(df["prev_p90"]), "pot": _col(df["potencial"])}
+                "r": _col(df["realizado"], 0), "p10": _col(df["prev_p10"].mask(sem_q)), "p50": _col(df["prev_p50"]),
+                "p90": _col(df["prev_p90"].mask(sem_q)), "pot": _col(df["potencial"])}
 
     pos_seg = {s: i for i, s in enumerate(segs)}
     ss = serie(seg_s.assign(_k=seg_s["segmento"].astype(str)).sort_values(["_k", "periodo"]), "s", pos_seg)
@@ -340,6 +360,10 @@ def _diario(d: pd.DataFrame | None, pos_seg: dict, pos_cli: dict) -> dict | None
            "cli": linhas(d[d["nivel"] == "cliente"], "c", pos_cli, "entidade_id")}
     if len(tot):
         out["tot"] = linhas(tot.assign(_t="t"), "t", {"t": 0}, "_t")
+    # T121: projeção acima do teto de sanidade sai vazia no diário; o cartão mostra "aguardar" em vez de 0
+    proj = tot["projecao_mes"] if len(tot) else d["projecao_mes"]
+    if proj.isna().all() and float(d["realizado_mes"].sum()) > 0:
+        out["semproj"] = True
     return out
 
 

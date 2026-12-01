@@ -79,11 +79,15 @@ CURVA_ATRASO = acompanhamento.curva_atraso(spark.sql(acompanhamento.sql_atraso_a
 _fr = acompanhamento.fracao_chegada_mes(CURVA_ATRASO, LEITURA.day - dias_defasagem, MES.days_in_month)
 print(f"fração do mês que já devia estar na base em {LEITURA:%d/%m}: {_fr:.1%} "
       f"(dias corridos: {LEITURA.day / MES.days_in_month:.1%})" + ("" if CURVA_ATRASO is not None else "; sem curva"))
+# T121: total dos 13 meses anteriores (só SELECT, 13 linhas) para o teto de sanidade da projeção do mês
+HISTORICO = acompanhamento.total_mensal(spark.sql(acompanhamento.sql_total_mensal(MES)).toPandas())
+_teto = acompanhamento.teto_diario(HISTORICO, MES, LEITURA, CURVA_ATRASO)
+print(f"teto de sanidade do fechamento de {MES:%m/%Y}: {_teto:,.0f}")
 
 # %%
 # Etapa D3: % do previsto, ritmo e alertas do mês parcial; grava Files e (se ligado) a Gold
 diario = acompanhamento.acompanhamento_diario(serie, previsao, LEITURA, dias_defasagem=dias_defasagem,
-                                             curva_atraso=CURVA_ATRASO)
+                                             curva_atraso=CURVA_ATRASO, historico=HISTORICO)
 rel_diario = acompanhamento.gravar_diario(diario, SAIDA)
 rel_diario["gold"] = []
 if GOLD and rel_diario["aprovado"]:
@@ -108,10 +112,11 @@ print(med_diario[med_diario["recorte"] == "total"][["medida", "valor"]].to_strin
 
 # %%
 # Etapa D4 (D35): relatório executivo com filtros a partir das tabelas als_fc_* (Gold, ou os parquets da saída)
+# T118: a pasta vai também com a Gold, para a faixa do total vir calibrada (saida/backtest/calibracao.parquet)
 from src.serving import relatorio_executivo  # noqa: E402
 
 _html = relatorio_executivo.gerar(SAIDA / relatorio_executivo.ARQUIVO_HTML, spark=spark if GOLD else None,
-                                  schema_gold=schema_gold if GOLD else None, pasta=None if GOLD else SAIDA)
+                                  schema_gold=schema_gold if GOLD else None, pasta=SAIDA)
 print(f"relatório: {_html} ({_html.stat().st_size // 1024} KB)")
 
 # %%

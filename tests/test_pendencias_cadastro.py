@@ -86,7 +86,7 @@ def test_vazio_sem_saidas_e_gravar_csv(tmp_path):
     arq = pc.gravar(pc.gerar({"resumo_cliente": _rc()}), tmp_path)
     assert arq == tmp_path / pc.ARQUIVO
     lido = pd.read_csv(arq, dtype={"chave": str})
-    assert set(lido["lista"]) == {pc.L_SEM_PONTE, pc.L_SEM_SEGMENTO, pc.L_DUPLICADO}
+    assert set(lido["lista"]) == {pc.L_SEM_PONTE, pc.L_SEM_SEGMENTO, pc.L_DUPLICADO, pc.L_SO_ID}
     assert "00028986" in set(lido["chave"])                                 # zero à esquerda preservado
 
 
@@ -122,3 +122,94 @@ def test_als_51_grava_as_pendencias_no_mensal():
     assert "pendencias_cadastro" in txt and "pc.gravar(" in txt
     rel = (RAIZ / "notebooks/relatorio/relatorio_saidas.py").read_text(encoding="utf-8")
     assert "pendencias_cadastro" in rel
+
+
+# ---------------------------------------------------------------- T122: só ID cru, nome repetido, % Achieved > 300%
+
+
+def _rc122():
+    return pd.DataFrame({
+        "cliente_id": ["33592510", "33931478", "02502844", "33000092", "s360:5", "zoho:70843", "protheus:A1",
+                       "05016300", "11111111", "08006300", "zoho:1", "zoho:2", "00000001"],
+        "cliente_nome": ["VALE", "VALE", "RUMO MALHA PAULISTA", "COSAN LUBRIFICANTES", "s360:5", "zoho:70843",
+                         None, "TECHNICO NORTE", "TECHNICO NORTE", "PAULO E OUTROS", "PAULO E OUTROS",
+                         "Paulo e Outros ", "MRS"],
+        "segmento": ["Mobile", "sem_segmento", "Railway", "Lubricants", "sem_segmento", "Sugar cane", "sem_segmento",
+                     "Construction", "Grains", "Sugar cane", "Sugar cane", "Sugar cane", "Railway"],
+        "realizado_12m": [19361.0, 0.0, 20284.0, 19967.0, 300.0, 3120.0, 50.0, 250.0, 0.0, 6.0, 0.0, 0.0, 301.0],
+        "potencial_12m": [18738.1, None, 3013.2, 85.2, None, 2901.0, None, 482.5, None, 28.0, None, None, 100.0],
+        "data_corte": CORTE})
+
+
+def test_t122_so_id_cru_inclui_s360_zoho_e_protheus_por_volume():
+    p = pc.gerar({"resumo_cliente": _rc122()})
+    s = p[p["lista"] == pc.L_SO_ID]
+    assert list(s["chave"]) == ["zoho:70843", "s360:5", "protheus:A1"]       # nome = ID cru (ou vazio)
+    assert list(s["posicao"]) == [1, 2, 3]
+    d = s.set_index("chave")["detalhe"]
+    assert "Zoho" in d["s360:5"] and "CNPJ" in d["zoho:70843"] and "Protheus" in d["protheus:A1"]
+    assert "COSAN LUBRIFICANTES" not in set(s["nome"])
+
+
+def test_t122_nomes_repetidos_com_ids_diferentes_e_raiz_ficticia():
+    p = pc.gerar({"resumo_cliente": _rc122()})
+    r = p[p["lista"] == pc.L_NOME_REPETIDO]
+    assert set(r["chave"]) == {"33592510", "33931478", "05016300", "11111111", "08006300", "zoho:1", "zoho:2"}
+    assert list(r["chave"])[:2] == ["33592510", "33931478"]                  # grupo de maior volume primeiro
+    vale = r.set_index("chave").loc["33931478"]
+    assert vale["n_contas"] == 2 and "33592510 (Mobile)" in vale["detalhe"] and "33931478 (sem_segmento)" in vale["detalhe"]
+    assert "fictícia" in r.set_index("chave").loc["11111111", "detalhe"]
+    assert r.set_index("chave").loc["zoho:2", "n_contas"] == 3              # grafia "Paulo e Outros " casa
+    assert "s360:5" not in set(r["chave"])                                    # ID cru não conta como nome
+
+
+def test_t122_raiz_ficticia_sozinha_tambem_entra():
+    rc = pd.DataFrame({"cliente_id": ["11111111", "22222222", "12345678", "33592510"],
+                       "cliente_nome": ["X", "Y", "Z", "VALE"], "segmento": ["A"] * 4,
+                       "realizado_12m": [1.0, 2.0, 3.0, 9.0], "data_corte": CORTE})
+    r = pc.gerar({"resumo_cliente": rc})
+    r = r[r["lista"] == pc.L_NOME_REPETIDO]
+    assert set(r["chave"]) == {"11111111", "22222222", "12345678"}
+    assert pc.raiz_ficticia("11111111") and pc.raiz_ficticia("00000000") and not pc.raiz_ficticia("33592510")
+    assert not pc.raiz_ficticia("s360:11111111")
+
+
+def test_t122_achieved_acima_de_300_pct():
+    p = pc.gerar({"resumo_cliente": _rc122()})
+    a = p[p["lista"] == pc.L_ACHIEVED_ALTO]
+    assert list(a["chave"]) == ["02502844", "33000092", "00000001"]          # por volume; VALE (103%) fora
+    d = a.set_index("chave")["detalhe"]
+    assert "673%" in d["02502844"] and "terceiros" in d["02502844"]
+    assert "85" in d["33000092"] and "19.967" in d["33000092"]
+    assert "301%" in d["00000001"]                                            # acima de 300%, não igual
+    assert pc.LIMITE_ACHIEVED == 3.0
+
+
+def test_t122_achieved_pelo_pct_achieved_quando_falta_o_resumo():
+    p = pc.gerar({"pct_achieved": _pa().assign(realizado_12m=[400.0, 2989.0, 50000.0, 10.0, 5000.0])})
+    a = p[p["lista"] == pc.L_ACHIEVED_ALTO]
+    assert list(a["chave"]) == ["00057240"]                                   # nível segmento fora
+
+
+def test_t122_resumo_top_e_relatorio_mostram_as_novas_listas():
+    pend = pc.gerar({"resumo_cliente": _rc122()})
+    rp = pc.resumo(pend)
+    assert rp[pc.L_SO_ID]["n"] == 3 and rp[pc.L_ACHIEVED_ALTO]["n"] == 3
+    assert rp[pc.L_NOME_REPETIDO]["n"] == 7 and rp[pc.L_NOME_REPETIDO]["grupos"] == 3
+    t = pc.top(pend, 1)
+    assert list(t[pc.L_NOME_REPETIDO]["cliente"]) == ["VALE", "VALE"]        # top por grupo, como os rótulos
+    assert "o que falta" in t[pc.L_ACHIEVED_ALTO] and "o que falta" in t[pc.L_SO_ID]
+    r = relatorio.resumo({"resumo_cliente": _rc122()}, resultados=[])
+    f = r["fatos"]
+    assert f["pend_so_id"] == 3 and f["pend_nome_repetido"] == 7 and f["pend_achieved_alto"] == 3
+    txt = relatorio.pendencias_texto(f)
+    assert "só pelo ID" in txt and "300%" in txt
+    page = relatorio_html.render(r)
+    assert pc.TITULOS[pc.L_ACHIEVED_ALTO] in page and pc.TITULOS[pc.L_NOME_REPETIDO] in page
+
+
+def test_t122_csv_antigo_sem_as_listas_novas_ainda_resume(tmp_path):
+    velho = pc.gerar({"resumo_cliente": _rc()})
+    velho = velho[velho["lista"].isin([pc.L_SEM_PONTE, pc.L_SEM_SEGMENTO, pc.L_DUPLICADO])]
+    rp = pc.resumo(velho)
+    assert rp[pc.L_SO_ID]["n"] == 0 and rp[pc.L_ACHIEVED_ALTO]["n"] == 0

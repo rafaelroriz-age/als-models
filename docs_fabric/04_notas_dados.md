@@ -75,3 +75,30 @@ Perfil executado contra o SQL endpoint do LakehouseOel (somente leitura); tabela
 - **País = `operacao_id`** (amostra → laboratório → cliente). O `time_zone` do laboratório não serve: Santiago está com o fuso de São Paulo.
 - Atenção: o `laboratorio_id` nulo (~1,9 milhão) não dá para atribuir a país pelo caminho atual.
 - **Segmento do Zoho com grafias quase iguais (T115, 01/12/2026):** a auditoria de 01/12 achou "Mid Stream" × "Mid-stream" e "Extraction (Up-stream)" × "Extraction Up Stream". `base.padronizar_segmento`, chamada no `mapa_zoho`, junta rótulos com a mesma chave (minúsculas, só [a-z0-9]; mesma regra de `auditoria._norm_rotulo`) e fica com a grafia mais frequente (no empate, a primeira em ordem alfabética). Vale para consumo e vendas, que usam o mesmo `mapa_zoho`. Os segmentos da Gold diminuem em até 2 (33 → 31). A Silver continua com as duas grafias: a correção definitiva é no cadastro do Zoho. Teste: `tests/test_base.py::test_t115_segmentos_quase_duplicados_viram_um_rotulo`.
+
+## Pendências de cadastro além do top 10 (T122, 01/12/2026)
+
+`src/serving/pendencias_cadastro.py` (T114) ganhou três listas no mesmo `saida/pendencias_cadastro.csv` (mesmas colunas; gravado a cada mensal pelo `als_51`) e na seção 8 do relatório técnico (top 10 de cada, com a coluna "o que falta"):
+
+- **`so_id_cru`:** cliente que aparece só pelo ID (`s360:`, `zoho:` ou `protheus:`; nome vazio ou igual ao ID). O detalhe muda com o prefixo: `s360:` = sem ponte com o Zoho (cadastrar id_cigam/codigo_legado que case); `zoho:` = conta Zoho sem CNPJ e sem razão social nas saídas; `protheus:` = código Protheus sem conta no Zoho.
+- **`nome_repetido`:** o mesmo nome (chave `chave_rotulo`) em IDs diferentes, e raiz de CNPJ fictícia (8 dígitos iguais ou 12345678). `n_contas` = quantos IDs têm o nome; os grupos saem pelo volume somado.
+- **`achieved_acima_300`:** % Achieved (realizado 12m / potencial 12m, D6) acima de 300%, só com potencial > 0. A frota cadastrada não explica o volume (frota de terceiros ou equipamento sem cadastro).
+
+Conferência com a rodada de 01/12 (`resultados_0112_1520`, payload do `consumo_executivo.html`, 3.016 clientes, 888.040 amostras em 12 meses):
+
+| Lista | Clientes | Amostras 12m | % do volume |
+|---|---:|---:|---:|
+| `so_id_cru` | 1.129 (1.036 `s360:` + 90 `zoho:` + 3 `protheus:`) | 55.095 (s360: 37.615; zoho: 16.981; protheus: 499) | 6,2% |
+| `nome_repetido` | 10 IDs em 4 nomes: VALE (33592510 Mobile × 33931478 sem_segmento), TECHNICO NORTE (05016300 × 11111111, raiz fictícia), PAULO DE ARAUJO RODRIGUES E OUTROS (×4), MARIA DE FATIMA CASTRO PEREIRA (×2) | 19.620 | 2,2% |
+| `achieved_acima_300` | 33 (24 com raiz CNPJ, 7 `zoho:`, 2 `s360:`); RUMO MALHA PAULISTA 673%, COSAN LUBRIFICANTES 19.967 amostras para potencial 85 (23.435%), MRS LOGISTICA 308%, AGGREKO 386% | 74.995 | 8,4% |
+
+Os 1.036 `s360:` e as 37,6 mil amostras batem com a auditoria (13 §3). A auditoria contou só os `s360:`; os 90 `zoho:` sem nome (17,0 mil amostras) são achado novo: contas Zoho sem CNPJ que chegam às saídas sem nome (conferir a razão social no Zoho). MARIA DE FATIMA CASTRO PEREIRA também é achado novo. Testes: `tests/test_pendencias_cadastro.py::test_t122_*`.
+
+## Curva de completude contra o realizado (T121, 01/12/2026)
+
+- **Curva usada nas rodadas de 17/11 e 24/11** (`completude.parquet`, mediana dos meses maduros): 54,1% lançado no fim do mês, 71,8% em 7 dias, 84,7% em 15, 93,3% em 30, 96,3% em 45, 97,9% em 60 e 99,0% em 90. Na leitura de 01/12, novembro aparece com ~56% e a conta direta dá 56,8 mil ÷ 0,56 ≈ **101 mil** (técnico de 01/12).
+- **Não é plausível:** seria o maior mês da série (o pico é mai/25, 94,4 mil) e +39% sobre nov/25 (72,5 mil). Os meses maduros mais recentes caem contra o ano anterior: ago/26 −6,7%, set/26 −3,6%, out/26 −8,7% (ago–out −6,4%). Nov/25 ajustado por essa tendência dá **~67,9 mil**.
+- **Duas leituras do mesmo mês mostram que a curva superestima o que ainda chega, cerca de 2×.** Setembro: 82.703 em 28/10, 85.097 em 24/11 e 85.398 em 01/12 (+3,3% entre 28/10 e 01/12; a curva previa +6,3%). Outubro: 80.460 em 24/11 e 81.970 em 01/12 (+1,9%; a curva previa +4,0%). Os meses antigos quase não mudam entre rodadas (fev–jul/26: até +0,3%), então a diferença não é de reprocessamento.
+- **Leitura:** se só metade do que a curva espera ainda chega, novembro estava ~75–80% lançado em 01/12 e deve fechar perto de 70–75 mil, não 101 mil. A curva mede a entrada no laboratório (`data_entrada_laboratorio − fim do mês de coleta`). A curva do diário (T104, por amostra e só nos 12 meses anteriores) dá o mesmo ~57% no fim do mês. Então a diferença não vem de períodos antigos na mediana; mais provável é que a data de entrada não seja o momento em que a amostra aparece na série. **Hipótese, não confirmada:** a data é regravada em reentrada ou reanálise, ou a amostra já está na Silver antes dela.
+- **Como conferir:** pela leitura de ~15/12, quando a curva espera 85% de novembro lançado (dia em que a curva relativa passa de 0,85). Se novembro estiver perto de 66–70 mil e mudar pouco até janeiro, a curva está pessimista. Consulta para fechar a causa: por mês de coleta de 2026, quantas amostras já existiam na Silver no fim do mês (`data_cadastro` ou equivalente, se houver) e quantas tinham `data_entrada_laboratorio` até o fim do mês. Alternativa sem SQL novo: medir a curva pelas próprias leituras sucessivas do realizado (snapshots do mensal e Gold `als_fc_acompanhamento_diario`).
+- **Teto de sanidade (T121):** a estimativa do mês incompleto (cuidados do técnico) e a projeção do diário passam por um teto: o mesmo mês do ano anterior × a variação a/a dos 3 últimos meses maduros (≥ 90% lançados), mais 20% (`acompanhamento.teto_fechamento`; sem o ano anterior, média dos 6 últimos maduros). Novembro/26: referência 67,9 mil e teto **81,5 mil**. Acima do teto, o técnico não dá número: diz que o mês fecha na faixa de 56,8 mil (já lançado) a 81,5 mil e manda aguardar a leitura de ~15/12. O diário deixa `projecao_mes` vazia, e o executivo mostra "aguardar" no cartão. Teste: `tests/test_t121_teto_fechamento.py`.
