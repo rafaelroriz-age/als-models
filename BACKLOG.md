@@ -1906,7 +1906,7 @@ Tarefa T130 do BACKLOG.md. Leia AGENTS.md, docs_fabric/33 §9 e os itens de "Aç
 ```
 
 ### T131 · Versão da rodada: manifesto, cortes iguais e backtest do mesmo corte
-- **Status:** doing
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T116
 - **Ambiente:** offline
