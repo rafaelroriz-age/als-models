@@ -1878,7 +1878,7 @@ Tarefa T128 do BACKLOG.md. Leia AGENTS.md e o achado 3 em docs_fabric/13 §3 "Au
 ```
 
 ### T129 · Vendas: card de 12 meses comparável, gráfico, filtros, churn e H1
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T120
 - **Ambiente:** offline
