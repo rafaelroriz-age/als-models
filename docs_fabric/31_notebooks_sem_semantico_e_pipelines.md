@@ -200,3 +200,7 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 | Mensal passa de 2 h | o diário do dia 1 roda depois do mensal, na mesma pipeline; a diária pula o dia 1 |
 | Silver atrasada | o diário mostra a data de leitura; `repetições 1` depois de 30 min |
 | Primeira execução das tabelas de medidas | `gold.gravar` cria a tabela na primeira gravação (`saveAsTable`), como as demais `als_fc_*` |
+
+### Registro T103 (02/12, agente em worktree)
+- T103 é humana: os passos 3.3–3.6 (rodada oficial, pipelines, agendamento, execução de 02/12 07:00) **não foram feitos** pelo agente; ele não tem acesso de escrita ao Fabric.
+- Passo 3.1 local: `python -m pytest -q` = 5 falhas, 716 passaram, 5 ignorados (18 min). Falhas: `test_backlog::test_status_e_ambiente_validos`, `test_layout_als::test_pagina_padrao_als`, `test_serving::test_consultas_rodam_e_batem_com_o_parquet[real]`, `test_serving::test_dashboard_das_saidas_do_parquet[real]` e uma quinta cortada na saída (não investigadas). A saída do `fabric_colar.py --producao` não foi capturada; refazer na integração.
