@@ -1966,7 +1966,7 @@ Tarefa T134 do BACKLOG.md. Leia AGENTS.md e docs_fabric/18. Prepare (sem enviar)
 - **Papel:** @cientista-dados
 - **Depende:** T127
 - **Ambiente:** offline
-- **Dificuldade:** media
+- **Dificuldade:** alta
 - **Toca:** src/pipeline/backtest_fabric.py, src/backtest/, tests/test_t135_backtest_segmentos.py
 - **Doc:** docs_fabric/05, docs_fabric/14 §3
 - **Pronto:** (1) o `backtest_metricas` usa os rótulos unificados da T115 (`potencial.normalizar_segmento`); hoje ainda traz "Mid Stream" × "Mid-stream" e "Extraction (Up-stream)" × "Extraction Up Stream", nos cortes de 01/11 e de 02/12; (2) o técnico explica por que o segmento ficou na média de 12 meses (WAPE 20–24%) se o LightGBM erra menos em todos os horizontes (17–22%): o motivo é o viés, e o texto passa a dar o viés de cada um; e explica por que a régua do cliente (média de 3 meses) é diferente da do segmento (média de 12); (3) o ingênuo sazonal puro é o pior nos dois níveis (cliente 56–61%, segmento 25–26%), e o 05 registra isso como evidência de que a sazonalidade da T127 entra como índice sobre o nível, não como repetição do ano anterior. Testes.
