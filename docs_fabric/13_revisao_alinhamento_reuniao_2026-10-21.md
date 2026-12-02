@@ -379,7 +379,7 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 ### Respostas do usuário às pendências (02/12/2026)
 - **Prazo:** o projeto foi prorrogado; vale só a primeira implantação. T134 (validações externas) dispensada nesta fase; T55 resolvida (combinado com o Caio).
 - **Publicação (T83):** os 4 relatórios saem em **produção**; depois o trabalho volta ao **desenvolvimento** e o usuário avisa a cada nova ida à produção. A publicação no SharePoint é tarefa final e não trava o aceite (T91 sem a dependência de T83).
-- **Laboratório e país (T138):** o que falta numa tabela deve ser achado em outra; alguns laboratórios têm bancos próprios, então as vendas são previstas com o lakehouse e os outros bancos a que o usuário tem acesso. Não espera o Caio (36 §4, itens 1–2 saem do §5). Falta o usuário informar quais bancos e o acesso.
+- **Laboratório e país (T138):** o que falta numa tabela deve ser achado em outra; alguns laboratórios têm bancos próprios, então as vendas são previstas com o lakehouse e os outros bancos a que o usuário tem acesso. Não espera o Caio (36 §4, itens 1–2 saem do §5). Sem acesso aos bancos próprios dos laboratórios (usuário, 02/12): vale só o que já está disponível (lakehouse, S360, Zoho, Protheus).
 - **Bianca (T140):** seguir sem a planilha; o usuário precisa obter o acesso. A ata de 01/12 está em `Raio X.docx` (fora do git). T141 depende só da T142.
 - **Diego (T142):** o alinhamento de setor/segmento Zoho × S360 é feito por queries nos notebooks do projeto (relacionando as tabelas), sem esperar o saneamento. **Max (T145):** a exploração dos clientes "sem primeiro envio" vira um HTML com download em XLSX e PDF.
 
