@@ -13,7 +13,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from src.serving import layout_als, totais_relatorio, viz_als
+from src.serving import layout_als, medidas, totais_relatorio, viz_als
 from src.serving.relatorio_texto import (
     MESES_PREV,
     TOP,
@@ -67,9 +67,10 @@ def _kpi(rot: str, valor: str, sub: str = "", sub2: str = "") -> str:
 def _cartoes(f: dict) -> str:
     c = []
     if f.get("n_3m"):
-        sub = ("= mesmo período do ano anterior" if _ingenuo(f) else
-               f"{_pct(f['prev_3m'] / f['ritmo_3m'] - 1, 1, True)} vs ritmo recente" if _ritmo(f) else
-               f"{_pct(f['prev_3m'] / f['aa_3m'] - 1, 1, True)} vs ano anterior" if f.get("aa_3m") else "")
+        r = medidas.ROTULO_3M          # T128: os mesmos rótulos do executivo
+        sub = (r["igual"] if _ingenuo(f) else
+               f"{_pct(f['prev_3m'] / f['ritmo_3m'] - 1, 1, True)} {r['ritmo']}" if _ritmo(f) else
+               f"{_pct(f['prev_3m'] / f['aa_3m'] - 1, 1, True)} {r['ano_anterior']}" if f.get("aa_3m") else "")
         c.append(_kpi("Previsão próximos 3 meses", _mil(f["prev_3m"]), f"faixa {_faixa(f['prev_3m_p10'], f['prev_3m_p90'])}", sub))
     if not _vazio(f.get("real_12m")):
         sub = (f"{_pct(f['real_12m'] / f['real_12m_ant'] - 1, 1, True)} vs 12m anteriores" if f.get("real_12m_ant") else "")

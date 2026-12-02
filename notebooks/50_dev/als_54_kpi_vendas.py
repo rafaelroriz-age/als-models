@@ -66,8 +66,13 @@ print({"amostras_linhas": len(amostras), "faturamento_linhas": len(faturamento),
 
 # %%
 # Etapa V3: monta as tabelas do KPI 2 e grava em saida/vendas/ (só agregados)
+# T128: amostras de 12 meses só com os meses maduros, pela curva de completude do als_50 (sem ela, 12 meses antes do corte)
+_COMP = SAIDA_VENDAS.parent / "completude.parquet"
+import pandas as pd  # noqa: E402
+COMPLETUDE = pd.read_parquet(_COMP) if _COMP.exists() else None
 res_vendas = vendas.montar(amostras, clientes, accounts, faturamento, deals, CORTE, nomes=nomes,
-                    h=int(horizonte_vendas), limiar=float(limiar_oportunidade), h_forecast=int(horizonte_forecast))
+                    h=int(horizonte_vendas), limiar=float(limiar_oportunidade), h_forecast=int(horizonte_forecast),
+                    completude=COMPLETUDE)
 gravados = vendas.gravar(res_vendas, SAIDA_VENDAS)
 print("gravados:", [Path(g).name for g in gravados])
 print({k: v for k, v in res_vendas["cobertura"].items() if k != "dupla_contagem"})

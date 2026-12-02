@@ -404,9 +404,8 @@ def confiabilidade(f: dict) -> list[str]:
         if v.get("wape_baseline") and v["modelo"] != v.get("baseline"):
             txt += f", contra {_pct(v['wape_baseline'], 1)} da régua `{v['baseline']}`"
         s.append(txt + ".")
-    if not _vazio(f.get("cob_min")):
-        s.append(f"**Faixa p10–p90 calibrada:** cobriu o realizado em {_pct(f['cob_min'])} a {_pct(f['cob_max'])} dos "
-                 "casos no backtest (alvo 80%).")
+    if f.get("cob_frase"):
+        s.append(f"**Faixa p10–p90 calibrada:** {f['cob_frase']}.")   # T128: medidas.frase_cobertura
     for e in f.get("erro_snap", []):
         s.append(f"**Como acertamos:** a previsão feita em {_mes(e['corte'])} para {_mes(e.get('mes', e['corte']))} errou "
                  f"{_pct(e['wape'], 1)} no nível {e['nivel']} (viés {_pct(e['bias_pct'], 1, True)}).")

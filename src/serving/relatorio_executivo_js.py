@@ -101,7 +101,7 @@ function porCategoria(st,k){
   const n=k==='cli'?N:D.dims[k].length,r=new Float64Array(n),p=new Float64Array(n),rr=new Float64Array(n),pp=new Float64Array(n),tem=new Uint8Array(n);
   if(k==='seg'&&!st.porCliente){const S=D.ss,f=sel.seg,ic=D.ic;
     for(let i=0;i<S.s.length;i++){const s=S.s[i];if(f.size&&!f.has(s))continue;const m=S.m[i];
-      if(m>=ic-12&&m<ic&&S.r[i]!=null){r[s]+=S.r[i];tem[s]=1;}if(m>=ic&&m<ic+12&&S.p50[i]!=null){p[s]+=S.p50[i];tem[s]=1;}}}
+      if(m>=D.j12[0]&&m<D.j12[1]&&S.r[i]!=null){r[s]+=S.r[i];tem[s]=1;}if(m>=ic&&m<ic+12&&S.p50[i]!=null){p[s]+=S.p50[i];tem[s]=1;}}}
   else for(let i=0;i<N;i++){if(!st.mask[i])continue;const c=val(k,i);r[c]+=D.cli.r12[i]||0;p[c]+=D.cli.p12[i]||0;tem[c]=1;}
   for(let i=0;i<N;i++){if(!st.mask[i])continue;const pot=D.cli.pot[i];if(pot>0){const c=val(k,i);rr[c]+=D.cli.r12[i]||0;pp[c]+=pot;tem[c]=1;}}
   const out=[];for(let c=0;c<n;c++)if(tem[c])out.push({c,nome:rot(k,c),r:r[c],p:p[c],pa:div(rr[c],pp[c])});
@@ -109,20 +109,28 @@ function porCategoria(st,k){
 }
 
 // ── KPIs ──
+// T128: números do topo pela regra do técnico: realizado nos 12 meses maduros (D.j12 = [ini, fim) em D.meses) e a
+// previsão de 3 meses contra a mesma referência (D.cmp3: ritmo recente, ano anterior ou igual ao ano anterior)
+function topo(o){
+  const ic=D.ic,a=D.j12[0],b=D.j12[1],n3=Math.max(0,Math.min(3,M-ic));
+  const p3=soma(o.p50,ic,ic+3),aa3=soma(o.r,ic-12,ic-9),r12=b-a===12?soma(o.r,a,b):null,r12a=a>=12?soma(o.r,a-12,a):null;
+  const ref3=D.cmp3==='igual'?null:D.cmp3==='ritmo'?(r12!=null?r12/12*n3:null):aa3;
+  return {p3,aa3,r12,r12a,ref3,p12:soma(o.p50,ic,ic+12),fim12:b>0?D.meses[b-1]:null};
+}
 function tile(l,v,s,cls){return `<div class="kpi"><div class="kpi-label">${esc(l)}</div><div class="kpi-value ${cls||''}">${esc(v)}</div><div class="kpi-sub">${esc(s||'')}</div></div>`;}
 function renderKpis(st,o){
   const ic=D.ic,nf=Math.min(12,M-ic),cmp=(a,b,txt)=>(ok(div(a,b))?`${fp(a/b-1,true)} ${txt}`:'');
-  const p3=soma(o.p50,ic,ic+3),aa3=soma(o.r,ic-12,ic-9),p12=soma(o.p50,ic,ic+12),r12=soma(o.r,ic-12,ic);
-  const r12a=ic>=24?soma(o.r,ic-24,ic-12):null;
+  const T=topo(o),p3=T.p3,p12=T.p12,r12=T.r12,r12a=T.r12a;
+  const c3=D.cmp3==='igual'?D.rot3.igual:cmp(p3,T.ref3,D.rot3[D.cmp3]);
   let rr=0,pp=0,gap=0,nCli=0,nAcao=0,nAlta=0,nInat=0,nAl=0;const al={};
   for(let i=0;i<N;i++){if(!st.mask[i])continue;nCli++;const pr=D.cli.pri[i];if(PRI_COM.has(pr))nAcao++;if(pr===I_ALTA)nAlta++;if(pr===I_INAT)nInat++;
     if(D.cli.alerta[i]!==I_SEM_AL){nAl++;const a=D.dims.alerta[D.cli.alerta[i]];al[a]=(al[a]||0)+1;}
     if(D.cli.pot[i]>0){const r=D.cli.r12[i]||0;rr+=r;pp+=D.cli.pot[i];gap+=Math.max(0,D.cli.pot[i]-r);}}
   const pa=div(rr,pp);
   document.getElementById('kpis').innerHTML=[
-    tile('Previsão próximos 3 meses',fi(p3),faixaTxt(o,ic,ic+3)+(cmp(p3,aa3,'vs mesmo período do ano anterior')?' · '+cmp(p3,aa3,'vs mesmo período do ano anterior'):'')),
+    tile('Previsão próximos 3 meses',fi(p3),faixaTxt(o,ic,ic+3)+(c3?' · '+c3:'')),
     tile(`Previsão próximos ${nf} meses`,fi(p12),faixaTxt(o,ic,ic+12)+(nf===12&&cmp(p12,r12,'vs últimos 12 meses')?' · '+cmp(p12,r12,'vs últimos 12 meses'):'')),
-    tile('Realizado últimos 12 meses',fi(r12),cmp(r12,r12a,'vs 12 meses anteriores')||'amostras'),
+    tile('Realizado últimos 12 meses',fi(r12),[T.fim12?`amostras até ${A.mesAno(T.fim12)}`:'amostras',cmp(r12,r12a,'vs 12 meses anteriores')].filter(x=>x).join(' · ')),
     tile('% Achieved',fp(pa),pp?`potencial ${fi(pp)}/ano · ${fi(gap)} não capturadas nos clientes abaixo do potencial`:'sem potencial calculado',clsPa(pa)),
     tile('Clientes',fi(nCli),`${fi(nAlta)} prioritários · ${fi(nAcao)} com ação · ${fi(nInat)} inativos`),
     tile('Clientes com alerta',fi(nAl),Object.entries(al).map(([a,n])=>`${fi(n)} ${a.toLowerCase()}`).join(' · ')||'nenhum',nAl?'warn':''),

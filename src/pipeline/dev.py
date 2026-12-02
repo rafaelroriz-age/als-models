@@ -251,11 +251,14 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
     return out[CONTRATOS["forecast_consumo"].nomes()]
 
 
-def pct_achieved(serie: pd.DataFrame, corte: pd.Timestamp, potencial: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Realizado dos 12 meses antes do corte ÷ potencial anual (D6). Sem `potencial` [nivel, entidade_id,
-    potencial_12m] (T16), potencial e % saem vazios."""
-    ini = corte - pd.DateOffset(months=12)
-    s = serie[(serie["periodo"] >= ini) & (serie["periodo"] < corte)]
+def pct_achieved(serie: pd.DataFrame, corte: pd.Timestamp, potencial: pd.DataFrame | None = None,
+                 completude: pd.DataFrame | None = None, leitura: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Realizado dos 12 meses maduros ÷ potencial anual (D6). T128: a janela é `medidas.janela_12m` (o mês ainda
+    chegando pela curva de `completude` fica fora; sem curva, os 12 meses antes do corte), a mesma dos relatórios.
+    Sem `potencial` [nivel, entidade_id, potencial_12m] (T16), potencial e % saem vazios."""
+    from src.serving.medidas import janela_12m
+    ini, fim = janela_12m(corte, completude, leitura)
+    s = serie[(serie["periodo"] >= ini) & (serie["periodo"] <= fim)]
     out = s.groupby(_CHAVE, as_index=False).agg(realizado_12m=("y", "sum"))
     out = out.merge(serie.drop_duplicates(_CHAVE)[_DIM], on=_CHAVE)
     eq = s[(s["nivel"] == "equipamento") & (s["y"] > 0)]
@@ -377,7 +380,7 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
     `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`.
     `completude` (curva de `acompanhamento.completude`, T63): completa os meses ainda chegando antes dos modelos e
     dos alertas, com o fator limitado pelo teto de sanidade do fechamento (T126, D45: total, segmento e, no cliente e
-    no equipamento, o fator do segmento); o realizado, o potencial e o % Achieved usam o observado. Os alertas olham o último mês fechado
+    no equipamento, o fator do segmento); o realizado, o potencial e o % Achieved usam o observado (o % Achieved só nos 12 meses maduros, T128). Os alertas olham o último mês fechado
     já ≥ 95% lançado na `leitura` (padrão: o corte; `acompanhamento.mes_alerta`, T106). `confirmar_alerta`: meses seguidos
     em queda para alertar (T67). `churn_modelo` (T76, M4): lightgbm | logistica | None; histórico curto deixa o
     churn vazio. `mix_lab` (laboratorio.mix_laboratorio) e `atributos` (laboratorio.atributos_cliente, T53) dão
@@ -388,7 +391,7 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
     pot = potencial(serie, corte, n_boot)
     out = {"forecast_consumo": forecast_consumo(serie, corte, h, potencial=pot, modelos=modelos,
                                                 calibracao=calibracao, serie_modelo=modelo_in),
-           "pct_achieved": pct_achieved(serie, corte, pot),
+           "pct_achieved": pct_achieved(serie, corte, pot, completude, leitura),   # T128: 12 meses maduros
            "alertas": acompanhamento.alertas_observados(alertas(modelo_in, corte, base_alerta, base_min_alerta,
                                                                 confirmar_alerta, mes=mes_al),
                                                         serie, corte)}
