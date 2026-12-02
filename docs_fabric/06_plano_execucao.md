@@ -322,6 +322,16 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [ ] **T61** Rotina mensal de operação: roteiro de uma página e agendamento com o Caio.
 - [ ] **T62** Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12; passo 0 = teste de upload em `Files/`).
 
+#### Bloco J: churn progressivo e aderência (reunião 02/12, pós-entrega; [37](37_reuniao_churn_aderencia_2026-12-02.md))
+
+- [ ] **T139** Rascunho de previsão + aderência por cliente/família/compartimento (Icaro).
+- [ ] **T140** Planilha de frequência de coleta da Bianca (Caio solicita).
+- [ ] **T141** Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade.
+- [ ] **T142** Alinhar setor/segmento Zoho × S360 (Diego).
+- [ ] **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados).
+- [ ] **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360.
+- [ ] **T145** Onboarding de clientes que compraram e não enviaram (Max).
+
 #### T33: pré-consultas, linha de base local (02/12/2026) — execução no Fabric pendente
 
 **Estado.** A T31 segue `blocked`: nenhum notebook `als_*` foi publicado (a API recusa a criação com 403 FeatureNotAvailable) e nada foi executado no Fabric. Como a T33 pede execução nos notebooks publicados, **o item de CU/latência da Fase 5 continua aberto** e a janela da F8 abaixo é só estimativa local. Nada foi publicado nem gravado no Fabric.

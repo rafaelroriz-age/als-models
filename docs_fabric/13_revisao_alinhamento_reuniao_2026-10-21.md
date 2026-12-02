@@ -96,6 +96,8 @@ Base: protótipo (a) da T20 (`src/serving/dashboard.py`, dados sintéticos, sem 
 
 **Pendente:** medir CU e latência reais de consulta com as saídas da T15/T16 (T33 e T35, Fase 5b). O contrato `als_*` da T21 muda com D13: nada de tabela permanente, então a T28 redefine o contrato como pré-consultas `v_als_*` e arquivos em `saida/`. O quadro acima assumiu `als_*` na Gold e DirectLake; com D14 a opção (b) começa em Import.
 
+**Hipóteses (reunião de 02/12/2026, [37](37_reuniao_churn_aderencia_2026-12-02.md), pós-entrega):** (a) churn é progressivo (compartimento → equipamento → cliente) e aparece antes na aderência hierárquica (coletados ÷ cadastrados); (b) a janela de churn depende de segmento, equipamento, região e sazonalidade, e a regra fixa de 4/6 meses classifica mal sazonais e novos; (c) cliente que comprou e não enviou é onboarding, não churn; (d) ROI usa benchmarks rotulados como estimativa até haver dados de falha. Testar com a planilha da Bianca (T140) e o piloto (T143).
+
 **Hipótese (02/12/2026, T138):** o laboratório/país que falta em 14–15% da previsão de vendas pode ser inferido por outras tabelas (recebimento da amostra, operação do cliente, país do Zoho, filial do Protheus), marcado como inferido. Não medido; depende do Caio para a tabela filial → laboratório. Roteiro: [36](36_roteiro_reuniao_caio.md) §3.
 
 ## 3. Descobertas por dados (engenharia reversa)

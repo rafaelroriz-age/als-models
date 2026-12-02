@@ -2012,3 +2012,73 @@ Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente 
 - **Toca:** src/pipeline/laboratorio.py, src/pipeline/dev.py, tests/test_laboratorio.py
 - **Doc:** docs_fabric/36 §3, docs_fabric/04, docs_fabric/13 §2
 - **Pronto:** pedido do usuário (02/12): 14% da previsão de vendas sem país e 15% sem laboratório (R$ 906 mil/mês), porque o laboratório vem só de `amostra.laboratorio_id`. (1) Medir no Fabric quanto cada fonte cobre: `recebimento_amostra(_amostra).laboratorio_id`, laboratório mais usado do cliente em qualquer período, `cliente.operacao_id`, `zoho.accounts.billing_country`/`cod_pais_totvs`, `filial` do Protheus (com tabela filial → laboratório do Caio), `usuario.laboratorio_padrao_id`. (2) Preencher nessa ordem, com coluna `origem_laboratorio` (medido/inferido). (3) Totais sem filtro não mudam; teste antes e depois.
+
+### T139 · Rascunho de previsão + aderência por cliente/família/compartimento (Icaro)
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** humano (Icaro conduz; repositório apoia com consumo Real/Potencial e M4)
+- **Dificuldade:** média
+- **Toca:** docs_fabric/37
+- **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
+- **Pronto:** reunião de 02/12 (pós-entrega). Rascunho apresentado ao grupo com previsão 3/12 meses e aderência nos 3 níveis (37 §3).
+
+### T140 · Planilha de frequência de coleta da Bianca (Caio solicita)
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** média
+- **Toca:** docs_fabric/37
+- **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
+- **Pronto:** reunião de 02/12 (pós-entrega). Planilha recebida, perfilada no doc 04 e frequência por família disponível para T141.
+
+### T141 · Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T140, T142
+- **Ambiente:** humano (depende de T140 e T142)
+- **Dificuldade:** média
+- **Toca:** docs_fabric/37
+- **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
+- **Pronto:** reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4).
+
+### T142 · Alinhar setor/segmento Zoho × S360 (Diego)
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** média
+- **Toca:** docs_fabric/37
+- **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
+- **Pronto:** reunião de 02/12 (pós-entrega). Cobertura de segmento no S360 medida antes/depois, priorizando clientes antigos.
+
+### T143 · Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados)
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T141
+- **Ambiente:** fabric
+- **Dificuldade:** média
+- **Toca:** docs_fabric/37
+- **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
+- **Pronto:** reunião de 02/12 (pós-entrega). Grupo-piloto escolhido; medida em medidas.py e tabela als_fc_*; resultado apresentado (37 R2).
+
+### T144 · Alertas automáticos de queda e compartimento não monitorado para CRM/S360
+- **Status:** todo
+- **Papel:** @engenheiro-ia
+- **Depende:** T141, T143
+- **Ambiente:** humano (depende de T141 e T143)
+- **Dificuldade:** média
+- **Toca:** docs_fabric/37
+- **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
+- **Pronto:** reunião de 02/12 (pós-entrega). Desenho dos alertas por exceção, destino (CRM ao abrir a conta) e ROI rotulado como estimativa (37 R5/R6).
+
+### T145 · Onboarding de clientes que compraram e não enviaram (Max)
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** média
+- **Toca:** docs_fabric/37
+- **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
+- **Pronto:** reunião de 02/12 (pós-entrega). Lista de clientes 'sem primeiro envio' entregue ao Max; rótulo próprio no relatório (37 R4).
