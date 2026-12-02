@@ -127,13 +127,21 @@ def cmd_run(args):
         nome = f"backlog-{t['id']}"
         r_ = rota(t)
         modelo = args.model or r_["model"]
-        cmd = [exe or "claude", "--bg", "-w", nome, "-n", nome, "--model", modelo, "--effort", r_["effort"],
+        # 02/12: `claude -w` cria o worktree a partir de origin/HEAD (3ac19f7f, defasado) e a T136 rodou sobre código
+        # antigo ("sem mudanças"). O worktree sai da main local, criado aqui, e a sessão roda dentro dele.
+        wt = WORKTREES / nome
+        cmd = [exe or "claude", "--bg", "-n", nome, "--model", modelo, "--effort", r_["effort"],
                "--max-budget-usd", r_["budget"], "--permission-mode", "bypassPermissions", "--",PREAMBULO + t["prompt"].strip()]
         rotulo = f"{t['id']}  [{t.get('dificuldade', 'media')} → {modelo}/{r_['effort']}/US${r_['budget']}]"
         if args.dry:
             print(f"  {rotulo} {t['titulo']}")
             continue
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=RAIZ)
+        if not wt.exists():
+            w = git("worktree", "add", "-b", f"worktree-{nome}", str(wt), "main")
+            if w.returncode:
+                print(f"  {rotulo} FALHOU ao criar o worktree: {(w.stdout + w.stderr).strip()[:300]}")
+                continue
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=wt)
         saida = (r.stdout + r.stderr).strip()
         if r.returncode == 0:
             gravar_status(linhas, tarefas, t["id"], "doing")
