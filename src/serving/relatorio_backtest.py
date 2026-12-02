@@ -63,6 +63,127 @@ def tabelas(res: dict) -> dict[str, pd.DataFrame]:
     return out
 
 
+_REGUAS = ("ingenuo_sazonal", "media_movel_3", "media_movel_12")
+_SO_BACKTEST = ("lgbm_cv",)   # derivado que não é adotável em produção (backtest_fabric.DERIVADOS_SO_BACKTEST)
+
+
+def _faixa(s: pd.Series) -> str:
+    """'17–22%' (mínimo e máximo de WAPE por horizonte); um número só quando iguais."""
+    a, b = _pct(s.min()), _pct(s.max())
+    return a if a == b else f"{a[:-1]}–{b}"
+
+
+def _par(a: float, b: float) -> str:
+    """'22,7% contra 22,6%'; com duas casas quando uma casa não mostra a diferença."""
+    casas = 1 if _pct(a, 1) != _pct(b, 1) else 2
+    return f"{_pct(a, casas)} contra {_pct(b, casas)}"
+
+
+def _geral(tabela: pd.DataFrame) -> pd.DataFrame:
+    """Linhas do recorte 'todos os segmentos': TODOS no backtest, 'todos' no contrato `backtest_metricas`.
+    Com várias rodadas (data_corte), fica a mais recente; com vários KPIs, o consumo real."""
+    t = tabela[tabela["segmento"].astype(str).str.upper() == TODOS]
+    if "kpi" in t and (t["kpi"] == "consumo_real").any():
+        t = t[t["kpi"] == "consumo_real"]
+    if "data_corte" in t and len(t):
+        t = t[pd.to_datetime(t["data_corte"]) == pd.to_datetime(t["data_corte"]).max()]
+    return t
+
+
+def _regua(g: pd.DataFrame, venc: pd.DataFrame, nivel: str) -> str | None:
+    v = venc[venc["nivel"] == nivel] if len(venc) and "baseline" in venc else pd.DataFrame()
+    if len(v) and pd.notna(v["baseline"].iat[0]) and v["baseline"].iat[0] in set(g["modelo"]):
+        return v["baseline"].iat[0]
+    b = g[g["modelo"].isin(_REGUAS)]
+    return b.groupby("modelo")["wape"].mean().idxmin() if len(b) else None
+
+
+def _rejeitados(g: pd.DataFrame, adotado: str, regua: str) -> list[str]:
+    """Candidatos (não régua, adotáveis) com WAPE médio menor que o do adotado: os que precisam de explicação."""
+    w = g.groupby("modelo")["wape"].mean()
+    if adotado not in w:
+        return []
+    cand = w[~w.index.isin(_REGUAS + _SO_BACKTEST) & (w.index != adotado) & (w < w[adotado])]
+    return list(cand.sort_values().index[:3])
+
+
+def _por_que_nao(g: pd.DataFrame, nome: str, adotado: str, regua: str) -> str:
+    """Uma frase: o candidato erra menos que o adotado na média, mas não passou o G3 (horizonte perdido para a
+    melhor régua daquele horizonte) e/ou tem viés maior que o da régua. O viés é comparado como em
+    `backtest_fabric.vencedores` (média do módulo do viés de cada horizonte, doc 16 §3)."""
+    c = g[g["modelo"] == nome].set_index("horizonte")
+    melhor = g[g["modelo"].isin(_REGUAS)].groupby("horizonte")["wape"].min()
+    r = g[g["modelo"] == regua]
+    perdeu = [h for h in c.index if h in melhor.index and not c.at[h, "wape"] < melhor.at[h]]
+    vc, vr = c["bias_pct"].mean(), r["bias_pct"].mean()
+    mc, mr = c["bias_pct"].abs().mean(), r["bias_pct"].abs().mean()
+    vies_pior = mc > mr + 1e-9
+    a = g[g["modelo"] == adotado]["wape"]
+    txt = (f"{_nome(nome)} erra {_faixa(c['wape'])} conforme o horizonte (média {_pct(c['wape'].mean(), 1)}), "
+           f"menos que o adotado, {_nome(adotado)} ({_faixa(a)}, média {_pct(a.mean(), 1)}), mas ficou de fora: ")
+    vies = f"viés médio {_pct(vc, 1, True)} contra {_pct(vr, 1, True)} na régua"
+    if abs(abs(vc) - mc) > 5e-4 or abs(abs(vr) - mr) > 5e-4:   # o sinal muda entre horizontes: a regra usa o módulo
+        casas = 1 if _pct(mc, 1) != _pct(mr, 1) else 2          # empate no arredondamento: mostra a diferença
+        vies += f"; em módulo, horizonte a horizonte, {_pct(mc, casas)} contra {_pct(mr, casas)}"
+    motivos = []
+    if perdeu:
+        lst = ", ".join(f"h{int(h)} ({_par(c.at[h, 'wape'], melhor.at[h])})" for h in perdeu)
+        motivos.append(f"perde para a régua em {lst}, e a regra exige ganhar em todos os horizontes (G3)")
+    if vies_pior:
+        motivos.append(f"tem viés maior que o da régua ({vies}), e a regra não aceita trocar a régua por um "
+                       f"modelo mais puxado para {'cima' if vc > 0 else 'baixo'}")
+    else:
+        motivos.append(f"o viés não foi o problema ({vies})")
+    return txt + "; ".join(motivos) + "."
+
+
+def explicacao_niveis(res: dict) -> list[str]:
+    """T135: por que cada nível ficou com o modelo que ficou, com os números do backtest.
+    (1) candidato que erra menos que o adotado na média e foi recusado: qual condição falhou (G3 por horizonte e/ou
+    viés), com o viés de cada um; (2) por que a régua do segmento e a do cliente são diferentes; (3) o ingênuo
+    sazonal (repetir o ano anterior) contra a régua de cada nível: a sazonalidade entra como índice sobre o nível.
+    `res`: {tabela (backtest ou contrato `backtest_metricas`), vencedores}. Lista vazia sem dados."""
+    tab, venc = res.get("tabela"), res.get("vencedores")
+    if tab is None or not len(tab):
+        return []
+    venc = venc if venc is not None else pd.DataFrame()
+    geral = _geral(tab)
+    s, reguas = [], {}
+    for nivel in [n for n in ("segmento", "cliente", "equipamento") if n in set(geral["nivel"])]:
+        g = geral[geral["nivel"] == nivel]
+        regua = _regua(g, venc, nivel)
+        if regua is None:
+            continue
+        reguas[nivel] = (regua, g)
+        v = venc[venc["nivel"] == nivel] if len(venc) else pd.DataFrame()
+        adotado = v["modelo"].iat[0] if len(v) else regua
+        for nome in _rejeitados(g, adotado, regua):
+            s.append(f"**{nivel.capitalize()}, por que não {_nome(nome)}:** " + _por_que_nao(g, nome, adotado, regua))
+    if len({r for r, _ in reguas.values()}) > 1:
+        partes = []
+        for nivel, (regua, g) in reguas.items():
+            w = g[g["modelo"].isin(_REGUAS)].groupby("modelo")["wape"].mean()
+            outras = ", ".join(f"{_nome(m)} {_pct(x, 1)}" for m, x in w.drop(regua).sort_values().items())
+            partes.append(f"no {nivel}, {_nome(regua)} (erro médio {_pct(w[regua], 1)}; {outras})")
+        s.append("**Por que a régua muda de um nível para outro:** a régua de cada nível é a previsão simples que "
+                 "menos errou nele, medida no mesmo backtest: " + "; ".join(partes) + ". O segmento soma muitos "
+                 "clientes e varia pouco de um mês para outro: a média longa filtra o ruído. O cliente muda de "
+                 "patamar (entra, sai, cresce ou encolhe): a média curta acompanha o patamar atual.")
+    ing = [(n, g[g["modelo"] == "ingenuo_sazonal"]["wape"], g[g["modelo"] == r]["wape"], g)
+           for n, (r, g) in reguas.items() if r != "ingenuo_sazonal" and (g["modelo"] == "ingenuo_sazonal").any()]
+    if ing and all(i.mean() > r.mean() for _, i, r, _ in ing):
+        def _pior(i, g):
+            return i.mean() >= g.groupby("modelo")["wape"].mean().max() - 1e-12
+
+        partes = [f"{n} {_faixa(i)} contra {_faixa(r)} da régua" + (", o pior dos modelos" if _pior(i, g) else "")
+                  for n, i, r, g in ing]
+        s.append("**Repetir o ano anterior (ingênuo sazonal):** erra mais que a régua em todos os níveis ("
+                 + "; ".join(partes) + "). Repetir o mês do ano anterior carrega o ruído daquele mês; por isso a "
+                 "sazonalidade entra como índice sobre o nível (média dos últimos 12 meses × índice do mês, "
+                 "`media12_indice`), e não como repetição do ano anterior.")
+    return s
+
+
 def frases(res: dict) -> list[str]:
     v = res["vencedores"]
     s = []
@@ -75,6 +196,7 @@ def frases(res: dict) -> list[str]:
             s.append(f"**{r['nivel'].capitalize()}: {_nome(r['modelo'])}** erra {_pct(r['wape_medio'], 1)} contra "
                      f"{_pct(r['wape_baseline'], 1)} da régua ({_nome(r['baseline'])}): {_pct(ganho)} menos erro, "
                      f"com viés de {_pct(r['vies_medio'], 1, True)}.")
+    s += explicacao_niveis(res)   # T135: candidato recusado (G3/viés), régua por nível, ingênuo sazonal
     cal = res.get("cobertura_calibrada")
     if cal is not None and len(cal):
         s.append(f"**Faixa calibrada:** depois do ajuste, o realizado cai dentro de p10–p90 em "

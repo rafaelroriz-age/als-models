@@ -306,7 +306,8 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         f["pend_achieved_alto"], f["pend_achieved_alto_pct"] = rp[pc_.L_ACHIEVED_ALTO]["n"], rp[pc_.L_ACHIEVED_ALTO]["pct"]
     fv = saidas.get("forecast_vendas")
     f["tem_vendas"] = bool(fv is not None and len(fv)) or "forecast_vendas" in (ex.get("fora_da_rodada") or {})
-    _extras(f, ex, hoje)
+    bm = saidas.get("backtest_metricas")
+    _extras(f, ex if bm is None or "backtest_metricas" in ex else {**ex, "backtest_metricas": bm}, hoje)
     out["fatos"] = f
     return out
 
@@ -348,6 +349,10 @@ def _extras(f: dict, ex: dict, hoje: pd.Timestamp | None = None) -> None:
     v = ex.get("vencedores")
     if v is not None and len(v):
         f["venc"] = v.to_dict("records")
+        bm = ex.get("backtest_metricas")   # T135: por que cada nível ficou com o modelo que ficou (G3 + viés)
+        if bm is not None and len(bm):
+            from src.serving.relatorio_backtest import explicacao_niveis
+            f["explica_niveis"] = explicacao_niveis({"tabela": bm, "vencedores": v})
     c = ex.get("cobertura_calibrada")
     if c is not None and len(c):
         f["cob_min"], f["cob_max"] = c["cobertura_calibrada"].min(), c["cobertura_calibrada"].max()

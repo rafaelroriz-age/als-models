@@ -150,6 +150,64 @@ Os atributos ficam porque a T127 pede, mas não mudam o LightGBM do cliente. O v
 - o `mes_alvo`/`lag_12_alvo` sem vazamento;
 - o LightGBM aprendendo o vale.
 
+## Segmentos unificados no backtest e a escolha explicada por nível (T135, 02/12/2026)
+
+**Rótulos.** O `backtest_metricas` dos cortes 01/10 (local) e 01/11 (Fabric, `resultados_0112_1949`) trazia "Mid Stream" e "Mid-stream", "Extraction Up Stream" e "Extraction (Up-stream)" como segmentos diferentes. Agora `backtest_fabric.unificar_segmentos` passa todo rótulo por `comparacao.rotular_segmento` e `potencial.normalizar_segmento` (T115), em `series_por_nivel` e em `rodar`. No nível segmento as séries de grafias diferentes são somadas mês a mês antes de prever. Base local (corte 01/10): 32 séries de segmento passam a 30. Os clientes ficam com os mesmos 30 rótulos.
+
+**Backtest local com os rótulos unificados** (`scripts/backtest_local.py --corte 2026-10-01 --desde 2022-10-01 --max-series-lgbm 1500 --lote 500 --sufixo _t135`). O nível segmento terminou inteiro, os 7 modelos. No cliente terminaram as três réguas e o Theta. O sistema encerrou a rodada por falta de memória no LightGBM do cliente, com outros jobs na máquina, e ela não foi repetida. Os checkpoints `*_rot.parquet` ficaram em `data/resultados/backtest_local_202610/_ckpt/`. Segmento = TODOS, h1–h6:
+
+| Nível | Modelo | WAPE por horizonte | WAPE médio | Viés médio | Viés em módulo (regra) |
+|---|---|---|---|---|---|
+| segmento | media12_indice | 16–22% | 18,2% | +3,4% | 3,7% |
+| segmento | lgbm | 18–23% | 20,7% | +10,0% | 10,0% |
+| segmento | theta | 15–26% | 22,5% | +7,0% | 7,0% |
+| segmento | media_movel_12 (régua, adotado) | 20–26% | 23,0% | +8,8% | 9,4% |
+| segmento | ingenuo_sazonal | 23–29% | 24,5% | +7,4% | 7,4% |
+| segmento | media_movel_3 | 21–32% | 29,0% | +0,4% | 6,8% |
+| segmento | sazonal_tendencia | 22–38% | 31,5% | +15,6% | 15,6% |
+| cliente | media_movel_3 (régua) | 41–52% | 49,3% | +1,8% | 6,6% |
+| cliente | media_movel_12 | 49–52% | 50,0% | +12,1% | 12,1% |
+| cliente | theta | 40–57% | 50,4% | +14,9% | 14,9% |
+| cliente | ingenuo_sazonal | 59–67% | 61,6% | +11,8% | 11,8% |
+
+Com a unificação, o segmento quase não muda: LightGBM 20,5% → 20,7% e viés +10,6% → +10,0%; as réguas, o Theta e o `media12_indice` ficam iguais na 1ª casa, e o `sazonal_tendencia` vai de 31,6% a 31,5%. A escolha não muda: segmento na MM12, cliente no LightGBM (rodada completa do 01/10, sem unificação).
+
+**Por que o LightGBM não fica no segmento.** A regra (doc 16 §3, `backtest_fabric.vencedores`) pede duas coisas. O candidato tem de errar menos que a melhor régua em **todos** os horizontes (G3). E o viés médio em módulo, horizonte a horizonte, não pode passar o da régua. Nos dados que existem localmente, o LightGBM falha nas duas condições:
+
+- **Corte 01/10, rótulos unificados.** Perde no h4 (22,6% × 22,6%, empate, e o G3 exige ganhar), no h5 (22,1% × 20,9%) e no h6 (20,5% × 19,5%). Viés: 10,0% contra 9,4% da MM12.
+- **Corte 01/11 (Fabric).** Erra 18,0–18,9% contra 18,5–24,6% da MM12, mas perde no h6 (18,9% × 18,5%). Viés em módulo: 6,83% contra 6,82% (média com sinal: +6,8% × +4,1%). O viés da MM12 troca de sinal no h4–h6: +16,9% no h1 e −5,0% no h6.
+
+O enunciado da T135 ("LightGBM 17–22% em todos os horizontes contra MM12 20–24%; o motivo é o viés") vem de uma rodada que não está em `data/`. Nos cortes 01/10 e 01/11 o motivo é o G3 e também o viés. Por isso o texto não traz motivo fixo: `relatorio_backtest.explicacao_niveis` calcula, para cada candidato que erra menos que o adotado na média, os horizontes perdidos e o viés de cada um. A frase entra no relatório do backtest (`frases`) e no técnico do consumo (Confiabilidade, `relatorio._extras` com o `backtest_metricas` da rodada). O `media12_indice` também é explicado: perde só no h6 (21,6% × 19,5%) e o viés não é o problema (3,7% × 9,4%). É o ponto aberto da T127.
+
+**Por que a régua muda de nível.** A régua é, em cada nível, a previsão simples de menor WAPE médio no mesmo backtest:
+
+- **Segmento: MM12** 23,0%, contra 24,5% do ingênuo e 29,0% da MM3. No corte 01/11: 21,3% × 23,7% × 27,4%.
+- **Cliente: MM3** 49,3%, contra 50,0% da MM12 e 61,6% do ingênuo. No corte 01/11: 46,6% × 47,2% × 59,3%.
+
+No cliente a diferença entre MM3 e MM12 é pequena (0,6–0,7 p.p.), mas o viés pesa a favor da MM3: +1,8% × +12,1%. O texto do técnico dá os números de cada régua e a leitura: o segmento soma muitos clientes, e a média longa filtra o ruído; o cliente muda de patamar, e a média curta acompanha o atual.
+
+**Ingênuo sazonal puro (repetir o ano anterior).** Erra mais que a régua nos dois níveis e nos dois cortes:
+
+| Corte | Segmento: ingênuo × régua (MM12) | Cliente: ingênuo × régua (MM3) |
+|---|---|---|
+| 01/10 local | 23–29% (média 24,5%) × 20–26% (23,0%) | 59–67% (61,6%) × 41–52% (49,3%) |
+| 01/11 Fabric | 23–26% (23,7%) × 18–25% (21,3%) | 57–63% (59,3%) × 40–50% (46,6%) |
+
+No cliente ele é o pior dos modelos do 01/11 e o segundo pior do 01/10 (só o `sazonal_tendencia` erra mais, 66,7%). No segmento fica no meio: MM3 e `sazonal_tendencia` erram mais. Isso é evidência de que a sazonalidade da T127 entra como **índice sobre o nível** (`media12_indice`: 18,2% no segmento, o menor WAPE médio) e não como repetição do ano anterior: repetir o mês t − 12 carrega o ruído daquele mês, e multiplicá-lo pela tendência a/a (`sazonal_tendencia`) piora ainda mais.
+
+**Testes.** `tests/test_t135_backtest_segmentos.py` (13) cobre:
+
+- grafias somadas no segmento e rótulos de cliente unificados;
+- `rodar` com série crua;
+- nulo, traço e ponto final;
+- idempotência;
+- LightGBM recusado por viés, com o viés de cada um;
+- horizonte perdido quando o motivo é o G3;
+- viés comparado em módulo por horizonte, como na regra;
+- empate no arredondamento;
+- tabela do contrato (`segmento = 'todos'`);
+- frase no técnico do consumo.
+
 ## Faixas p10–p90 até 12 meses nos três níveis (T132, 02/12/2026)
 
 **Problema (auditoria de 01/12, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3).** O backtest mede h1–h6 e a previsão vai até h12. Do 7º ao 12º mês não havia calibração:

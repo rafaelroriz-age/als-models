@@ -114,6 +114,26 @@ Testes: `tests/test_totais_relatorio.py` e `tests/test_fabric_colar.py`. Suíte:
 
 **02/12 (T126):** o teto de sanidade do fechamento (D45, T121) também vale na série que entra nos modelos. `acompanhamento.completar(..., teto=True)` (padrão; `teto=False` é o T63 puro) usa `acompanhamento.fatores_modelo`: por mês fechado, fator da curva (`fatores_completude`); o total (nível `total`, ou Σ clientes, ou Σ segmentos) é limitado por `teto_fechamento` (maduros = meses ≥ `FRACAO_ALERTA` 90% lançados na leitura); cada segmento pelo próprio teto e pelo fator do total; cliente e equipamento ficam com o fator do total (o do segmento cortava clientes quando a série do cliente não soma a do segmento: quebrava `test_t106_mes_alerta`); o teto nunca leva o fator abaixo de 1. `log_completude` + `texto_log_completude` dão, mês a mês, fração lançada, fator da curva, fator aplicado, teto e se cortou; o `als_50` imprime esse log no lugar do antigo "fator de completude (últimos 3 meses)". Caso de 01/12 reconstruído (total do técnico, curva de 24/11, leitura 01/12): nov/26 entrava com 99,4 mil (fator 1,750) e agora entra com **81,5 mil** (fator 1,435, teto cortou); set e out passam só pela curva (1,011 e 1,060). Média de 12 meses (dez/25–nov/26) do total que entra nos modelos: 78,0 mil → **76,6 mil**, contra 75,3 mil nos 12 meses fechados (+3,6% → +1,6%). Testes: `tests/test_t126_completude_modelo.py` (9; curva sintética que dobra o mês fica ≤ teto). `python -m pytest` em 02/12 no worktree: suíte inteira com 2 falhas, `test_t106_mes_alerta::test_gerar_nao_alerta_o_mes_cru` (corrigida: era o fator do segmento no cliente) e `test_layout_als::test_pagina_padrao_als` (só ambiente: o logo é lido de `data/assets` relativo ao repositório, ausente no worktree); depois da correção, `test_t126` + `test_t106` + `test_dev` + `test_t121` = 54 passed (a segunda rodada inteira foi interrompida por falta de memória da máquina).
 
+**02/12 (T135):** segmentos unificados no backtest e escolha explicada por nível. Os números estão em [05](05_criterios_sucesso.md), seção T135.
+
+- **`src/pipeline/backtest_fabric.py`.**
+  - `rotulos_unificados(seg)`: `comparacao.rotular_segmento` e depois `potencial.normalizar_segmento`, calculados só nos valores distintos (`pd.factorize`).
+  - `unificar_segmentos(s, nivel)`: no nível segmento, o id vira o rótulo e as grafias são somadas mês a mês; nos outros níveis, só a coluna `segmento` muda. É idempotente.
+  - Chamado em `series_por_nivel`, antes do estrato da amostra de equipamentos, e em `rodar`, para séries montadas fora dela, como no `backtest_local.py`. O `segmento` das previsões também passa por `rotulos_unificados`.
+- **`src/serving/relatorio_backtest.py`.**
+  - `explicacao_niveis(res)` aceita a tabela do backtest (TODOS) ou o contrato `backtest_metricas` ('todos', corte mais recente, `consumo_real`). Para cada nível escreve até 3 frases sobre os candidatos que erram menos que o adotado na média e ficaram de fora. Cada frase dá os horizontes perdidos para a melhor régua (G3) e o viés de cada um, com média e módulo por horizonte, como em `vencedores`. Mostra duas casas quando uma não mostra a diferença.
+  - A mesma função escreve a frase "por que a régua muda de um nível para outro", com o WAPE médio das réguas de cada nível, e a do ingênuo sazonal contra a régua.
+  - Entra em `frases` e, por ela, no markdown e no HTML do `als_52`.
+- **Técnico do consumo.** `relatorio.resumo` passa o `backtest_metricas` das saídas para `_extras`, que grava `fatos["explica_niveis"]` quando há `vencedores`. `relatorio_texto.confiabilidade` acrescenta as frases depois do "Confiabilidade (nível)".
+- **`scripts/backtest_local.py`.**
+  - `--sufixo` muda a pasta de saída (ex.: `_t135`).
+  - Checkpoints com `_rot` no nome: os antigos têm as grafias cruas e não são reaproveitados.
+  - Rodada de 02/12: segmento completo; no cliente, réguas e Theta. O sistema encerrou a rodada por falta de memória no LightGBM do cliente (outros jobs na máquina), e ela não foi repetida.
+- **Testes.** `tests/test_t135_backtest_segmentos.py`: 13 passed.
+  - `python -m pytest` inteiro em 02/12 no worktree, com `ALS_PASTA_DADOS`: 794 passed, 5 skipped, 3 failed, em 19 min. Nenhuma das falhas vem da T135:
+    - `test_layout_als::test_pagina_padrao_als`: é o ambiente; o logo vem de `data/assets`, ausente no worktree.
+    - `test_serving::test_consultas_rodam_e_batem_com_o_parquet[real]` e `test_dashboard_das_saidas_do_parquet[real]`: o `alertas.parquet` local é anterior à T131 e não tem `data_corte`, que o contrato agora exige. Passam quando a saída for regerada.
+
 **02/12 (T132):** faixas p10–p90 até 12 meses nos três níveis. A medição está em [05](05_criterios_sucesso.md), seção T132.
 
 - **`src/models/calibracao.py`.**

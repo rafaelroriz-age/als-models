@@ -408,6 +408,7 @@ def confiabilidade(f: dict) -> list[str]:
         if v.get("wape_baseline") and v["modelo"] != v.get("baseline"):
             txt += f", contra {_pct(v['wape_baseline'], 1)} da régua `{v['baseline']}`"
         s.append(txt + ".")
+    s += f.get("explica_niveis") or []   # T135: candidato recusado (G3/viés), régua por nível, ingênuo sazonal
     if f.get("cob_frase"):
         s.append(f"**Faixa p10–p90 calibrada:** {f['cob_frase']}.")   # T128: medidas.frase_cobertura
     for e in f.get("erro_snap", []):
