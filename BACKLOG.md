@@ -1948,7 +1948,7 @@ Tarefa T133 do BACKLOG.md. Leia AGENTS.md e os itens "Não capturado", "linha de
 ```
 
 ### T134 · Referências externas e artefatos para fechar a auditoria
-- **Status:** doing
+- **Status:** blocked
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
