@@ -1934,7 +1934,7 @@ Tarefa T132 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/models/calibracao
 ```
 
 ### T133 · Consumo: "não capturado", potencial por filtro, alertas e borda de 20%
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** T128
 - **Ambiente:** offline
