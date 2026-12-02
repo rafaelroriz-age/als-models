@@ -2002,3 +2002,13 @@ Tarefa T136 do BACKLOG.md. Leia AGENTS.md, docs_fabric/19 §4 e docs_fabric/26 �
 ```text
 Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente `s360:<id>` (sem ponte com o Zoho) mostrar o nome do S360 (razao_social, senão nome, da bronze_s360.cliente) em vez do código, sem mudar chave nem números. A pendência "só pelo ID" vira "sem ponte com o Zoho" com nome. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
+
+### T138 · Laboratório e país inferidos por outras tabelas (vendas sem laboratório)
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** decisão do Caio (36 §4, itens 1–2)
+- **Ambiente:** fabric
+- **Dificuldade:** média
+- **Toca:** src/pipeline/laboratorio.py, src/pipeline/dev.py, tests/test_laboratorio.py
+- **Doc:** docs_fabric/36 §3, docs_fabric/04, docs_fabric/13 §2
+- **Pronto:** pedido do usuário (02/12): 14% da previsão de vendas sem país e 15% sem laboratório (R$ 906 mil/mês), porque o laboratório vem só de `amostra.laboratorio_id`. (1) Medir no Fabric quanto cada fonte cobre: `recebimento_amostra(_amostra).laboratorio_id`, laboratório mais usado do cliente em qualquer período, `cliente.operacao_id`, `zoho.accounts.billing_country`/`cod_pais_totvs`, `filial` do Protheus (com tabela filial → laboratório do Caio), `usuario.laboratorio_padrao_id`. (2) Preencher nessa ordem, com coluna `origem_laboratorio` (medido/inferido). (3) Totais sem filtro não mudam; teste antes e depois.

@@ -96,6 +96,8 @@ Base: protótipo (a) da T20 (`src/serving/dashboard.py`, dados sintéticos, sem 
 
 **Pendente:** medir CU e latência reais de consulta com as saídas da T15/T16 (T33 e T35, Fase 5b). O contrato `als_*` da T21 muda com D13: nada de tabela permanente, então a T28 redefine o contrato como pré-consultas `v_als_*` e arquivos em `saida/`. O quadro acima assumiu `als_*` na Gold e DirectLake; com D14 a opção (b) começa em Import.
 
+**Hipótese (02/12/2026, T138):** o laboratório/país que falta em 14–15% da previsão de vendas pode ser inferido por outras tabelas (recebimento da amostra, operação do cliente, país do Zoho, filial do Protheus), marcado como inferido. Não medido; depende do Caio para a tabela filial → laboratório. Roteiro: [36](36_roteiro_reuniao_caio.md) §3.
+
 ## 3. Descobertas por dados (engenharia reversa)
 
 Não dependem de resposta do negócio; saem das planilhas, artefatos e tabelas.
