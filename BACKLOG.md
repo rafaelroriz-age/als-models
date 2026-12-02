@@ -1524,7 +1524,7 @@ Tarefa T102 do BACKLOG.md (concluída).
 ```
 
 ### T103 · Pipelines als_pl_mensal e als_pl_diaria no Fabric, agendadas
-- **Status:** doing
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** T102
 - **Ambiente:** humano
