@@ -1920,7 +1920,7 @@ Tarefa T131 do BACKLOG.md. Leia AGENTS.md, src/serving/gold.py, scripts/conferir
 ```
 
 ### T132 · Faixas p10–p90 que abrem com o horizonte em todos os níveis
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T127, T128
 - **Ambiente:** offline
