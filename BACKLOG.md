@@ -1962,7 +1962,7 @@ Tarefa T134 do BACKLOG.md. Leia AGENTS.md e docs_fabric/18. Prepare (sem enviar)
 ```
 
 ### T135 · Backtest com os segmentos unificados e régua de segmento revista
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T127
 - **Ambiente:** offline
