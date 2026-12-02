@@ -79,6 +79,25 @@ Como os semânticos são montados:
 
 **Estilo (D37, T92).** Os quatro seguem a referência `relatorio_entrada_producao.html`: `src/serving/layout_als.py` (cabeçalho, navegação, cartões, painel de filtros, capa de PDF) e `src/serving/viz_als.py` (Plotly, paleta e base comum). Os executivos têm filtros (laboratório, segmento, classe, porte, alerta, ação, cliente) e, por isso, JavaScript.
 
+**Linguagem (T136, 02/12/2026).** Os quatro falam português claro, para quem não é da área de dados. Os rótulos vêm de um glossário único em código, `src/serving/glossario.py`, usado pelo Python dos 4 e pelo JavaScript dos executivos (`window.ALS.G`, em `viz_als.JS_BASE`):
+
+| Antes | Agora |
+|---|---|
+| % Achieved | % do potencial atingido (curto: "% do potencial") |
+| churn (classe / componente) | Parado (cliente perdido) / perda com clientes perdidos |
+| Forecast, Forecast 27 | previsão; a planilha aparece uma vez só, entre parênteses: "planilha comercial (Forecast 27)" |
+| backtest | teste no passado |
+| benchmark, gap | referência, potencial não capturado / diferença |
+| top 10 | 10 maiores |
+| lgbm / LightGBM | modelo de aprendizado de máquina |
+| p10 / p50 / p90 (executivos) | cenário baixo / provável / alto; faixa provável |
+| sem_segmento | Sem segmento |
+| recorrente_base, nao_recorrente, var_mercado, faturamento_p10… | base recorrente, não recorrente, variação de mercado, cenário baixo… |
+
+Nos executivos também saíram WAPE, G4/G5, D2/D3, T53, quantil, horizonte e identificadores de código. No técnico as siglas ficam, explicadas na primeira vez (p50 = cenário provável; WAPE = soma dos erros ÷ soma do realizado; G4 = formato das saídas; G5 = faixa provável), e nomes de tabela e de checagem do apêndice vão em `<code>`.
+
+Checagem: `python scripts/conferir_saida.py --html PASTA` ganhou `estrangeirismo` (nos 4) e `jargao` (nos executivos). Ela lê o texto que o leitor vê: a página, os textos do JavaScript do relatório (sem a biblioteca Plotly), os rótulos dos dados embutidos e dos gráficos; texto em `<code>` não conta. Nos HTML de 01/12 (`data/resultados/resultados_0112_1949`), os 4 reprovam: consumo técnico com 46 termos (Achieved 23×, backtest 7×, top 10 7×, benchmark 3×…), consumo executivo com 18 estrangeirismos e 46 termos de jargão (sem_segmento 25×, p10/p50/p90 16×, quantis 2×…), vendas executivo com 7 e 14 (churn 4×, backtest 2×, p10/p50/p90 9×, D3 2×…) e vendas técnico com 14 (Forecast 6×, backtest 4×, churn 4×). Regerados com o código atual a partir dos parquets da mesma pasta, os 4 passam, com **os mesmos números**: totais de conferência, dados embutidos dos executivos, gráficos e células numéricas das tabelas idênticos (teste `tests/test_t136_linguagem.py`, com a impressão numérica gravada antes da mudança em `tests/t136_numeros_antes.json`). Pytest em 02/12 (por partes, a máquina não aguenta a suíte inteira de uma vez com outros jobs): todos passam, menos 8 que já falhavam no commit base 624ea9c8 (5 da T135 reaberta, `test_layout_als::test_pagina_padrao_als` e os 2 `test_serving[real]`, que pedem `data_corte` nos alertas reais).
+
 Os relatórios recebem dataframes e não sabem de onde os dados vieram. Valem para os quatro:
 - são estáveis: a mesma entrada gera o mesmo arquivo;
 - têm testes em `tests/`;

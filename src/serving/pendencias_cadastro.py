@@ -37,7 +37,7 @@ TITULOS = {L_SEM_PONTE: "Clientes S360 sem cadastro no Zoho (sem ponte)",
            L_DUPLICADO: "Rótulos de segmento quase duplicados",
            L_SO_ID: "Clientes que aparecem só pelo ID (sem nome)",
            L_NOME_REPETIDO: "Nomes repetidos com IDs diferentes ou raiz de CNPJ fictícia",
-           L_ACHIEVED_ALTO: "Clientes com % Achieved acima de 300%"}
+           L_ACHIEVED_ALTO: "Clientes com % do potencial atingido acima de 300%"}   # T136: sem estrangeirismo
 LIMITE_ACHIEVED = 3.0   # T122: realizado 12m acima de 3× o potencial 12m
 RX_ID_CRU = re.compile(r"(s360|zoho|protheus):\S+")
 RAIZES_FICTICIAS = {"12345678"}
@@ -214,7 +214,7 @@ def _achieved_alto(b: pd.DataFrame) -> pd.DataFrame:
     pot = b["potencial_12m"]
     d = b[(pot > 0) & (b["amostras_12m"] > LIMITE_ACHIEVED * pot)].copy()
     d["nome"] = [rotulo_cliente(n, k) for n, k in zip(d["nome"], d["chave"], strict=True)]
-    d["detalhe"] = [f"% Achieved {_fmt(r / p * 100)}% ({_fmt(r)} amostras em 12 meses para potencial {_fmt(p)}): a "
+    d["detalhe"] = [f"% do potencial atingido {_fmt(r / p * 100)}% ({_fmt(r)} amostras em 12 meses para potencial {_fmt(p)}): a "
                     "frota cadastrada não explica o volume (frota de terceiros ou equipamento sem cadastro); conferir "
                     "os equipamentos no S360" for r, p in zip(d["amostras_12m"], d["potencial_12m"], strict=True)]
     return d

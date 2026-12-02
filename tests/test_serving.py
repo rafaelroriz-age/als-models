@@ -213,7 +213,7 @@ def test_caixa_como_ler_no_topo_do_relatorio(dados):
     linhas = como_ler(f)
     assert len(linhas) == 5
     texto = " ".join(linhas)
-    for termo in ("faixa", "potencial", "% Achieved", "alerta", "sem segmento", "laboratório", "ação sugerida"):
+    for termo in ("faixa", "potencial", "% do potencial atingido", "alerta", "sem segmento", "laboratório", "ação sugerida"):
         assert termo in texto.lower() or termo in texto, termo
     assert not re.search(r"\b[a-z]+_[a-z_]+\b", texto), texto        # sem nome de função ou coluna
     assert "nan" not in texto.lower()

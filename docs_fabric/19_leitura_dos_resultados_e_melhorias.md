@@ -72,6 +72,8 @@ Quem abre o notebook quer saber três coisas: **quanto vem pela frente, quanto e
 | 7. Cuidados de leitura | O que pode enganar | Gerados a partir dos dados: peso do `sem_segmento`, tendência ignorada, largura da faixa, último mês abaixo da média, alertas com mês ≈ 0, o que está fora da versão |
 | 8. Apêndice técnico | Está íntegro? | G4, linhas por tabela, níveis (recolhido no HTML) |
 
+**Linguagem (T136, 02/12/2026).** A tabela acima usa os nomes antigos das seções; nos HTML eles agora vêm do glossário único (`src/serving/glossario.py`, detalhe no [26](26_entrega_final_relatorios.md) §3): "% Achieved" virou "% do potencial atingido", "backtest" virou "teste no passado", "benchmark" virou "referência", "top 10" virou "10 maiores", "sem_segmento" virou "Sem segmento" e o cenário central virou "cenário provável". Regra de escrita que vale para todas as seções: número primeiro, depois o que significa e o que fazer; sem estrangeirismo nos 4 relatórios; nos executivos, sem siglas (p10/p50/p90, WAPE, G4/G5, D3, H1) nem identificador de código; no técnico, sigla explicada na primeira vez e detalhe no apêndice. A frase repetida dos "dois churns" no técnico de vendas saiu (fica só na seção de classes). `conferir_saida.py --html` reprova quem fugir da regra (checagens `estrangeirismo` e `jargao`).
+
 **Para apresentar (3 mensagens):**
 1. "Pelo histórico, os próximos 3 meses ficam perto de 198 mil amostras. A régua atual repete o ano anterior e o ano caiu cerca de 6%, então o número real tende a ser menor."
 2. "A frota ativa comportaria cerca de 1,08 milhão de amostras por ano. Fazemos 84% disso, e o espaço está concentrado em Sugar cane e Mobile."

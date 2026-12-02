@@ -131,7 +131,7 @@ def _fora(f):
 def test_fora_desta_versao_sem_kpi2_quando_ha_vendas():
     fv = pd.DataFrame({"data_corte": [CORTE], "periodo": [CORTE]})
     f = _fatos({"forecast_consumo": _fc(), "forecast_vendas": fv})
-    assert "KPI 2" not in _fora(f) and "churn de compartimento" in _fora(f)
+    assert "KPI 2" not in _fora(f) and "compartimentos que deixam de ser amostrados" in _fora(f)
     assert "KPI 2" in _fora(_fatos())
     # forecast_vendas descartado por ser de outra rodada (T105): o KPI 2 existe, só não é desta leitura
     f = _fatos(fora_da_rodada={"forecast_vendas": "2026-11-01"})

@@ -10,17 +10,16 @@ from __future__ import annotations
 import pandas as pd
 
 from src.backtest.comparacao import TODOS
+from src.serving import glossario
 from src.serving.relatorio_html import _md_inline, _tab_html
 from src.serving.relatorio_texto import _md, _pct
 
-_NOMES = {"ingenuo_sazonal": "ingênuo sazonal (repete o ano anterior)", "media_movel_3": "média dos últimos 3 meses",
-          "media_movel_12": "média dos últimos 12 meses", "theta": "Theta", "tsb": "TSB (demanda intermitente)",
-          "lgbm": "LightGBM global com faixa",
+_NOMES = {"lgbm": f"{glossario.MODELO_ML} com faixa",   # T136: demais nomes pelo glossário único
           "sazonal_tendencia": "ano anterior × tendência a/a", "media12_indice": "média 12 meses × índice sazonal"}
 
 
 def _nome(m: str) -> str:
-    return _NOMES.get(m, m)
+    return _NOMES.get(m) or glossario.modelo(m)
 
 
 def tabelas(res: dict) -> dict[str, pd.DataFrame]:
@@ -101,7 +100,7 @@ def frases(res: dict) -> list[str]:
 
 def markdown(res: dict) -> str:
     t = tabelas(res)
-    p = ["## ALS OilModel: backtest do consumo (quão bem cada modelo previu o passado)", "",
+    p = [f"## ALS OilModel: {glossario.TESTE_PASSADO} do consumo (quão bem cada modelo previu o passado)", "",
          "Cada modelo foi treinado em cortes passados e comparado com o que aconteceu depois (1 a 6 meses à frente). "
          "Erro = WAPE (soma dos erros ÷ soma do realizado). Só é adotado o modelo que erra menos que a régua em todos "
          "os horizontes sem aumentar o viés (doc 16).", "", "### Decisão", ""]
@@ -118,7 +117,7 @@ def markdown(res: dict) -> str:
 
 def html(res: dict) -> str:
     t = tabelas(res)
-    corpo = ["<h2>ALS OilModel · backtest do consumo</h2><p>Cada modelo foi treinado em cortes passados e comparado "
+    corpo = [f"<h2>ALS OilModel · {glossario.TESTE_PASSADO} do consumo</h2><p>Cada modelo foi treinado em cortes passados e comparado "
              "com o que aconteceu depois. Erro = WAPE. Só é adotado o modelo que erra menos que a régua em todos os "
              "horizontes sem aumentar o viés.</p><h3>Decisão</h3><ul>"
              + "".join(f"<li>{_md_inline(x)}</li>" for x in frases(res)) + "</ul>" + _tab_html(t["decisao"]),

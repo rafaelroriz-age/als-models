@@ -4,6 +4,8 @@ Mesmo conteúdo do relatório do notebook (G4, Como ler, resumo, como chegamos, 
 alertas, cuidados e apêndice técnico), com o cabeçalho, a navegação, os cartões e a capa de PDF do layout ALS e os
 gráficos em Plotly no estilo da referência (`relatorio_entrada_producao.html`). Grava `relatorio_tecnico.html`.
 Sem internet o Plotly não carrega: os gráficos mostram um aviso e as tabelas continuam com todos os números.
+T136: rótulos do glossário único (`glossario`), sem estrangeirismo; nomes de tabela e de checagem do apêndice vão em
+<code> (identificadores, não texto).
 """
 from __future__ import annotations
 
@@ -13,7 +15,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from src.serving import layout_als, medidas, totais_relatorio, viz_als
+from src.serving import glossario, layout_als, medidas, totais_relatorio, viz_als
 from src.serving.relatorio_texto import (
     MESES_PREV,
     TOP,
@@ -37,12 +39,15 @@ ARQUIVO_HTML = "relatorio_tecnico.html"
 C = viz_als.CORES
 
 
-def _tab_html(df: pd.DataFrame) -> str:
+def _tab_html(df: pd.DataFrame, codigo: tuple[str, ...] = ()) -> str:
+    """Tabela HTML; as colunas de `codigo` (identificadores: nome de tabela, checagem) vão em <code>."""
     if df is None or df.empty:
         return "<p><i>(vazio)</i></p>"
     num = [" class='r'" if pd.api.types.is_numeric_dtype(df[c]) else "" for c in df.columns]
+    cod = [c in codigo for c in df.columns]
     cab = "".join(f"<th{n}>{_h.escape(str(c))}</th>" for c, n in zip(df.columns, num))
-    lin = "".join("<tr>" + "".join(f"<td{n}>{_h.escape(_fmt(v))}</td>" for v, n in zip(r, num))
+    cel = lambda v, k: f"<code>{_h.escape(_fmt(v))}</code>" if k and not _vazio(v) else _h.escape(_fmt(v))  # noqa: E731
+    lin = "".join("<tr>" + "".join(f"<td{n}>{cel(v, k)}</td>" for v, n, k in zip(r, num, cod))
                   + "</tr>" for r in df.itertuples(index=False))
     return f"<div class='scroll'><table><thead><tr>{cab}</tr></thead><tbody>{lin}</tbody></table></div>"
 
@@ -79,8 +84,8 @@ def _cartoes(f: dict) -> str:
         ate = f"amostras até {_mes(f['fim_12m'])}" if f.get("fim_12m") is not None else "amostras"
         c.append(_kpi("Realizado últimos 12 meses", _mil(f["real_12m"]), ate, sub))
     if f.get("pot_12m_pa"):
-        c.append(_kpi("% Achieved", _pct(f["real_12m_pa"] / f["pot_12m_pa"]), f"potencial {_mil(f['pot_12m_pa'])}/ano",
-                      f"{_mil(f.get('gap_total'))} não capturadas"))
+        c.append(_kpi(glossario.PCT_POTENCIAL, _pct(f["real_12m_pa"] / f["pot_12m_pa"]),
+                      f"potencial {_mil(f['pot_12m_pa'])}/ano", f"{_mil(f.get('gap_total'))} não capturadas"))
     if f.get("alertas") is not None:
         conf = f", {f['alerta_confirmar']} meses seguidos" if (f.get("alerta_confirmar") or 1) > 1 else ""
         c.append(_kpi("Alertas de queda > 20%", _n(f["alertas"]),
@@ -124,7 +129,7 @@ def _grafico_total(serie: pd.DataFrame, corte) -> str:
                        "x1": f"{pd.Timestamp(corte):%Y-%m-%d}", "y0": 0, "y1": 1,
                        "line": {"color": C["neutro"], "width": 1, "dash": "dot"}}]}
     return viz_als.figura("g-total", "Total mensal: realizado e previsão", tr, lay, altura=360,
-                          nota="Linha azul: amostras realizadas. Tracejado laranja: previsão (cenário central). Área "
+                          nota="Linha azul: amostras realizadas. Tracejado laranja: previsão (cenário provável). Área "
                                "laranja: faixa provável (p10–p90). O potencial aparece ao clicar na legenda.")
 
 
@@ -153,12 +158,17 @@ def _grafico_segmentos(seg: pd.DataFrame) -> str:
 
 def _grafico_faixas(fx: pd.DataFrame) -> str:
     cores = [C["bad"], C["warn"], C["ok"], C["navy"]]
-    tr = [{"type": "bar", "x": [str(v) for v in fx["faixa de % Achieved"]], "y": [int(v) for v in fx["clientes"]],
+    from src.serving.relatorio import COL_FAIXA
+    tr = [{"type": "bar", "x": [str(v) for v in fx[COL_FAIXA]], "y": [int(v) for v in fx["clientes"]],
            "marker": {"color": cores[:len(fx)]}, "text": [_n(v) for v in fx["clientes"]], "textposition": "outside",
            "cliponaxis": False, "hovertemplate": "%{x}: %{y:,.0f} clientes<extra></extra>"}]
-    return viz_als.figura("g-faixas", "Clientes por faixa de % Achieved", tr,
+    return viz_als.figura("g-faixas", f"Clientes por faixa de {glossario.ROTULOS_JS['pct_pot']}", tr,
                           {"showlegend": False, "margin": {"l": 60, "r": 20, "t": 24, "b": 40},
                            "yaxis": {"title": {"text": "clientes"}}}, altura=300)
+
+
+_COLS_APENDICE = {"periodo min": "primeiro mês", "periodo max": "último mês", "data_corte min": "corte (mín.)",
+                  "data_corte max": "corte (máx.)", "nivel": "nível", "gate": "validação"}
 
 
 def _sec(titulo: str, corpo: str, sid: str = "") -> str:
@@ -177,12 +187,13 @@ def render(t: dict) -> str:
     ok = f["g4_ok"]
     li = lambda xs: "<ul class='tight'>" + "".join(f"<li>{_md_inline(x)}</li>" for x in xs) + "</ul>"  # noqa: E731
     corte = f"{f['corte']:%d/%m/%Y}" if f.get("corte") is not None else ""
-    chip = (f"<span class='chip {'ok' if ok else 'bad'}'>Contrato G4: {'APROVADO' if ok else 'REPROVADO'} "
+    chip = (f"<span class='chip {'ok' if ok else 'bad'}'>Formato das saídas (G4): {'APROVADO' if ok else 'REPROVADO'} "
             f"({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens ok)</span>")
     topo = (f"<header class='top'><div class='eyebrow'>ALS OilModel · relatório técnico</div>"
             f"<h1>Previsão de consumo de amostras{' · corte ' + corte if corte else ''}</h1>"
             f"<div class='chips'>{chip}"
-            + (f"<span class='chip neutral'>modelo {_h.escape(str(f['modelo']))}</span>" if f.get("modelo") else "")
+            + (f"<span class='chip neutral'>versão do modelo <code>{_h.escape(str(f['modelo']))}</code></span>"
+               if f.get("modelo") else "")
             + "</div></header>")
     corpo = [topo,
              _sec("Visão geral", _cartoes(f) + "<div class='purpose'><b>Como ler</b><ol>"
@@ -192,7 +203,8 @@ def render(t: dict) -> str:
     if "serie_grafico" in t and f.get("corte") is not None:
         pm = t["previsao_mensal"]
         tab = pd.DataFrame({"mês": [_mes(m) for m in pm["periodo"]], "previsão (p50)": pm["prev_p50"],
-                            "p10": pm["prev_p10"], "p90": pm["prev_p90"], "mesmo mês ano anterior": pm["ano_anterior"],
+                            "cenário baixo (p10)": pm["prev_p10"], "cenário alto (p90)": pm["prev_p90"],
+                            "mesmo mês ano anterior": pm["ano_anterior"],
                             "variação": [_pct(v, 1, True) for v in pm["var_aa"]]})
         if pm["var_aa"].abs().max() < 0.005:   # ingênuo sazonal: previsão = ano anterior, a coluna não informa
             tab = tab.drop(columns="variação")
@@ -203,28 +215,32 @@ def render(t: dict) -> str:
         corpo.append(_sec("4. Segmentos: volume e espaço para crescer",
                           _grafico_segmentos(t["segmentos"]) + _tab_html(t["segmentos"].head(15))))
     elif "prev_por_segmento" in t:
-        corpo.append(_sec(f"4. Previsão p50 dos próximos {MESES_PREV} meses por segmento",
+        corpo.append(_sec(f"4. Previsão dos próximos {MESES_PREV} meses por segmento",
                           _tab_html(t["prev_por_segmento"].head(15))))
     if "pct_faixas" in t:
-        corpo.append(_sec("5. Clientes: % Achieved e maior potencial não capturado",
+        corpo.append(_sec(f"5. Clientes: {glossario.PCT_POTENCIAL} e potencial não capturado",
                           _grafico_faixas(t["pct_faixas"]) + _tab_html(t["pct_faixas"])
-                          + f"<h3>{TOP} clientes com maior potencial não capturado</h3>" + _tab_html(t["maior_gap_potencial"])))
+                          + f"<h3>Os {TOP} clientes com mais potencial não capturado</h3>"
+                          + _tab_html(t["maior_gap_potencial"])))
     if "maiores_quedas" in t:
         corpo.append(_sec("6. Alertas de queda e sem envio", _tab_html(t["alertas_por_tipo"].head(TOP)) + _aviso_corte_html(f)
-                          + f"<h3>Top {TOP} quedas (maior base)</h3>" + _tab_html(t["maiores_quedas"])))
+                          + f"<h3>As {glossario.maiores(TOP)} quedas (clientes de maior base)</h3>"
+                          + _tab_html(t["maiores_quedas"])))
     corpo.append(_sec("7. Cuidados de leitura", li(cuidados(f))))
     if "pendencias_cadastro" in t:   # T114: o que corrigir no Zoho/S360, top 10 de cada lista
         from src.serving import pendencias_cadastro as pc
         from src.serving.relatorio import pendencias_texto
-        tabs = "".join(f"<h3>{_h.escape(pc.TITULOS[k])} (top {TOP})</h3>" + _tab_html(v)
+        tabs = "".join(f"<h3>{_h.escape(pc.TITULOS[k])} ({glossario.maiores(TOP)})</h3>" + _tab_html(v)
                        for k, v in pc.top(t["pendencias_cadastro"], TOP).items())
         corpo.append(_sec("8. Pendências de cadastro", f"<p>{_md_inline(pendencias_texto(f))}</p>" + tabs, "sec-pendencias"))
-    apend = _tab_html(t["tabelas"]) + (_tab_html(t["niveis"]) if "niveis" in t else "")
+    apend = (_tab_html(t["tabelas"].rename(columns=_COLS_APENDICE), ("tabela",))
+             + (_tab_html(t["niveis"].rename(columns=_COLS_APENDICE)) if "niveis" in t else ""))
     if not t["checagens"].empty:
-        apend += "<p>Checagens com falha:</p>" + _tab_html(t["checagens"])
+        apend += ("<p>Checagens com falha (G4 = formato das saídas; G5 = faixa provável):</p>"
+                  + _tab_html(t["checagens"].rename(columns=_COLS_APENDICE), ("validação", "checagem", "alvo", "detalhe")))
     corpo.append(_sec("9. Apêndice técnico", f"<details><summary>Tabelas, níveis e checagens</summary>{apend}</details>"))
-    corpo.append("<footer>Previsão = cenário central (p50); faixa provável = p10 a p90. Gerado pelo notebook "
-                 "als_kpi_completo a partir de Files/als_oilmodel/saida/.</footer>")
+    corpo.append("<footer>Previsão = cenário provável (p50); faixa provável = cenário baixo (p10) a alto (p90). Gerado "
+                 "pelo notebook <code>als_kpi_completo</code> a partir de <code>Files/als_oilmodel/saida/</code>.</footer>")
     return layout_als.pagina("Relatório técnico · previsão de consumo", "".join(corpo),
                              eyebrow="ALS OilModel · relatório técnico", data=f"Corte {corte}" if corte else "",
                              head=viz_als.head() + totais_relatorio.tag(t.get("totais")),

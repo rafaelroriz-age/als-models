@@ -79,7 +79,7 @@ def test_relatorio_no_notebook_resume_saidas_e_vai_no_pacote():
     fc, al = gerar_sintetico()
     s = {"forecast_consumo": fc, "alertas": al}
     md = relatorio.markdown(s)
-    assert "Contrato G4" in md and "Total mensal" in md and "nan" not in md.lower()
+    assert "Formato das saídas (G4)" in md and "Total mensal" in md and "nan" not in md.lower()
     assert "<table" in relatorio.html(s)
     nb = fabric_bundle.construir(dividir=True)
     codigo = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")

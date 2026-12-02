@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from src.models.calibracao import razoes_total
-from src.serving import avisos, medidas, pendencias_cadastro, relatorio_html, totais_relatorio
+from src.serving import avisos, glossario, medidas, pendencias_cadastro, relatorio_html, totais_relatorio
 from src.serving import resumo_cliente as rcm
 from src.serving.contrato import aprovado, validar_todas
 from src.serving.relatorio_texto import (
@@ -219,7 +219,7 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         if len(com):
             f["pa_mediana"] = com["pct_achieved"].median()
             out["pct_faixas"] = pd.DataFrame([{
-                "faixa de % Achieved": rot, "clientes": int(((com["pct_achieved"] >= a) & (com["pct_achieved"] < b)).sum()),
+                COL_FAIXA: rot, "clientes": int(((com["pct_achieved"] >= a) & (com["pct_achieved"] < b)).sum()),
                 "% dos clientes": ((com["pct_achieved"] >= a) & (com["pct_achieved"] < b)).mean() * 100,
                 "potencial não capturado": (com.loc[(com["pct_achieved"] >= a) & (com["pct_achieved"] < b),
                                                     "potencial_12m"] - com.loc[(com["pct_achieved"] >= a)
@@ -232,12 +232,13 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         f["gap_top10"] = top["gap"].sum() if len(top) else np.nan
         out["maior_gap_potencial"] = top.assign(pct_achieved=top["pct_achieved"] * 100).rename(columns={
             "entidade_nome": "cliente", "realizado_12m": "realizado 12m", "potencial_12m": "potencial anual",
-            "pct_achieved": "% Achieved", "gap": "não capturado"})
+            "pct_achieved": PCT, "gap": "não capturado"})
         out["maior_gap_potencial"]["cliente"] = out["maior_gap_potencial"]["cliente"].map(_rotulo)   # T114
+        out["maior_gap_potencial"]["segmento"] = out["maior_gap_potencial"]["segmento"].map(glossario.segmento)
         sg = pa[pa["nivel"] == "segmento"] if "nivel" in pa else pd.DataFrame()
         if len(sg):
             s = sg.set_index("entidade_id")[["realizado_12m", "potencial_12m"]]
-            s["% Achieved"] = s["realizado_12m"] / s["potencial_12m"].where(s["potencial_12m"] > 0) * 100
+            s[PCT] = s["realizado_12m"] / s["potencial_12m"].where(s["potencial_12m"] > 0) * 100
             # T133: uma definição só: soma, por cliente com potencial, de max(0, potencial − realizado); o líquido do
             # segmento (potencial − realizado) deixa clientes acima do benchmark compensarem os abaixo
             s["não capturado"] = gap.groupby("segmento")["gap"].sum().reindex(s.index).fillna(0.0)
@@ -246,6 +247,7 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
             s = s.sort_values("realizado_12m", ascending=False)
             out["segmentos"] = s.rename(columns={"realizado_12m": "realizado 12m", "potencial_12m": "potencial anual"}
                                         ).rename_axis("segmento").reset_index()
+            out["segmentos"]["segmento"] = out["segmentos"]["segmento"].map(glossario.segmento)   # T136
             com_pot = s.dropna(subset=["potencial anual"]) if "potencial anual" in s else s
             if len(com_pot) and com_pot["não capturado"].sum() > 0:
                 top_gap = com_pot["não capturado"].sort_values(ascending=False)
@@ -269,15 +271,19 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         out["alertas_por_tipo"] = (al.groupby(["tipo", "segmento"]).size().rename("alertas").reset_index()
                                    .sort_values("alertas", ascending=False) if len(al) else
                                    pd.DataFrame(columns=["tipo", "segmento", "alertas"]))
+        out["alertas_por_tipo"] = out["alertas_por_tipo"].assign(   # T136: rótulos do glossário
+            tipo=out["alertas_por_tipo"]["tipo"].map(lambda x: glossario.ALERTAS.get(str(x), str(x))),
+            segmento=out["alertas_por_tipo"]["segmento"].map(glossario.segmento))
         f["alertas_seg_total"] = len(out["alertas_por_tipo"])
         f["alertas_seg_mostrados"] = min(TOP, f["alertas_seg_total"])   # T133: a tabela corta em TOP linhas
         q = al[al["tipo"] == "queda"].nlargest(TOP, "valor_base") if len(al) else al
         q = q.assign(variacao_pct=q["variacao_pct"] * 100, perda=q["valor_base"] - q["valor_atual"])
         out["maiores_quedas"] = q[["entidade_nome", "segmento", "periodo", "valor_base", "valor_atual", "perda",
                                    "variacao_pct"]].rename(columns={
-            "entidade_nome": "cliente", "valor_base": "mesmo mês ano anterior", "valor_atual": "mês atual",
-            "variacao_pct": "queda %"}).reset_index(drop=True)
+            "entidade_nome": "cliente", "periodo": "mês", "valor_base": "mesmo mês ano anterior",
+            "valor_atual": "mês atual", "variacao_pct": "queda %"}).reset_index(drop=True)
         out["maiores_quedas"]["cliente"] = out["maiores_quedas"]["cliente"].map(_rotulo)   # T114
+        out["maiores_quedas"]["segmento"] = out["maiores_quedas"]["segmento"].map(glossario.segmento)
     rc = saidas.get("resumo_cliente")
     if rc is not None and len(rc):   # T72: ação sugerida e laboratório principal por cliente
         acao = rc["acao_sugerida"].astype(str) if "acao_sugerida" in rc else pd.Series(dtype=str)
@@ -316,6 +322,8 @@ def _rotulo(nome):
     return pendencias_cadastro.rotulo_cliente(nome)
 
 
+PCT = glossario.PCT_POTENCIAL                 # T136: coluna de % Achieved (D6) nas tabelas
+COL_FAIXA = f"faixa de {glossario.ROTULOS_JS['pct_pot']}"
 MESMA_RODADA = ("forecast_vendas",)   # T105: saídas do KPI 2 que o KPI 1 lê antes de o KPI 2 regravar
 FRACAO_ACERTO = FRACAO_MADURO          # T105/D43: "Como acertamos" só com o mês maduro (≥ 90% lançado)
 
@@ -408,14 +416,14 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
     f = t["fatos"]
     corte = f" · corte {f['corte']:%d/%m/%Y}" if f.get("corte") is not None else ""
     p = [f"## {titulo or 'ALS OilModel: previsão de consumo de amostras'}{corte}", "",
-         f"**Contrato G4: {'APROVADO' if f['g4_ok'] else 'REPROVADO'}** ({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens ok)", "",
+         f"**Formato das saídas (G4): {'APROVADO' if f['g4_ok'] else 'REPROVADO'}** ({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens ok)", "",
          "> **Como ler**", ">"] + [f"> {i}. {x}" for i, x in enumerate(como_ler(f), 1)] + ["",
          "### 1. Em resumo", ""] + [f"- {x}" for x in frases_resumo(f)] + ["", "### 2. Como chegamos aqui", ""]
     p += [f"- {x}" for x in como_chegamos(f)] + [""]
     if "previsao_mensal" in t:
         pm = t["previsao_mensal"]
         tab = pd.DataFrame({"mês": [_mes(m) for m in pm["periodo"]], "previsão (p50)": pm["prev_p50"],
-                            "faixa p10–p90": [f"{_n(a)}–{_n(b)}" for a, b in zip(pm["prev_p10"], pm["prev_p90"])],
+                            "faixa provável (p10–p90)": [f"{_n(a)}–{_n(b)}" for a, b in zip(pm["prev_p10"], pm["prev_p90"])],
                             "mesmo mês ano anterior": pm["ano_anterior"],
                             "variação": [_pct(v, 1, True) for v in pm["var_aa"]]})
         if pm["var_aa"].abs().max() < 0.005:   # ingênuo sazonal: previsão = ano anterior, a coluna não informa
@@ -431,18 +439,18 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
     if "segmentos" in t:
         p += ["### 4. Segmentos: volume e espaço para crescer", "", _md(t["segmentos"].head(15)), ""]
     elif "prev_por_segmento" in t:
-        p += [f"### 4. Previsão p50 dos próximos {MESES_PREV} meses por segmento", "", _md(t["prev_por_segmento"].head(15)), ""]
+        p += [f"### 4. Previsão dos próximos {MESES_PREV} meses por segmento", "", _md(t["prev_por_segmento"].head(15)), ""]
     if "pct_faixas" in t:
-        p += ["### 5. Clientes: % Achieved e maior potencial não capturado", "", _md(t["pct_faixas"]), "",
+        p += [f"### 5. Clientes: {PCT} e potencial não capturado", "", _md(t["pct_faixas"]), "",
               _md(t["maior_gap_potencial"]), ""]
     if "maiores_quedas" in t:
-        p += ["### 6. Alertas de queda e sem envio", "", _md(t["alertas_por_tipo"].head(TOP)), "", *_aviso_corte(f), f"Top {TOP} quedas (maior base):", "",
+        p += ["### 6. Alertas de queda e sem envio", "", _md(t["alertas_por_tipo"].head(TOP)), "", *_aviso_corte(f), f"As {glossario.maiores(TOP)} quedas (clientes de maior base):", "",
               _md(t["maiores_quedas"]), ""]
     p += ["### 7. Cuidados de leitura", ""] + [f"- {x}" for x in cuidados(f)] + [""]
     if "pendencias_cadastro" in t:
         p += ["### 8. Pendências de cadastro", "", pendencias_texto(f), ""]
         for lst, tab in pendencias_cadastro.top(t["pendencias_cadastro"], TOP).items():
-            p += [f"{pendencias_cadastro.TITULOS[lst]} (top {TOP}):", "", _md(tab), ""]
+            p += [f"{pendencias_cadastro.TITULOS[lst]} ({glossario.maiores(TOP)}):", "", _md(tab), ""]
     p += ["### 9. Apêndice técnico", "", _md(t["tabelas"]), ""]
     if "niveis" in t:
         p += [_md(t["niveis"]), ""]
@@ -456,14 +464,15 @@ def pendencias_texto(f: dict) -> str:
     t122 = (f" Além disso, {_n(f.get('pend_so_id', 0))} clientes aparecem só pelo ID (s360:/zoho:/protheus:, "
             f"{_pct(f.get('pend_so_id_pct', 0), 1)} das amostras), {_n(f.get('pend_nome_repetido', 0))} IDs repetem "
             f"{_n(f.get('pend_nome_repetido_grupos', 0))} nome(s) ou usam raiz de CNPJ fictícia e "
-            f"{_n(f.get('pend_achieved_alto', 0))} clientes passam de 300% de % Achieved "
+            f"{_n(f.get('pend_achieved_alto', 0))} clientes passam de 300% de {PCT} "
             f"({_pct(f.get('pend_achieved_alto_pct', 0), 1)} das amostras): a frota cadastrada não explica o volume "
             "(frota de terceiros ou equipamento sem cadastro).")
     return (f"{_n(f.get('pend_sem_ponte', 0))} clientes S360 sem cadastro no Zoho "
             f"({_pct(f.get('pend_sem_ponte_pct', 0), 1)} das amostras de 12 meses), "
             f"{_n(f.get('pend_sem_segmento', 0))} clientes sem segmento ({_pct(f.get('pend_sem_segmento_pct', 0), 1)}) e "
             f"{_n(f.get('pend_duplicados', 0))} segmento(s) com grafias quase duplicadas. Lista completa em "
-            f"`saida/{pendencias_cadastro.ARQUIVO}`; corrigir no Zoho/S360 tira esses clientes do `sem_segmento`." + t122)
+            f"`saida/{pendencias_cadastro.ARQUIVO}`; corrigir no Zoho/S360 tira esses clientes de "
+            f"\"{glossario.SEM_SEGMENTO}\"." + t122)
 
 
 def html(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, extras: dict | None = None) -> str:

@@ -7,7 +7,7 @@
   `relatorio_vendas.aviso_sazonal` (T120).
 - `ORIGEM_CLASSE`: a classe "recorrente" usa a mesma regra (≥ 6 meses com movimento nos últimos 12 e o último nos 90
   dias, `regras.classificar_clientes`), mas sobre bases diferentes: amostras do S360 no consumo e faturamento do
-  Protheus no Forecast 27 (vendas). Os universos não se comparam.
+  Protheus na planilha comercial (Forecast 27, vendas). Os universos não se comparam.
 Pandas puro.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import pandas as pd
 
 LIMIAR_SAZONAL = 0.15      # T120/T125: desvio do mês do ano anterior contra a média de 12 meses que vira aviso
 MESES_AVISO = 3            # primeiros meses previstos olhados (os que a gestão acompanha primeiro)
-ORIGEM_CLASSE = {"consumo": "S360", "vendas": "Forecast 27"}
+ORIGEM_CLASSE = {"consumo": "S360", "vendas": "planilha comercial"}   # T136: "Forecast 27" só uma vez, entre parênteses
 
 
 def meses_fora_do_padrao(realizado: pd.Series, previsao: pd.Series, limiar: float = LIMIAR_SAZONAL,

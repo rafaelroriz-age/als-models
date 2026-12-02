@@ -467,7 +467,7 @@ def _regras_consumo_tecnico(texto: str, h: str, corte: pd.Timestamp | None, tem_
                       "\"Fora desta versão\" cita a previsão de vendas/faturamento (KPI 2), mas os relatórios de "
                       "vendas estão na mesma entrega (T107)"))
     # T105: apêndice com forecast_vendas de outra rodada
-    cortes = dict(re.findall(r"<tr><td>(forecast_consumo|forecast_vendas)</td>(?:<td[^>]*>[^<]*</td>){4}"
+    cortes = dict(re.findall(r"<tr><td>(?:<code>)?(forecast_consumo|forecast_vendas)(?:</code>)?</td>(?:<td[^>]*>[^<]*</td>){4}"
                              r"<td[^>]*>([^<]*)</td></tr>", h))
     fc, fv = (cortes.get(k, "").strip() for k in ("forecast_consumo", "forecast_vendas"))
     if fc and fv and "—" not in (fc, fv) and fc != fv:

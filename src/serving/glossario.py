@@ -68,8 +68,9 @@ NIVEIS = {"total": "total", "segmento": "segmento", "cliente": "cliente", "equip
 
 # classes de cliente: a mesma regra nos dois KPI (bases diferentes; avisos.ORIGEM_CLASSE)
 CLASSES = {"recorrente": "Recorrente", "nao_recorrente_ativo": "Não recorrente ativo", "novo": "Novo",
-           "reativado": "Reativado", "churn": "Cliente perdido", "zerado": "Zerado (3+ meses sem amostra)"}
-ALERTAS = {"queda": "Queda > 20%", "sem_envio": "Sem envio", "churn": "Cliente perdido"}
+           "reativado": "Reativado", "churn": "Parado (cliente perdido)",
+           "zerado": "Zerado (3+ meses sem amostra)"}
+ALERTAS = {"queda": "Queda > 20%", "sem_envio": "Sem envio"}
 
 # componentes da previsão de vendas (forecast_vendas)
 COMPONENTES = {"recorrente_base": "base recorrente", "nao_recorrente": "não recorrente", "churn": PERDA_CLIENTES,

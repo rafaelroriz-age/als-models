@@ -172,7 +172,7 @@ def test_executivo_sem_8_em_cada_10_fixo():
 
 
 def test_frase_cobertura():
-    assert medidas.frase_cobertura(COB) == "cobriu o realizado em 54% a 80% dos casos no backtest (alvo 80%)"
+    assert medidas.frase_cobertura(COB) == "no teste no passado, ela cobriu o realizado em 54% a 80% dos casos (alvo 80%)"
     assert "não veio" in medidas.frase_cobertura(None)
     assert "não veio" in medidas.frase_cobertura(pd.DataFrame(columns=["cobertura_calibrada"]))
 
