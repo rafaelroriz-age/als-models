@@ -94,7 +94,7 @@ Conferência com a rodada de 01/12 (`resultados_0112_1520`, payload do `consumo_
 
 Os 1.036 `s360:` e as 37,6 mil amostras batem com a auditoria (13 §3). A auditoria contou só os `s360:`; os 90 `zoho:` sem nome (17,0 mil amostras) são achado novo: contas Zoho sem CNPJ que chegam às saídas sem nome (conferir a razão social no Zoho). MARIA DE FATIMA CASTRO PEREIRA também é achado novo. Testes: `tests/test_pendencias_cadastro.py::test_t122_*`.
 
-**Por país (02/12/2026).** No mesmo payload, dos 1.036 `s360:`, 999 são de laboratórios de fora do Brasil: Tchéquia 731, Chile 152, México 105, Turquia 10 e EUA 1. Tchéquia, México e Turquia não têm nenhum cliente com nome. O Chile tem nome na maior parte (277 contas `zoho:`; 31 delas sem razão social). Dos 90 `zoho:` sem nome, 59 são do Brasil. A causa é a ponte S360 → Zoho por códigos do ERP do Brasil; o `nome`/`razao_social` da `bronze_s360.cliente` não é lido (`FONTES` em `src/pipeline/dev.py`). Pauta: [15](15_pauta_decisoes_time.md) §9; correção: T137.
+**Por país (02/12/2026).** No mesmo payload, dos 1.036 `s360:`, 999 são de laboratórios de fora do Brasil: Tchéquia 731, Chile 152, México 105, Turquia 10 e EUA 1. Tchéquia, México e Turquia não têm nenhum cliente com nome **no Zoho**; no S360, `nome` está preenchido em 100% (medido em 02/12; `razao_social` vazia nesses países). O Chile tem nome na maior parte (277 contas `zoho:`; 31 delas sem razão social). Dos 90 `zoho:` sem nome, 59 são do Brasil. A causa é a ponte S360 → Zoho por códigos do ERP do Brasil; o `nome`/`razao_social` da `bronze_s360.cliente` não é lido (`FONTES` em `src/pipeline/dev.py`). Pauta: [15](15_pauta_decisoes_time.md) §9; correção: T137.
 
 ## Curva de completude contra o realizado (T121, 01/12/2026)
 
