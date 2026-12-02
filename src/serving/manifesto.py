@@ -26,7 +26,8 @@ CSV_CORTE = ("pendencias_cadastro",)
 def _dia(v) -> str | None:
     if v is None or (not isinstance(v, str) and pd.isna(v)):
         return None
-    return f"{pd.Timestamp(v):%Y-%m-%d}"
+    t = pd.to_datetime(v, errors="coerce")
+    return None if pd.isna(t) else f"{t:%Y-%m-%d}"
 
 
 def corte_de(df: pd.DataFrame) -> str | None:
@@ -39,18 +40,32 @@ def corte_de(df: pd.DataFrame) -> str | None:
 
 def hash_tabela(df: pd.DataFrame) -> str:
     """Hash do conteúdo (16 hex), independente da ordem das colunas e do índice."""
-    cols = sorted(df.columns)
-    h = pd.util.hash_pandas_object(df[cols].reset_index(drop=True), index=False).to_numpy()
+    cols = sorted(map(str, df.columns))
+    d0 = df.set_axis(list(map(str, df.columns)), axis=1)[cols].reset_index(drop=True)
+    try:
+        h = pd.util.hash_pandas_object(d0, index=False).to_numpy()
+    except TypeError:   # célula com lista/dict/array (ex.: vindo do Spark): hash do texto da célula
+        h = pd.util.hash_pandas_object(d0.astype(str), index=False).to_numpy()
     d = hashlib.sha256(h.tobytes())
     d.update("|".join(map(str, cols)).encode("utf-8"))
     return d.hexdigest()[:16]
 
 
+def _info(df: pd.DataFrame) -> dict:
+    """Linhas, corte e hash de uma tabela; uma tabela problemática vira `erro` no manifesto, sem derrubar a célula."""
+    out: dict = {"linhas": int(len(df)), "data_corte": None, "hash": None}
+    for k, f in (("data_corte", corte_de), ("hash", hash_tabela)):
+        try:
+            out[k] = f(df)
+        except Exception as e:  # noqa: BLE001
+            out.setdefault("erro", []).append(f"{k}: {type(e).__name__}: {str(e)[:200]}")
+    return out
+
+
 def montar(tabelas: dict[str, pd.DataFrame], notebook: str, data_leitura: str | None = None,
            gerado_em: str | None = None) -> dict:
     """Manifesto de uma rodada. `data_corte` da rodada = o do `forecast_consumo` (senão o maior entre as tabelas)."""
-    por = {n: {"linhas": int(len(df)), "data_corte": corte_de(df), "hash": hash_tabela(df)}
-           for n, df in tabelas.items() if df is not None}
+    por = {n: _info(df) for n, df in tabelas.items() if df is not None}
     ref = (por.get("forecast_consumo") or {}).get("data_corte")
     if ref is None:
         cortes = [t["data_corte"] for n, t in por.items() if t["data_corte"] and n not in DIARIAS]
@@ -63,7 +78,7 @@ def gravar(manifesto: dict, pasta: Path) -> Path:
     pasta = Path(pasta)
     pasta.mkdir(parents=True, exist_ok=True)
     arq = pasta / ARQUIVO
-    arq.write_text(json.dumps(manifesto, indent=2, ensure_ascii=False), encoding="utf-8")
+    arq.write_text(json.dumps(manifesto, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     return arq
 
 

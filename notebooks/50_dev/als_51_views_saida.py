@@ -77,7 +77,10 @@ _tab_man["pendencias_cadastro"] = _pend
 _leit = None
 _ad = SAIDA / "acompanhamento_diario.parquet"
 if _ad.exists():
-    _leit = pd.read_parquet(_ad, columns=["data_leitura"])["data_leitura"].max()
+    try:
+        _leit = pd.read_parquet(_ad, columns=["data_leitura"])["data_leitura"].max()
+    except Exception as e:  # noqa: BLE001  (sem a coluna ou arquivo de outra versão: manifesto sai sem data_leitura)
+        print(f"aviso: data_leitura não lida de {_ad.name}: {type(e).__name__}: {str(e)[:200]}")
 _m = _man.montar(_tab_man, notebook="als_51_views_saida", data_leitura=_leit)
 print(f"manifesto: {_man.gravar(_m, SAIDA)} · corte {_m['data_corte']} · "
       + ", ".join(f"{n} {t['data_corte']}" for n, t in _m["tabelas"].items() if t["data_corte"]))

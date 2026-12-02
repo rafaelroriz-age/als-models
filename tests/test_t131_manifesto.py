@@ -159,3 +159,15 @@ def test_rodada_real_0112_1949_acusa_backtest_de_01_11():
         pytest.skip("rodada de 01/12 ausente")
     r = cs.conferir_cortes(pasta)
     assert any("backtest_metricas" in x and "01/11/2026" in x for x in r["problemas"])
+
+
+def test_montar_nao_quebra_com_celulas_nao_hashaveis():
+    """Fabric 02/12: célula do manifesto falhou; lista/dict/array nas células não podem derrubar o manifesto."""
+    import pandas as pd
+
+    from src.serving import manifesto as m
+    df = pd.DataFrame({"data_corte": ["2026-12-01", "2026-12-01"], "lst": [[1, 2], [3]], "d": [{"a": 1}, None]})
+    out = m.montar({"forecast_consumo": df, "x": pd.DataFrame({"data_corte": ["lixo"]})}, notebook="t",
+                   data_leitura="não é data")
+    assert out["data_corte"] == "2026-12-01" and out["tabelas"]["forecast_consumo"]["hash"]
+    assert out["data_leitura"] is None and out["tabelas"]["x"]["data_corte"] is None

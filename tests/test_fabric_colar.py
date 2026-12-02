@@ -28,7 +28,8 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
     # T43: o pipeline mensal embute o backtest/modelos (lgbm, theta, calibração) -> ~12 células de fonte (15 com a T66)
     # T114: 34 com pendencias_cadastro (o pacote já estava no teto de 32)
     # arquivo maior que a célula vai em pedaços (`_gravar(..., anexar=True)`): nenhuma célula passa de 25 KB
-    assert 2 <= len(cel) <= 36 and all(len(c) < 25_000 for c in cel)
+    # 02/12: o fecho inclui os imports `src.*` das células dos notebooks (manifesto e cia.) -> 39 células
+    assert 2 <= len(cel) <= 42 and all(len(c) < 25_000 for c in cel)
     ns = {}
     for txt in cel:  # as células rodam em sequência, na mesma sessão; só trocamos o destino e o chdir
         exec(txt.replace("/tmp/als_bundle", base.as_posix()).replace("os.chdir(str(_B))", "pass"), ns)  # noqa: S102
@@ -243,3 +244,20 @@ def test_d40_sem_semantico_com_medidas_e_verificacao_da_gold():
     d = chr(10).join(diario)
     assert '{"medidas_diario": med_diario}' in d
     assert "verificar_gold.conferir(" in diario[-1] and "totais_relatorio.conferir(PASTA_4" in diario[-1]
+
+
+def test_todo_import_src_das_celulas_esta_embutido():
+    """02/12: `from src.serving import manifesto` (T131) falhou no Fabric porque o módulo não entrou no pacote."""
+    for construir in (fabric_bundle.construir_mensal, fabric_bundle.construir_diario, fabric_bundle.construir_backtest,
+                      fabric_bundle.construir_vendas):
+        nb = construir()
+        cods = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+        embutidos = "\n".join(t for t in cods if "_gravar(" in t)
+        for t in cods:
+            if "_gravar(" in t:
+                continue
+            for m in fabric_bundle.imports_src(t):
+                rel = m.replace(".", "/")
+                existe = (RAIZ / f"{rel}.py").exists() or (RAIZ / rel / "__init__.py").exists()
+                if existe:
+                    assert f"'{rel}.py'" in embutidos or f"'{rel}/__init__.py'" in embutidos, (construir.__name__, m)

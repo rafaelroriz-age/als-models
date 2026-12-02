@@ -54,8 +54,22 @@ def _com_logo(txt: str) -> str:
     return txt.replace(marca, f'LOGO_PNG_B64 = "{base64.b64encode(LOGO.read_bytes()).decode()}"')
 
 
-def fecho(raizes: list[str]) -> dict[str, str]:
-    """Módulos `src.*` alcançáveis (inclui __init__ dos pacotes), por caminho relativo -> código."""
+def imports_src(txt: str) -> list[str]:
+    """Módulos `src.*` importados por um código (`from src.x import y` também lista `src.x.y`, que pode ser módulo)."""
+    out: list[str] = []
+    for no in ast.walk(ast.parse(txt)):
+        if isinstance(no, ast.ImportFrom) and no.module and no.module.startswith("src") and not no.level:
+            out += [no.module, *(f"{no.module}.{a.name}" for a in no.names)]
+        elif isinstance(no, ast.Import):
+            out += [a.name for a in no.names if a.name.startswith("src")]
+    return out
+
+
+def fecho(raizes: list[str], notebooks: tuple[Path, ...] = ()) -> dict[str, str]:
+    """Módulos `src.*` alcançáveis (inclui __init__ dos pacotes), por caminho relativo -> código. `notebooks`: os
+    imports `src.*` das células também entram (02/12: o `manifesto` do als_51 ficou fora do pacote e a célula falhou
+    no Fabric com ModuleNotFoundError)."""
+    raizes = list(raizes) + [m for py in notebooks for m in imports_src(py.read_text(encoding="utf-8"))]
     fila, vistos, arqs = list(raizes), set(), {}
     while fila:
         nome = fila.pop()
@@ -68,12 +82,7 @@ def fecho(raizes: list[str]) -> dict[str, str]:
         arqs[p.relative_to(RAIZ).as_posix()] = _com_logo(p.read_text(encoding="utf-8"))
         partes = nome.split(".")
         fila += [".".join(partes[:i]) for i in range(1, len(partes))]
-        for no in ast.walk(ast.parse(arqs[p.relative_to(RAIZ).as_posix()])):
-            if isinstance(no, ast.ImportFrom) and no.module and no.module.startswith("src") and not no.level:
-                fila.append(no.module)
-                fila += [f"{no.module}.{a.name}" for a in no.names]
-            elif isinstance(no, ast.Import):
-                fila += [a.name for a in no.names if a.name.startswith("src")]
+        fila += imports_src(arqs[p.relative_to(RAIZ).as_posix()])
     return arqs
 
 
@@ -132,7 +141,7 @@ def celulas_fontes(fontes: dict[str, str]) -> list[dict]:
 def construir(dividir: bool = False) -> dict:
     fontes = {**fecho(["src.pipeline.dev", "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold",
                          "src.serving.relatorio", "src.serving.relatorio_executivo", "src.serving.auditoria",
-               "src.serving.medidas"])}
+               "src.serving.medidas"], (NB50, NB51, NB52, NB53))}
     for caminho, txt in fontes.items():
         achados = violacoes(txt)
         if achados:
@@ -173,7 +182,7 @@ def construir(dividir: bool = False) -> dict:
 def construir_backtest() -> dict:
     """Notebook `als_kpi_backtest` (T41): parâmetros, fontes de src/ embutidas e as etapas B1–B5 do als_52."""
     fontes = fecho(["src.pipeline.backtest_fabric", "src.pipeline.acompanhamento", "src.pipeline.dev",
-                    "src.pipeline.fabric", "src.serving.relatorio_backtest"])
+                    "src.pipeline.fabric", "src.serving.relatorio_backtest"], (NB_BT,))
     for nome, txt in [*fontes.items(), (NB_BT.name, NB_BT.read_text(encoding="utf-8"))]:
         achados = violacoes(txt)
         if achados:
@@ -194,7 +203,7 @@ def construir_backtest() -> dict:
 def construir_simples(nb_py: Path, raizes: list[str], doc: str) -> dict:
     """Notebook autocontido genérico: documentação, parâmetros, fontes de src/ embutidas (fecho de `raizes`) e o
     corpo de `nb_py`, com a mesma barreira de escrita."""
-    fontes = fecho(raizes)
+    fontes = fecho(raizes, (nb_py,))
     for nome, txt in [*fontes.items(), (nb_py.name, nb_py.read_text(encoding="utf-8"))]:
         achados = violacoes(txt)
         if achados:
@@ -267,7 +276,7 @@ def construir_mensal() -> dict:
     """Notebook `als_kpi_mensal` (T93, D38, docs_fabric/29 §A.2): KPI 1 (ex-als_kpi_completo) e depois KPI 2
     (ex-als_kpi_vendas) num notebook só, com uma célula de parâmetros e as fontes de src/ sem repetição.
     O bloco do KPI 2 não usa variável do KPI 1 (recomeça a sessão na V1); só lê `saida/resumo_cliente.parquet`."""
-    fontes = fecho(FONTES_KPI1 + FONTES_KPI2)
+    fontes = fecho(FONTES_KPI1 + FONTES_KPI2, (NB50, NB51, NB52, NB53, NB_VENDAS))
     for nome, txt in [*fontes.items(), *((py.name, py.read_text(encoding="utf-8"))
                                          for py in (NB50, NB51, NB52, NB53, NB_VENDAS))]:
         achados = violacoes(txt)
