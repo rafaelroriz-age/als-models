@@ -66,25 +66,39 @@ def fatores_completude(meses, curva: pd.DataFrame | None, leitura: pd.Timestamp 
     meses = pd.DatetimeIndex(pd.to_datetime(pd.Series(meses).drop_duplicates()))
     if curva is None or curva.empty:
         return pd.Series(1.0, index=meses)
-    leitura = pd.Timestamp.now().normalize() if leitura is None else pd.Timestamp(leitura).normalize()
-    dias = (leitura - (meses + pd.offsets.MonthEnd(0))).days
-    # relativo ao fim da curva (90 dias): o que ainda não chegou até lá não é contado em mês nenhum
-    fr = np.array([fracao_chegada(curva, max(int(d), 0)) for d in dias]) / float(curva["fracao"].iloc[-1])
+    fr, dias = _fracao_relativa(meses, curva, leitura)
     ok = (fr >= fracao_min) & (fr < FRACAO_COMPLETA) & (dias >= 0)
     return pd.Series(np.where(ok, 1 / np.where(fr > 0, fr, 1), 1.0), index=meses)
 
 
+def _fracao_relativa(meses: pd.DatetimeIndex, curva: pd.DataFrame,
+                     leitura: pd.Timestamp | None) -> tuple[np.ndarray, np.ndarray]:
+    """(fração já lançada na `leitura`, relativa ao fim da curva; dias desde o fim do mês) por mês."""
+    leitura = pd.Timestamp.now().normalize() if leitura is None else pd.Timestamp(leitura).normalize()
+    dias = np.asarray((leitura - (meses + pd.offsets.MonthEnd(0))).days)
+    # relativo ao fim da curva (90 dias): o que ainda não chegou até lá não é contado em mês nenhum
+    fr = np.array([fracao_chegada(curva, max(int(d), 0)) for d in dias]) / float(curva["fracao"].iloc[-1])
+    return fr, dias
+
+
 def completar(serie: pd.DataFrame, corte: pd.Timestamp, curva: pd.DataFrame | None,
-              leitura: pd.Timestamp | None = None, fracao_min: float = FRACAO_MIN) -> pd.DataFrame:
+              leitura: pd.Timestamp | None = None, fracao_min: float = FRACAO_MIN,
+              teto: bool = True) -> pd.DataFrame:
     """Série com os meses fechados ainda chegando completados (T63): y ÷ fração esperada já lançada na `leitura`
     (padrão: hoje, que é quando o notebook lê a base). Usado só como entrada dos modelos e dos alertas; o realizado
-    publicado continua o observado. Sem curva, devolve a série igual."""
+    publicado continua o observado. Sem curva, devolve a série igual.
+    `teto` (T126): o fator passa pelo teto de sanidade do fechamento (`teto_fechamento`, D45), como no texto: total e
+    segmento pelo teto de cada um (segmento ≤ total), cliente e equipamento pelo fator do total; detalhe em
+    `fatores_modelo`. `teto=False` é o T63 puro (y ÷ fração sem limite)."""
     if curva is None or curva.empty:
         return serie
     s = serie.copy()
-    fat = fatores_completude(s.loc[s["periodo"] < corte, "periodo"], curva, leitura, fracao_min)
-    f = s["periodo"].map(fat).fillna(1.0).where(s["periodo"] < corte, 1.0)
-    s["y"] = s["y"].astype(float) * f.to_numpy()
+    if teto:
+        f = fatores_modelo(s, corte, curva, leitura, fracao_min)[0]
+    else:
+        fat = fatores_completude(s.loc[s["periodo"] < corte, "periodo"], curva, leitura, fracao_min)
+        f = s["periodo"].map(fat).fillna(1.0).where(s["periodo"] < corte, 1.0).to_numpy()
+    s["y"] = s["y"].astype(float) * f
     return s
 
 
@@ -160,6 +174,107 @@ def mes_alerta(corte: pd.Timestamp, curva: pd.DataFrame | None, leitura: pd.Time
             return mes
         mes = mes - pd.DateOffset(months=1)
     return mes
+
+
+# ---------------------------------------------------------------- teto na entrada dos modelos (T126)
+# Em 01/12/2026 o teto do T121 só valia para o texto: nov/26 entrava nos modelos com ~102 mil (teto 81,6 mil) e a média
+# de 12 meses do total saía 78,3 mil, +3,9% sobre os 12 meses fechados. O mesmo teto agora limita o fator de `completar`.
+COLUNAS_LOG = ["mes", "dias", "fracao", "fator_curva", "total_observado", "total_curva", "teto", "fator",
+               "total_modelo", "cortou", "segmentos_cortados"]
+
+
+def _por_nivel(serie: pd.DataFrame, niveis: tuple[str, ...], por: list[str]) -> pd.Series | None:
+    """Soma de y por `por` no primeiro dos `niveis` presente na série (sem coluna `nivel`: a série toda)."""
+    if "nivel" not in serie:
+        return serie.groupby(por)["y"].sum().astype(float)
+    for nv in niveis:
+        t = serie[serie["nivel"] == nv]
+        if len(t):
+            return t.groupby(por)["y"].sum().astype(float)
+    return None
+
+
+def _limitar(obs: float, fator: float, teto: float) -> float:
+    """Maior fator ≤ `fator` com obs × fator ≤ `teto`; nunca abaixo de 1 (o observado fica como está)."""
+    if np.isnan(teto) or obs <= 0 or obs * fator <= teto:
+        return fator
+    return max(teto / obs, 1.0)
+
+
+def fatores_modelo(serie: pd.DataFrame, corte: pd.Timestamp, curva: pd.DataFrame | None,
+                   leitura: pd.Timestamp | None = None, fracao_min: float = FRACAO_MIN,
+                   margem: float = MARGEM_TETO) -> tuple[np.ndarray, pd.DataFrame]:
+    """(fator por linha da `serie`, log por mês) da completude com teto (T126).
+    Por mês fechado antes do `corte`: fator da curva (`fatores_completude`); total (nível total, ou a soma dos
+    clientes, ou dos segmentos) limitado por `teto_fechamento` com os meses ≥ `FRACAO_ALERTA` lançados como maduros;
+    cada segmento limitado pelo próprio teto e pelo fator do total; cliente e equipamento com o fator do total (um
+    teto por cliente seria ruído; o do segmento cortaria clientes de séries que não somam o segmento). O teto nunca
+    põe o fator abaixo de 1. Linhas do corte em diante: 1.
+    Log (`COLUNAS_LOG`): meses com fração < `FRACAO_COMPLETA` na leitura."""
+    s = serie
+    if curva is None or curva.empty:
+        return np.ones(len(s)), pd.DataFrame(columns=COLUNAS_LOG)
+    corte = pd.Timestamp(corte)
+    meses = pd.DatetimeIndex(sorted(pd.to_datetime(s.loc[s["periodo"] < corte, "periodo"].unique())))
+    if meses.empty:
+        return np.ones(len(s)), pd.DataFrame(columns=COLUNAS_LOG)
+    fr, dias = _fracao_relativa(meses, curva, leitura)
+    fat = fatores_completude(meses, curva, leitura, fracao_min)
+    maduros = meses[(fr >= FRACAO_ALERTA) & (dias >= 0)]
+    tot = _por_nivel(s, ("total", "cliente", "segmento"), ["periodo"])
+    tot = pd.Series(dtype=float) if tot is None else tot
+    seg = _por_nivel(s, ("segmento", "cliente"), ["segmento", "periodo"]) if "segmento" in s else None
+    segs = {} if seg is None else {g: x.droplevel(0) for g, x in seg.groupby(level=0)}
+
+    f_tot, f_seg, log = {}, {}, []
+    for i, m in enumerate(meses):
+        fc = float(fat[m])
+        obs = float(tot.get(m, 0.0))
+        teto = teto_fechamento(tot, m, maduros, margem) if fc > 1 else float("nan")
+        ft = _limitar(obs, fc, teto)
+        f_tot[m] = ft
+        cortados = []
+        if fc > 1:
+            for g, x in segs.items():
+                fs = min(ft, _limitar(float(x.get(m, 0.0)), fc, teto_fechamento(x, m, maduros, margem)))
+                f_seg[(g, m)] = fs
+                if fs < ft - 1e-12:
+                    cortados.append(str(g))
+        if fr[i] < FRACAO_COMPLETA:
+            log.append({"mes": m, "dias": int(dias[i]), "fracao": float(fr[i]), "fator_curva": fc,
+                        "total_observado": obs, "total_curva": obs * fc, "teto": teto, "fator": ft,
+                        "total_modelo": obs * ft, "cortou": bool(ft < fc - 1e-12),
+                        "segmentos_cortados": ", ".join(sorted(cortados))})
+
+    per = pd.to_datetime(s["periodo"])
+    f = per.map(pd.Series(f_tot)).fillna(1.0).to_numpy(dtype=float)
+    if f_seg and {"nivel", "segmento"} <= set(s.columns):
+        chave = pd.MultiIndex.from_arrays([s["segmento"], per])
+        fs = pd.Series(f_seg).reindex(chave).to_numpy(dtype=float)
+        usa = (s["nivel"] == "segmento").to_numpy() & ~np.isnan(fs)   # cliente e equipamento: fator do total
+        f = np.where(usa, fs, f)
+    f = np.where((per < corte).to_numpy(), f, 1.0)
+    return f, pd.DataFrame(log, columns=COLUNAS_LOG)
+
+
+def log_completude(serie: pd.DataFrame, corte: pd.Timestamp, curva: pd.DataFrame | None,
+                   leitura: pd.Timestamp | None = None, fracao_min: float = FRACAO_MIN) -> pd.DataFrame:
+    """Log por mês da completude que entra nos modelos (T126): fração lançada, fator da curva, teto, fator aplicado
+    ao total e se o teto cortou (`COLUNAS_LOG`). Mesma conta de `completar`."""
+    return fatores_modelo(serie, corte, curva, leitura, fracao_min)[1]
+
+
+def texto_log_completude(log: pd.DataFrame) -> list[str]:
+    """Uma linha por mês do `log_completude`, para o print do notebook."""
+    linhas = []
+    for r in log.itertuples(index=False):
+        teto = "sem teto" if pd.isna(r.teto) else f"teto {r.teto:,.0f}"
+        corte = "teto cortou" if r.cortou else "teto não cortou"
+        seg = f"; segmentos cortados: {r.segmentos_cortados}" if r.segmentos_cortados else ""
+        linhas.append(f"{pd.Timestamp(r.mes):%Y-%m}: fração lançada {r.fracao:.1%} ({r.dias} dias) | fator curva "
+                      f"{r.fator_curva:.3f} -> aplicado {r.fator:.3f} | total {r.total_observado:,.0f} -> "
+                      f"{r.total_modelo:,.0f} (curva {r.total_curva:,.0f}; {teto}) | {corte}{seg}")
+    return linhas
 
 
 def alertas_observados(al: pd.DataFrame, serie: pd.DataFrame, corte: pd.Timestamp) -> pd.DataFrame:

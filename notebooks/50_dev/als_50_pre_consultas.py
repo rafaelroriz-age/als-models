@@ -91,8 +91,10 @@ COB_CAL = backtest_fabric.ler_cobertura_calibrada(SAIDA / "backtest")   # G5 lê
 print("modelos:", MODELOS or "ingênuo sazonal (backtest ainda não rodou)")
 # curva de lançamento: completa os meses ainda chegando antes dos modelos e dos alertas (T63)
 COMPLETUDE = acompanhamento.completude(defasagem, CORTE)
-_fat = acompanhamento.fatores_completude(pd.date_range(CORTE - pd.DateOffset(months=3), periods=3, freq="MS"), COMPLETUDE)
-print("fator de completude (últimos 3 meses):", {f"{k:%Y-%m}": round(v, 3) for k, v in _fat.items()})
+# T126: o fator da curva passa pelo teto de sanidade (D45) também na entrada dos modelos; mês a mês: fração, fator, corte
+print("completude da entrada dos modelos (fração lançada, fator da curva, fator aplicado, teto):")
+for _l in acompanhamento.texto_log_completude(acompanhamento.log_completude(serie, CORTE, COMPLETUDE)):
+    print("  " + _l)
 # laboratório e país por cliente (12 meses antes do corte): participação, principal, nome, país, grupo (T53)
 MIX_LAB = dev.mix_laboratorio(amostras, clientes, accounts, CORTE, labs=labs)
 ATRIB = dev.atributos_cliente(MIX_LAB, clientes, accounts)   # país, moeda e laboratório principal do cliente

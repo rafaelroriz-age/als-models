@@ -362,7 +362,8 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
     """Saídas do contrato. `modelos`, `calibracao` e `backtest_metricas` vêm da última rodada do backtest (als_52,
     `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`.
     `completude` (curva de `acompanhamento.completude`, T63): completa os meses ainda chegando antes dos modelos e
-    dos alertas; o realizado, o potencial e o % Achieved usam o observado. Os alertas olham o último mês fechado
+    dos alertas, com o fator limitado pelo teto de sanidade do fechamento (T126, D45: total, segmento e, no cliente e
+    no equipamento, o fator do segmento); o realizado, o potencial e o % Achieved usam o observado. Os alertas olham o último mês fechado
     já ≥ 95% lançado na `leitura` (padrão: o corte; `acompanhamento.mes_alerta`, T106). `confirmar_alerta`: meses seguidos
     em queda para alertar (T67). `churn_modelo` (T76, M4): lightgbm | logistica | None; histórico curto deixa o
     churn vazio. `mix_lab` (laboratorio.mix_laboratorio) e `atributos` (laboratorio.atributos_cliente, T53) dão
