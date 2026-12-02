@@ -205,4 +205,5 @@ Etapa 1 + 2 ──► Etapa 3 ─────────────┘
 - Horizontes de previsão e frequência de atualização por KPI (o plano adota a cadência mensal como padrão, D24).
 - Hierarquia matriz/filial do Zoho utilizável para agrupar clientes.
 - Janela de CU livre na F8.
-- Pode-se criar tabelas Delta `als_dev_*` descartáveis num lakehouse existente (necessárias ao DirectLake)? Sem isso, o semântico fica em Import (T26, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) D14).
+- ~~Pode-se criar tabelas Delta `als_dev_*` descartáveis num lakehouse existente?~~ Respondido em 18/11 (T26/T71): tabelas `als_fc_*` autorizadas (D27); semântico fora desde D40. Texto original:
+- (histórico) tabelas Delta `als_dev_*` para o DirectLake? Sem isso, o semântico fica em Import (T26, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) D14).

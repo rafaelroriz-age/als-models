@@ -264,7 +264,7 @@ Zoho CRM ──────────┘    (Delta)              (bruto)   (li
 
 Entrega escolhida: **(a) dashboard HTML + SQL e (b) modelo semântico**. Método (resposta do Caio, 28/10): desenvolver em notebook, escolhendo o lakehouse; usar os lakehouses existentes; criar só tabelas temporárias ou pré-consultas ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) D13). Não há lakehouse novo (a proposta `lh_forecast` do [09](09_conexao_e_consumo_fabric.md) não é pré-requisito). O que persiste são arquivos em `Files/als_oilmodel/saida/`; o semântico lê esses arquivos em modo Import, e DirectLake só com tabelas `als_dev_*` autorizadas (T26, D14). Cada publicação no workspace de produção exige confirmação explícita do usuário. Tarefas no [BACKLOG](../BACKLOG.md), Bloco F.
 
-- [ ] **T26** Pergunta residual ao Caio sobre `als_dev_*` para DirectLake (`blocked` até haver resposta).
+- [x] **T26** Pergunta residual ao Caio sobre `als_dev_*` para DirectLake: respondida em 18/11 (D27, tabelas Delta `als_fc_*` autorizadas; DirectLake possível); o semântico saiu depois (D40).
 - [x] **T27** Guard liberando temp views e fechando `CREATE TABLE/VIEW` permanentes.
 - [x] **T28** Contrato das saídas (`v_als_*` e arquivos em `saida/`; resolve `fct_*` × `als_*`).
 - [x] **T29** Saídas reais de forecast Real/Potencial, %Achieved e alertas (hoje inexistentes em `data/`); corrigir o teste G3 pré-existente.
@@ -309,7 +309,7 @@ Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md
 - [x] **T52** Mapear laboratórios e países (Chile, México, Tchéquia, Turquia, 4 do Brasil). 25/11: H6, país por `operacao_id` ([27](27_investigacao_paises.md) §5).
 - [x] **T53** Campos de laboratório e país no contrato, relatório, dashboard e semântico (25/11).
 - [ ] **T54** Previsão e backtest por laboratório; Brasil × exterior (KPI 1).
-- [ ] **T56** Persistência opcional de tabelas `als_dev_*` (desligada até o Caio confirmar por escrito; hoje contraria D13).
+- [x] **T56** Gold Delta `als_fc_*` gravada pelos notebooks (D27, autorizada em 18/11; schema `ds_forecast`, D38). Substitui a persistência `als_dev_*`.
 - [x] **T57** (24/11) Guia didático para o time e caixa "Como ler" no relatório.
 
 #### Bloco I: KPI 2 e operação no plano reformulado (aberto em 12/11/2026)
