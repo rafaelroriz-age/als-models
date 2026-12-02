@@ -1975,3 +1975,17 @@ Tarefa T134 do BACKLOG.md. Leia AGENTS.md e docs_fabric/18. Prepare (sem enviar)
 Tarefa T135 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05 e src/pipeline/backtest_fabric.py. Aplique normalizar_segmento no backtest, explique no técnico a rejeição do LightGBM no segmento (G3 + viés) e as réguas diferentes por nível, e registre no 05 o resultado do ingênuo sazonal. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
+### T136 · Relatórios em português claro, sem estrangeirismo nem jargão
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T128, T129, T132, T133
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/serving/relatorio.py, src/serving/relatorio_texto.py, src/serving/relatorio_html.py, src/serving/relatorio_executivo.py, src/serving/relatorio_executivo_js.py, src/serving/relatorio_vendas.py, src/serving/relatorio_backtest.py, src/serving/avisos.py, src/serving/viz_als.py, scripts/conferir_saida.py, tests/test_t136_linguagem.py
+- **Doc:** docs_fabric/26 §1–§3, docs_fabric/19 §4
+- **Pronto:** pedido do usuário (02/12): os 4 HTML ficam mais objetivos e entendíveis por quem não é da área de dados. (1) Sem estrangeirismo no texto, nos rótulos, nos cartões e nos cabeçalhos de tabela. Contagem nos HTML de 01/12: "Achieved" 28×, "churn" 6×, "Forecast" 8×, "backtest" 8×, "benchmark" 4×, "top 10" 6×, "lgbm/LightGBM" 4×, "gap". Troque por termos em português: "% do potencial atingido", "clientes perdidos", "previsão", "teste no passado", "referência", "10 maiores", "modelo de aprendizado de máquina", "diferença". Nome de produto ou de planilha oficial só uma vez, entre parênteses, por exemplo "planilha do Forecast 27". (2) Sem jargão técnico nos executivos: "p10/p50/p90" vira "cenário baixo / provável / alto" ou "faixa provável"; WAPE, G3/G4/G5, D3, H1, "quantil", "horizonte", "gate", "nivel" e "sem_segmento" saem ou viram frase ("erro médio de X%", "previsão para os próximos N meses", "clientes sem segmento"). No técnico, cada sigla é explicada na primeira vez e o detalhe técnico fica no apêndice. (3) Frases curtas: número primeiro, depois o que significa e o que fazer. Corte frase repetida e ressalva que não muda a decisão. (4) Rótulos iguais nos 4 relatórios: um glossário único em código, usado por todos, com teste. (5) `conferir_saida.py --html` ganha a checagem `estrangeirismo`, com a lista de termos proibidos fora do glossário, e reprova os HTML de 01/12. Os números não mudam: teste que gera os relatórios antes e depois e compara os valores.
+- **Prompt:**
+```text
+Tarefa T136 do BACKLOG.md. Leia AGENTS.md, docs_fabric/19 §4 e docs_fabric/26 §1–§3. Reescreva os textos, rótulos, cartões e cabeçalhos dos 4 relatórios (consumo e vendas, técnico e executivo) em português claro e objetivo, sem estrangeirismo (Achieved, churn, Forecast, backtest, benchmark, top 10, gap, lgbm) e, nos executivos, sem jargão (p10/p50/p90, WAPE, G4/G5, D3, H1, quantil, horizonte, sem_segmento), com um glossário único em código. Acrescente ao conferir_saida.py --html a checagem de estrangeirismo e teste com data/resultados/resultados_0112_1949. Os números não podem mudar. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
