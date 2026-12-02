@@ -2060,7 +2060,7 @@ Tarefa T141 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T142 · Alinhar setor/segmento Zoho × S360 (Diego)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -2102,7 +2102,7 @@ Tarefa T144 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T145 · Onboarding de clientes que compraram e não enviaram (Max)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** offline
