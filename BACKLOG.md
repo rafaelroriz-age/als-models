@@ -926,7 +926,7 @@ Tarefa T60 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16 (KPI 2), os resultados 
 ```
 
 ### T61 · Rotina mensal de operação e agendamento com o Caio
-- **Status:** doing
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** T47
 - **Ambiente:** humano
