@@ -55,6 +55,101 @@ WAPE médio h1–h6 no backtest do Fabric: segmento (Theta) 14,4%, h1 9,9% → h
 
 - **G6 · acerto do Data Agent (T75, 24/11/2026):** perguntas-ouro de negócio (até 30: KPI 1 por cliente, segmento e total; potencial; alertas; churn; frascos; KPI 2; backtest; cenários quando houver) com a resposta esperada calculada da rodada mais recente das tabelas Gold `als_fc_*` (`src/gates/agente.py`). Acerto: número dentro de 2% (mínimo 0,5) do esperado, fração dentro de 1 p.p., lista com ≥ 60% dos nomes esperados, texto com o termo esperado; lê formatos pt-BR e en, "%" e "mil". **Meta: ≥ 80% de acertos** no geral (o acerto por tema é informativo). Tema sem dado (ex.: frascos antes da T77) entra como pergunta de texto que exige o agente dizer que o número ainda não existe. Notebook `als_kpi_avaliacao_agente` (`notebooks/50_dev/als_57_avaliacao_agente.py`, SDK `fabric-data-agent-sdk`, a confirmar na 1ª execução) grava o placar em `Files/als_oilmodel/saida/g6/`. Testes: `tests/test_gate_agente.py`.
 
+## Candidatos sazonais no backtest do consumo (T127, 02/12/2026)
+
+**O que entrou.** Dois candidatos em `src/models/baselines.py`, no segmento e no cliente (`backtest_fabric.SAZONAIS`):
+
+- **`sazonal_tendencia`** (ingênuo sazonal × tendência a/a): yhat(t) = y(t − 12) × fator. O fator é a soma dos últimos 6 meses maduros dividida pela soma dos mesmos meses do ano anterior, limitado a 0,5–2,0. `descartar=n` tira do cálculo os n meses finais ainda imaturos; no backtest é 0, porque a série já está fechada. Sem o mês t − 12, usa a média dos últimos 3 meses.
+- **`media12_indice`** (média de 12 meses × índice sazonal mensal): yhat(t) = média dos últimos 12 meses × índice do mês de t. O índice é a média do mês nos últimos k anos completos (k ≤ 3) dividida pela média desses 12·k meses. Sem 1 ano completo, o índice é 1.
+
+**Nível total.** É a soma dos segmentos de cada modelo (`calibracao.agregar_total`), e `backtest_fabric.comparar_total` produz `tabela_total` e `vencedor_total` pela mesma regra (G3 + viés). O total fica fora de `vencedores` e do `vencedores.json`: em produção ele é a soma do segmento adotado. `tabela_nivel_horizonte(res)` monta a tabela abaixo.
+
+**LightGBM.** Ganhou `mes_alvo` (mês do ano do mês previsto) e `lag_12_alvo` (o mesmo mês do ano anterior ao mês previsto ÷ escala). O `lag_12` antigo era do mês da origem, não do alvo. Para k ≤ 12, t + k − 1 − 12 ≤ origem: não há vazamento.
+
+**Backtest local.** Comando: `scripts/backtest_local.py --corte 2026-10-01 --desde 2022-10-01 --max-series-lgbm 1500 --lote 500`, sobre `data/base/base_cliente_mes.parquet`, com saída em `data/resultados/backtest_local_202610/`.
+
+- Séries: 33 segmentos e 3.375 clientes com amostra.
+- Origens: 6, de out/25 a mar/26, com h1–h6.
+- A 1ª rodada, com o LightGBM treinando em até 30 mil séries, foi encerrada pelo sistema por falta de memória (outros jobs na máquina). Na 2ª o lote foi reduzido: treino em 1.500 séries (amostra estável) e previsão em lotes de 500. Há checkpoint por nível × modelo em `_ckpt/`.
+
+WAPE (%) por horizonte, segmento = TODOS. Em **negrito**, o vencedor de cada célula (menor WAPE).
+
+| Nível | Modelo | h1 | h2 | h3 | h4 | h5 | h6 | média | viés médio |
+|---|---|---|---|---|---|---|---|---|---|
+| total | media12_indice | **5,5** | **6,2** | **5,4** | **5,3** | **7,0** | 8,0 | **6,2** | +3,4% |
+| total | ingenuo_sazonal | 7,0 | 8,2 | 7,9 | 8,5 | 8,9 | 9,7 | 8,4 | +7,4% |
+| total | theta | 9,0 | 8,8 | 8,7 | 12,7 | 11,5 | 11,1 | 10,3 | +7,0% |
+| total | lgbm | 11,6 | 12,4 | 11,2 | 10,6 | 10,4 | 9,0 | 10,9 | +10,6% |
+| total | media_movel_12 (soma do segmento adotado) | 19,8 | 18,0 | 14,1 | 11,1 | 7,4 | **6,3** | 12,8 | +8,8% |
+| total | sazonal_tendencia | 12,3 | 14,7 | 16,3 | 17,1 | 16,8 | 17,4 | 15,8 | +15,6% |
+| total | media_movel_3 | 17,3 | 22,2 | 21,9 | 23,2 | 21,0 | 19,0 | 20,8 | +0,4% |
+| segmento | media12_indice | 17,1 | **16,0** | **16,5** | **18,2** | **19,9** | 21,6 | **18,2** | +3,4% |
+| segmento | lgbm | 18,1 | 20,5 | 20,9 | 21,2 | 21,6 | 20,5 | 20,5 | +10,6% |
+| segmento | theta | **15,0** | 20,7 | 22,4 | 25,1 | 26,5 | 25,6 | 22,5 | +7,0% |
+| segmento | media_movel_12 (**adotado**) | 25,1 | 25,7 | 23,9 | 22,6 | 21,0 | **19,5** | 23,0 | +8,8% |
+| segmento | ingenuo_sazonal | 28,8 | 25,0 | 23,8 | 23,3 | 23,2 | 22,7 | 24,5 | +7,4% |
+| segmento | media_movel_3 | 21,1 | 28,4 | 30,9 | 32,0 | 31,4 | 30,0 | 29,0 | +0,4% |
+| segmento | sazonal_tendencia | 22,3 | 26,6 | 30,9 | 34,9 | 36,6 | 38,1 | 31,6 | +15,6% |
+| cliente | lgbm (**adotado**) | 37,0 | 39,9 | **42,3** | **43,8** | **45,9** | **46,3** | **42,5** | −4,4% |
+| cliente | lgbm_cv (só backtest) | 37,1 | **39,6** | 42,3 | 44,3 | 45,9 | 46,5 | 42,6 | −7,9% |
+| cliente | lgbm_mm3 | **36,6** | 42,1 | 45,2 | 46,8 | 47,9 | 47,2 | 44,3 | −1,3% |
+| cliente | media_movel_3 | 40,7 | 48,2 | 51,5 | 52,5 | 52,3 | 50,5 | 49,3 | +1,8% |
+| cliente | media_movel_12 | 50,6 | 51,5 | 50,6 | 49,4 | 48,9 | 49,0 | 50,0 | +12,1% |
+| cliente | theta | 40,0 | 46,3 | 50,0 | 53,5 | 56,3 | 56,5 | 50,4 | +14,9% |
+| cliente | media12_indice | 53,1 | 51,3 | 50,6 | 51,6 | 53,4 | 55,1 | 52,5 | +4,4% |
+| cliente | ingenuo_sazonal | 67,2 | 63,1 | 61,0 | 60,1 | 59,4 | 58,7 | 61,6 | +11,8% |
+| cliente | sazonal_tendencia | 61,2 | 63,0 | 64,5 | 68,0 | 70,9 | 72,7 | 66,7 | +24,5% |
+
+O viés do segmento (TODOS) é igual ao do total: as duas somas são as mesmas. O WAPE difere porque o do segmento soma o erro absoluto de cada segmento.
+
+**Vencedor pela regra do backtest (G3 em todos os horizontes + viés ≤ régua, doc 16 §3):**
+
+- **Segmento: fica a MM12.** O `media12_indice` vence a régua em 5 de 6 horizontes, com 16,6% de ganho médio, e tem viés de +3,4% contra +8,8%. Perde só no h6 (21,6% × 19,5%), e por isso não passa o G3.
+- **Cliente: fica o LightGBM**, com ganho médio de 10,9% sobre a MM3.
+- **Total:** nenhum candidato passa o G3. O `vencedor_total` é o ingênuo sazonal (8,4%). O total que vai para produção é a soma da MM12 do segmento (12,8%). O `media12_indice` seria o menor erro do total em h1–h5 (6,2% em média) e só perde para a MM12 no h6 (8,0% × 6,3%).
+- **`sazonal_tendencia` perde em todos os níveis:** o fator a/a por série amplifica a variação e o viés fica em +15,6% no total.
+
+**Vale dez–fev, total.** Origens que alcançam dez/25–fev/26, 9 pares. O realizado somou 556,6 mil.
+
+| Modelo | Erro da soma | WAPE |
+|---|---|---|
+| media12_indice | −3,7% | 3,7% |
+| ingenuo_sazonal | 0,0% | 4,5% |
+| theta | −2,3% | 5,7% |
+| sazonal_tendencia | +13,3% | 14,0% |
+| lgbm | +17,4% | 17,4% |
+| media_movel_12 | +29,0% | 29,0% |
+
+Na origem nov/25, a previsão de dez/jan/fev foi:
+
+- MM12: 79,4 mil/mês, plana.
+- `media12_indice`: 57,9 / 59,3 / 60,2 mil.
+- Realizado: 62,4 / 62,9 / 60,8 mil.
+
+O p50 plano de 01/12 que a auditoria apontou é a MM12 do segmento somada.
+
+**Atributo sazonal do LightGBM: sem ganho medido.** Mesma rodada e mesmo lote, sem `mes_alvo`/`lag_12_alvo`:
+
+| Nível | Com o atributo | Sem o atributo |
+|---|---|---|
+| Cliente (WAPE médio) | 42,5% | 42,4% |
+| Segmento | 20,5% | 19,7% |
+| Total | 10,9% | 9,6% |
+
+Os atributos ficam porque a T127 pede, mas não mudam o LightGBM do cliente. O vale continua vindo das séries de segmento, não do modelo do cliente.
+
+**Ponto aberto.** Com a regra estrita (vencer em todos os horizontes), o `media12_indice` não é adotado no segmento, embora erre menos na média, no viés e no vale dez–fev. Adotá-lo exige mudar a regra do G3 (ex.: ganho médio + não perder mais de X p.p. em nenhum horizonte) ou o horizonte avaliado. É decisão a levar ao 13, não tomada aqui. Esta medição foi feita na base local; a rodada do Fabric (als_52) repete a comparação com os mesmos candidatos.
+
+**Testes.** `tests/test_t127_sazonal.py` (15), com série sintética multiplicativa e queda a/a, cobre:
+
+- a reprodução exata do crescimento a/a e do padrão estável;
+- o limite do fator e os meses imaturos;
+- a janela de 3 anos;
+- o total fora do `vencedores.json`;
+- a tabela nível × horizonte;
+- o `mes_alvo`/`lag_12_alvo` sem vazamento;
+- o LightGBM aprendendo o vale.
+
 ## Critério de sucesso do entregável
 
 - Modelo **consumível pelo ambiente**: saídas no contrato G4, lidas pelo semântico em Import e pelo relatório do notebook (D13, D24). O notebook é o meio de execução, não o produto.

@@ -11,6 +11,9 @@ Modelos (nomes fixos, os três primeiros são os baselines de `comparacao.BASELI
   theta                                             estatístico barato (segmento e cliente)
   tsb                                               demanda intermitente (equipamento)
   lgbm                                              LightGBM global com quantis (todos os níveis)
+  sazonal_tendencia, media12_indice                 T127: sazonais simples (segmento e cliente), `baselines`
+O nível total (soma dos segmentos de cada modelo) é comparado à parte (`tabela_total`, `vencedor_total`): em
+produção o total é a soma do segmento adotado, então não entra em `vencedores`/vencedores.json.
 """
 from __future__ import annotations
 
@@ -26,8 +29,9 @@ from src.models import calibracao
 from src.serving.saidas import backtest_metricas
 
 BASELINES = ("ingenuo_sazonal", "media_movel_3", "media_movel_12")
-MODELOS_POR_NIVEL = {"segmento": BASELINES + ("theta", "lgbm"),
-                     "cliente": BASELINES + ("theta", "lgbm"),
+SAZONAIS = ("sazonal_tendencia", "media12_indice")   # T127
+MODELOS_POR_NIVEL = {"segmento": BASELINES + ("theta", "lgbm") + SAZONAIS,
+                     "cliente": BASELINES + ("theta", "lgbm") + SAZONAIS,
                      "equipamento": BASELINES + ("tsb", "lgbm")}
 MIN_N_TOTAL = 12                  # pares mínimos para calibrar a faixa do total
 TREINO_MAX_SERIES_LGBM = 30_000   # séries no treino do LightGBM (amostra estável); a previsão cobre todas
@@ -89,9 +93,11 @@ def _media_de(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
 
 def modelo(nome: str):
     """Função f(treino, h) do modelo `nome`."""
-    from src.models import estatisticos
+    from src.models import baselines, estatisticos
 
     tabela = {
+        "sazonal_tendencia": baselines.sazonal_tendencia,
+        "media12_indice": baselines.media12_indice,
         "ingenuo_sazonal": ingenuo_sazonal,
         "media_movel_3": lambda t, h: media_movel(t, h, 3),
         "media_movel_12": lambda t, h: media_movel(t, h, 12),
@@ -248,6 +254,32 @@ def com_corte(df: pd.DataFrame, corte: pd.Timestamp) -> pd.DataFrame:
     return df.assign(data_corte=pd.Timestamp(corte))
 
 
+def comparar_total(prev: pd.DataFrame, h: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """T127: nível total = soma dos segmentos de cada modelo por origem × mês (`calibracao.agregar_total`, descarta
+    o par com segmento faltando). Devolve a tabela modelo × horizonte e o vencedor pela mesma regra (G3 + viés)."""
+    tot = calibracao.agregar_total(prev)
+    if tot.empty:
+        return pd.DataFrame(), pd.DataFrame()
+    tab = (tabela_comparativa(tot, horizontes=tuple(range(1, h + 1)))   # o total já é o recorte TODOS: sem duplicar
+           .drop_duplicates(["nivel", "segmento", "modelo", "horizonte"], ignore_index=True))
+    g3 = avaliar_g3(tab)
+    return tab, vencedores(tab, g3, resumo_g3(g3))
+
+
+def tabela_nivel_horizonte(res: dict) -> pd.DataFrame:
+    """T127: WAPE e viés por nível × horizonte × modelo (segmento = TODOS; total da `tabela_total`), com o vencedor
+    da célula (menor WAPE) e o adotado do nível (`vencedores`/`vencedor_total`, regra G3 + viés)."""
+    partes = [res["tabela"]] + ([res["tabela_total"]] if len(res.get("tabela_total", [])) else [])
+    t = pd.concat(partes, ignore_index=True)
+    t = t[t["segmento"] == TODOS][["nivel", "horizonte", "modelo", "wape", "bias_pct", "n"]].copy()
+    t["vencedor"] = t.index.isin(t.groupby(["nivel", "horizonte"])["wape"].idxmin())   # empate: o primeiro
+    adot = pd.concat([res["vencedores"]] + ([res["vencedor_total"]] if len(res.get("vencedor_total", [])) else []))
+    t["adotado"] = t.set_index(["nivel", "modelo"]).index.isin(adot.set_index(["nivel", "modelo"]).index)
+    ordem = {"total": 0, "segmento": 1, "cliente": 2, "equipamento": 3}
+    return t.sort_values(["nivel", "horizonte", "wape"], key=lambda c: c.map(ordem) if c.name == "nivel" else c,
+                         ignore_index=True)
+
+
 def avaliar(prev: pd.DataFrame, corte: pd.Timestamp, h: int = 6, versao: str = "backtest_dev") -> dict:
     """Tabelas do backtest a partir das previsões longas."""
     tab = tabela_comparativa(prev, horizontes=tuple(range(1, h + 1)))
@@ -271,8 +303,10 @@ def avaliar(prev: pd.DataFrame, corte: pd.Timestamp, h: int = 6, versao: str = "
            .groupby(["nivel", "horizonte"])["dentro"].mean().rename("cobertura_calibrada").reset_index())
     cli = prev[(prev["nivel"] == "cliente")]
     top = cli.groupby("id")["y"].sum().nlargest(50).index
+    tab_tot, venc_tot = comparar_total(prev, h)
     return {
         "tabela": tab, "g3": g3, "resumo_g3": res, "vencedores": venc, "calibracao": cal, "cobertura_calibrada": com_corte(cob, corte),
+        "tabela_total": tab_tot, "vencedor_total": venc_tot,
         "backtest_metricas": backtest_metricas(tab, "consumo_real", corte, versao),
         "erro_por_mes": erro_por(prev, ["nivel", "modelo", "periodo"]),
         "erro_por_segmento": erro_por(prev, ["nivel", "modelo", "segmento"]),

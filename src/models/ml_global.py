@@ -65,6 +65,10 @@ def montar_base(treino: pd.DataFrame, h: int, p: ParametrosML = ParametrosML()) 
         g["alvo"] = g.groupby("entidade", sort=False)["valor"].shift(-(k - 1)) / g["escala"]
         mes = g["periodo_alvo"].dt.month
         g["mes_sin"], g["mes_cos"] = np.sin(2 * np.pi * mes / 12), np.cos(2 * np.pi * mes / 12)
+        # T127: mês do ano e o mesmo mês do ano anterior ao mês previsto (o lag_12 é do mês t, não do alvo t + k − 1);
+        # t + k − 1 − 12 ≤ origem para k ≤ 12: sem vazamento
+        g["mes_alvo"] = mes.astype("int16")
+        g["lag_12_alvo"] = g.groupby("entidade", sort=False)["valor"].shift(13 - k) / g["escala"]
         partes.append(g)
     tudo = pd.concat(partes, ignore_index=True)
     fut = tudo["periodo"] == origem + pd.DateOffset(months=1)
@@ -74,7 +78,8 @@ def montar_base(treino: pd.DataFrame, h: int, p: ParametrosML = ParametrosML()) 
 
 def colunas_features(base: pd.DataFrame) -> list[str]:
     return [c for c in base if c.startswith(("lag_", "mm_", "tendencia_"))] + \
-        ["mes_sin", "mes_cos", "horizonte"] + [c for c in CATEGORICAS if c in base]
+        ["mes_sin", "mes_cos", "horizonte"] + (["mes_alvo"] if "mes_alvo" in base else []) + \
+        [c for c in CATEGORICAS if c in base]
 
 
 def _ajustar(base: pd.DataFrame, p: ParametrosML) -> tuple[list, list[str]]:

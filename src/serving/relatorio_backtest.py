@@ -15,7 +15,8 @@ from src.serving.relatorio_texto import _md, _pct
 
 _NOMES = {"ingenuo_sazonal": "ingênuo sazonal (repete o ano anterior)", "media_movel_3": "média dos últimos 3 meses",
           "media_movel_12": "média dos últimos 12 meses", "theta": "Theta", "tsb": "TSB (demanda intermitente)",
-          "lgbm": "LightGBM global com faixa"}
+          "lgbm": "LightGBM global com faixa",
+          "sazonal_tendencia": "ano anterior × tendência a/a", "media12_indice": "média 12 meses × índice sazonal"}
 
 
 def _nome(m: str) -> str:

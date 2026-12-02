@@ -114,6 +114,23 @@ Testes: `tests/test_totais_relatorio.py` e `tests/test_fabric_colar.py`. Suíte:
 
 **02/12 (T126):** o teto de sanidade do fechamento (D45, T121) também vale na série que entra nos modelos. `acompanhamento.completar(..., teto=True)` (padrão; `teto=False` é o T63 puro) usa `acompanhamento.fatores_modelo`: por mês fechado, fator da curva (`fatores_completude`); o total (nível `total`, ou Σ clientes, ou Σ segmentos) é limitado por `teto_fechamento` (maduros = meses ≥ `FRACAO_ALERTA` 90% lançados na leitura); cada segmento pelo próprio teto e pelo fator do total; cliente e equipamento ficam com o fator do total (o do segmento cortava clientes quando a série do cliente não soma a do segmento: quebrava `test_t106_mes_alerta`); o teto nunca leva o fator abaixo de 1. `log_completude` + `texto_log_completude` dão, mês a mês, fração lançada, fator da curva, fator aplicado, teto e se cortou; o `als_50` imprime esse log no lugar do antigo "fator de completude (últimos 3 meses)". Caso de 01/12 reconstruído (total do técnico, curva de 24/11, leitura 01/12): nov/26 entrava com 99,4 mil (fator 1,750) e agora entra com **81,5 mil** (fator 1,435, teto cortou); set e out passam só pela curva (1,011 e 1,060). Média de 12 meses (dez/25–nov/26) do total que entra nos modelos: 78,0 mil → **76,6 mil**, contra 75,3 mil nos 12 meses fechados (+3,6% → +1,6%). Testes: `tests/test_t126_completude_modelo.py` (9; curva sintética que dobra o mês fica ≤ teto). `python -m pytest` em 02/12 no worktree: suíte inteira com 2 falhas, `test_t106_mes_alerta::test_gerar_nao_alerta_o_mes_cru` (corrigida: era o fator do segmento no cliente) e `test_layout_als::test_pagina_padrao_als` (só ambiente: o logo é lido de `data/assets` relativo ao repositório, ausente no worktree); depois da correção, `test_t126` + `test_t106` + `test_dev` + `test_t121` = 54 passed (a segunda rodada inteira foi interrompida por falta de memória da máquina).
 
+**02/12 (T127):** candidatos sazonais no backtest do consumo (resultado e tabela em [05](05_criterios_sucesso.md), seção T127).
+
+- **Código.**
+  - `baselines.sazonal_tendencia` e `baselines.media12_indice` (vetorizados, matriz id × mês) entram em `backtest_fabric.SAZONAIS`, no segmento e no cliente, e em `modelo()`. Por isso também são adotáveis em `prever`.
+  - `backtest_fabric.comparar_total` gera `tabela_total` e `vencedor_total` em `avaliar` e na gravação. O total fica fora do `vencedores.json`.
+  - `backtest_fabric.tabela_nivel_horizonte` monta a tabela nível × horizonte × modelo.
+  - `ml_global.montar_base` ganhou `mes_alvo` e `lag_12_alvo`.
+  - Os nomes legíveis dos novos modelos foram para `relatorio_backtest._NOMES`.
+- **Script `scripts/backtest_local.py`.** Monta segmento e cliente a partir de `base_cliente_mes.parquet` e guarda checkpoint por nível × modelo em `data/resultados/backtest_local_<corte>/_ckpt/`. Aceita `--max-series-lgbm`/`--lote` para caber na memória.
+- **Rodadas.** A 1ª rodada local, com o LightGBM em até 30 mil séries, foi encerrada pelo sistema por falta de memória. Rodou com 1.500 séries de treino e lotes de 500: Theta do cliente 554 s, LightGBM do cliente 603 s.
+- **Testes.**
+  - `tests/test_t127_sazonal.py`: 15 testes.
+  - `python -m pytest` em 02/12 no worktree:
+    - 1ª rodada (`-x`): 388 passed e 1 falha, `test_layout_als::test_pagina_padrao_als`. É só ambiente: o logo vem de `data/assets`, que não existe no worktree. Igual na T126.
+    - 2ª rodada inteira (sem `-x`): encerrada pelo sistema por falta de memória.
+    - Arquivos afetados que ficaram depois da falha (`test_ml_global`, `test_serving`, `test_t111_backtest_escopo`, `test_t127_sazonal`, `test_backtest_fabric`): 61 passed, 3 skipped.
+
 ## 4. Bloqueios e pendências
 - **Conectividade (T01, 2026-10-27, 13:23, rede atual):** `Test-NetConnection` ao endpoint `j2qfysdun5iebf3ezw2l7ke4eu-vpyatc664ptezeejap7oap22qu.datawarehouse.fabric.microsoft.com` (IP 191.235.225.198) retornou `TcpTestSucceeded: True` nas portas **1433** e **443**. A 1433 não está bloqueada nesta rede; o perfil de T02 pode rodar daqui com `scripts/fabric_probe.py` ou `src/pipeline/fabric.py`. A ressalva anterior ("1433 bloqueada, timeout") não se confirmou hoje: se voltar a ocorrer em outra rede, as alternativas são VPN/outra rede, pedido de liberação ao TI ou execução dentro do Fabric via `scripts/fabric_deploy.py` sem `--aplicar`.
 - **Testes:** `python -m pytest` com 24 testes passando (2026-10-27). A tarefa não tem código novo.
