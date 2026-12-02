@@ -6,6 +6,42 @@ Comandos abaixo rodam na raiz do repositório (terminal do VS Code).
 
 ---
 
+## Rotina mensal (virada do mês, T61)
+
+Roteiro curto para a operação recorrente. Os passos detalhados de criação estão no [31](31_notebooks_sem_semantico_e_pipelines.md) §3; os passos 0–11 abaixo são históricos da primeira montagem.
+
+**Quem executa:** o Rafael roda e confere. O Caio é dono dos itens do workspace e recebe os avisos de falha. A pipeline é criada pelo Rafael ou pelo Luiz (31 §3.4 e §3.5b).
+
+**Quando:** dia 1 de cada mês, depois do fechamento do mês anterior. A leitura do diário é o último dia do mês anterior. Ordem fixa: `als_kpi_backtest` → `als_kpi_mensal` → `als_kpi_diario` (31 §3.9). O horário ainda não está confirmado: 05:00 no desenho do 31 §3.4; 07:00 se a pipeline existente for usada (31 §3.5b e §3.5c).
+
+**Parâmetros:** `data_corte = ""` no mensal e no backtest (vazio = 1º dia do mês corrente, por exemplo 01/12/2026). `data_leitura = ""` no diário (vazio = ontem). Não mude valores fixos no notebook que a pipeline usa; a exceção é a carga de correção, que roda numa cópia.
+
+**O que conferir ao fim do mensal:**
+
+1. `G4 aprovado (todas as saídas): True` e, na última célula, `GOLD PRONTA`. Se não aparecer, pare: não divulgue nada e envie o final do erro ao Claude. Referência de 01/12: G4 327/328.
+2. Cobertura (G5, calibração): a falha de 6 de 13 recortes é conhecida (igual a 24/11, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3). Se o número de recortes reprovados subir, ou o total cair abaixo de 78%, investigue antes de divulgar.
+3. Alertas: conte `alertas` por tipo (`SELECT tipo, COUNT(*)`) e compare com a rodada anterior. Mês incompleto gera alerta falso, por isso só mês maduro (≥ 90% lançado, D43) entra nos alertas do mensal.
+4. Erro das previsões anteriores ("Como acertamos"): só aparece se a previsão foi gerada até 7 dias depois do corte e o mês avaliado tem ≥ 95% lançado (D42). Se aparecer um erro com mês incompleto, é bug: não divulgue.
+5. Diário: a última linha deve ser `CHECAGEM OK ... Gold completa e medidas conferidas` (12 de 12 medidas).
+6. Quando baixar `Files/als_oilmodel/saida/`: `python scripts/conferir_saida.py --fabric PASTA`. O corte tem de ser o mesmo em todas as tabelas e no `manifesto.json` (31 §3.9).
+
+**Quando colar de novo:** só se o código mudou desde a última colagem. Gere o pacote com `python scripts/fabric_colar.py --producao` e use o `MANIFESTO.md` de cada pasta em `dist/colar/<notebook>/` (ordem, tamanho e função de cada célula; `dist/` fica fora do git). Se nada mudou, não cole. Nunca edite o código direto no Fabric: a correção volta pelo repositório.
+
+**Quem avisar:** falha ou G4 reprovado, avisar o **Caio** (dono dos itens) e o **Luiz** se a falha for na pipeline. Quando a rodada sair bem, o Rafael informa o Caio com o corte e a data de leitura.
+
+**Pergunta ao Caio (rascunho, não enviado):**
+
+> Caio, para a rodada mensal: dá para agendar o notebook pela interface do Fabric (Notebook ou pipeline → Agendar)? Pedido: `als_kpi_backtest` → `als_kpi_mensal` → `als_kpi_diario`, todo dia 1 depois da carga da Silver, com aviso de falha por e-mail para nós dois. Sem API: só pela tela. Três perguntas: (1) você cria a pipeline ou prefere que o Luiz crie? (2) a Silver termina até que horas? (3) se meu acesso cair, você assume o item (*Take over*) e salva uma vez, para as execuções seguirem com a sua identidade?
+
+**Histórico (primeira virada executada):**
+
+- **01/12/2026, rodada oficial (corte 01/12, leitura 30/11).** Antes, a carga de correção de 01/11 foi feita numa cópia (`als_kpi_mensal_carga_nov`), como manda o 31 §3.0. `als_kpi_mensal` terminou com `GOLD PRONTA` (G4 327/328; G5 em 6/13 recortes, igual a 24/11). `als_kpi_diario` terminou com `CHECAGEM OK` (12/12 medidas). Resultado: 19 tabelas `als_fc_*` em `ds_forecast`. Fonte: [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3 e [31](31_notebooks_sem_semantico_e_pipelines.md) §4.
+- **Ressalvas da primeira rodada:** novembro estava só ~57% lançado em 30/11 (fator de completude 1,76), então o fechamento de novembro e as comparações com ele não são para divulgar. O backtest não rodou em 01/12: `backtest_metricas` ficou com corte 01/11 (T131 coloca o backtest na pipeline).
+- **Ainda em aberto:** agendamento das pipelines e teste de execução agendada (31 §4). Próxima virada: 01/01/2027.
+- **Testes da T61 (branch `worktree-backlog-T61`, 02/12/2026):** `python -m pytest` = 716 passaram, 5 falharam, 5 ignorados. Falhas: `tests/test_backlog.py` (2), `tests/test_layout_als.py::test_pagina_padrao_als`, `tests/test_serving.py` (2, `[real]`, que leem `data/`). Não vêm desta mudança, que é só de texto no doc 18; não investigadas nesta rodada.
+
+---
+
 ## Passo 0 · Preparar a máquina (15 min, uma vez)
 
 - [ ] **0.1 Extensões.** `Ctrl+Shift+X` → instalar **Jupyter** (Microsoft) e **Fabric Data Engineering VS Code** (publicador `SynapseVSCode`, id `SynapseVSCode.synapse`). Reiniciar o VS Code se pedir.
