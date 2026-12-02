@@ -512,7 +512,7 @@ Tarefa T32 do BACKLOG.md. Leia AGENTS.md, src/serving/dashboard.py, src/serving/
 ```
 
 ### T33 · Validar as pré-consultas e medir tempo e CU
-- **Status:** doing
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T32, T40
 - **Ambiente:** humano
