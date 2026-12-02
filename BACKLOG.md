@@ -1836,7 +1836,7 @@ Tarefa T125 do BACKLOG.md. Leia AGENTS.md e docs_fabric/13 §3 "Auditoria comple
 Origem: auditoria externa dos 4 HTML e conferência das 14 saídas baixadas (02/12/2026; 13 §3 "Auditoria da rodada de 01/12 19:49"). Ordem: T126, T128, T129, T130 e T131 em paralelo; T127 e T133 depois; T132 por último; T134 é humano.
 
 ### T126 · Completude com teto também na entrada dos modelos
-- **Status:** doing
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T121
 - **Ambiente:** offline
