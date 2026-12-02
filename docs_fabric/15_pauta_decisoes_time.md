@@ -75,6 +75,23 @@
 - **Resposta (Caio, 28/10/2026, por mensagem): decisão fechada.** Desenvolver em notebook, escolhendo o lakehouse; pode usar os lakehouses já existentes e criar apenas tabelas temporárias ou pré-consultas. Equivale à opção (c) ampliada: não há lakehouse novo (`lh_forecast`) nem tabela permanente. Registrada como D13 em [13](13_revisao_alinhamento_reuniao_2026-10-21.md). Cada publicação em produção continua exigindo confirmação explícita do usuário.
 - **Pergunta residual (T26):** o modelo semântico DirectLake só lê tabelas Delta persistidas. O Caio autoriza tabelas `als_dev_*` descartáveis num lakehouse existente? Sem resposta, o semântico fica em modo Import sobre os arquivos de `Files/als_oilmodel/saida/`. Recomendação: seguir em Import e só pedir as tabelas se a medição de CU (T33/T35) mostrar ganho com DirectLake.
 
+## 10. Clientes sem segmento: pauta com o comercial (T51, rascunho 02/12/2026)
+
+- **Problema, em uma frase:** quase metade dos clientes não tem segmento no cadastro, e isso impede ler o consumo por segmento e o benchmark do potencial. Número, base local, 12 meses até set/2026 ([20](20_plano_checklist_caio_labs_e_sem_segmento.md) §4): 908 de 1.996 clientes (45,5%) e 17,1% das amostras (154,9 mil de 907,0 mil).
+- **Concentração:** os 144 maiores sem segmento (100 amostras ou mais em 12 meses) somam 92,7% dessas amostras. Resolver essa lista é a forma mais rápida de chegar à meta.
+- **Já resolvido pela planilha Customer Status (T48):** 63 dos 144 maiores têm sugestão de segmento. Com a planilha, o `sem_segmento` cai para 6,8% das amostras (61,7 mil).
+- **Meta:** `sem_segmento` abaixo de **5% das amostras** em 12 meses. Hoje 6,8%, faltam cerca de 16 mil amostras a sair desse grupo.
+- **Lista para o comercial:** `data/segmento/lista_para_zoho.xlsx` (arquivo local, fora do git, com nomes; não compartilhar fora do time). Uma linha por cliente, com causa provável e sugestão quando houver, e uma coluna para o segmento correto.
+- **Perguntas ao negócio:**
+  1. Aceitam herdar o segmento de outro cliente do mesmo grupo econômico quando o cliente não tem segmento? Recomendação: sim, marcado como `grupo`, só depois de conferido.
+  2. Aceitam um segmento inferido pela frota de equipamentos (ex.: muito trator e colhedora sugere cana)? Recomendação: aceitar só como `inferido`, sem gravar no Zoho sem confirmação do comercial.
+  3. Quem corrige o Zoho, e em quanto tempo? Recomendação: o time comercial da conta, com prazo de duas semanas para a lista dos 144.
+  4. Os 63 com sugestão da planilha podem ser confirmados em lote? Recomendação: sim, após conferência amostral de 10 casos.
+  5. Clientes que só existem no S360 (sem conta no Zoho): cadastrar no Zoho ou manter como "fora do Zoho" e tratar à parte? Recomendação: cadastrar os 59 maiores e deixar o restante fora do escopo da meta.
+- **Quem decide:** Diego e Keli (comercial), com Caio para a regra de herança e de inferência.
+- **Fora de escopo nesta pauta:** nenhum nome de cliente entra em documento versionado; a lista fica só no arquivo local acima.
+- **Verificação (02/12/2026):** `python -m pytest` com `ALS_PASTA_DADOS` apontando para `data/` do checkout principal: 312 passed, 2 skipped. Nenhum código foi alterado nesta tarefa. Rascunho, nada enviado ao comercial.
+
 ## Resumo para decisão
 
 | # | Tema | Quem decide | Bloqueia |
