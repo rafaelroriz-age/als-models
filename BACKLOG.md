@@ -836,14 +836,14 @@ Tarefa T54 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, src/pipeline/backtest_
 ```
 
 ### T55 · Fechar o checklist com o Caio (notebooks, 2 semânticos, ordem de compra, tabelas, labs)
-- **Status:** blocked
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
 - **Dificuldade:** baixa
 - **Toca:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/15_pauta_decisoes_time.md, docs_fabric/17_plano_operacao_sem_licenca.md
 - **Doc:** docs_fabric/20_plano_checklist_caio_labs_e_sem_segmento.md §1, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §5
-- **Pronto:** mensagem curta ao Caio redigida (rascunho, sem envio) e respostas registradas: (1) quais são os 2 notebooks marcados e se ele cria o `als_kpi_backtest` e o diagnóstico novo; (2) quais são os 2 modelos semânticos; (3) o que é a "ordem de compra"; (4) confirmação por escrito de tabelas persistidas no lakehouse (e quais nomes/lakehouse), o que fecha ou mantém T26 e D14; (5) os 8 laboratórios principais e os nomes dos 4 do Brasil; (6) se dá para subir arquivo em `Files/als_oilmodel/` pelo portal (T62) e agendar o notebook pela interface (T61); (7) se ele cria o notebook `als_kpi_vendas` (T58) e o `als_53_diagnostico_segmento_lab` (T49).
+- **Pronto:** mensagem curta ao Caio redigida (rascunho, sem envio) e respostas registradas: (1) quais são os 2 notebooks marcados e se ele cria o `als_kpi_backtest` e o diagnóstico novo; (2) quais são os 2 modelos semânticos; (3) o que é a "ordem de compra"; (4) confirmação por escrito de tabelas persistidas no lakehouse (e quais nomes/lakehouse), o que fecha ou mantém T26 e D14; (5) os 8 laboratórios principais e os nomes dos 4 do Brasil; (6) se dá para subir arquivo em `Files/als_oilmodel/` pelo portal (T62) e agendar o notebook pela interface (T61); (7) se ele cria o notebook `als_kpi_vendas` (T58) e o `als_53_diagnostico_segmento_lab` (T49). Resolvida (usuário, 02/12): tudo já combinado com o Caio.
 - **Prompt:**
 ```text
 Tarefa T55 do BACKLOG.md. É do Rafael enviar; o Claude redige e registra. Leia AGENTS.md, docs_fabric/20 §1 e docs_fabric/17 §7. Escreva em linguagem simples uma mensagem de até 10 linhas ao Caio com as 5 perguntas do Pronto (notebooks marcados e novos; quais 2 semânticos; o que é a "ordem de compra"; confirmação por escrito das tabelas no lakehouse, que hoje contrariam a D13; os 8 laboratórios e os nomes dos 4 do Brasil). Salve o rascunho em docs_fabric/15_pauta_decisoes_time.md. Quando houver resposta, registre em 13 (§1 se virar decisão, §5 tirando o respondido) e atualize T26/D14 se ele autorizar tabelas. Não envie mensagem. Siga a "Regra de pronto" do BACKLOG.md.
@@ -1258,7 +1258,7 @@ Tarefa T82 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e src/serving/relat
 - **Dificuldade:** media
 - **Toca:** docs_fabric/18_passo_a_passo_rafael.md, docs_fabric/17_plano_operacao_sem_licenca.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md
 - **Doc:** docs_fabric/25 §5, docs_fabric/13 D34
-- **Pronto:** caminho de publicação escolhido com o Caio registrado no 13. Desde 26/11 ([29](docs_fabric/29_plano_vigente_entrega_03-12.md) §D), as opções são pipeline do Fabric com cópia para o conector SharePoint Online File (preview), ou cópia manual; o Power Automate não tem ação documentada para ler o OneLake. Biblioteca com os 4 nomes fixos e link permanente; permissões só para grupos internos; uma publicação de teste feita pelo Caio. O SharePoint Online baixa HTML em vez de abrir (strict), então a forma de leitura é "baixar e abrir", salvo outra decisão.
+- **Pronto:** caminho de publicação escolhido com o Caio registrado no 13. Desde 26/11 ([29](docs_fabric/29_plano_vigente_entrega_03-12.md) §D), as opções são pipeline do Fabric com cópia para o conector SharePoint Online File (preview), ou cópia manual; o Power Automate não tem ação documentada para ler o OneLake. Biblioteca com os 4 nomes fixos e link permanente; permissões só para grupos internos; uma publicação de teste feita pelo Caio. O SharePoint Online baixa HTML em vez de abrir (strict), então a forma de leitura é "baixar e abrir", salvo outra decisão. Não trava o aceite (usuário, 02/12): é tarefa final. Destino: produção; depois volta-se a desenvolver em dev e o usuário avisa a cada nova ida à produção.
 - **Prompt:**
 ```text
 Tarefa T83 do BACKLOG.md. Pergunta ao Caio sobre o caminho de publicação do HTML no SharePoint (Power Automate ou Data Factory) e registre a resposta no 13 §5. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.
@@ -1778,12 +1778,12 @@ Tarefa T122 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 
 ### T91 · Aceite da entrega final (03/12)
 - **Status:** todo
 - **Papel:** @gestor-projetos
-- **Depende:** T90, T83, T96, T103
+- **Depende:** T90, T96, T103
 - **Ambiente:** humano
 - **Dificuldade:** baixa
 - **Toca:** scripts/conferir_saida.py, docs_fabric/26_entrega_final_relatorios.md
 - **Doc:** docs_fabric/26 §7
-- **Pronto:** `conferir_saida.py` confere os 4 HTML (existem, data da leitura, totais iguais entre executivo, técnico e Gold); checklist do 26 §7 marcado depois de uma execução agendada sozinha.
+- **Pronto:** `conferir_saida.py` confere os 4 HTML (existem, data da leitura, totais iguais entre executivo, técnico e Gold); checklist do 26 §7 marcado depois de uma execução agendada sozinha. T83 saiu das dependências (usuário, 02/12: a publicação no SharePoint não trava o aceite).
 - **Prompt:**
 ```text
 Tarefa T91 do BACKLOG.md. Leia AGENTS.md e docs_fabric/26 §7. Estenda scripts/conferir_saida.py para os 4 relatórios e marque o aceite com o resultado da execução agendada. Siga a "Regra de pronto" do BACKLOG.md.
@@ -1948,14 +1948,14 @@ Tarefa T133 do BACKLOG.md. Leia AGENTS.md e os itens "Não capturado", "linha de
 ```
 
 ### T134 · Referências externas e artefatos para fechar a auditoria
-- **Status:** blocked
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
 - **Dificuldade:** baixa
 - **Toca:** docs_fabric/18_passo_a_passo_rafael.md
 - **Doc:** docs_fabric/13 §5
-- **Pronto:** pedidos enviados e recebidos: `medidas_vendas.parquet` e `medidas_diario.parquet` da rodada; log do `als_kpi_completo` (curva e fator por mês); `backtest_metricas` recalculado no corte 01/12 (com o ingênuo sazonal); relatórios do corte 01/11 e diários para comparar previsto × realizado de out/nov; faturamento mensal do Protheus ou número do financeiro (validar R$ 83,33 mi em 12 meses); planilha oficial do Forecast 27; exportação das oportunidades do Zoho; total mensal de amostras de um relatório do S360 (validar 2,78 mi). Depois de T126–T133: regerar o pacote (`python scripts/fabric_colar.py`), o Rafael recola mensal e diário, roda e confere com `python scripts/conferir_saida.py --fabric PASTA` e `--html PASTA`.
+- **Pronto:** pedidos enviados e recebidos: `medidas_vendas.parquet` e `medidas_diario.parquet` da rodada; log do `als_kpi_completo` (curva e fator por mês); `backtest_metricas` recalculado no corte 01/12 (com o ingênuo sazonal); relatórios do corte 01/11 e diários para comparar previsto × realizado de out/nov; faturamento mensal do Protheus ou número do financeiro (validar R$ 83,33 mi em 12 meses); planilha oficial do Forecast 27; exportação das oportunidades do Zoho; total mensal de amostras de um relatório do S360 (validar 2,78 mi). Depois de T126–T133: regerar o pacote (`python scripts/fabric_colar.py`), o Rafael recola mensal e diário, roda e confere com `python scripts/conferir_saida.py --fabric PASTA` e `--html PASTA`. Dispensada nesta fase (usuário, 02/12): o projeto foi prorrogado e só a primeira implantação importa; validações externas ficam para depois.
 - **Prompt:**
 ```text
 Tarefa T134 do BACKLOG.md. Leia AGENTS.md e docs_fabric/18. Prepare (sem enviar) o texto do pedido ao Caio e ao financeiro com a lista do campo Pronto e o passo a passo da recolagem depois de T126–T133.
@@ -2004,14 +2004,14 @@ Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente 
 ```
 
 ### T138 · Laboratório e país inferidos por outras tabelas (vendas sem laboratório)
-- **Status:** blocked
+- **Status:** todo
 - **Papel:** @especialista-dados
 - **Depende:** —
-- **Ambiente:** humano
+- **Ambiente:** offline
 - **Dificuldade:** média
 - **Toca:** src/pipeline/laboratorio.py, src/pipeline/dev.py, tests/test_laboratorio.py
 - **Doc:** docs_fabric/36 §3, docs_fabric/04, docs_fabric/13 §2
-- **Pronto:** pedido do usuário (02/12): 14% da previsão de vendas sem país e 15% sem laboratório (R$ 906 mil/mês), porque o laboratório vem só de `amostra.laboratorio_id`. (1) Medir no Fabric quanto cada fonte cobre: `recebimento_amostra(_amostra).laboratorio_id`, laboratório mais usado do cliente em qualquer período, `cliente.operacao_id`, `zoho.accounts.billing_country`/`cod_pais_totvs`, `filial` do Protheus (com tabela filial → laboratório do Caio), `usuario.laboratorio_padrao_id`. (2) Preencher nessa ordem, com coluna `origem_laboratorio` (medido/inferido). (3) Totais sem filtro não mudam; teste antes e depois. Nota: espera a decisão do Caio, 36 §4, itens 1–2; o executor não a dispara.
+- **Pronto:** pedido do usuário (02/12): 14% da previsão de vendas sem país e 15% sem laboratório (R$ 906 mil/mês), porque o laboratório vem só de `amostra.laboratorio_id`. (1) Medir no Fabric quanto cada fonte cobre: `recebimento_amostra(_amostra).laboratorio_id`, laboratório mais usado do cliente em qualquer período, `cliente.operacao_id`, `zoho.accounts.billing_country`/`cod_pais_totvs`, `filial` do Protheus (com tabela filial → laboratório do Caio), `usuario.laboratorio_padrao_id`. (2) Preencher nessa ordem, com coluna `origem_laboratorio` (medido/inferido). (3) Totais sem filtro não mudam; teste antes e depois. Nota: espera a decisão do Caio, 36 §4, itens 1–2; o executor não a dispara. Decisão do usuário (02/12): quando falta informação numa tabela, achar em outra; alguns laboratórios têm bancos próprios, então as vendas são previstas com o lakehouse e os outros bancos a que o usuário tem acesso. Sem esperar o Caio; marcar `origem_laboratorio` (medido/inferido). Os bancos extras exigem o usuário informar acesso e rodar a medição.
 - **Prompt:**
 ```text
 Tarefa T138 do BACKLOG.md. Leia AGENTS.md e docs_fabric/36 §3, docs_fabric/04, docs_fabric/13 §2. Laboratório e país inferidos por outras tabelas (vendas sem laboratório). Critério de pronto: pedido do usuário (02/12): 14% da previsão de vendas sem país e 15% sem laboratório (R$ 906 mil/mês), porque o laboratório vem só de `amostra.laboratorio_id`. (1) Medir no Fabric quanto cada fonte cobre: `recebimento_amostra(_amostra).laboratorio_id`, laboratório mais usado do cliente em qualquer período, `cliente.operacao_id`, `zoho.accounts.billing_country`/`cod_pais_totvs`, `filial` do Protheus (com tabela filial → laboratório do Caio), `usuario.laboratorio_padrao_id`. (2) Preencher nessa ordem, com coluna `origem_laboratorio` (medido/inferido). (3) Totais sem filtro não mudam; teste antes e depois. Siga a "Regra de pronto" do BACKLOG.md.
@@ -2039,7 +2039,7 @@ Tarefa T139 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 - **Dificuldade:** média
 - **Toca:** docs_fabric/37
 - **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
-- **Pronto:** reunião de 02/12 (pós-entrega). Planilha recebida, perfilada no doc 04 e frequência por família disponível para T141.
+- **Pronto:** reunião de 02/12 (pós-entrega). Planilha recebida, perfilada no doc 04 e frequência por família disponível para T141. Seguir sem a planilha (usuário, 02/12): ela é lida em `Raio X.docx` (ata de 01/12, fora do git) e o usuário ainda precisa de acesso à planilha.
 - **Prompt:**
 ```text
 Tarefa T140 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabric/13 §1–§2. Planilha de frequência de coleta da Bianca (Caio solicita). Critério de pronto: reunião de 02/12 (pós-entrega). Planilha recebida, perfilada no doc 04 e frequência por família disponível para T141. Siga a "Regra de pronto" do BACKLOG.md.
@@ -2048,12 +2048,12 @@ Tarefa T140 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ### T141 · Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade
 - **Status:** todo
 - **Papel:** @especialista-dados
-- **Depende:** T140, T142
+- **Depende:** T142
 - **Ambiente:** humano
 - **Dificuldade:** média
 - **Toca:** docs_fabric/37
 - **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
-- **Pronto:** reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Nota: depende de T140 e T142.
+- **Pronto:** reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Nota: depende de T140 e T142. T140 saiu das dependências (seguir sem a planilha da Bianca).
 - **Prompt:**
 ```text
 Tarefa T141 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabric/13 §1–§2. Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade. Critério de pronto: reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Siga a "Regra de pronto" do BACKLOG.md.

@@ -376,6 +376,12 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 - No Fabric, a célula da T131 (`from src.serving import manifesto`) falhou no `als_kpi_mensal`: o `fabric_bundle.fecho` embutia só o fecho de raízes fixas (`FONTES_KPI1/2`) e o `manifesto` só é importado pela célula do als_51. Agora o fecho inclui os imports `src.*` das células de cada notebook, e `tests/test_fabric_colar.py::test_todo_import_src_das_celulas_esta_embutido` reprova o pacote se algum import das células não estiver embutido. Exige recolar o `als_kpi_mensal` ([18](18_passo_a_passo_rafael.md), substituir o notebook inteiro).
 - Na mesma revisão: o relatório de vendas quebrava com TypeError (`_kpi` com 5 argumentos, vindo da T129 parcial) e foi corrigido; a T135 estava `done` só com os testes (o código não entrou) e voltou para `todo`; o `run_backlog.py` cria o worktree a partir da `main` local (o `claude -w` usava `origin/HEAD`, defasado em 3ac19f7f, e a T136 rodou sobre código antigo). Falhas restantes na suíte: `test_conferir_saida::test_referencia_local…` e `test_serving[real]`, pela referência local de outubro (`data/serving`) sem as colunas novas do contrato; não são do código.
 
+### Respostas do usuário às pendências (02/12/2026)
+- **Prazo:** o projeto foi prorrogado; vale só a primeira implantação. T134 (validações externas) dispensada nesta fase; T55 resolvida (combinado com o Caio).
+- **Publicação (T83):** os 4 relatórios saem em **produção**; depois o trabalho volta ao **desenvolvimento** e o usuário avisa a cada nova ida à produção. A publicação no SharePoint é tarefa final e não trava o aceite (T91 sem a dependência de T83).
+- **Laboratório e país (T138):** o que falta numa tabela deve ser achado em outra; alguns laboratórios têm bancos próprios, então as vendas são previstas com o lakehouse e os outros bancos a que o usuário tem acesso. Não espera o Caio (36 §4, itens 1–2 saem do §5). Falta o usuário informar quais bancos e o acesso.
+- **Bianca (T140):** seguir sem a planilha; o usuário precisa obter o acesso. A ata de 01/12 está em `Raio X.docx` (fora do git). T141 depende só da T142.
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |
