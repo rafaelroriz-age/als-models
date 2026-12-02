@@ -1864,7 +1864,7 @@ Tarefa T127 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/pipeline/backtest
 ```
 
 ### T128 · Consumo: uma janela de 12 meses e a mesma comparação no técnico e no executivo
-- **Status:** doing
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T125
 - **Ambiente:** offline
