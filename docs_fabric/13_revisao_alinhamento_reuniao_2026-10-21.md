@@ -326,6 +326,28 @@ Todos os itens da revisão dos 5 HTML e da auditoria complementar viraram códig
 - **O LIME concorda com o SHAP:** mesmo fator nº 1 em 85% de 60 clientes (100% no risco alto) e sinal igual em 99%; R² local de 0,45.
 - **Achados:** 115 clientes (7%) sem nenhum fator que eleve o risco recebem como "fator" um atributo que o reduz (texto a corrigir); 748 com prob < 0,2 recebem "fatores de risco"; Power plants é subestimado em 18 p.p. no corte 2026-07 (n = 53); "sem segmento" é 42% dos ativos. Nada disso bloqueia 03/12.
 
+### Auditoria da rodada de 01/12 19:49 (4 HTML e 14 saídas de `data/resultados/resultados_0112_1949`, 02/12/2026)
+
+Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saídas baixadas. Os cortes batem (01/12, leitura 30/11) em todas as tabelas, menos no `backtest_metricas`, que ainda é do corte de 01/11. `conferir_saida.py --fabric`: G4 aprovado em 313/314; a falha é a G5, com 233/396 linhas a mais de 10 pontos da cobertura declarada de 80%. `--html`: "% do volume" sai como fração crua em 4 tabelas do técnico de consumo, uma regressão da T112. Tarefas T126–T134 (Bloco N do BACKLOG).
+
+**Críticos**
+
+1. **Previsão inflada por novembro completado sem teto (T126).** `acompanhamento.completar` divide nov/26 por ~0,57 e ele entra nos modelos com ~102 mil, acima do teto de 81,6 mil, que vale só para o texto (D45). Por isso a média de 12 meses do total dá 78,3 mil/mês, contra 75,3 mil nos 12 meses fechados (+3,9%). O LightGBM por cliente usa o mesmo mês.
+2. **Sem sazonalidade (T127).** Dez–fev somou 169,2 / 183,7 / 186,2 mil nos últimos 3 anos. A previsão para dez/26–fev/27 é de 234,9 mil (p10 185,0 mil), e "ano anterior × −6%" dá ~175 mil, abaixo do p10. No cliente a previsão é plana (variação mediana em 12 meses de 2%): a Raízen tem 3.080/mês previstos, contra 764–1.340 no último dez–fev.
+3. **Técnico e executivo divergem (T128).** Previsão 3m: +3,9% contra o ritmo recente no técnico, +26,1% contra o mesmo período do ano anterior no executivo (a T125 só entrou no técnico). Realizado 12m: 903,9 mil (nov/25–out/26, −5,9%) contra 889,5 mil (dez/25–nov/26 com nov ~57% lançado, −6,7%). A faixa "8 em cada 10" não bate com a cobertura de 54–80% medida no backtest. O % Achieved (82%) e o relatório de vendas (889,6 mil) também usam a janela com novembro; com os meses fechados, o % Achieved seria 83,6%.
+4. **Card de vendas em 12 meses (T129).** O −6,9% contra os últimos 12 meses vem só da regra D3: novos e reativados, ~9% do faturamento, ficam fora. O viés é −9,3% contra o total, e o realizado (R$ 83,33 mi) fica quase no p90 (R$ 84,47 mi).
+
+**Importantes e menores**
+
+- **"Não capturado" com duas definições (T133).** 348,9 mil é a soma das diferenças positivas por cliente. O texto, porém, liga esse número aos 82%, e 1,08 mi − 889,5 mil dá ~192 mil. As fatias (Sugar cane 40%, sem_segmento 31%) são sobre ~252 mil por segmento.
+- **Faixas degeneradas depois de 6 meses (T132).** Do mês 7 ao 12, a soma dos p10 dos clientes fica em ~1,4 mil/mês e a dos p90 em ~234 mil/mês. O segmento fica sem p10/p90. O total usa 0,79/1,09 fixos, que não abrem com o horizonte.
+- **Ações sugeridas (T130).** Os 2.580 "com ação" incluem 1.036 inativos fora da lista de contato e 294 parados; ação de fato são ~1.250. Há 681 com risco alto. A Raízen (−44% em 12 meses) aparece como "Manter, risco 1%". A Cosan (58 mil/ano, zerada desde jul/26) aparece como "Não recorrente ativo".
+- **Vendas (T129).** O realizado aparece como R$ 0 de dez/23 a jul/24 (o Protheus começa em ago/24). R$ 906 mil/mês (14%) estão sem país e sem laboratório e somem ao filtrar. O churn por componente é R$ 183 mil/mês e o das classes é R$ 222 mil/mês, sem explicação. A frase H1 sai com "—".
+- **Consumo, menores (T133).** A tabela de alertas por segmento corta em 10 sem dizer. VALE DO VERDÃO caiu −20,6% em out/26 e ficou fora dos alertas (borda e arredondamento). A linha de potencial muda com o filtro: ~90 mil constante por segmento, 69→90 mil por cliente.
+- **Versão das tabelas (T131).** A data do arquivo baixado é a do download. A versão está em `data_corte`, que falta em `alertas`, `cobertura_calibrada` e `pendencias_cadastro`. O `backtest_metricas` não acompanha o corte mensal.
+- **Bate:** as somas ×3 e ×12 da previsão e das faixas; as tabelas de segmento e de faixas de % Achieved (348.934); os 60 alertas (35 de queda + 25 sem envio); os componentes de vendas (R$ 6,46 mi/mês) e as classes (R$ 83,33 mi); R$ 127 por amostra; 8,7% do sem segmento; +2,2% em 12m e +10,3% em 3m de vendas.
+- **Falta para fechar (T134):** `medidas_vendas`/`medidas_diario`, o log do `als_kpi_completo`, o backtest no corte de 01/12, os relatórios do corte de 01/11 e uma referência externa (Protheus/financeiro, Forecast 27, Zoho, S360).
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |

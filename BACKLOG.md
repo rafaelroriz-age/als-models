@@ -1830,3 +1830,133 @@ Tarefa T124 do BACKLOG.md. Leia AGENTS.md e docs_fabric/33 §9. Ajuste churn.fat
 ```text
 Tarefa T125 do BACKLOG.md. Leia AGENTS.md e docs_fabric/13 §3 "Auditoria complementar de 01/12". Reaproveite a regra de src/serving/relatorio_vendas.py aviso_sazonal (T120) para o consumo (técnico e executivo) e deixe explícito o universo de "recorrente" nos dois técnicos. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
+
+## Bloco N — Auditoria da rodada de 01/12 19:49 (`data/resultados/resultados_0112_1949`)
+
+Origem: auditoria externa dos 4 HTML e conferência das 14 saídas baixadas (02/12/2026; 13 §3 "Auditoria da rodada de 01/12 19:49"). Ordem: T126, T128, T129, T130 e T131 em paralelo; T127 e T133 depois; T132 por último; T134 é humano.
+
+### T126 · Completude com teto também na entrada dos modelos
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T121
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/pipeline/acompanhamento.py, src/pipeline/dev.py, tests/test_t126_completude_modelo.py
+- **Doc:** docs_fabric/14 §3, docs_fabric/04
+- **Pronto:** o mês incompleto que entra nos modelos (total, segmento e LightGBM por cliente) passa pelo mesmo teto de sanidade do texto (`teto_fechamento`, D45), em vez de `y ÷ fração` sem limite. Em 01/12, nov/26 entrava com ~102 mil (teto 81,6 mil) e a média de 12 meses do total saía 78,3 mil, contra 75,3 mil nos 12 meses fechados (+3,9%). Teste com série sintética em que a curva dobra o mês: a entrada fica ≤ teto. O log do notebook imprime, por mês, a fração lançada, o fator aplicado e se o teto cortou.
+- **Prompt:**
+```text
+Tarefa T126 do BACKLOG.md. Leia AGENTS.md, src/pipeline/acompanhamento.py (completar, fatores_completude, teto_fechamento) e o uso em src/pipeline/dev.py:371. Hoje o teto (D45, T121) vale só para o texto; aplique-o também à série que entra nos modelos (total, segmento, cliente — no cliente, limite o fator pelo do total), e faça o notebook imprimir mês a mês fração, fator e se o teto cortou. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T127 · Sazonalidade no forecast de consumo
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T126
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/models/baselines.py, src/models/estatisticos.py, src/models/ml_global.py, src/pipeline/backtest_fabric.py, src/backtest/comparacao.py, tests/test_t127_sazonal.py
+- **Doc:** docs_fabric/05, docs_fabric/14 §3
+- **Pronto:** o backtest compara, nos níveis total, segmento e cliente, o vencedor atual com (a) ingênuo sazonal × tendência a/a dos últimos meses maduros e (b) média de 12 meses × índice sazonal mensal (média de 3 anos), e adota o que vence pelo critério do 05; o LightGBM por cliente recebe o mês do ano/índice sazonal como atributo. Referência da auditoria: dez–fev foi 169,2 / 183,7 / 186,2 mil nos últimos 3 anos; a previsão de 01/12 dá 234,9 mil (p10 185,0 mil) e "ano anterior × −6%" dá ~175 mil; Raízen prevista em 3.080/mês contra 764–1.340 no último dez–fev. Testes com série sintética sazonal.
+- **Prompt:**
+```text
+Tarefa T127 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/pipeline/backtest_fabric.py e src/models/baselines.py. Inclua dois candidatos sazonais (ingênuo sazonal × tendência a/a; média 12m × índice sazonal mensal) no backtest dos três níveis e o mês do ano como atributo do LightGBM por cliente; rode o backtest local sozinho (16 GB) e registre no 05 a tabela nível × horizonte × modelo com o vencedor. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T128 · Consumo: uma janela de 12 meses e a mesma comparação no técnico e no executivo
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T125
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/serving/relatorio.py, src/serving/relatorio_texto.py, src/serving/relatorio_executivo.py, src/serving/relatorio_executivo_js.py, src/serving/relatorio_html.py, src/serving/medidas.py, src/serving/totais_relatorio.py, src/models/potencial.py, tests/test_t128_janela_unica.py
+- **Doc:** docs_fabric/14 §3, docs_fabric/26 §1
+- **Pronto:** (1) "realizado 12 meses", "% Achieved" e o realizado que o relatório de vendas lê usam os mesmos 12 meses **maduros** (em 01/12: nov/25–out/26, 903,9 mil, % Achieved 83,6%; não dez/25–nov/26 com nov ~57% lançado, 889,5 mil e 82%), numa função única em `medidas.py`; (2) o executivo usa a mesma comparação da previsão 3m que o técnico (T125: contra o ritmo recente, não "+26,1% vs mesmo período do ano anterior"); (3) a frase da faixa vem da cobertura medida (`cobertura_calibrada`, G5), não de "8 em cada 10" fixo; (4) a coluna "% do volume" do técnico sai em % (o `conferir_saida.py --html` acusou 0,3/0,6 em 4 tabelas, regressão da T112). Teste que gera técnico e executivo do mesmo dado e compara os números.
+- **Prompt:**
+```text
+Tarefa T128 do BACKLOG.md. Leia AGENTS.md e o achado 3 em docs_fabric/13 §3 "Auditoria da rodada de 01/12 19:49". Centralize em src/serving/medidas.py a janela de 12 meses maduros e use-a no técnico, no executivo, no % Achieved e na medida que o relatório de vendas lê; alinhe a comparação da previsão 3m do executivo com a do técnico; tire o "8 em cada 10" fixo; corrija "% do volume" (rode python scripts/conferir_saida.py --html data/resultados/resultados_0112_1949 antes e depois). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T129 · Vendas: card de 12 meses comparável, gráfico, filtros, churn e H1
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T120
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/relatorio_vendas.py, src/pipeline/forecast_vendas.py, src/pipeline/vendas.py, tests/test_t129_vendas_auditoria.py
+- **Doc:** docs_fabric/14 §3, docs_fabric/26 §2
+- **Pronto:** (1) o card de 12 meses compara a previsão com o realizado do mesmo escopo (sem novos/reativados, regra D3) ou mostra as duas leituras, sem sugerir queda de −6,9% que vem só do escopo (viés −9,3% contra o total; realizado R$ 83,33 mi perto do p90 R$ 84,47 mi); (2) o gráfico deixa vazio (não R$ 0) o realizado antes do início do Protheus (dez/23–jul/24); (3) "sem país"/"sem laboratório" (R$ 906 mil/mês, 14%) aparecem como opção do filtro e a soma de todas as opções = total; (4) uma frase explica a diferença entre o churn por componente (R$ 183 mil/mês) e o da tabela de classes (R$ 222 mil/mês), ou os dois passam a usar a mesma base; (5) a frase das oportunidades H1 não sai com "—": sem número, a frase diz por quê. Não mexer em `medidas.py` (T128). Testes.
+- **Prompt:**
+```text
+Tarefa T129 do BACKLOG.md. Leia AGENTS.md e o achado 4 e os itens de vendas em docs_fabric/13 §3 "Auditoria da rodada de 01/12 19:49". Corrija em src/serving/relatorio_vendas.py o card de 12 meses (escopo D3), o realizado vazio antes de ago/24, as opções "sem país"/"sem laboratório" no filtro, a explicação do churn 183×222 e a frase H1 com "—". Confira contra os parquets de data/resultados/resultados_0112_1949. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T130 · Ações sugeridas e risco coerentes com a queda real
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T124
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/resumo_cliente.py, src/models/churn.py, src/features/, tests/test_t130_acoes.py
+- **Doc:** docs_fabric/10, docs_fabric/14 §2
+- **Pronto:** (1) o número "com ação" conta só quem pede ação (em 01/12: 2.580 incluíam 1.036 inativos fora da lista de contato e 294 parados; ~1.250 de fato) e o texto separa os grupos; (2) cliente grande com queda forte em 12 meses não sai como "Manter, risco 1%" (Raízen: maior cliente, −44%); (3) cliente zerado há ≥ 3 meses depois de volume relevante não é "Não recorrente ativo" (Cosan: 58 mil amostras/ano, zerada desde jul/26, "em out/26 mandou até 1 amostra"); (4) os 681 de "risco alto de parar" são conferidos contra a regra e o número aparece com o critério. Regras sem número fixo de cliente; testes com casos sintéticos iguais aos três exemplos.
+- **Prompt:**
+```text
+Tarefa T130 do BACKLOG.md. Leia AGENTS.md, docs_fabric/33 §9 e os itens de "Ações sugeridas" em docs_fabric/13 §3 "Auditoria da rodada de 01/12 19:49". Ajuste src/serving/resumo_cliente.py (e a classificação/risco onde necessário) para que a contagem "com ação", a ação da Raízen e a classe da Cosan reflitam a queda real; use data/resultados/resultados_0112_1949/resumo_cliente.parquet para conferir. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T131 · Versão da rodada: manifesto, cortes iguais e backtest do mesmo corte
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** T116
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/manifesto.py, src/serving/gold.py, src/serving/contrato.py, scripts/conferir_saida.py, tests/test_t131_manifesto.py, docs_fabric/31_notebooks_sem_semantico_e_pipelines.md
+- **Doc:** docs_fabric/31, docs_fabric/14 §3
+- **Pronto:** (1) cada rodada grava `saida/manifesto.json` (data_corte, data_leitura, hora de geração, notebook e, por tabela, linhas, corte e hash); (2) `alertas`, `cobertura_calibrada` e `pendencias_cadastro` ganham `data_corte`; (3) `conferir_saida.py --fabric PASTA` reprova quando os cortes divergem ou o `backtest_metricas` é de corte anterior (em 01/12 estava em 01/11), e avisa que a comparação com `--local` é de outra rodada em vez de marcar REVISAR em tudo; (4) o doc 31 diz em que pipeline e com que frequência o backtest (`als_52`) roda, para o corte dele acompanhar o mensal. Testes.
+- **Prompt:**
+```text
+Tarefa T131 do BACKLOG.md. Leia AGENTS.md, src/serving/gold.py, scripts/conferir_saida.py e docs_fabric/31. Crie o manifesto da rodada, ponha data_corte nas três saídas que não têm e faça o conferir_saida reprovar cortes divergentes (teste com data/resultados/resultados_0112_1949: deve acusar backtest_metricas de 01/11). Atualize o 31 com a frequência do backtest. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T132 · Faixas p10–p90 que abrem com o horizonte em todos os níveis
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T127, T128
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/models/calibracao.py, src/models/hierarquia.py, src/pipeline/backtest_fabric.py, src/serving/relatorio.py, src/serving/relatorio_executivo.py, tests/test_t132_faixas.py
+- **Doc:** docs_fabric/05, docs_fabric/14 §3
+- **Pronto:** do 7º ao 12º mês o cliente não fica com p10 ≈ 0 e p90 inflado (em 01/12: soma dos p10 ~1,4 mil/mês e dos p90 ~234 mil/mês), o segmento tem p10/p90 (hoje p10 = p50 = p90 de jun/27 em diante) e o total usa fatores por horizonte em vez de 0,79/1,09 fixos; a cobertura no backtest fica perto de 80% (G5 falhava em 233/396 linhas). Testes com resíduos sintéticos crescendo com o horizonte.
+- **Prompt:**
+```text
+Tarefa T132 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/models/calibracao.py e o item "Faixas por cliente degeneradas" em docs_fabric/13 §3 "Auditoria da rodada de 01/12 19:49". Faça as faixas dos três níveis abrirem com o horizonte até 12 meses e meça a cobertura no backtest (rode sozinho, 16 GB). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T133 · Consumo: "não capturado", potencial por filtro, alertas e borda de 20%
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T128
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/serving/relatorio.py, src/serving/relatorio_texto.py, src/serving/relatorio_executivo.py, src/serving/relatorio_executivo_js.py, src/models/potencial.py, src/pipeline/views.py, tests/test_t133_consumo_menores.py
+- **Doc:** docs_fabric/10, docs_fabric/14 §2
+- **Pronto:** (1) "não capturado" tem uma definição só no texto e nas fatias (em 01/12: 348,9 mil = soma das diferenças positivas por cliente; o texto dizia "82% → 348,9 mil", mas 1,08 mi − 889,5 mil ≈ 192 mil; as fatias Sugar cane 40% / sem_segmento 31% eram sobre ~252 mil por segmento); (2) a linha de potencial do executivo é a mesma com filtro por segmento (~90 mil constante) e por cliente (69→90 mil), ou o rótulo explica a diferença; (3) a tabela de alertas por segmento diz "10 maiores" quando corta; (4) a regra de queda > 20% é conferida na borda (VALE DO VERDÃO −20,6% em out/26 ficou fora) e o arredondamento é documentado. Testes.
+- **Prompt:**
+```text
+Tarefa T133 do BACKLOG.md. Leia AGENTS.md e os itens "Não capturado", "linha de potencial", "alertas por segmento" e "VALE DO VERDÃO" em docs_fabric/13 §3 "Auditoria da rodada de 01/12 19:49". Corrija definição, rótulos e a borda da regra de alertas; confira com data/resultados/resultados_0112_1949 (pct_achieved, alertas). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T134 · Referências externas e artefatos para fechar a auditoria
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/18_passo_a_passo_rafael.md
+- **Doc:** docs_fabric/13 §5
+- **Pronto:** pedidos enviados e recebidos: `medidas_vendas.parquet` e `medidas_diario.parquet` da rodada; log do `als_kpi_completo` (curva e fator por mês); `backtest_metricas` recalculado no corte 01/12 (com o ingênuo sazonal); relatórios do corte 01/11 e diários para comparar previsto × realizado de out/nov; faturamento mensal do Protheus ou número do financeiro (validar R$ 83,33 mi em 12 meses); planilha oficial do Forecast 27; exportação das oportunidades do Zoho; total mensal de amostras de um relatório do S360 (validar 2,78 mi). Depois de T126–T133: regerar o pacote (`python scripts/fabric_colar.py`), o Rafael recola mensal e diário, roda e confere com `python scripts/conferir_saida.py --fabric PASTA` e `--html PASTA`.
+- **Prompt:**
+```text
+Tarefa T134 do BACKLOG.md. Leia AGENTS.md e docs_fabric/18. Prepare (sem enviar) o texto do pedido ao Caio e ao financeiro com a lista do campo Pronto e o passo a passo da recolagem depois de T126–T133.
+```
