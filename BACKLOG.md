@@ -1920,7 +1920,7 @@ Tarefa T131 do BACKLOG.md. Leia AGENTS.md, src/serving/gold.py, scripts/conferir
 ```
 
 ### T132 · Faixas p10–p90 que abrem com o horizonte em todos os níveis
-- **Status:** blocked
+- **Status:** todo
 - **Papel:** @cientista-dados
 - **Depende:** T127, T128
 - **Ambiente:** offline
@@ -1934,7 +1934,7 @@ Tarefa T132 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/models/calibracao
 ```
 
 ### T133 · Consumo: "não capturado", potencial por filtro, alertas e borda de 20%
-- **Status:** blocked
+- **Status:** todo
 - **Papel:** @especialista-dados
 - **Depende:** T128
 - **Ambiente:** offline
