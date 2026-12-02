@@ -2024,7 +2024,7 @@ Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente 
 - **Pronto:** reunião de 02/12 (pós-entrega). Rascunho apresentado ao grupo com previsão 3/12 meses e aderência nos 3 níveis (37 §3).
 
 ### T140 · Planilha de frequência de coleta da Bianca (Caio solicita)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** humano
