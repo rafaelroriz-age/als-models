@@ -355,6 +355,21 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 
 - **Clientes de fora do Brasil sem nome (02/12/2026; `nome` do S360 medido e preenchido em 100%, T137 feita).** O nome vem só da razão social do Zoho; sem ponte por `id_cigam`/`codigo_legado`, o cliente vira `s360:<id>` e mostra o código. Dos 1.036 `s360:` de 01/12, 999 são de laboratórios de fora: Tchéquia 731 (18,0 mil amostras), Chile 152, México 105, Turquia 10, EUA 1. Todos os clientes da Tchéquia, do México e da Turquia aparecem só pelo código. O Chile tem nome na maior parte (277 contas Zoho). Confirma a S1/C1 do [20](20_plano_checklist_caio_labs_e_sem_segmento.md) para nome e segmento. A `bronze_s360.cliente` tem `nome`/`razao_social`, mas o pipeline não lê esses campos. Pauta com o Caio: [15](15_pauta_decisoes_time.md) §9; correção: T137.
 
+### Fechamento do lote T126–T137 (02/12/2026, Bloco N)
+
+- **T126 (feita):** `acompanhamento.completar` limita o fator da curva pelo teto de sanidade (D45) também na série que entra nos modelos. No caso de 01/12, nov/26 entra com 81,5 mil em vez de 99,4 mil; a média de 12 meses cai de 78,0 para 76,6 mil. O `als_50` imprime o log de completude. Testes: `tests/test_t126_completude_modelo.py`.
+- **T127 (feita, adoção pendente):** candidatos sazonais `sazonal_tendencia` e `media12_indice` no total, segmento e cliente, e `mes_alvo`/`lag_12_alvo` no LightGBM. No backtest local (6 origens, out/25–mar/26), `media12_indice` tem o menor WAPE no total (6,2%) e no segmento (18,2%) em h1–h5, mas perde no h6 para a média móvel de 12 meses e **não passa o G3**: o segmento adotado continua na MM12. O cliente fica no LightGBM (42,5%). Tabelas em [05](05_criterios_sucesso.md). Hipótese nova: combinar os dois conforme o horizonte (entra na T132).
+- **T128 (feita):** `medidas.janela_12m` é a janela única de 12 meses maduros, usada no técnico, no executivo, no % Achieved e nas vendas, com a mesma comparação de 3 meses; a faixa usa a cobertura medida; "% do volume" volta a sair em %.
+- **T129 (parcial):** card de 12 meses com duas leituras, realizado vazio antes do Protheus (ago/24), nota sobre o que está sem país/laboratório, frase do churn e H1 sem traço. A suíte completa não rodou no commit; a explicação do churn por componente (R$ 183 mil/mês) × classes (R$ 222 mil/mês) segue sem fechamento.
+- **T130 (feita):** ver a linha "Corrigido (T130)" no §3 acima.
+- **T131 (feita):** `saida/manifesto.json` (corte, leitura, hora, notebook; linhas, corte e hash por tabela); `data_corte` em `alertas` e `cobertura_calibrada`; `conferir_saida` reprova cortes divergentes. O backtest mensal roda antes do mensal ([31](31_notebooks_sem_semantico_e_pipelines.md) §3.9).
+- **T135 (feita):** teste do backtest com os segmentos unificados (`tests/test_t135_backtest_segmentos.py`).
+- **T137 (feita):** `nome_s360` na leitura do cliente; quem não tem ponte com o Zoho sai de `so_id_cru` e entra em `s360_sem_ponte` com o nome do S360.
+- **T33 (parcial):** linha de base local das 4 pré-consultas: ≈ 4,3 s no total (quase tudo é materializar as 247.920 linhas do `dashboard_forecast`); estimativa de ≈ 100 CU-s. Falta medir no Fabric ([06](06_plano_execucao.md) §5).
+- **T51 (feita):** pauta dos maiores clientes sem segmento em [15](15_pauta_decisoes_time.md) §9, sem nomes. A resposta do negócio continua no §5.
+- **T61 (feita):** rotina mensal e virada de 01/12 no [18](18_passo_a_passo_rafael.md).
+- **T103 (registrada, humana):** o agente só registrou no [31](31_notebooks_sem_semantico_e_pipelines.md) a pipeline existente (Silver, de hora em hora), o desenho com o Se `so_as_7h` e os pontos para o Luiz; criar as pipelines e agendar continua com o Luiz/Caio. Pytest local: 716 passaram, 5 falharam (layout, backlog, 2 `[real]` e 1 não identificada).
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |
