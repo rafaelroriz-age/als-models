@@ -1251,7 +1251,7 @@ Tarefa T82 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e src/serving/relat
 ```
 
 ### T83 · Entrega do HTML no SharePoint (a confirmar com o Caio)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** T82
 - **Ambiente:** humano
