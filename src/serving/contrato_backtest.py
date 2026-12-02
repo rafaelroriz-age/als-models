@@ -39,7 +39,7 @@ CALIBRACAO = Contrato(
     nome="calibracao", pre_consulta="-", arquivo="backtest/calibracao.parquet",
     colunas=(
         _c("modelo", "str"), _c("nivel", "str", dominio=NIVEIS_CALIBRACAO),
-        _c("horizonte", "int", descricao="0 no nível total (horizontes juntos)"),
+        _c("horizonte", "int", descricao="1 a 12; no total, todos os horizontes vêm de um modelo só (T132; tabela antiga: 0)"),
         _c("faixa", "int", descricao="faixa de volume (tercil do yhat); 0 = sem faixa"),
         _c("vol_min", "float", True, "borda inferior da faixa no yhat (exclusiva)"),
         _c("vol_max", "float", True, "borda superior da faixa no yhat (inclusiva)"),

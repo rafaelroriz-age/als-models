@@ -14,7 +14,7 @@ Regras de agregação:
   técnico); com filtro de laboratório, classe, porte, alerta, ação ou cliente, vêm da soma dos clientes filtrados.
 - Laboratório = laboratório principal do cliente (o que mais processou amostras dele em 12 meses).
 - Faixa p10–p90 do total (sem filtro) = p50 × razões calibradas no próprio total (`calibracao` do backtest, nível
-  `total`, T66), igual ao relatório técnico, também quando a entrada é a Gold (T118: a calibração vem de
+  `total`, T66; uma razão por mês previsto, que abre com o horizonte, T132), igual ao relatório técnico, também quando a entrada é a Gold (T118: a calibração vem de
   `saida/backtest/`). Em qualquer recorte, soma das faixas, avisada na página como mais larga que a real; mês em que
   mais de 1% do p50 do recorte não tem p10/p90 (ou tem p10 = p50 = p90) fica sem faixa, em vez de largura zero.
 O HTML é estável (mesma entrada → mesmo texto; a data de emissão é preenchida pelo navegador), com os dados
@@ -33,6 +33,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src.models.calibracao import razoes_total
 from src.pipeline.laboratorio import ROTULO_SEM_LAB, unificar_rotulos_lab
 from src.serving import avisos, layout_als, medidas, totais_relatorio, viz_als
 from src.serving.contrato import contrato
@@ -369,14 +370,11 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     return out
 
 
-def faixa_total(cal: pd.DataFrame | None) -> list[float] | None:
-    """Razões [q_lo, q_hi] calibradas no total (linha `nivel == total` da calibração do backtest), ou None."""
-    if cal is None or not len(cal) or "nivel" not in cal:
-        return None
-    c = cal[(cal["nivel"] == "total") & cal["q_lo"].notna() & cal["q_hi"].notna()]
-    if c.empty:
-        return None
-    return [round(min(float(c["q_lo"].iat[0]), 1.0), 4), round(max(float(c["q_hi"].iat[0]), 1.0), 4)]
+def faixa_total(cal: pd.DataFrame | None) -> list[list[float]] | None:
+    """Razões [[q_lo, q_hi], ...] calibradas no total por horizonte (item i = i-ésimo mês previsto; T132), ou None.
+    Tabela antiga (horizonte 0) dá um item só, que o JS usa em todos os meses."""
+    q = razoes_total(cal)
+    return None if q is None else [[round(float(lo), 4), round(float(hi), 4)] for lo, hi in q]
 
 
 def _diario(d: pd.DataFrame | None, pos_seg: dict, pos_cli: dict) -> dict | None:

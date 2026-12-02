@@ -94,7 +94,7 @@ def test_html_estavel_e_sem_opcionais(tabelas):
 def test_faixa_do_total_vem_da_calibracao(tabelas):
     cal = pd.DataFrame({"nivel": ["total", "segmento"], "q_lo": [0.8, 0.5], "q_hi": [1.1, 1.6]})
     d = _dados(rx.html(rx.de_saidas({**tabelas, "calibracao": cal})))
-    assert d["faixa_total"] == [0.8, 1.1]
+    assert d["faixa_total"] == [[0.8, 1.1]]   # tabela antiga (horizonte 0): uma razão para todos os meses
     assert "faixa_total" not in _dados(rx.html(rx.de_saidas(tabelas)))
 
 
@@ -225,18 +225,18 @@ def test_ler_tabelas_pela_gold_le_a_calibracao_da_pasta(tabelas, tmp_path):
     CAL.to_parquet(tmp_path / "backtest" / "calibracao.parquet")
     t = rx.ler_tabelas(spark=_Spark(_gold(tabelas)), schema_gold="gold", pasta=tmp_path)
     assert "calibracao" in t
-    assert _dados(rx.html(t))["faixa_total"] == [0.79, 1.09]
+    assert _dados(rx.html(t))["faixa_total"] == [[0.79, 1.09]]
     # pela pasta, o mesmo resultado
     for nome in ("forecast_consumo", "resumo_cliente"):
         tabelas[nome].to_parquet(tmp_path / f"{nome}.parquet")
-    assert _dados(rx.html(rx.ler_tabelas(pasta=tmp_path)))["faixa_total"] == [0.79, 1.09]
+    assert _dados(rx.html(rx.ler_tabelas(pasta=tmp_path)))["faixa_total"] == [[0.79, 1.09]]
 
 
 def test_ler_tabelas_pela_gold_le_a_calibracao_da_gold(tabelas, tmp_path):
     velho = CAL.assign(q_lo=0.5, data_corte=CORTE - pd.DateOffset(months=1))
     sp = _Spark({**_gold(tabelas), "gold.als_fc_calibracao": pd.concat([velho, CAL.assign(data_corte=CORTE)])})
     t = rx.ler_tabelas(spark=sp, schema_gold="gold", pasta=tmp_path / "sem_backtest")
-    assert _dados(rx.html(t))["faixa_total"] == [0.79, 1.09]
+    assert _dados(rx.html(t))["faixa_total"] == [[0.79, 1.09]]
     assert "faixa_total" not in _dados(rx.html(rx.ler_tabelas(spark=_Spark(_gold(tabelas)), schema_gold="gold")))
 
 
@@ -303,7 +303,7 @@ def _payload_js():
             ss["s"].append(s); ss["m"].append(m); ss["r"].append(None); ss["pot"].append(None)  # noqa: E702
             ss["p50"].append(100); ss["p10"].append(60 if tem else None); ss["p90"].append(150 if tem else None)  # noqa: E702
     sc = {"c": [0, 1], "m": [1, 1], "r": [None, None], "p10": [10, 20], "p50": [50, 50], "p90": [90, 80], "pot": [None, None]}
-    return {"meses": meses, "ic": 1, "ss": ss, "sc": sc, "faixa_total": [0.8, 1.1]}
+    return {"meses": meses, "ic": 1, "ss": ss, "sc": sc, "faixa_total": [[0.8, 1.1]]}
 
 
 def test_js_faixa_sem_filtro_calibrada_e_com_filtro_sem_largura_zero():
@@ -320,3 +320,12 @@ def test_js_faixa_sem_filtro_calibrada_e_com_filtro_sem_largura_zero():
     assert seg["t6"].startswith("sem faixa") and "03/27" in seg["t6"]
     # por cliente: soma dos quantis dos clientes, com aviso
     assert cli["cal"] is False and cli["p10"][1] == 30 and cli["p90"][1] == 170 and "soma das faixas" in cli["t3"]
+
+
+def test_js_faixa_do_total_por_horizonte():
+    """T132: uma razão por mês previsto; além da última da lista, vale a última."""
+    p = _payload_js()
+    p["faixa_total"] = [[0.9, 1.05], [0.85, 1.1], [0.8, 1.2]]
+    (sem,) = _node(p, [{"seg": [], "porCliente": False}])
+    assert sem["p10"][1:] == pytest.approx([180.0, 170.0, 160.0, 160.0, 160.0, 160.0])
+    assert sem["p90"][1:] == pytest.approx([210.0, 220.0, 240.0, 240.0, 240.0, 240.0])

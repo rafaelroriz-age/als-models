@@ -23,6 +23,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from src.models.calibracao import razoes_total
 from src.serving import avisos, medidas, pendencias_cadastro, relatorio_html, totais_relatorio
 from src.serving import resumo_cliente as rcm
 from src.serving.contrato import aprovado, validar_todas
@@ -63,16 +64,17 @@ def _base_total(fc: pd.DataFrame) -> pd.DataFrame:
 
 def _faixa_total_calibrada(tot: pd.DataFrame, corte, cal: pd.DataFrame | None) -> pd.DataFrame:
     """T66: p10/p90 do total = p50 × razões calibradas no próprio total (nível `total` de `calibracao`), em vez da soma
-    das faixas dos segmentos. Sem a linha do total na calibração, mantém a soma."""
-    if cal is None or not len(cal) or "nivel" not in cal:
-        return tot
-    c = cal[(cal["nivel"] == "total") & cal["q_lo"].notna()]
-    if c.empty:
+    das faixas dos segmentos. Sem a linha do total na calibração, mantém a soma.
+    T132: razão do horizonte de cada mês (1º mês previsto = h1; além do último da tabela, o último). Tabela antiga
+    (uma linha, horizonte 0) vale para todos os meses."""
+    q = razoes_total(cal)
+    if q is None:
         return tot
     fut = tot.index >= corte
     tot = tot.copy()
-    tot.loc[fut, "prev_p10"] = tot.loc[fut, "prev_p50"] * float(c["q_lo"].iat[0])
-    tot.loc[fut, "prev_p90"] = tot.loc[fut, "prev_p50"] * float(c["q_hi"].iat[0])
+    h = np.minimum(np.arange(1, int(fut.sum()) + 1), len(q)) - 1
+    tot.loc[fut, "prev_p10"] = tot.loc[fut, "prev_p50"].to_numpy() * q[h, 0]
+    tot.loc[fut, "prev_p90"] = tot.loc[fut, "prev_p50"].to_numpy() * q[h, 1]
     tot.loc[fut, "prev_p10"] = np.minimum(tot.loc[fut, "prev_p10"], tot.loc[fut, "prev_p50"])
     tot.loc[fut, "prev_p90"] = np.maximum(tot.loc[fut, "prev_p90"], tot.loc[fut, "prev_p50"])
     return tot

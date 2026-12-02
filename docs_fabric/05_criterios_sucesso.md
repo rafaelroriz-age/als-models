@@ -47,7 +47,7 @@ WAPE médio h1–h6 no backtest do Fabric: segmento (Theta) 14,4%, h1 9,9% → h
 - **Convergência temporal**: o forecast semanal deve convergir para o realizado à medida que o período avança.
 - **Correlação consumo→venda**: quantificar corretamente a relação entre amostras processadas e faturamento (a "projeção por amostra" da planilha).
 - **Sinais de ação**: detectar queda >20% nas amostras e "compartimento churn" (a avaliação de valor comercial, além da acurácia pura).
-- **Calibração de incerteza** (se intervalo for entregue): a faixa reportada deve conter o realizado na proporção declarada. Medida (T66): cobertura calibrada do **modelo adotado** por nível × horizonte, só com previsão > 0 (previsão 0 dá faixa [0, 0] e acerta y = 0 por construção); alvo 0,80 ± 0,10 (G5, aviso). Cliente calibrado por faixa de volume; total calibrado no próprio total com os horizontes juntos. Backtest local: cliente 80,0–80,3%, segmento 78,6–79,7%, total 77,8% ([23](23_resultados_rodada_2.md) §8).
+- **Calibração de incerteza** (se intervalo for entregue): a faixa reportada deve conter o realizado na proporção declarada. Medida (T66): cobertura calibrada do **modelo adotado** por nível × horizonte, só com previsão > 0 (previsão 0 dá faixa [0, 0] e acerta y = 0 por construção); alvo 0,80 ± 0,10 (G5, aviso). Cliente calibrado por faixa de volume; total calibrado no próprio total com os horizontes juntos. Backtest local: cliente 80,0–80,3%, segmento 78,6–79,7%, total 77,8% ([23](23_resultados_rodada_2.md) §8). T132: só previsão > 0 calibra, o total tem fator por horizonte e as faixas vão até h12 nos três níveis (seção T132 abaixo).
 
 - **Leitura honesta do KPI 2 no relatório (T120, 01/12/2026, `src/serving/relatorio_vendas.py`):** (1) o cartão "Mês corrente" só compara o faturado com o p50 quando a previsão é do mesmo mês da leitura; leitura de 30/11 com previsão começando em dez/26 mostra "nov/26 sem previsão nesta rodada; a previsão começa em dez/26" (antes: 110% contra o p50 de dezembro). (2) O filtro por país/laboratório rateia o churn do total pela base (recorrente + não recorrente) de cada cliente e reescala p10/p50/p90 dos clientes para que a soma bata com o total (`_ratear_churn`): com tudo marcado o executivo mostra o mesmo total que sem filtro (antes R$ 6,46 mi → 6,65 mi). (3) `aviso_sazonal`: nos 3 primeiros meses previstos, se o mesmo mês do ano anterior desviou ≥ 15% da média dos últimos 12 meses, o executivo ("Como ler") e o técnico ("Limitações") dizem que a previsão é plana e o realizado tende a ficar abaixo/acima do p50 (dez/25 R$ 4,93 mi × média ~R$ 6,9 mi × p50 dez/26 R$ 6,46 mi). Complementa o aviso de escopo da D44. Testes em `tests/test_relatorio_vendas.py`.
 
@@ -149,6 +149,99 @@ Os atributos ficam porque a T127 pede, mas não mudam o LightGBM do cliente. O v
 - a tabela nível × horizonte;
 - o `mes_alvo`/`lag_12_alvo` sem vazamento;
 - o LightGBM aprendendo o vale.
+
+## Faixas p10–p90 até 12 meses nos três níveis (T132, 02/12/2026)
+
+**Problema (auditoria de 01/12, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §3).** O backtest mede h1–h6 e a previsão vai até h12. Do 7º ao 12º mês não havia calibração:
+
+- o cliente ficava com a faixa bruta do LightGBM (soma dos p10 ~1,4 mil/mês);
+- o segmento (MM12, sem faixa própria) ficava com p10 = p50 = p90;
+- o total usava uma razão fixa (0,79/1,09) em todos os meses.
+
+Além disso, de h1 a h6 a calibração do cliente apertava demais: a cobertura ficava em 53,5–55,4%, com alvo de 80%.
+
+**Causa do aperto no cliente.** A calibração usava todas as linhas, mas a cobertura é medida só com previsão > 0. Cerca de 80% das linhas do cliente têm previsão 0, faixa [0, 0] e y = 0, e caem na faixa de volume mais baixa. Nela, o quantil 0,8 do escore dava s ≈ 0 (0,00 a 0,15 na rodada de 02/12), e a faixa das previsões pequenas sumia.
+
+**O que mudou (`src/models/calibracao.py`).**
+
+- **Só previsões > 0 calibram**, a mesma população da cobertura medida (`calibracao.cobertura`).
+- **Razão não estreita com o horizonte:** num mesmo recorte (modelo × nível × faixa de volume), `q_lo` e `q_hi` do horizonte h nunca são mais estreitos que os do h − 1.
+- **Total com fator por horizonte.** Um modelo só para todos os horizontes: log(y ÷ ŷ) = m + z × h^0,5, com m = mediana. Os quantis 10/90 de z juntam os pares de todos os horizontes. A tabela sai com uma linha por horizonte, de 1 a 12, e a faixa abre com h. Antes era uma linha no horizonte 0.
+- **`estender`:** horizonte além do último medido herda o último medido (h_m).
+  - Razão: abre em escala log, q(h) = q(h_m)^√(h ÷ h_m).
+  - Fator: mantém o s, porque a faixa bruta dos quantis do LightGBM já abre com o horizonte.
+  - `aplicar` estende sozinho. Um `calibracao.parquet` antigo, ou o backtest do Fabric em h6, já dá faixa de h7 a h12.
+- **Relatórios.** `razoes_total` alimenta o técnico (`relatorio._faixa_total_calibrada`) e o executivo (`faixa_total`). Os dois agora levam uma razão por mês previsto, e o JS do executivo lê a razão do mês. Uma tabela antiga (horizonte 0) continua valendo para todos os meses.
+- **Cobertura do total:** segue com os horizontes juntos (horizonte 0 em `cobertura_calibrada`). Com 6 origens, cada horizonte tem 6 pares, e um par vale 16,7 p.p.
+
+**Medição.** Comando:
+
+```text
+scripts/backtest_local.py --corte 2026-10-01 --h 12 --h-selecao 6 \
+  --modelos segmento=media_movel_12,cliente=lgbm --fixos segmento=media_movel_12,cliente=lgbm \
+  --max-series-lgbm 1500 --lote 500
+```
+
+- Origens: 6, de abr/25 a set/25, com h1–h12. O LightGBM do cliente levou 974 s.
+- Adotados fixos: os do backtest h6.
+- Saída em `data/resultados/backtest_local_202610_h12/` (`cobertura_por_horizonte.csv`).
+
+Cobertura (%) só com previsão > 0. Linha sem faixa conta como p10 = p50 = p90, como em `backtest_fabric.prever`. "Antiga" é a calibração de antes da T132, refeita sobre as mesmas previsões.
+
+| Nível | Calibração | h1 | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9 | h10 | h11 | h12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| cliente | antiga (h1–h6) | 57,5 | 58,0 | 58,3 | 58,1 | 57,6 | 57,4 | 79,3 | 78,2 | 77,8 | 77,7 | 76,4 | 75,2 |
+| cliente | nova, h1–h6 + extensão | 80,3 | 80,2 | 80,0 | 80,2 | 80,2 | 80,0 | 80,4 | 79,4 | 78,6 | 78,3 | 77,5 | 76,7 |
+| cliente | nova, h1–h12 medidos | 80,3 | 80,2 | 80,0 | 80,2 | 80,1 | 80,0 | 80,0 | 80,0 | 80,0 | 80,0 | 80,0 | 80,0 |
+| segmento | antiga (h1–h6) | 79,6 | 79,6 | 79,6 | 79,6 | 79,6 | 79,6 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 |
+| segmento | nova, h1–h6 + extensão | 79,6 | 80,1 | 79,6 | 81,2 | 79,6 | 79,6 | 80,1 | 79,6 | 79,6 | 78,5 | 76,9 | 78,0 |
+| segmento | nova, h1–h12 medidos | 79,6 | 80,1 | 79,6 | 81,2 | 79,6 | 79,6 | 80,1 | 79,6 | 79,6 | 79,6 | 79,6 | 79,6 |
+
+Total, horizontes juntos (72 pares):
+
+| Calibração | Cobertura | Faixa h1 | Faixa h12 |
+|---|---|---|---|
+| antiga (razão fixa) | 80,6% | 0,77–1,15 | 0,77–1,15 |
+| nova, h1–h12 medidos | 77,8% | 0,87–1,07 | 0,70–1,42 |
+| nova, h1–h6 + extensão | 88,9% (h7–h12: 36 de 36) | 0,93–1,13 | 0,63–1,20 |
+
+A faixa do total vem como razão sobre o p50.
+
+**Somas na última origem (set/25), em amostras/mês, cliente.** É a mesma leitura que a auditoria fez.
+
+- **Antes:**
+  - h1–h6: soma dos p10 de 9,5 a 21,9 mil.
+  - h7–h12: soma dos p10 de **~620**, contra p50 de ~74 mil.
+  - h7–h12: soma dos p90 de 151–166 mil.
+- **Depois (h1–h6 + extensão):**
+  - h7–h12: soma dos p10 de 10,0–10,6 mil e dos p90 de 142–156 mil.
+- **Segmento, h7–h12:**
+  - antes, p10 = p90 = p50 (80,5 mil);
+  - depois, 21,2 → 14,1 mil (p10) e 151 → 184 mil (p90).
+
+A soma das faixas dos clientes não é a faixa do total. Ela só mostra que a faixa de cada cliente deixou de colapsar. A faixa do total é a do próprio total.
+
+**Leitura.**
+
+- **Cliente e segmento:** perto de 80% em todo horizonte, dentro do G5 (0,80 ± 0,10). A extensão de h6 para h12 perde até 3,3 p.p. no cliente em h12 (76,7%).
+- **Total:** a cobertura por horizonte não dá para calibrar com 6 origens.
+  - O erro da MM12 no total é um viés sazonal do mês-alvo, não uma dispersão que cresce com h: a média de log(y ÷ ŷ) vai de +0,12 (h1) a −0,19 (h7) e volta a 0 (h12).
+  - O expoente de h estimado dos dados não é estável entre rodadas: 1,39 com h1–h6 destas origens, −0,17 com h1–h12, 0,13 com as origens do backtest h6. Ficou o √h, que abre a faixa de forma estável.
+  - O que reduz esse erro é o p50 sazonal (`media12_indice`, T127), não a faixa.
+- **Fabric:** o backtest do Fabric (als_52) segue em h6 e as faixas de h7–h12 vêm da extensão. Rodá-lo com `horizonte_bt = 12` mede h7–h12 direto, mas também muda as origens e a escolha do G3.
+
+**Testes.** `tests/test_t132_faixas.py` (15 casos) e `test_relatorio_executivo::test_js_faixa_do_total_por_horizonte`, com resíduos sintéticos crescendo com o horizonte (desvio ∝ √h), cobrem:
+
+- previsão 0 fora da calibração do cliente;
+- a faixa do segmento até h12, que abre;
+- a cobertura de h7–h12 pela extensão nos modos razão e fator;
+- a razão monótona;
+- o total por horizonte e a tabela antiga;
+- os relatórios técnico e executivo (JS por mês);
+- `avaliar` com adotados fixos;
+- `prever` com faixa em h1, h6 e h12.
+
+Os testes T66 (`test_calibracao_faixas`, `test_backtest_fabric`) e o JS do executivo foram ajustados ao total por horizonte.
 
 ## Critério de sucesso do entregável
 
