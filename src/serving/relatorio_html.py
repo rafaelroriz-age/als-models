@@ -166,6 +166,11 @@ def _sec(titulo: str, corpo: str, sid: str = "") -> str:
     return f"<section{a}><h2>{_h.escape(titulo)}</h2>{corpo}</section>"
 
 
+def _aviso_corte_html(f: dict) -> str:
+    n, m = f.get("alertas_seg_total", 0), f.get("alertas_seg_mostrados", 0)
+    return f"<p class='nota'><i>Mostrando {m} de {n} combinações de tipo e segmento (as mais frequentes).</i></p>" if n > m else ""
+
+
 def render(t: dict) -> str:
     """Página do relatório técnico a partir de `relatorio.resumo(...)` (para gravar e para o `displayHTML`)."""
     f = t["fatos"]
@@ -205,7 +210,7 @@ def render(t: dict) -> str:
                           _grafico_faixas(t["pct_faixas"]) + _tab_html(t["pct_faixas"])
                           + f"<h3>{TOP} clientes com maior potencial não capturado</h3>" + _tab_html(t["maior_gap_potencial"])))
     if "maiores_quedas" in t:
-        corpo.append(_sec("6. Alertas de queda e sem envio", _tab_html(t["alertas_por_tipo"].head(10))
+        corpo.append(_sec("6. Alertas de queda e sem envio", _tab_html(t["alertas_por_tipo"].head(TOP)) + _aviso_corte_html(f)
                           + f"<h3>Top {TOP} quedas (maior base)</h3>" + _tab_html(t["maiores_quedas"])))
     corpo.append(_sec("7. Cuidados de leitura", li(cuidados(f))))
     if "pendencias_cadastro" in t:   # T114: o que corrigir no Zoho/S360, top 10 de cada lista

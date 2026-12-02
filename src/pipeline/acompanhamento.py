@@ -289,8 +289,14 @@ def alertas_observados(al: pd.DataFrame, serie: pd.DataFrame, corte: pd.Timestam
     completado = al["valor_atual"].to_numpy()
     chave = pd.MultiIndex.from_arrays([al["entidade_id"], pd.to_datetime(al["periodo"])])
     al["valor_atual"] = obs.reindex(chave).fillna(0).astype(float).to_numpy()
-    al["detalhe"] = [f"{d}; mês completado pela defasagem: {c:.0f}" if abs(c - v) > 1e-9 else d
-                     for d, c, v in zip(al["detalhe"], completado, al["valor_atual"], strict=True)]
+    comp_pct = al["variacao_pct"].to_numpy(dtype=float)   # queda na série completada (a que decide o alerta)
+    base = al["valor_base"].to_numpy(dtype=float)
+    obs_pct = np.where(base > 0, 1 - al["valor_atual"].to_numpy() / np.where(base > 0, base, 1), comp_pct)
+    # T133: a queda mostrada é a do observado (bate com valor_atual ÷ valor_base); a completada vai no detalhe
+    al["variacao_pct"] = obs_pct
+    al["detalhe"] = [f"{d}; mês completado pela defasagem: {c:.0f}; queda na série completada: "
+                     f"{p * 100:.1f}%".replace(".", ",") if abs(c - v) > 1e-9 else d
+                     for d, c, v, p in zip(al["detalhe"], completado, al["valor_atual"], comp_pct, strict=True)]
     return al
 
 

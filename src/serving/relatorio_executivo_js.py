@@ -169,7 +169,7 @@ function renderSerie(st,o){
   document.getElementById('g-serie-nota').textContent=(st.porCliente?'Soma dos clientes filtrados (com filtro de laboratório, classe, porte, alerta, ação ou cliente, vale a previsão de cada cliente). ':'Total dos segmentos selecionados (modelo adotado no nível segmento, o mesmo do relatório técnico). ')
     +'Linha azul: realizado; tracejado laranja: previsão; área laranja: faixa provável ('+(o.calibrada?'calibrada no total pelo backtest'
       :'soma das faixas '+(st.porCliente?'dos clientes':'dos segmentos')+': os quantis não se somam, então a área é mais larga que a faixa real do conjunto')
-    +').'+(o.sem.some(v=>v)?' Meses em que o modelo não tem p10–p90 ficam sem faixa.':'')+' O potencial aparece ao clicar na legenda.';
+    +').'+(o.sem.some(v=>v)?' Meses em que o modelo não tem p10–p90 ficam sem faixa.':'')+' O potencial aparece ao clicar na legenda: sem filtro de cliente é o potencial por segmento (anual ÷ 12, constante); com filtro de cliente é a soma dos clientes, que entram só a partir do primeiro mês de cada cliente, por isso começa mais baixo.';
 }
 
 // ── barras horizontais por categoria ──
