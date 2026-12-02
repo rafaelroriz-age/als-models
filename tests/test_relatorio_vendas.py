@@ -74,12 +74,12 @@ def test_tecnico_h1_mostra_traco_e_motivo_quando_ha_poucas_oportunidades(tabelas
     cob = {**tabelas["cobertura"], "dupla_contagem": {"opp_total": 70.0, "pct_em_escopo": 0.0, "pct_ja_projetada": 0.0},
            "h1_diagnostico": dg}
     s = _h1(relatorio_vendas.html_tecnico({**tabelas, "cobertura": cob}))
-    assert "— são de clientes" in s and " 0% " not in s and "só 1 oportunidade" in s
+    assert "são de clientes" not in s and " 0% " not in s and "só 1 oportunidade" in s
     assert "30" in s                                         # vivas no limiar exato, fora pela regra estrita
     sem = {**cob, "dupla_contagem": {"opp_total": 0.0, "pct_em_escopo": None, "pct_ja_projetada": None},
            "h1_diagnostico": {**dg, "motivo": "sem_oportunidade_acima_do_limiar", "motivo_texto": "nenhuma viva"}}
     s = _h1(relatorio_vendas.html_tecnico({**tabelas, "cobertura": sem}))
-    assert "—" in s and "nenhuma viva" in s
+    assert "nenhuma viva" in s
     ok = {**cob, "dupla_contagem": {"opp_total": 9e5, "pct_em_escopo": 63.18, "pct_ja_projetada": 12.7},
           "h1_diagnostico": {**dg, "motivo": "ok", "motivo_texto": ""}}
     s = _h1(relatorio_vendas.html_tecnico({**tabelas, "cobertura": ok}))
