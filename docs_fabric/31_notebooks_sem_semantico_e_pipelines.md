@@ -35,7 +35,7 @@
 |---|---|---|
 | `als_kpi_mensal` | 48 | Etapa 1b: grava `medidas_consumo` (parquet e Gold). Etapa V3b: grava `medidas_vendas`. **Etapa V6 (última):** confere a Gold do mês (consumo e vendas) e as medidas contra a origem; imprime `GOLD PRONTA` ou falha |
 | `als_kpi_diario` | 36 | Etapa D3: grava `medidas_diario`. D5 sem reframe. **D6 (última):** além dos 4 HTML (T96), confere a Gold inteira (consumo, vendas e diário) e as 12 medidas; imprime `CHECAGEM OK ... Gold completa e medidas conferidas` ou falha |
-| `als_kpi_backtest` | 28 | sem mudança |
+| `als_kpi_backtest` | 28 | sem mudança; passa a rodar todo mês antes do mensal (§3.9, T131) |
 
 Nenhum dos 3 notebooks contém `sempy`, `refresh_dataset` ou `evaluate_dax` (teste `test_d40_sem_semantico_com_medidas_e_verificacao_da_gold`). Testes novos: `tests/test_medidas.py` (o catálogo é idêntico ao do semântico; regras do DAX conferidas à mão; mesmos totais da T96) e `tests/test_verificar_gold.py` (Gold pronta, tabela faltando e medida divergente, com Spark simulado em SQLite).
 
@@ -129,7 +129,18 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 ### 3.8 Desligar o que não é mais usado
 - Agendamentos diretos dos notebooks, se existirem (evita execução dobrada).
 - `als_kpi_vendas`: sem agendamento (o mensal já contém o KPI 2).
-- Backtest (`als_kpi_backtest`): sem pipeline; rodar à mão trimestralmente ou quando o modelo mudar.
+- Backtest (`als_kpi_backtest`, que roda o `als_52`): **não** fica mais sem pipeline nem trimestral (T131). Ver §3.9.
+
+### 3.9 Backtest (`als_52`): onde e quando roda (T131)
+**Achado (rodada de 01/12, pasta `resultados_0112_1949`):** `forecast_consumo`, `forecast_vendas`, `alertas` e o resto são de corte 01/12/2026, mas `backtest_metricas` é de **01/11/2026**. O backtest só roda à mão e o mensal lê dele a escolha do modelo, a calibração e a `cobertura_calibrada` (G5); sem rodá-lo antes, a rodada mistura duas versões e nada acusava.
+
+**Regra (T131): o backtest roda todo mês, na mesma pipeline, antes do mensal.**
+- Pipeline `als_pl_mensal` (dia 1, 05:00): atividade `backtest` (notebook `als_kpi_backtest`, 28 células) → `mensal` (`als_kpi_mensal`) → `diario`. As duas primeiras ligadas por **Ao concluir** (como o passo 3.4.4): se o backtest falhar, o mensal ainda roda e o `conferir_saida.py` reprova a rodada por corte divergente, em vez de ela sair silenciosa.
+- O corte do backtest é o do mensal: `ALS_DATA_CORTE` vazio nos dois = 1º dia do mês corrente (`als_52_backtest.py`). Tempo limite sugerido da atividade: 3 h como o mensal; **a duração real no Fabric ainda não foi medida** (medir na primeira execução e ajustar).
+- Fora do dia 1 (rodada manual): rodar `als_kpi_backtest` antes do `als_kpi_mensal` com o mesmo `ALS_DATA_CORTE`.
+- Passo humano: o Rafael acrescenta a atividade `backtest` na pipeline (o agente não tem acesso de escrita ao Fabric).
+
+**Como a rodada se prova inteira (T131):** `als_51` grava `saida/manifesto.json` (`data_corte`, `data_leitura`, hora de geração, notebook e, por tabela, linhas, corte e hash). `python scripts/conferir_saida.py --fabric PASTA` compara o corte de todas as tabelas com `data_corte` (inclui `alertas`, `cobertura_calibrada` e `pendencias_cadastro`, que ganharam a coluna) com o do `forecast_consumo` e com o manifesto, e reprova quando divergem (código de saída 1; no `conferencia.json`, bloco `cortes`). O acompanhamento diário fica de fora (tem leitura própria). Com `--local` de outra rodada, a comparação mostra "outra rodada" em vez de REVISAR em tudo. Verificado em `resultados_0112_1949`: acusa `backtest_metricas` de 01/11/2026 contra a rodada de 01/12/2026.
 
 ---
 

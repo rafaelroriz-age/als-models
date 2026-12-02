@@ -63,8 +63,8 @@ expression base_pct_achieved =
 expression base_alertas =
 		let
 		    origem = LerSaida("alertas.parquet"),
-		    colunas = Table.SelectColumns(origem, {"tipo", "nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento", "periodo", "valor_atual", "valor_base", "variacao_pct", "detalhe"}),
-		    tipos = Table.TransformColumnTypes(colunas, {{"tipo", type text}, {"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"cliente_id", type text}, {"segmento", type text}, {"periodo", type date}, {"valor_atual", type number}, {"valor_base", type number}, {"variacao_pct", type number}, {"detalhe", type text}}),
+		    colunas = Table.SelectColumns(origem, {"tipo", "nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento", "periodo", "valor_atual", "valor_base", "variacao_pct", "detalhe", "data_corte"}),
+		    tipos = Table.TransformColumnTypes(colunas, {{"tipo", type text}, {"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"cliente_id", type text}, {"segmento", type text}, {"periodo", type date}, {"valor_atual", type number}, {"valor_base", type number}, {"variacao_pct", type number}, {"detalhe", type text}, {"data_corte", type date}}),
 		    entidade_chave = Table.AddColumn(tipos, "entidade_chave", each [nivel] & "|" & [entidade_id], type text),
 		    cliente_chave = Table.AddColumn(entidade_chave, "cliente_chave", each if [nivel] = "cliente" then [entidade_id] else [cliente_id], type text)
 		in

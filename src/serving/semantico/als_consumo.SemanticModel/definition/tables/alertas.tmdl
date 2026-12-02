@@ -93,6 +93,15 @@ table alertas
 
 		annotation SummarizationSetBy = User
 
+	/// data de corte da rodada que gerou o alerta (T131)
+	column data_corte
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: data_corte
+
+		annotation SummarizationSetBy = User
+
 	/// derivada: nivel|entidade_id, liga a dim_entidade
 	column entidade_chave
 		dataType: string

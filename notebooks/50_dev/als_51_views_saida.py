@@ -64,3 +64,20 @@ _arq_pend = pc.gravar(_pend, SAIDA)
 _rp = pc.resumo(_pend)
 print(f"pendências de cadastro: {_arq_pend} · " + " · ".join(
     f"{k}: {v['n']} ({v['pct'] * 100:.1f}% das amostras 12m)" for k, v in _rp.items()))
+
+# %%
+# T131: manifesto da rodada (saida/manifesto.json): corte, leitura, hora, notebook e, por tabela, linhas, corte e hash.
+# O conferir_saida.py o cruza com os arquivos da pasta e reprova cortes divergentes (ex.: backtest de rodada anterior).
+from src.serving import manifesto as _man  # noqa: E402
+
+_tab_man = dict(saidas)
+if _cob.exists():
+    _tab_man["cobertura_calibrada"] = pd.read_parquet(_cob)
+_tab_man["pendencias_cadastro"] = _pend
+_leit = None
+_ad = SAIDA / "acompanhamento_diario.parquet"
+if _ad.exists():
+    _leit = pd.read_parquet(_ad, columns=["data_leitura"])["data_leitura"].max()
+_m = _man.montar(_tab_man, notebook="als_51_views_saida", data_leitura=_leit)
+print(f"manifesto: {_man.gravar(_m, SAIDA)} · corte {_m['data_corte']} · "
+      + ", ".join(f"{n} {t['data_corte']}" for n, t in _m["tabelas"].items() if t["data_corte"]))

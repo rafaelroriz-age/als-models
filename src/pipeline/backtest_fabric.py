@@ -243,6 +243,11 @@ def vencedores(tabela: pd.DataFrame, g3: pd.DataFrame, resumo: pd.DataFrame) -> 
     return pd.DataFrame(linhas)
 
 
+def com_corte(df: pd.DataFrame, corte: pd.Timestamp) -> pd.DataFrame:
+    """Marca a tabela com o corte da rodada do backtest (T131): sem a coluna não dá para saber de que rodada ela é."""
+    return df.assign(data_corte=pd.Timestamp(corte))
+
+
 def avaliar(prev: pd.DataFrame, corte: pd.Timestamp, h: int = 6, versao: str = "backtest_dev") -> dict:
     """Tabelas do backtest a partir das previsões longas."""
     tab = tabela_comparativa(prev, horizontes=tuple(range(1, h + 1)))
@@ -267,7 +272,7 @@ def avaliar(prev: pd.DataFrame, corte: pd.Timestamp, h: int = 6, versao: str = "
     cli = prev[(prev["nivel"] == "cliente")]
     top = cli.groupby("id")["y"].sum().nlargest(50).index
     return {
-        "tabela": tab, "g3": g3, "resumo_g3": res, "vencedores": venc, "calibracao": cal, "cobertura_calibrada": cob,
+        "tabela": tab, "g3": g3, "resumo_g3": res, "vencedores": venc, "calibracao": cal, "cobertura_calibrada": com_corte(cob, corte),
         "backtest_metricas": backtest_metricas(tab, "consumo_real", corte, versao),
         "erro_por_mes": erro_por(prev, ["nivel", "modelo", "periodo"]),
         "erro_por_segmento": erro_por(prev, ["nivel", "modelo", "segmento"]),

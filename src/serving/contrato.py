@@ -143,12 +143,14 @@ ALERTAS = Contrato(
         _c("valor_base", "float", descricao="queda: base de comparação; churn: intervalo esperado (h)"),
         _c("variacao_pct", "float", True, "queda: 1 − atual ÷ base (fração, > 0,20); churn: vazio"),
         _c("detalhe", "str", descricao="texto curto (base usada, compartimento)"),
+        _c("data_corte", "date", descricao="data de corte da rodada que gerou o alerta (T131)"),
     ),
     chave=("tipo", "entidade_id", "periodo", "detalhe"),
     granularidade="um alerta aberto por entidade × período (× compartimento no churn)",
     corte="mês fechado mais recente (queda) / mês de corte (churn)",
     nao_negativas=("valor_atual", "valor_base"),
     corte_unico=False,
+    coluna_particao="",    # retrato atual: a Gold substitui a tabela inteira (data_corte só identifica a rodada)
 )
 
 FORECAST_VENDAS = Contrato(

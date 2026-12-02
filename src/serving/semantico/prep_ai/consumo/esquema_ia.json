@@ -40,7 +40,8 @@
       "valor_atual",
       "valor_base",
       "variacao_pct",
-      "detalhe"
+      "detalhe",
+      "data_corte"
     ],
     "backtest_metricas": [
       "kpi",

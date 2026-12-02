@@ -37,6 +37,7 @@ def alertas():
         "entidade_nome": ["A", "E1"], "cliente_id": ["a", "a"], "segmento": "Agro",
         "periodo": pd.to_datetime(["2026-09-01", "2026-09-01"]), "valor_atual": [5.0, 600.0],
         "valor_base": [10.0, 500.0], "variacao_pct": [0.5, np.nan], "detalhe": ["base", "compartimento motor"],
+        "data_corte": pd.Timestamp(CORTE),
     })
 
 

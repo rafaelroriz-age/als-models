@@ -149,6 +149,7 @@ def alertas_queda(mensal: pd.DataFrame, mes, atributos: pd.DataFrame, base: str 
     out["valor_base"] = q["base_valor"].astype(float).to_numpy()
     out["variacao_pct"] = q["queda"].astype(float).to_numpy()
     out["detalhe"] = f"base={base}; limiar={limiar:.0%}"
+    out["data_corte"] = pd.Timestamp(mes) + pd.DateOffset(months=1)   # T131: rodada que olha o mês fechado `mes`
     return out[ALERTAS.nomes()]
 
 
@@ -183,6 +184,7 @@ def alertas_churn(coletas: pd.DataFrame, corte, atributos: pd.DataFrame,
     out["variacao_pct"] = np.nan
     out["detalhe"] = [f"proxy calendário (sem horímetro); intervalo mediano {x:g} m; fator {p.fator:g}"
                       for x in r["gap"]]
+    out["data_corte"] = pd.Timestamp(corte)   # T131
     return out[ALERTAS.nomes()]
 
 
