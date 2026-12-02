@@ -116,7 +116,7 @@ O Rafael cria. Um Data pipeline é item do Fabric, não do Power BI: com licenç
 6. **Teste:** **Executar** agora. Como hoje (01/12) é dia 1, o Se vai para **Falso** e nada roda: isso já prova a condição. O diário em si foi testado no 3.4 passo 7.
 
 ### 3.5b Sem poder criar pipeline: usar UMA pipeline já existente (02/12, usuário)
-O Rafael não consegue criar pipeline (o botão não aparece) e o Caio ainda não criou as duas. Alternativa que dispensa item novo: **abrir uma pipeline que já exista no workspace** (peça ao Caio qual pode ser usada; de preferência uma sem agendamento ativo, ou uma dele que ele autorize editar) e montar nela as duas rotinas num só desenho, com **um único agendamento diário às 07:00** (o Fabric aceita mais de um agendamento por pipeline, mas um só basta).
+O Rafael não consegue criar pipeline (o botão não aparece) e as duas não foram criadas. Quem libera pipelines no workspace é o **Luiz (engenheiro de dados)**, não o Caio. Alternativa que dispensa item novo: **abrir uma pipeline que já exista no workspace** (peça ao Luiz qual pode ser usada e que ele dê a você permissão de edição nela; de preferência uma sem agendamento ativo) e montar nela as duas rotinas num só desenho, com **um único agendamento diário às 07:00** (o Fabric aceita mais de um agendamento por pipeline, mas um só basta).
 
 Desenho (substitui 3.4 e 3.5):
 1. Atividade **Se a condição** `e_dia_1`, expressão `@equals(dayOfMonth(convertFromUtc(utcNow(), 'E. South America Standard Time')), 1)` (fallback em UTC, como no 3.5.2).
@@ -124,7 +124,7 @@ Desenho (substitui 3.4 e 3.5):
 3. **Falso:** só `diario`.
 4. Aviso de falha como no 3.4.5 (ou notificações do agendamento).
 5. **Agendar:** Diário, 07:00, Brasília. No dia 1 o mensal corre às 07:00 em vez de 05:00 (o diário só termina depois dele); se a Silver fecha antes das 05:00, o Caio pode mover o horário.
-6. **Não apague nem altere as atividades que já existem** na pipeline escolhida; acrescente as nossas ao lado, sem ligá-las às antigas, e confirme com o Caio que o agendamento atual (se houver) pode ser mantido ou substituído.
+6. **Não apague nem altere as atividades que já existem** na pipeline escolhida; acrescente as nossas ao lado, sem ligá-las às antigas, e confirme com o Luiz que o agendamento atual (se houver) pode ser mantido ou substituído.
 
 Se nem editar pipeline existente for possível, o último recurso é agendar os notebooks direto (Notebook → Executar → Agendar): `als_kpi_diario` diário 07:00 e `als_kpi_mensal` mensal dia 1 05:00. Perde-se a ordem backtest → mensal → diário e o aviso de falha em um lugar só; a ordem teria de ser garantida pelos horários (backtest 03:00, mensal 05:00, diário 07:00 no dia 1).
 
@@ -187,7 +187,7 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 | Risco | Contingência |
 |---|---|
 | Medida em Python diverge do que o DAX daria | os nomes e as regras vêm do mesmo catálogo; o teste compara o catálogo; a conferência V6/D6 compara cada medida-chave com um SELECT independente |
-| Rafael não consegue criar a pipeline | o Caio cria com os mesmos passos (3.4 e 3.5); ou usar uma pipeline já existente com as duas rotinas num só desenho (3.5b); último recurso: agendar os notebooks direto |
+| Rafael não consegue criar a pipeline | o Luiz (engenheiro de dados, quem libera pipelines) cria com os mesmos passos (3.4 e 3.5); ou usar uma pipeline já existente com as duas rotinas num só desenho (3.5b); último recurso: agendar os notebooks direto |
 | Expressão do Se com fuso falha | usar a versão em UTC (3.5 passo 2) |
 | Atividade Outlook exige consentimento | notificações de falha do agendamento (3.4 passo 5) e o Monitor |
 | Mensal passa de 2 h | o diário do dia 1 roda depois do mensal, na mesma pipeline; a diária pula o dia 1 |
