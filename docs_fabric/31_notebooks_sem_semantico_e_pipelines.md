@@ -128,6 +128,13 @@ Desenho (substitui 3.4 e 3.5):
 
 Se nem editar pipeline existente for possível, o último recurso é agendar os notebooks direto (Notebook → Executar → Agendar): `als_kpi_diario` diário 07:00 e `als_kpi_mensal` mensal dia 1 05:00. Perde-se a ordem backtest → mensal → diário e o aviso de falha em um lugar só; a ordem teria de ser garantida pelos horários (backtest 03:00, mensal 05:00, diário 07:00 no dia 1).
 
+**3.5c A pipeline existente é a da Silver e roda de hora em hora (02/12).** Tem os notebooks `Bronze_protheus` → `silver_protheus`, `Bronze_Zoho` → `silver_zoho` e mais um (cortado na captura). Acrescentar os nossos notebooks soltos os faria rodar a cada hora. Por isso o desenho do 3.5b entra **dentro de um Se a condição que só deixa passar a execução das 07:00**:
+- Expressão do Se `so_as_7h`: `@equals(hour(convertFromUtc(utcNow(), 'E. South America Standard Time')), 7)` (fallback UTC: `@equals(hour(utcNow()), 10)`). Nas outras 23 execuções do dia o Se vai para Falso e nada roda.
+- Dentro do Verdadeiro, o Se `e_dia_1` do 3.5b (dia 1: backtest → mensal → diário; senão: só diário).
+- Ligar o Se `so_as_7h` **depois das atividades silver**, pela seta **Ao concluir**, para o forecast rodar com a Silver já atualizada (isso também responde a pergunta do §5 sobre o horário de fim da Silver). Não mexer nas atividades existentes.
+- Não criar agendamento novo: vale o de hora em hora que já existe.
+- Pontos para o Luiz: (1) o mensal pode levar até 3 h; se a pipeline não aceitar execução simultânea, as execuções horárias seguintes ficam enfileiradas ou puladas, e a Silver atrasa; (2) se isso for problema, ele agenda o mensal à parte (segundo agendamento ou outra pipeline); (3) se a execução da hora 7 atrasar e cair na hora 8, o dia é perdido: o Luiz confirma se o agendamento dispara no início da hora.
+
 ### 3.6 Confirmar que o agendamento roda sozinho (ainda hoje)
 1. Na `als_pl_diaria`, mude o agendamento para daqui a ~15 minutos e, só para o teste, troque a expressão do Se por `@true`. Salve.
 2. Espere a execução aparecer no **Monitor** como *Agendada*, concluída, e com `CHECAGEM OK` no diário.
