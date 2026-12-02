@@ -1892,7 +1892,7 @@ Tarefa T129 do BACKLOG.md. Leia AGENTS.md e o achado 4 e os itens de vendas em d
 ```
 
 ### T130 · Ações sugeridas e risco coerentes com a queda real
-- **Status:** doing
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T124
 - **Ambiente:** offline
