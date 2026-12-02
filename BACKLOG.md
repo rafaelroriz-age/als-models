@@ -1927,7 +1927,7 @@ Tarefa T131 do BACKLOG.md. Leia AGENTS.md, src/serving/gold.py, scripts/conferir
 - **Dificuldade:** alta
 - **Toca:** src/models/calibracao.py, src/models/hierarquia.py, src/pipeline/backtest_fabric.py, src/serving/relatorio.py, src/serving/relatorio_executivo.py, tests/test_t132_faixas.py
 - **Doc:** docs_fabric/05, docs_fabric/14 §3
-- **Pronto:** do 7º ao 12º mês o cliente não fica com p10 ≈ 0 e p90 inflado (em 01/12: soma dos p10 ~1,4 mil/mês e dos p90 ~234 mil/mês), o segmento tem p10/p90 (hoje p10 = p50 = p90 de jun/27 em diante) e o total usa fatores por horizonte em vez de 0,79/1,09 fixos; a cobertura no backtest fica perto de 80% (G5 falhava em 233/396 linhas). Testes com resíduos sintéticos crescendo com o horizonte.
+- **Pronto:** do 7º ao 12º mês o cliente não fica com p10 ≈ 0 e p90 inflado (em 01/12: soma dos p10 ~1,4 mil/mês e dos p90 ~234 mil/mês), o segmento tem p10/p90 (hoje p10 = p50 = p90 de jun/27 em diante) e o total usa fatores por horizonte em vez de 0,79/1,09 fixos; a cobertura no backtest fica perto de 80% (G5 falhava em 233/396 linhas). Testes com resíduos sintéticos crescendo com o horizonte. Achado do backtest rodado em 02/12: a calibração do cliente passa do ponto, de 89,9–91,9% de cobertura antes para 53,5–55,4% depois, com alvo de 80% (`calibracao.fatores` aperta demais). O segmento fica em 79,6% em todo horizonte e o total em 77,8% (horizonte 0). O backtest só mede h1–h6, então sem medir h7–h12 não há como calibrar a segunda metade do ano.
 - **Prompt:**
 ```text
 Tarefa T132 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/models/calibracao.py e o item "Faixas por cliente degeneradas" em docs_fabric/13 §3 "Auditoria da rodada de 01/12 19:49". Faça as faixas dos três níveis abrirem com o horizonte até 12 meses e meça a cobertura no backtest (rode sozinho, 16 GB). Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
@@ -1960,3 +1960,18 @@ Tarefa T133 do BACKLOG.md. Leia AGENTS.md e os itens "Não capturado", "linha de
 ```text
 Tarefa T134 do BACKLOG.md. Leia AGENTS.md e docs_fabric/18. Prepare (sem enviar) o texto do pedido ao Caio e ao financeiro com a lista do campo Pronto e o passo a passo da recolagem depois de T126–T133.
 ```
+
+### T135 · Backtest com os segmentos unificados e régua de segmento revista
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T127
+- **Ambiente:** offline
+- **Dificuldade:** media
+- **Toca:** src/pipeline/backtest_fabric.py, src/backtest/, tests/test_t135_backtest_segmentos.py
+- **Doc:** docs_fabric/05, docs_fabric/14 §3
+- **Pronto:** (1) o `backtest_metricas` usa os rótulos unificados da T115 (`potencial.normalizar_segmento`); hoje ainda traz "Mid Stream" × "Mid-stream" e "Extraction (Up-stream)" × "Extraction Up Stream", nos cortes de 01/11 e de 02/12; (2) o técnico explica por que o segmento ficou na média de 12 meses (WAPE 20–24%) se o LightGBM erra menos em todos os horizontes (17–22%): o motivo é o viés, e o texto passa a dar o viés de cada um; e explica por que a régua do cliente (média de 3 meses) é diferente da do segmento (média de 12); (3) o ingênuo sazonal puro é o pior nos dois níveis (cliente 56–61%, segmento 25–26%), e o 05 registra isso como evidência de que a sazonalidade da T127 entra como índice sobre o nível, não como repetição do ano anterior. Testes.
+- **Prompt:**
+```text
+Tarefa T135 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05 e src/pipeline/backtest_fabric.py. Aplique normalizar_segmento no backtest, explique no técnico a rejeição do LightGBM no segmento (G3 + viés) e as réguas diferentes por nível, e registre no 05 o resultado do ingênuo sazonal. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
