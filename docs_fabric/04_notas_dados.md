@@ -80,7 +80,7 @@ Perfil executado contra o SQL endpoint do LakehouseOel (somente leitura); tabela
 
 `src/serving/pendencias_cadastro.py` (T114) ganhou três listas no mesmo `saida/pendencias_cadastro.csv` (mesmas colunas; gravado a cada mensal pelo `als_51`) e na seção 8 do relatório técnico (top 10 de cada, com a coluna "o que falta"):
 
-- **`so_id_cru`:** cliente que aparece só pelo ID (`s360:`, `zoho:` ou `protheus:`; nome vazio ou igual ao ID). O detalhe muda com o prefixo: `s360:` = sem ponte com o Zoho (cadastrar id_cigam/codigo_legado que case); `zoho:` = conta Zoho sem CNPJ e sem razão social nas saídas; `protheus:` = código Protheus sem conta no Zoho.
+- **`so_id_cru`:** cliente que aparece só pelo ID (`s360:`, `zoho:` ou `protheus:`; nome vazio ou igual ao ID). O detalhe muda com o prefixo: `s360:` = sem ponte com o Zoho (cadastrar id_cigam/codigo_legado que case); `zoho:` = conta Zoho sem CNPJ e sem razão social nas saídas; `protheus:` = código Protheus sem conta no Zoho. **T137 (02/12):** o `s360:` sem ponte com o Zoho mostra o nome do S360 (`bronze_s360.cliente`: razao_social, senão nome; coluna `nome_s360` de `v_als_src_cliente` em `src/pipeline/dev.py`), sai de `so_id_cru` e fica em `s360_sem_ponte`; sem nome no S360, segue o ID. A chave e os números não mudam.
 - **`nome_repetido`:** o mesmo nome (chave `chave_rotulo`) em IDs diferentes, e raiz de CNPJ fictícia (8 dígitos iguais ou 12345678). `n_contas` = quantos IDs têm o nome; os grupos saem pelo volume somado.
 - **`achieved_acima_300`:** % Achieved (realizado 12m / potencial 12m, D6) acima de 300%, só com potencial > 0. A frota cadastrada não explica o volume (frota de terceiros ou equipamento sem cadastro).
 
