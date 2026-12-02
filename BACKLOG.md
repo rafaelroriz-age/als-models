@@ -1962,7 +1962,7 @@ Tarefa T134 do BACKLOG.md. Leia AGENTS.md e docs_fabric/18. Prepare (sem enviar)
 ```
 
 ### T135 · Backtest com os segmentos unificados e régua de segmento revista
-- **Status:** done
+- **Status:** todo
 - **Papel:** @cientista-dados
 - **Depende:** T127
 - **Ambiente:** offline
@@ -2123,7 +2123,7 @@ Tarefa T145 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 - **Dificuldade:** baixa
 - **Toca:** scripts/fabric_bundle.py, src/serving/manifesto.py, notebooks/50_dev/als_51_views_saida.py, tests/test_fabric_colar.py, tests/test_t131_manifesto.py
 - **Doc:** docs_fabric/14 §3, docs_fabric/13 §3
-- **Pronto:** 02/12 17:44: a célula `from src.serving import manifesto` falhou no Fabric (ModuleNotFoundError: o `fecho` do pacote só seguia raízes fixas, não os imports das células). O fecho passa a incluir os imports `src.*` dos notebooks; teste garante que todo import das células está embutido; manifesto tolera célula não hashável e data inválida. Recolar o `als_kpi_mensal` (fabric_mesclar).
+- **Pronto:** 02/12 17:44: a célula `from src.serving import manifesto` falhou no Fabric (ModuleNotFoundError: o `fecho` do pacote só seguia raízes fixas, não os imports das células). O fecho passa a incluir os imports `src.*` dos notebooks; teste garante que todo import das células está embutido; manifesto tolera célula não hashável e data inválida. Recolar o `als_kpi_mensal` (fabric_mesclar). Na mesma revisão: `_kpi` aceita várias linhas de apoio (a T129 chamava com 5 argumentos e o relatório de vendas quebrava: TypeError) e a tabela de componentes não exige `var_mercado`; a T135 voltou para `todo` (o integrador só tinha commitado os testes).
 - **Prompt:**
 ```text
 Tarefa T146 do BACKLOG.md. Leia AGENTS.md e docs_fabric/14 §3. Corrigir a célula do manifesto (T131) no als_kpi_mensal do Fabric. Siga a "Regra de pronto" do BACKLOG.md.

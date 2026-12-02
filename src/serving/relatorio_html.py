@@ -58,8 +58,8 @@ def _num(v) -> float | None:
     return None if v is None or pd.isna(v) or not np.isfinite(float(v)) else round(float(v), 1)
 
 
-def _kpi(rot: str, valor: str, sub: str = "", sub2: str = "") -> str:
-    s = " · ".join(x for x in (sub, sub2) if x)
+def _kpi(rot: str, valor: str, *subs: str) -> str:
+    s = " · ".join(x for x in subs if x)
     return (f"<div class='kpi'><div class='kpi-label'>{_h.escape(rot)}</div><div class='kpi-value'>{_h.escape(valor)}"
             f"</div><div class='kpi-sub'>{_h.escape(s)}</div></div>")
 

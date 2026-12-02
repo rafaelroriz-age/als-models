@@ -461,9 +461,9 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
         itens = itens_h1(cob)
         if itens:
             corpo.append(_sec("H1 · oportunidades do Zoho", li(itens)))
-    comp = tot.assign(mês=[_mes(p) for p in tot["periodo"]])[
-        ["mês", "recorrente_base", "nao_recorrente", "churn", "var_mercado", "faturamento_p10", "faturamento_p50",
-         "faturamento_p90"]]
+    comp = tot.assign(mês=[_mes(p) for p in tot["periodo"]])
+    comp = comp[[c for c in ("mês", "recorrente_base", "nao_recorrente", "churn", "var_mercado", "faturamento_p10",
+                             "faturamento_p50", "faturamento_p90") if c in comp]]   # componente ausente não derruba
     corpo.append(_sec("Componentes do total (Forecast 27)", _tab_html(comp) + (
         f"<p class='muted'>{_h.escape(frase_churn(t))}</p>" if frase_churn(t) else "")))
     for nome, titulo in (("vendas_parametros", "R$ por amostra (12 meses)"),
