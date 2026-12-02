@@ -2004,7 +2004,7 @@ Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente 
 ```
 
 ### T138 · Laboratório e país inferidos por outras tabelas (vendas sem laboratório)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** —
 - **Ambiente:** offline
