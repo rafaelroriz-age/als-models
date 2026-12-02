@@ -58,7 +58,8 @@ MANTER = "Manter acompanhamento"
 SEM_LAB = ROTULO_SEM_LAB          # T119: um rótulo só, definido em src/pipeline/laboratorio.py
 SEM_PAIS = "sem país"
 CLASSES = {"recorrente": "Recorrente", "nao_recorrente_ativo": "Não recorrente ativo", "novo": "Novo",
-           "reativado": "Reativado", "churn": "Parado (churn)"}
+           "reativado": "Reativado", "churn": "Parado (churn)",
+           "zerado": "Zerado (3+ meses sem amostra)"}
 ALERTAS = {"queda": "Queda > 20%", "sem_envio": "Sem envio"}
 SEM_ALERTA = "Sem alerta"
 PRIORIDADES = {"alta": "Alta", "media": "Média", "baixa": "Baixa", "inativo": "Inativo (12 meses sem amostra)",

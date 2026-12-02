@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from src.serving import avisos, pendencias_cadastro, relatorio_html, totais_relatorio
+from src.serving import resumo_cliente as rcm
 from src.serving.contrato import aprovado, validar_todas
 from src.serving.relatorio_texto import (
     MESES_PREV,
@@ -278,7 +279,10 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         f["rc_clientes"] = len(rc)
         if "classe" in rc:          # T125: "recorrente" do consumo = classe do S360 (universo explícito)
             f["n_recorrente"] = int((rc["classe"].astype(str) == "recorrente").sum())
-        f["rc_acao"] = int((~acao.str.lower().str.startswith("manter")).sum())
+        cont = rcm.contar_acoes(acao)           # T130: com ação = sem inativos (fora da lista) e sem parados
+        f["rc_acao"], f["rc_inativos"], f["rc_parados"] = cont["com_acao"], cont["inativos"], cont["parados"]
+        if "faixa_risco_churn" in rc:
+            f["rc_risco_alto"] = int((rc["faixa_risco_churn"].astype(str) == "alto").sum())
         f["rc_labs"] = int(rc["laboratorio_principal"].dropna().nunique()) if "laboratorio_principal" in rc else 0
     # T114: pendências de cadastro (CSV da rodada, gravado no als_51; sem ele, calculadas das próprias saídas)
     pend = ex.get("pendencias_cadastro")
