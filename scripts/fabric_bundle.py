@@ -32,6 +32,7 @@ FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipelin
                  "src.serving.leitor_gold", "src.serving.medidas", "src.serving.verificar_gold", "src.pipeline.vendas"]
 NB53 = RAIZ / "notebooks/relatorio/auditoria_saidas.py"
 NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
+NB_SPE = RAIZ / "notebooks/50_dev/als_59_sem_primeiro_envio.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -321,6 +322,15 @@ def construir_avaliacao_agente() -> dict:
            "`data_agent`; na 1ª vez rode `%pip install fabric-data-agent-sdk`. Grava só em "
            "`Files/als_oilmodel/saida/g6/`.")
     return construir_simples(NB_G6, ["src.gates.agente", "src.serving.gold", "src.pipeline.fabric"], doc)
+
+
+def construir_sem_primeiro_envio() -> dict:
+    """Notebook `als_kpi_sem_primeiro_envio` (T145): clientes que compraram e nunca enviaram amostra (37 R4)."""
+    doc = ("# als_kpi_sem_primeiro_envio\n\nOnboarding (rótulo \"sem primeiro envio\", separado do churn): clientes com "
+           "nota de saída no Protheus e nenhuma amostra no S360. Só leitura (temp views); grava só "
+           "`Files/als_oilmodel/saida/relatorios/sem_primeiro_envio.html`, com filtros e os botões Baixar XLSX e "
+           "Baixar PDF. Não cria tabela.")
+    return construir_simples(NB_SPE, ["src.serving.sem_primeiro_envio", "src.pipeline.dev", "src.pipeline.fabric"], doc)
 
 
 def publicar(nb: dict, workspace: str | None, lakehouse: str, pasta: str) -> None:
