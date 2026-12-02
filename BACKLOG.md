@@ -2006,8 +2006,8 @@ Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente 
 ### T138 · Laboratório e país inferidos por outras tabelas (vendas sem laboratório)
 - **Status:** todo
 - **Papel:** @especialista-dados
-- **Depende:** decisão do Caio (36 §4, itens 1–2)
-- **Ambiente:** fabric
+- **Depende:** —
+- **Ambiente:** humano (espera a decisão do Caio, 36 §4, itens 1–2; o executor não a dispara)
 - **Dificuldade:** média
 - **Toca:** src/pipeline/laboratorio.py, src/pipeline/dev.py, tests/test_laboratorio.py
 - **Doc:** docs_fabric/36 §3, docs_fabric/04, docs_fabric/13 §2
