@@ -2060,17 +2060,17 @@ Tarefa T141 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T142 · Alinhar setor/segmento Zoho × S360 (Diego)
-- **Status:** blocked
+- **Status:** todo
 - **Papel:** @analista-dados
 - **Depende:** —
-- **Ambiente:** humano
-- **Dificuldade:** média
-- **Toca:** docs_fabric/37
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/pipeline/segmento_alinhamento.py, notebooks/50_dev/als_58_alinhamento_segmento.py, tests/test_segmento_alinhamento.py, docs_fabric/37
 - **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
-- **Pronto:** reunião de 02/12 (pós-entrega). Cobertura de segmento no S360 medida antes/depois, priorizando clientes antigos.
+- **Pronto:** Decisão do usuário (02/12): o alinhamento de setor/segmento Zoho × S360 é feito por queries nos notebooks, relacionando as tabelas (sem esperar o saneamento do Diego). Notebook novo com as queries que ligam Zoho (accounts) e S360 (cliente) pela ponte existente, mostram a cobertura de segmento antes/depois, os conflitos (Zoho × S360 diferentes) e usam o Zoho como fonte quando o S360 está vazio ou antigo, priorizando clientes antigos; resultado em saida/ e no 37. Código testado offline; o usuário roda no Fabric (colagem).
 - **Prompt:**
 ```text
-Tarefa T142 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabric/13 §1–§2. Alinhar setor/segmento Zoho × S360 (Diego). Critério de pronto: reunião de 02/12 (pós-entrega). Cobertura de segmento no S360 medida antes/depois, priorizando clientes antigos. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T142 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 §1–§3, docs_fabric/15 §9, docs_fabric/08 e src/pipeline/laboratorio.py. Crie o notebook als_58_alinhamento_segmento (padrão dos als_5x, saída em Files/als_oilmodel/saida/) e o módulo src/pipeline/segmento_alinhamento.py: relacione por query as tabelas do Zoho e do S360 (ponte já existente), meça a cobertura de segmento antes e depois, liste os conflitos e use o segmento do Zoho onde o do S360 falta, com coluna de origem (zoho/s360/conflito). Priorize clientes antigos (maior volume 12m). Não grave tabela permanente fora do prefixo als_fc_*. Testes primeiro, com dados sintéticos e data/resultados/resultados_0112_1949. Registre no 37 e no 13. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T143 · Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados)
@@ -2102,17 +2102,17 @@ Tarefa T144 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T145 · Onboarding de clientes que compraram e não enviaram (Max)
-- **Status:** blocked
+- **Status:** todo
 - **Papel:** @gestor-projetos
 - **Depende:** —
-- **Ambiente:** humano
-- **Dificuldade:** média
-- **Toca:** docs_fabric/37
+- **Ambiente:** offline
+- **Dificuldade:** alta
+- **Toca:** src/serving/sem_primeiro_envio.py, notebooks/50_dev/als_59_sem_primeiro_envio.py, tests/test_sem_primeiro_envio.py
 - **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
-- **Pronto:** reunião de 02/12 (pós-entrega). Lista de clientes 'sem primeiro envio' entregue ao Max; rótulo próprio no relatório (37 R4).
+- **Pronto:** Decisão do usuário (02/12): criar a exploração dos clientes que compraram e não enviaram ('sem primeiro envio', 37 R4) como HTML autocontido para o Max, com botões para baixar em XLSX e em PDF. Filtros por segmento, país e laboratório; ordenação por valor comprado. Rótulo próprio, separado de churn.
 - **Prompt:**
 ```text
-Tarefa T145 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabric/13 §1–§2. Onboarding de clientes que compraram e não enviaram (Max). Critério de pronto: reunião de 02/12 (pós-entrega). Lista de clientes 'sem primeiro envio' entregue ao Max; rótulo próprio no relatório (37 R4). Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T145 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 R4, docs_fabric/26 e src/serving/layout_als.py. Crie src/serving/sem_primeiro_envio.py e o notebook als_59_sem_primeiro_envio: lista de clientes com compra (vendas/Protheus) e zero amostras enviadas (cadastro, data da 1ª compra, valor e itens comprados, segmento, país, laboratório, vendedor se existir), em português claro. Saída: um HTML autocontido no layout ALS (sem internet) com tabela filtrável e ordenável e dois botões: Baixar XLSX (arquivo gerado na rodada e embutido em base64; use openpyxl) e Baixar PDF (impressão da tabela filtrada com CSS de impressão, ou PDF embutido). Grave em saida/relatorios/sem_primeiro_envio.html. Não versionar dados reais. Testes primeiro, com dados sintéticos; teste que o HTML contém os dois botões e que o XLSX embutido abre. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
 ### T146 · Célula do manifesto (T131) falhando no `als_kpi_mensal` do Fabric
