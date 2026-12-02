@@ -124,6 +124,8 @@ Na janela comum (2024-08 a 2026-09), 80,0% das amostras estão em entidades com 
 
 **Limites e próximos passos:** a base de compartimento × mês não foi gerada (5,5 mi linhas esparsas); a T15 pode derivá-la com a mesma consulta trocando o nível. Faltam a confirmação do significado de `status_amostra = 1` com o time do S360, a lista de intercompany (ex.: `A58483` ALS Tribology, R$ 0,92 mi) e o resíduo de 12,3% do faturamento sem ponte, cujo maior código é `ZOAG81`, com R$ 3,99 mi e sem nome no `contasreceber`.
 
+> **T130 (02/12/2026):** `resumo_cliente` ganhou a classe `zerado`, as ações `queda_12m` e `zerado` e `contar_acoes` (com ação = sem inativos e sem parados > 6 meses). Regras no docstring de `src/serving/resumo_cliente.py`.
+
 ### 3.3 Contrato das saídas (T28, 2026-10-28)
 
 Implementado em `src/serving/contrato.py` (`CONTRATOS`, `validar`, `validar_todas`, `aprovado`, `esquema_markdown`), testado em `tests/test_contrato.py` (21 casos). Regra da Fase 5b ([09](09_conexao_e_consumo_fabric.md) §0): **sem tabela permanente**. Cada saída existe como temp view Spark `v_als_*` (só na sessão do notebook) e como parquet em `Files/als_oilmodel/saida/`, que o dashboard (a) e o semântico (b, Import) leem. Uma `data_corte` por arquivo (a última rodada); o histórico de rodadas fica no snapshot (`src/backtest/snapshot.py`).

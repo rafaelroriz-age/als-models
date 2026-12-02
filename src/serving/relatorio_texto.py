@@ -167,7 +167,11 @@ def como_ler(f: dict) -> list[str]:
     else:
         seg = "Sem previsão por segmento nesta execução."
     if f.get("rc_clientes"):
-        cli = (f"{_n(f['rc_acao'])} de {_n(f['rc_clientes'])} clientes têm ação diferente de manter acompanhamento. "
+        risco = (f", dos quais {_n(f['rc_risco_alto'])} com risco alto de parar (probabilidade de 50% ou mais em 3 meses)"
+                 if f.get("rc_risco_alto") is not None else "")
+        cli = (f"{_n(f['rc_acao'])} de {_n(f['rc_clientes'])} clientes pedem ação{risco}; outros "
+               f"{_n(f.get('rc_inativos', 0))} estão inativos (sem amostra em 12 meses, fora da lista de contato) e "
+               f"{_n(f.get('rc_parados', 0))} parados há mais de 6 meses (revisar cadastro). "
                f"O laboratório aparece pelo código ({_n(f['rc_labs'])} laboratórios principais); nome e país vêm depois.")
     else:
         cli = "A tabela por cliente não veio nesta execução."

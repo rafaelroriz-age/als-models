@@ -10,7 +10,8 @@ Regras (documentadas no doc 10 §3.3):
 - Classe = recorrência das amostras (`regras.classificar_clientes` com valor = amostras), no último dia antes do corte.
 - Ação sugerida (primeira regra que vale): sem amostra nos 12 meses antes do corte (inativo, T113: fora da lista de
   contato; inclui quem nunca mandou amostra, que a classe trata como churn) → sem envio → queda > 20% → parado há mais
-  de 6 meses (classe churn) → risco de churn alto → abaixo de 50% do potencial → previsão 3m mais de 20% abaixo do mesmo
+  de 6 meses (classe churn) → zerado há 3 meses depois de volume (T130, classe `zerado`) → 12 meses mais de 30%
+  abaixo dos anteriores com base ≥ 200 (T130) → risco de churn alto → abaixo de 50% do potencial → previsão 3m mais de 20% abaixo do mesmo
   período do ano anterior → manter acompanhamento.
 - Prioridade (T113, `priorizar`): cada ação tem as amostras/ano em jogo (queda, sem envio e parado: realizado 12m;
   risco alto: probabilidade × realizado 12m; potencial: potencial − realizado 12m; previsão: 4 × a falta de 3 meses
@@ -35,11 +36,18 @@ LIMIAR_POTENCIAL = 0.5        # abaixo disso de % Achieved = oportunidade
 LIMIAR_PREVISAO = -0.20       # previsão 3m mais de 20% abaixo do mesmo período do ano anterior
 PARETO_ALTA = 0.80            # T113: alta = clientes que somam os primeiros 80% das amostras em jogo
 PARETO_MEDIA = 0.95           # média = até 95%; baixa = o resto
+LIMIAR_QUEDA_12M = -0.30      # T130: 12 meses mais de 30% abaixo dos 12 meses anteriores...
+BASE_MIN_QUEDA_12M = 200.0    # ...com pelo menos 200 amostras no ano anterior (evita ruído de cliente pequeno)
+MESES_ZERADO = 3              # T130: sem nenhuma amostra nos últimos 3 meses...
+VOLUME_MIN_ZERADO = 12.0      # ...depois de pelo menos 12 amostras nos 12 meses anteriores a esse período
+CLASSE_ZERADO = "zerado"
 FAIXAS_CHURN = ((0.0, 0.2, "baixo"), (0.2, 0.5, "medio"), (0.5, 1.01, "alto"))
 ACOES = {
     "inativo": "Inativo: sem amostra nos últimos 12 meses (revisar o cadastro; fora da lista de contato)",
     "sem_envio": "Confirmar envio com o cliente: o último mês teve até 1 amostra",
     "queda": "Contato comercial: consumo caiu mais de 20% sobre a base",
+    "queda_12m": "Contato comercial: consumo dos últimos 12 meses caiu mais de 30% sobre os 12 meses anteriores",
+    "zerado": "Contato comercial: sem amostra nos últimos 3 meses depois de volume relevante (confirmar se parou)",
     "parado": "Cliente parado há mais de 6 meses: tentar reativar ou revisar o cadastro",
     "churn": "Prioridade de retenção: risco alto de parar de mandar amostra",
     "potencial": "Oportunidade: cliente abaixo de 50% do potencial da frota",
@@ -85,7 +93,15 @@ def _classe(hist: pd.DataFrame, corte: pd.Timestamp) -> pd.Series:
     if m.empty:
         return pd.Series(dtype=object)
     cl = classificar_clientes(m, corte - pd.Timedelta(days=1), ParametrosRecorrencia())
-    return cl.set_index("cliente")["classe"]
+    classe = cl.set_index("cliente")["classe"]
+    # T130: zerado há ≥ 3 meses depois de volume relevante não é "não recorrente ativo" nem "recorrente"
+    mes = m.assign(periodo=pd.to_datetime(m["periodo"]).dt.to_period("M").dt.to_timestamp())
+    corte_m = corte.to_period("M").to_timestamp()
+    rec = mes[mes["periodo"] >= corte_m - pd.DateOffset(months=MESES_ZERADO)].groupby("cliente")["valor"].sum()
+    ant = mes[(mes["periodo"] < corte_m - pd.DateOffset(months=MESES_ZERADO))
+              & (mes["periodo"] >= corte_m - pd.DateOffset(months=MESES_ZERADO + 12))].groupby("cliente")["valor"].sum()
+    z = (rec.reindex(classe.index).fillna(0.0) <= 0) & (ant.reindex(classe.index).fillna(0.0) >= VOLUME_MIN_ZERADO)
+    return classe.where(~(z & classe.isin(["recorrente", "nao_recorrente_ativo"])), CLASSE_ZERADO)
 
 
 def acao(r: dict) -> str:
@@ -97,6 +113,11 @@ def acao(r: dict) -> str:
         return ACOES["queda"]
     if r.get("classe") == "churn":
         return ACOES["parado"]
+    if r.get("classe") == CLASSE_ZERADO:
+        return ACOES["zerado"]
+    if (_ok(r.get("variacao_12m")) and r["variacao_12m"] < LIMIAR_QUEDA_12M
+            and _ok(r.get("realizado_12m_anterior")) and r["realizado_12m_anterior"] >= BASE_MIN_QUEDA_12M):
+        return ACOES["queda_12m"]
     if r.get("faixa_risco_churn") == "alto":
         return ACOES["churn"]
     if _ok(r.get("pct_achieved")) and r["pct_achieved"] < LIMIAR_POTENCIAL:
@@ -104,6 +125,15 @@ def acao(r: dict) -> str:
     if _ok(r.get("variacao_prev_3m")) and r["variacao_prev_3m"] < LIMIAR_PREVISAO:
         return ACOES["previsao"]
     return ACOES["manter"]
+
+
+def contar_acoes(acoes: pd.Series) -> dict:
+    """T130: separa quem pede ação (contato, retenção, oportunidade, acompanhar) de inativo (fora da lista de contato),
+    parado há mais de 6 meses (cadastro) e manter. `com_acao` não inclui inativos nem parados."""
+    a = acoes.astype(str)
+    ini, par, man = (a == ACOES["inativo"]), (a == ACOES["parado"]), (a == ACOES["manter"])
+    return {"clientes": int(len(a)), "com_acao": int((~(ini | par | man)).sum()), "inativos": int(ini.sum()),
+            "parados": int(par.sum()), "manter": int(man.sum())}
 
 
 def _num(df: pd.DataFrame, c: str) -> pd.Series:
@@ -115,7 +145,7 @@ def amostras_em_jogo(df: pd.DataFrame) -> pd.Series:
     a = df["acao_sugerida"]
     r12 = _num(df, "realizado_12m").fillna(0.0)
     v = pd.Series(0.0, index=df.index)
-    m = a.isin([ACOES["sem_envio"], ACOES["queda"], ACOES["parado"]])
+    m = a.isin([ACOES["sem_envio"], ACOES["queda"], ACOES["parado"], ACOES["zerado"], ACOES["queda_12m"]])
     v[m] = r12[m]
     m = a == ACOES["churn"]
     v[m] = (_num(df, "prob_churn_3m").fillna(0.0) * r12)[m]

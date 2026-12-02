@@ -240,7 +240,7 @@ function renderClientes(st){
     marker:{color:ac.map(([a])=>a===I_MANTER||a===I_ACAO_INAT?C.neutro:C.navy)},text:ac.map(([,n])=>fi(n)),textposition:'outside',cliponaxis:false,
     hovertemplate:'<b>%{customdata}</b><br>%{x:,.0f} clientes<extra></extra>'}]:[],
     A.layout({height:Math.max(220,30*ac.length+80),showlegend:false,margin:{l:10,r:50,t:10,b:40},xaxis:{gridcolor:C.grade},yaxis:{automargin:true,tickformat:'',rangemode:'normal'}}));
-  document.getElementById('g-acoes-nota').textContent='Uma ação por cliente, pela primeira regra que vale: inativo (sem amostra em 12 meses, fora da lista de contato), sem envio, queda acima de 20%, parado há mais de 6 meses, abaixo de 50% do potencial, previsão abaixo do ano anterior; senão, manter acompanhamento.';
+  document.getElementById('g-acoes-nota').textContent='Uma ação por cliente, pela primeira regra que vale: inativo (sem amostra em 12 meses, fora da lista de contato), sem envio, queda acima de 20%, parado há mais de 6 meses, zerado há 3 meses depois de volume, queda de mais de 30% em 12 meses, abaixo de 50% do potencial, previsão abaixo do ano anterior; senão, manter acompanhamento.';
   const linhas=[];for(let i=0;i<N;i++){if(!st.mask[i])continue;const pr=D.cli.pri[i];if(modo.lista==='pri'&&pr!==I_ALTA)continue;if(modo.lista==='acao'&&!PRI_COM.has(pr))continue;
     const c=D.cli;linhas.push({i,ord:c.ord[i],pri:D.dims.pri[pr],jogo:c.jogo[i],nome:c.nome[i],seg:D.dims.seg[c.seg[i]],lab:D.dims.lab[c.lab[i]],classe:D.dims.classe[c.classe[i]],alerta:D.dims.alerta[c.alerta[i]],
       acao:D.dims.acao[c.acao[i]],r12:c.r12[i],v12:div(c.r12[i],c.r12a[i])!=null?c.r12[i]/c.r12a[i]-1:null,p3:c.p3[i],
