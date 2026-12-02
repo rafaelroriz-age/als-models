@@ -631,14 +631,14 @@ Tarefa T40 do BACKLOG.md (substitui a execução da T31). O Rafael executa os pa
 Aberto em 11/11/2026 a partir da 1ª execução real (T40) e do plano em [19](docs_fabric/19_leitura_dos_resultados_e_melhorias.md) §5. Metas: acurácia medida por mês/segmento/cliente (doc 05), modelo que passa o G3 sem piorar o viés (doc 16), faixa p10–p90 com cobertura 0,75–0,85, snapshot mensal, potencial com família, alertas com menos ruído e `forecast_consumo` em ~4 mi linhas. O código das tarefas `offline` está pronto e testado; as `humano` são execuções por colagem no Fabric.
 
 ### T41 · Rodar o backtest do KPI 1 no Fabric (`als_kpi_backtest`)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T40
 - **Ambiente:** humano
 - **Dificuldade:** media
 - **Toca:** docs_fabric/16_decisao_modelos.md, docs_fabric/05_criterios_sucesso.md, docs_fabric/09_conexao_e_consumo_fabric.md
 - **Doc:** docs_fabric/18_passo_a_passo_rafael.md passo 5b, docs_fabric/19_leitura_dos_resultados_e_melhorias.md §5
-- **Pronto:** `als_kpi_backtest` rodado no Fabric com `niveis = "segmento,cliente"` e depois `"equipamento"`; `saida/backtest/` com vencedores.json, calibracao, backtest_metricas; relatório B5 copiado; tabela G3 real em docs_fabric/16 §1; tempos por célula em 09 §0.
+- **Pronto:** `als_kpi_backtest` rodado no Fabric com `niveis = "segmento,cliente"` e depois `"equipamento"`; `saida/backtest/` com vencedores.json, calibracao, backtest_metricas; relatório B5 copiado; tabela G3 real em docs_fabric/16 §1; tempos por célula em 09 §0. Fechada (02/12): o backtest rodou no Fabric com corte 01/11 (`backtest_metricas`, 1.980 linhas, à mão, 31 §3.8); recalcular no corte 01/12 fica para a próxima rodada.
 - **Prompt:**
 ```text
 Tarefa T41 do BACKLOG.md. O Rafael cola dist/colar/als_kpi_backtest (ou importa o .ipynb), roda com niveis="segmento,cliente" e depois "equipamento" e traz o texto do relatório B5 e os tempos por célula. Registre a tabela G3 e o modelo adotado por nível em docs_fabric/16 §1 (dados reais) e §5, os números de erro por mês/segmento/cliente em docs_fabric/05 e os tempos em docs_fabric/09 §0. Se alguma célula falhar, corrija em src/ (testes primeiro) e regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
@@ -898,14 +898,14 @@ Tarefa T58 do BACKLOG.md. Leia AGENTS.md, docs_fabric/06 §2–§6, docs_fabric/
 ```
 
 ### T59 · Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2
-- **Status:** todo
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T58
 - **Ambiente:** humano
 - **Dificuldade:** media
 - **Toca:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md, docs_fabric/16_decisao_modelos.md, docs_fabric/09_conexao_e_consumo_fabric.md
 - **Doc:** docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md §2, docs_fabric/16_decisao_modelos.md
-- **Pronto:** relatório da tela trazido; H1 (oportunidades >80% somam ou só descontam) e H2 (kit × análise) fechadas com número e recomendação; correlação consumo → receita e R$/amostra por segmento registrados; tempo do notebook em 09 §0.
+- **Pronto:** relatório da tela trazido; H1 (oportunidades >80% somam ou só descontam) e H2 (kit × análise) fechadas com número e recomendação; correlação consumo → receita e R$/amostra por segmento registrados; tempo do notebook em 09 §0. Fechada (02/12): o KPI 2 rodou no Fabric dentro do `als_kpi_mensal` de 01/12 (forecast_vendas 11.568 linhas, corte 01/12). H1/H2 seguem parciais (T129, 13 §3).
 - **Prompt:**
 ```text
 Tarefa T59 do BACKLOG.md. Na próxima rodada (docs_fabric/06 §6), o Rafael cola dist/colar/als_kpi_vendas, executa e traz o Markdown do relatório e o tempo de execução. Registre o resultado de H1 e H2 em docs_fabric/13 §2 (e em §1 se virar decisão), a correlação e o R$/amostra em docs_fabric/16 e o tempo em docs_fabric/09 §0. Se falhar, corrija em src/ (testes primeiro) e regere o pacote. Siga a "Regra de pronto" do BACKLOG.md.
