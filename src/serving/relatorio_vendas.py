@@ -60,13 +60,16 @@ def itens_h1(cob: dict) -> list[str]:
         return []
     lim = _n(cob.get("limiar_oportunidade", dg.get("limiar")))
     valido = dg.get("motivo", "ok") == "ok" and bool(dc.get("opp_total"))
-    em, ja = (dc.get("pct_em_escopo"), dc.get("pct_ja_projetada")) if valido else (None, None)
-    pc = lambda v: "—" if v is None or pd.isna(v) else f"{_n(v)}%"  # noqa: E731
-    out = [f"Oportunidades acima de {lim}% de probabilidade: {pc(em)} são de clientes que a base já projeta "
-           "(risco de dupla contagem).",
-           f"{pc(ja)} do valor delas já está na base. Por isso a previsão não soma as oportunidades (variante base)."]
-    if not valido:
-        out.append(f"Sem % porque {_h.escape(dg.get('motivo_texto') or 'não há oportunidades acima do limiar no horizonte')}.")
+    if valido:
+        pc = lambda v: "0%" if v is None or pd.isna(v) else f"{_n(v)}%"  # noqa: E731
+        out = [f"Oportunidades acima de {lim}% de probabilidade: {pc(dc.get('pct_em_escopo'))} são de clientes que a "
+               "base já projeta (risco de dupla contagem).",
+               f"{pc(dc.get('pct_ja_projetada'))} do valor delas já está na base. Por isso a previsão não soma as "
+               "oportunidades (variante base)."]
+    else:      # T129: sem número a frase diz por quê, em vez de "— são de clientes..."
+        motivo = _h.escape(dg.get("motivo_texto") or "não há oportunidades acima do limiar no horizonte")
+        out = [f"Não há percentual de dupla contagem para as oportunidades acima de {lim}% de probabilidade: "
+               f"{motivo}. A previsão não soma as oportunidades (variante base)."]
     if dg:
         out.append(f"Funil no corte: {_n(dg.get('vivos_no_corte'))} negócios vivos; {_n(dg.get('vivos_acima_limiar'))} "
                    f"acima de {lim}%; {_n(dg.get('vivos_no_limiar'))} exatamente em {lim}% (fora pela regra estrita); "
@@ -136,7 +139,10 @@ def _payload(t: dict) -> dict:
     hist = {}
     if vm is not None and len(vm):
         v = vm.assign(periodo=pd.to_datetime(vm["periodo"])).sort_values("periodo").tail(36)
-        hist = {"m": [f"{p:%Y-%m-%d}" for p in v["periodo"]], "r": [_f(x) for x in v["faturamento"]]}
+        ini = v.loc[v["faturamento"].fillna(0) > 0, "periodo"].min()      # T129: antes do Protheus não é R$ 0
+        r = [None if pd.isna(ini) or p < ini else _f(x) for p, x in zip(v["periodo"], v["faturamento"])]
+        hist = {"m": [f"{p:%Y-%m-%d}" for p in v["periodo"]], "r": r,
+                "inicio": None if pd.isna(ini) else f"{ini:%Y-%m-%d}"}
     return {"m": [f"{pd.Timestamp(p):%Y-%m-%d}" for p in meses], "dims": dims,
             "filtros": [{"key": k, "label": r} for k, r in FILTROS if len(dims[k]) > 1],
             "total": series(fv[fv["nivel"] == "total"]),
@@ -274,6 +280,71 @@ def frase_recorrente(t: dict) -> str | None:
             "sobre as amostras), com outro universo de clientes: os dois números não se comparam.")
 
 
+def frase_churn(t: dict) -> str | None:
+    """T129: o churn do componente (perda esperada, Forecast 27) e o da tabela de classes (o que já parou) são bases
+    diferentes: R$ 183 mil/mês × R$ 222 mil/mês na rodada de 01/12. None sem as duas tabelas."""
+    fv, vc = t.get("forecast_vendas"), t.get("vendas_classes")
+    if fv is None or not len(fv) or vc is None or not len(vc) or "classe" not in vc:
+        return None
+    tot, ch = fv[fv["nivel"] == "total"], vc[vc["classe"].astype(str) == "churn"]
+    if not len(tot) or not len(ch):
+        return None
+    return (f"Dois churns, duas bases: R$ {_mil(tot['churn'].iloc[0])} por mês, no componente do total, é a perda "
+            f"esperada (média histórica do Forecast 27, descontada da base); R$ {_mil(ch['receita_mensal'].sum())} "
+            f"por mês, na tabela de classes, é o que os {_n(ch['clientes'].sum())} clientes que já pararam faturaram "
+            "nos últimos 12 meses, divididos por 12. Um é a perda prevista, o outro o que já pararam: não se somam "
+            "nem se comparam.")
+
+
+def comparacao_12m(t: dict) -> dict | None:
+    """T129: previsão de 12 meses contra o realizado dos últimos 12 meses em duas leituras. Total: tudo que o Protheus
+    faturou (inclui novos e reativados, fora da regra, D3). Mesma base: só recorrentes e não recorrentes ativos
+    (`vendas_classes.em_escopo`), o que a previsão cobre. None sem previsão ou sem histórico."""
+    fv, vm = t.get("forecast_vendas"), t.get("vendas_mensal")
+    if fv is None or not len(fv) or vm is None or not len(vm):
+        return None
+    tot = fv[fv["nivel"] == "total"].assign(periodo=lambda x: pd.to_datetime(x["periodo"])).sort_values("periodo")
+    prev = float(tot.head(12)["faturamento_p50"].sum())
+    real = float(vm.assign(periodo=pd.to_datetime(vm["periodo"])).sort_values("periodo").tail(12)["faturamento"].sum())
+    if not real:
+        return None
+    esc = None
+    vc = t.get("vendas_classes")
+    if vc is not None and len(vc) and {"em_escopo", "receita_12m"} <= set(vc):
+        esc = float(vc.loc[vc["em_escopo"].astype(bool), "receita_12m"].sum()) or None
+    return {"prev": prev, "real_total": real, "var_total": prev / real - 1, "real_escopo": esc,
+            "var_escopo": None if esc is None else prev / esc - 1}
+
+
+def _nota_sem_cadastro(pay: dict) -> str | None:
+    """T129: "sem país" e "sem laboratório" são opções do filtro; com elas, as opções de cada filtro somam o total."""
+    tot = float(sum(v or 0 for v in pay["total"]["p50"][:12]))
+    if not tot:
+        return None
+    partes = []
+    for k, rot in (("pais", SEM_PAIS), ("lab", SEM_LAB)):
+        if rot in pay["dims"][k]:
+            i = pay["dims"][k].index(rot)
+            v = sum((x or 0) for c in pay["cubo"] if c[k] == i for x in c["p50"][:12])
+            partes.append(f"\"{rot}\" é {_pct(v / tot)} da previsão de 12 meses")
+    return ("; ".join(partes) + ". São opções dos filtros de país e laboratório: as opções de cada filtro somam o "
+            "total.") if partes else None
+
+
+def _nota_historico(pay: dict) -> str | None:
+    ini = (pay.get("hist") or {}).get("inicio")
+    return (f"O realizado começa em {_mes(pd.Timestamp(ini))}, quando o Protheus entra; antes disso o gráfico fica "
+            "vazio (não é R$ 0).") if ini and ini > pay["hist"]["m"][0] else None
+
+
+def _leitura_base(c: dict | None) -> str:
+    """Segunda leitura do card de 12 meses: contra o realizado da mesma base da previsão (T129)."""
+    if not c or c["var_escopo"] is None:
+        return ""
+    return (f"{_pct(c['var_escopo'], 1, True)} vs {_r(c['real_escopo'])} da mesma base (sem novos, reativados e "
+            "parados, D3)")
+
+
 def _ano_anterior(vm: pd.DataFrame | None, meses: list[pd.Timestamp]) -> float | None:
     if vm is None or not len(vm):
         return None
@@ -306,7 +377,9 @@ def html_executivo(t: dict, fonte: str = "") -> str:
                   f"{_pct(p3['faturamento_p50'].sum() / aa3 - 1, 1, True)} vs mesmo período do ano anterior" if aa3 else ""),
              _kpi("Faturamento previsto · 12 meses", _r(p12["faturamento_p50"].sum()),
                   f"faixa {_r(p12['faturamento_p10'].sum())} a {_r(p12['faturamento_p90'].sum())}",
-                  f"{_pct(p12['faturamento_p50'].sum() / r12 - 1, 1, True)} vs últimos 12 meses" if r12 else "")]
+                  (f"{_pct(p12['faturamento_p50'].sum() / r12 - 1, 1, True)} vs últimos 12 meses (total, com novos e "
+                   "reativados)" if r12 else ""),
+                  _leitura_base(comparacao_12m(t)) if r12 else "")]
     if r12:
         cards.append(_kpi("Faturamento realizado · 12 meses", _r(r12),
                           f"{_pct(r12 / r12a - 1, 1, True)} vs 12 meses anteriores" if r12a else ""))
@@ -329,6 +402,7 @@ def html_executivo(t: dict, fonte: str = "") -> str:
             cards.append(_kpi("R$ por amostra (12 meses)", _r(f["receita_por_amostra"].iloc[0]),
                               f"mediana por cliente {_r(f['mediana_por_entidade'].iloc[0])}"))
     pay = _payload(t)
+    nota_sem, nota_hist = _nota_sem_cadastro(pay), _nota_historico(pay)
     filtro = ("<div class='filter-bar'><div class='filter-head'><h3>Filtros</h3><div class='filter-actions'>"
               "<button type='button' class='btn btn-sm' id='btn-limpar'>Limpar todos</button></div></div>"
               "<div class='filter-grid' id='filter-grid'></div></div>")
@@ -344,7 +418,9 @@ def html_executivo(t: dict, fonte: str = "") -> str:
              + (f"<li>{_h.escape(aviso_escopo(t))}</li>" if aviso_escopo(t) else "")
              + (f"<li>{_h.escape(aviso_sazonal(t))}</li>" if aviso_sazonal(t) else "") +
              "<li>Use os filtros para combinar segmento, país e laboratório principal do cliente. O realizado aparece só "
-             "sem filtro.</li></ol></div>", "sec-geral"),
+             "sem filtro.</li>"
+             + (f"<li>{_h.escape(nota_sem)}</li>" if nota_sem else "")
+             + (f"<li>{_h.escape(nota_hist)}</li>" if nota_hist else "") + "</ol></div>", "sec-geral"),
         _sec("Previsão mensal", viz_als.figura("g-prev", "Faturamento mensal: realizado e previsão", [],
                                                 nota="R$ por mês; faixa laranja = p10 a p90")
              + viz_als.figura("g-comp", "Componentes da previsão", [], nota="recorrente + não recorrente − churn",
@@ -388,7 +464,8 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
     comp = tot.assign(mês=[_mes(p) for p in tot["periodo"]])[
         ["mês", "recorrente_base", "nao_recorrente", "churn", "var_mercado", "faturamento_p10", "faturamento_p50",
          "faturamento_p90"]]
-    corpo.append(_sec("Componentes do total (Forecast 27)", _tab_html(comp)))
+    corpo.append(_sec("Componentes do total (Forecast 27)", _tab_html(comp) + (
+        f"<p class='muted'>{_h.escape(frase_churn(t))}</p>" if frase_churn(t) else "")))
     for nome, titulo in (("vendas_parametros", "R$ por amostra (12 meses)"),
                          ("vendas_classes", f"Classes de cliente ({avisos.ORIGEM_CLASSE['vendas']})")):
         df = t.get(nome)
@@ -398,7 +475,7 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
                 df = df.assign(pct_receita=df["pct_receita"].map(_pct_auto))
             if "em_escopo" in df:
                 df = df.assign(em_escopo=df["em_escopo"].map(lambda v: "—" if pd.isna(v) else ("sim" if v else "não")))
-            nota = frase_recorrente(t) if nome == "vendas_classes" else None     # T125: universo da classe
+            nota = " ".join(x for x in (frase_recorrente(t), frase_churn(t)) if x) if nome == "vendas_classes" else None
             corpo.append(_sec(titulo, _tab_html(df) + (f"<p class='muted'>{_h.escape(nota)}</p>" if nota else "")))
     btm = t.get("backtest_vendas_metricas")
     bt = t.get("backtest_vendas")
