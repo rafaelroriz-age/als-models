@@ -1990,7 +1990,7 @@ Tarefa T136 do BACKLOG.md. Leia AGENTS.md, docs_fabric/19 §4 e docs_fabric/26 �
 ```
 
 ### T137 · Nome do S360 para cliente sem ponte com o Zoho (clientes de fora do Brasil)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
