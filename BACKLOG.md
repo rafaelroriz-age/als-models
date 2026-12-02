@@ -1920,7 +1920,7 @@ Tarefa T131 do BACKLOG.md. Leia AGENTS.md, src/serving/gold.py, scripts/conferir
 ```
 
 ### T132 · Faixas p10–p90 que abrem com o horizonte em todos os níveis
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T127, T128
 - **Ambiente:** offline
@@ -2014,7 +2014,7 @@ Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente 
 - **Pronto:** pedido do usuário (02/12): 14% da previsão de vendas sem país e 15% sem laboratório (R$ 906 mil/mês), porque o laboratório vem só de `amostra.laboratorio_id`. (1) Medir no Fabric quanto cada fonte cobre: `recebimento_amostra(_amostra).laboratorio_id`, laboratório mais usado do cliente em qualquer período, `cliente.operacao_id`, `zoho.accounts.billing_country`/`cod_pais_totvs`, `filial` do Protheus (com tabela filial → laboratório do Caio), `usuario.laboratorio_padrao_id`. (2) Preencher nessa ordem, com coluna `origem_laboratorio` (medido/inferido). (3) Totais sem filtro não mudam; teste antes e depois.
 
 ### T139 · Rascunho de previsão + aderência por cliente/família/compartimento (Icaro)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** humano (Icaro conduz; repositório apoia com consumo Real/Potencial e M4)
