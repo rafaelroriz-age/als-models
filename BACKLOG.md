@@ -1850,7 +1850,7 @@ Tarefa T126 do BACKLOG.md. Leia AGENTS.md, src/pipeline/acompanhamento.py (compl
 ```
 
 ### T127 · Sazonalidade no forecast de consumo
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T126
 - **Ambiente:** offline
