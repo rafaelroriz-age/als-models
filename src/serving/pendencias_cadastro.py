@@ -74,6 +74,15 @@ def raiz_ficticia(cliente_id) -> bool:
     return bool(re.fullmatch(r"\d{8}", s)) and (len(set(s)) == 1 or s in RAIZES_FICTICIAS)
 
 
+def rotulo_sem_ponte(nome, cliente_id=None):
+    """T137: cliente sem ponte com o Zoho mostra o nome do S360 (já vindo em `nome`) com a marca; sem nome, o ID
+    marcado (`rotulo_cliente`). Idempotente."""
+    v = rotulo_cliente(nome, cliente_id)
+    if not isinstance(v, str) or id_cru(v) or v.endswith(MARCA):
+        return v
+    return v + MARCA
+
+
 def _fmt(x: float) -> str:
     return f"{x:,.0f}".replace(",", ".")
 
@@ -126,8 +135,9 @@ def _detalhe_s360(chaves: pd.Series, clientes: pd.DataFrame | None) -> pd.Series
                 v = c.at[ident, col] if col in c else None
                 if isinstance(v, str) and v.strip():
                     cods.append(f"{col}={v.strip()}")
-        out.append(("S360 tem " + ", ".join(cods) + ", mas nenhum casa com erp_id/conta do Zoho") if cods else
-                   "sem id_cigam e codigo_legado no S360: cadastrar o código ERP/Protheus do cliente")
+        out.append("sem ponte com o Zoho: " + (("S360 tem " + ", ".join(cods) + ", mas nenhum casa com erp_id/conta do Zoho")
+                                              if cods else
+                                              "sem id_cigam e codigo_legado no S360: cadastrar o código ERP/Protheus do cliente"))
     return pd.Series(out, index=chaves.index)
 
 
@@ -228,7 +238,7 @@ def gerar(saidas: dict[str, pd.DataFrame], contas: pd.DataFrame | None = None,
         return pd.DataFrame(columns=COLUNAS)
     total = float(b["amostras_12m"].sum())
     sp = b.loc[b["chave"].map(sem_cadastro).astype(bool)].copy()
-    sp["nome"] = [rotulo_cliente(n, k) for n, k in zip(sp["nome"], sp["chave"], strict=True)]
+    sp["nome"] = [rotulo_sem_ponte(n, k) for n, k in zip(sp["nome"], sp["chave"], strict=True)]
     sp["detalhe"] = _detalhe_s360(sp["chave"], clientes)
     ss = b[b["segmento"] == SEM_SEGMENTO].copy()
     ss["nome"] = [rotulo_cliente(n, k) for n, k in zip(ss["nome"], ss["chave"], strict=True)]

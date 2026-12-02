@@ -213,3 +213,19 @@ def test_t122_csv_antigo_sem_as_listas_novas_ainda_resume(tmp_path):
     velho = velho[velho["lista"].isin([pc.L_SEM_PONTE, pc.L_SEM_SEGMENTO, pc.L_DUPLICADO])]
     rp = pc.resumo(velho)
     assert rp[pc.L_SO_ID]["n"] == 0 and rp[pc.L_ACHIEVED_ALTO]["n"] == 0
+
+
+def test_t137_sem_ponte_mostra_nome_do_s360_com_marca():
+    rc = pd.DataFrame({"cliente_id": ["s360:8698", "s360:12", "00057240"],
+                       "cliente_nome": ["LAB CHILE SPA", "s360:12", "CIPLAN"],
+                       "segmento": ["sem_segmento", "sem_segmento", "Cement"],
+                       "realizado_12m": [2989.0, 10.0, 5000.0], "data_corte": CORTE})
+    p = pc.gerar({"resumo_cliente": rc}, clientes=pd.DataFrame(
+        {"cliente_id": [8698, 12], "id_cigam": [None, None], "codigo_legado": [None, None]}))
+    sp = p[p["lista"] == pc.L_SEM_PONTE].set_index("chave")
+    assert sp.loc["s360:8698", "nome"] == "LAB CHILE SPA (sem cadastro no Zoho)"      # nome do S360, não o ID
+    assert sp.loc["s360:12", "nome"] == "s360:12 (sem cadastro no Zoho)"              # sem nome: continua o ID
+    assert sp["detalhe"].str.contains("sem ponte com o Zoho").all()
+    assert "s360:8698" not in set(p.loc[p["lista"] == pc.L_SO_ID, "chave"])           # não é mais "só pelo ID"
+    assert pc.rotulo_sem_ponte("LAB CHILE SPA", "s360:8698") == "LAB CHILE SPA (sem cadastro no Zoho)"
+    assert pc.rotulo_sem_ponte("LAB CHILE SPA (sem cadastro no Zoho)", "s360:8698") == "LAB CHILE SPA (sem cadastro no Zoho)"

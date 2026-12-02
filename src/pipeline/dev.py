@@ -54,7 +54,9 @@ FONTES = {
     "v_als_src_equipamento": ("s360", "equipamento", "id, familia_equipamento_id"),
     "v_als_src_cliente": ("s360", "cliente", "id AS cliente_id, TRIM(id_cigam) AS id_cigam, "
                                               "TRIM(codigo_legado) AS codigo_legado, CAST(ativo AS INT) AS ativo, "
-                                              "operacao_id, currency"),
+                                              "operacao_id, currency, "
+                                              "COALESCE(NULLIF(TRIM(razao_social), ''), NULLIF(TRIM(nome), '')) "
+                                              "AS nome_s360"),   # T137: nome do S360 só para o cliente sem ponte
     # país do laboratório pelo operacao_id (T52/T53; o time_zone não serve)
     "v_als_src_laboratorio": ("s360", "laboratorio", "id, nome, operacao_id"),
     "v_als_src_zoho_accounts": ("zoho", "accounts", "zoho_id, cnpj, erp_id, conta, razao_social, segmento"),
@@ -110,6 +112,15 @@ def sql_amostras_mes(desde: pd.Timestamp, corte: pd.Timestamp, p: ParametrosBase
 
 
 # ---------------------------------------------------------------- séries
+def _nomes_s360(clientes: pd.DataFrame) -> pd.Series:
+    """T137: `s360:<cliente_id>` → razão social (ou nome) do S360; vazio fica de fora. Sem a coluna, vazio."""
+    if "nome_s360" not in clientes:
+        return pd.Series(dtype=object)
+    c = pd.DataFrame({"k": "s360:" + pd.to_numeric(clientes["cliente_id"]).astype("int64").astype(str),
+                      "nome": clientes["nome_s360"].astype("string").str.strip().replace("", pd.NA)})
+    return c.dropna(subset=["nome"]).drop_duplicates("k").set_index("k")["nome"].astype(object)
+
+
 def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.DataFrame,
                    desde: pd.Timestamp, corte: pd.Timestamp) -> pd.DataFrame:
     """[nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, y] mensal contínuo (zeros) de
@@ -150,7 +161,10 @@ def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts:
         partes.append(s)
     s = pd.concat(partes, ignore_index=True).rename(columns={"amostras": "y"})
     s["segmento"] = rotular_segmento(s["cliente_id"].map(seg))
-    s["entidade_nome"] = np.where(s["nivel"] == "cliente", s["cliente_id"].map(nome).fillna(s["cliente_id"]),
+    # T137: cliente sem ponte (`s360:<id>`) sem nome do Zoho usa o nome do S360; a chave continua o ID
+    s["entidade_nome"] = np.where(s["nivel"] == "cliente",
+                                  s["cliente_id"].map(nome).fillna(s["cliente_id"].map(_nomes_s360(clientes)))
+                                  .fillna(s["cliente_id"]),
                                   "equip " + s["entidade_id"].astype(str))
     porseg = (s[s["nivel"] == "cliente"].groupby(["segmento", "periodo"], as_index=False)["y"].sum()
               .assign(nivel="segmento", entidade_id=lambda x: x["segmento"], entidade_nome=lambda x: x["segmento"]))

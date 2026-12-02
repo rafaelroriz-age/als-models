@@ -126,6 +126,7 @@ Do Brasil com CNPJ, nenhum fica sem nome. Dos 1.036 `s360:` da auditoria, 999 s�
 **Perguntas ao Caio.**
 1. Os clientes de fora do Brasil têm cadastro em algum CRM/ERP (Zoho de outro país, outro sistema)? Se sim, qual tabela e qual chave liga ao S360?
 2. Podemos usar o `nome`/`razao_social` do S360 como nome de exibição quando não houver Zoho (T137)? O segmento e as vendas continuam vazios para esses clientes.
+   **Resposta (T137, 02/12/2026, implementado):** o cliente `s360:<id>` sem ponte mostra `razao_social`, senão `nome`, da `bronze_s360.cliente` (`COALESCE(NULLIF(TRIM(razao_social),''), NULLIF(TRIM(nome),''))`, coluna `nome_s360` em `v_als_src_cliente`). Só entra quando não há nome do Zoho; a chave continua o ID e os números não mudam (`tests/test_dev.py::test_t137_*`). Em `pendencias_cadastro.csv` ele sai de `so_id_cru` e entra em `s360_sem_ponte` como "NOME (sem cadastro no Zoho)", com o detalhe "sem ponte com o Zoho: ...". Sem nome no S360, continua o ID. Falta medir o preenchimento por país com a consulta do item 3 no Fabric (não rodada nesta sessão).
 3. Consulta para medir o preenchimento (só leitura, sem nome de cliente na saída):
 
 ```sql

@@ -408,3 +408,25 @@ def test_pais_e_laboratorio_de_dois_paises():
     for nome in ("resumo_cliente", "mix_laboratorio"):
         res = validar(nome, saidas[nome])
         assert aprovado(res), [x for x in res if not x["ok"]]
+
+
+def test_t137_sql_fontes_le_razao_social_ou_nome_do_s360():
+    sql = dev.sql_fontes("L")["v_als_src_cliente"]
+    assert "COALESCE(NULLIF(TRIM(razao_social), ''), NULLIF(TRIM(nome), '')) AS nome_s360" in sql
+    assert "FROM `L`.bronze_s360.cliente" in sql
+
+
+def test_t137_nome_s360_so_entra_no_cliente_sem_ponte_e_nao_muda_numeros():
+    a, c, z = entradas()
+    sem = dev.series_mensais(a, c, z, DESDE, CORTE)
+    assert sem.loc[sem["entidade_id"] == "s360:3", "entidade_nome"].iat[0] == "s360:3"   # sem nome: cai no ID
+    com = c.assign(nome_s360=["Lab Alfa S360", "Lab Beta S360", "Lab Gama S360"])
+    s = dev.series_mensais(a, com, z, DESDE, CORTE)
+    cli = s[s["nivel"] == "cliente"]
+    assert cli.loc[cli["entidade_id"] == "s360:3", "entidade_nome"].eq("Lab Gama S360").all()   # sem ponte: nome do S360
+    zoho = cli[cli["entidade_id"] != "s360:3"]
+    assert not zoho["entidade_nome"].str.contains("S360").any()                                  # Zoho continua ganhando
+    cols = ["nivel", "entidade_id", "cliente_id", "segmento", "periodo", "y"]
+    pd.testing.assert_frame_equal(s[cols].reset_index(drop=True), sem[cols].reset_index(drop=True))  # chave e números iguais
+    vazio = dev.series_mensais(a, c.assign(nome_s360=["", None, "  "]), z, DESDE, CORTE)
+    assert vazio.loc[vazio["entidade_id"] == "s360:3", "entidade_nome"].iat[0] == "s360:3"
