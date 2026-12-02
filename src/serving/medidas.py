@@ -29,6 +29,79 @@ TODOS = "todos"
 KPIS_CONSUMO = ("consumo_real", "consumo_potencial")
 
 
+# ---------------------------------------------------------------- T128: regras comuns aos relatórios
+FRACAO_MADURO = 0.90    # T107/D43: mês com ≥ 90% lançado (relativo ao fim da curva de completude) é maduro
+                        # (mesmo limiar de acompanhamento.FRACAO_ALERTA, T106)
+ROTULO_3M = {"igual": "= mesmo período do ano anterior", "ritmo": "vs ritmo recente",
+             "ano_anterior": "vs ano anterior"}
+
+
+def leitura_da_rodada(corte, diario: pd.DataFrame | None = None) -> pd.Timestamp:
+    """Data em que se mede a maturidade dos meses: o corte ou, se houver leitura diária posterior, a última leitura."""
+    c = pd.Timestamp(corte).normalize()
+    if diario is not None and len(diario) and "data_leitura" in diario:
+        d = pd.to_datetime(diario["data_leitura"]).max()
+        if pd.notna(d):
+            return max(c, pd.Timestamp(d).normalize())
+    return c
+
+
+def fracao_relativa(mes, curva: pd.DataFrame | None, leitura) -> float:
+    """Fração do `mes` já lançada na `leitura`, relativa ao fim da curva de `completude` (NaN sem curva)."""
+    if curva is None or not len(curva):
+        return np.nan
+    from src.pipeline.acompanhamento import fracao_chegada
+    fim = float(curva["fracao"].iloc[-1]) or 1.0
+    dias = (pd.Timestamp(leitura) - (pd.Timestamp(mes) + pd.offsets.MonthEnd(0))).days
+    return fracao_chegada(curva, max(int(dias), 0)) / fim
+
+
+def ultimo_mes_maduro(corte, completude: pd.DataFrame | None = None, leitura=None) -> pd.Timestamp:
+    """T128: último mês fechado antes do `corte` com ≥ FRACAO_MADURO lançado na `leitura` (padrão: o corte). Sem curva,
+    ou sem mês maduro nos 24 meses anteriores (rodada antiga), o mês anterior ao corte."""
+    c = pd.Timestamp(corte).to_period("M").to_timestamp()
+    ult = c - pd.DateOffset(months=1)
+    if completude is None or not len(completude):
+        return ult
+    lei = pd.Timestamp(corte if leitura is None else leitura)
+    for k in range(24):
+        m = ult - pd.DateOffset(months=k)
+        if fracao_relativa(m, completude, lei) >= FRACAO_MADURO:
+            return m
+    return ult
+
+
+def janela_12m(corte, completude: pd.DataFrame | None = None, leitura=None) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """T128: (primeiro, último) mês dos 12 meses maduros, inclusive. Função única do "realizado 12 meses" do técnico,
+    do executivo, do % Achieved (`dev.pct_achieved`) e das amostras de 12 meses do relatório de vendas."""
+    fim = ultimo_mes_maduro(corte, completude, leitura)
+    return fim - pd.DateOffset(months=11), fim
+
+
+def comparacao_3m(modelo) -> str:
+    """T128: com o que a previsão de 3 meses é comparada, igual no técnico e no executivo (T107/T125): `igual` (o
+    modelo repete o ano anterior em todos os níveis), `ritmo` (o total vem de modelo sem sazonalidade: média dos 12
+    meses maduros × meses) ou `ano_anterior` (mesmos meses do ano anterior). Rótulos em ROTULO_3M."""
+    from src.serving.relatorio_texto import _ingenuo, sem_sazonalidade
+    rot = str(modelo or "").split("+")[0]
+    if _ingenuo({"modelo": rot}):
+        return "igual"
+    return "ritmo" if sem_sazonalidade(rot) else "ano_anterior"
+
+
+def frase_cobertura(cob: pd.DataFrame | None) -> str:
+    """T128: a frase da faixa p10–p90 vem da cobertura medida no backtest (`cobertura_calibrada`, G5), não de um
+    número fixo. Sem a tabela, diz que a medida não veio."""
+    s = pd.Series(dtype=float) if cob is None or "cobertura_calibrada" not in cob else \
+        pd.to_numeric(cob["cobertura_calibrada"], errors="coerce").dropna()
+    alvo = f"{COBERTURA_DECLARADA * 100:.0f}%"
+    if not len(s):
+        return f"a cobertura medida no backtest não veio nesta rodada (alvo {alvo})"
+    a, b = (f"{v * 100:.0f}%" for v in (s.min(), s.max()))
+    faixa = a if a == b else f"{a} a {b}"
+    return f"cobriu o realizado em {faixa} dos casos no backtest (alvo {alvo})"
+
+
 @dataclass(frozen=True)
 class Medida:
     nome: str

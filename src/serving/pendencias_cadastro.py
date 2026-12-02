@@ -286,6 +286,12 @@ def resumo(pend: pd.DataFrame | None) -> dict:
     return out
 
 
+def _pct_volume(v) -> str:
+    """T128: "% do volume" em %, com o sinal (0,003 → "0,3%"); como número, a fração ×100 abaixo de 1 parecia fração
+    crua para o `conferir_saida.py --html` (regressão da T112)."""
+    return "—" if pd.isna(v) else f"{v * 100:.1f}%".replace(".", ",")
+
+
 def top(pend: pd.DataFrame | None, n: int = 10) -> dict[str, pd.DataFrame]:
     """Top `n` de cada lista, com colunas para leitura (para o relatório técnico)."""
     if pend is None or not len(pend):
@@ -304,7 +310,7 @@ def top(pend: pd.DataFrame | None, n: int = 10) -> dict[str, pd.DataFrame]:
             continue
         t = pd.DataFrame({"cliente" if L != L_DUPLICADO else "grafia": d["nome"].astype(str),
                           "amostras 12m": pd.to_numeric(d["amostras_12m"], errors="coerce"),
-                          "% do volume": pd.to_numeric(d["pct_amostras_12m"], errors="coerce") * 100})
+                          "% do volume": pd.to_numeric(d["pct_amostras_12m"], errors="coerce").map(_pct_volume)})
         if L == L_NOME_REPETIDO:
             t.insert(1, "id", d["chave"].astype(str).to_numpy())
         if (L == L_SEM_PONTE and d["detalhe"].nunique() > 1) or L in (L_SO_ID, L_NOME_REPETIDO, L_ACHIEVED_ALTO):

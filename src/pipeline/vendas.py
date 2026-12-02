@@ -79,12 +79,14 @@ def _periodo(df: pd.DataFrame) -> pd.Series:
 
 def montar(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.DataFrame, faturamento: pd.DataFrame,
            deals: pd.DataFrame, corte: pd.Timestamp, nomes: pd.DataFrame | None = None, h: int = H_PADRAO,
-           limiar: float = LIMIAR_OPP, h_forecast: int = 12) -> dict:
+           limiar: float = LIMIAR_OPP, h_forecast: int = 12, completude: pd.DataFrame | None = None) -> dict:
     """Tabelas do KPI 2 no corte (1º dia do mês; histórico < corte).
 
     amostras_mes: cliente_id, ano, mes, amostras (como `dev.sql_amostras_mes`); faturamento: cod_cliente, cfop,
     ano, mes, total; deals: nível de negócio do Zoho; nomes (opcional): cod_cliente, nome_cliente (só para a ponte).
     Também devolve o forecast de faturamento da T60 (`forecast_vendas`, `h_forecast` meses) e o backtest dele.
+    `completude` (curva do als_50, T128): as amostras de 12 meses da cobertura usam os 12 meses maduros
+    (`medidas.janela_12m`, a mesma janela do realizado e do % Achieved do consumo); sem curva, os 12 meses antes do corte.
     """
     corte = pd.Timestamp(corte)
     ref = corte - pd.Timedelta(days=1)            # último dia do último mês completo
@@ -147,13 +149,16 @@ def montar(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.Data
         fv, bt, btm = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
 
     fat12 = rec[rec["periodo"] >= ini12]
-    am12 = a[a["periodo"] >= ini12]
+    from src.serving.medidas import janela_12m
+    am_ini, am_fim = janela_12m(corte, completude)               # T128: amostras só dos 12 meses maduros
+    am12 = a[(a["periodo"] >= am_ini) & (a["periodo"] <= am_fim)]
     ponte_ok = set(m_prot.loc[m_prot["regra"].ne("sem_ponte"), "entidade"])
     tot_f, tot_a = float(fat12["faturamento"].sum()), float(am12["amostras"].sum())
     com_am, com_fat = set(am12.loc[am12["amostras"] > 0, "entidade"]), set(fat12.loc[fat12["faturamento"] > 0, "entidade"])
     excl = f["cfop"].astype(str).str[-3:].isin(p.cfop_excluidos) & (_periodo(f) >= ini12)
     cobertura = {
         "corte": str(corte.date()), "faturamento_12m": tot_f, "amostras_12m": tot_a,
+        "amostras_12m_ini": str(am_ini.date()), "amostras_12m_fim": str(am_fim.date()),
         "cfop_excluido_12m": float(f.loc[excl, "total"].sum()),
         "pct_faturamento_com_entidade": (float(fat12.loc[fat12["entidade"].isin(ponte_ok), "faturamento"].sum()) / tot_f
                                          if tot_f else np.nan),

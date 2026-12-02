@@ -23,7 +23,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from src.serving import avisos, pendencias_cadastro, relatorio_html, totais_relatorio
+from src.serving import avisos, medidas, pendencias_cadastro, relatorio_html, totais_relatorio
 from src.serving import resumo_cliente as rcm
 from src.serving.contrato import aprovado, validar_todas
 from src.serving.relatorio_texto import (
@@ -78,8 +78,7 @@ def _faixa_total_calibrada(tot: pd.DataFrame, corte, cal: pd.DataFrame | None) -
     return tot
 
 
-FRACAO_MADURO = 0.90    # T107/D43: mês com ≥ 90% lançado (relativo ao fim da curva de completude) é maduro
-                        # (mesmo limiar de acompanhamento.FRACAO_ALERTA, T106): entra em 12m, último mês e ritmo
+FRACAO_MADURO = medidas.FRACAO_MADURO    # T107/D43/T128: regra única em medidas (12m, último mês e ritmo)
 
 
 def _hoje(h) -> pd.Timestamp:
@@ -94,14 +93,12 @@ def _maduros(hist: pd.DataFrame, comp: pd.DataFrame | None, hoje: pd.Timestamp) 
     `conferir` = dia em que a curva espera ≥ 85% lançado."""
     if comp is None or not len(comp) or not len(hist):
         return hist, []
-    from src.pipeline.acompanhamento import dia_conferir, fracao_chegada, teto_fechamento
-    fim = float(comp["fracao"].iloc[-1]) or 1.0
-    dias = (hoje - (hist.index + pd.offsets.MonthEnd(0))).days
-    fr = pd.Series([fracao_chegada(comp, max(int(d), 0)) / fim for d in dias], index=hist.index)
-    mad = fr[fr >= FRACAO_MADURO]
-    if mad.empty:              # data de leitura anterior ao histórico (re-render de rodada antiga): não corta nada
+    from src.pipeline.acompanhamento import dia_conferir, teto_fechamento
+    fr = pd.Series([medidas.fracao_relativa(m, comp, hoje) for m in hist.index], index=hist.index)
+    if not (fr >= FRACAO_MADURO).any():   # leitura anterior ao histórico (re-render de rodada antiga): não corta nada
         return hist, []
-    ult = mad.index.max()
+    # T128: o mesmo último mês maduro de `medidas.janela_12m` (executivo, % Achieved, vendas)
+    ult = medidas.ultimo_mes_maduro(hist.index.max() + pd.DateOffset(months=1), comp, hoje)
     maduros = hist.index[hist.index <= ult]
     inc = []
     for m in hist.index[hist.index > ult]:
@@ -132,7 +129,7 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
     (erro das previsões de meses anteriores) e completude (defasagem de lançamento)."""
     ex = extras or {}
     res = checagens(saidas, ex.get("cobertura_calibrada")) if resultados is None else resultados
-    hoje = _hoje(ex.get("hoje"))
+    hoje = None if ex.get("hoje") is None else _hoje(ex["hoje"])
     out: dict = {}
     f: dict = {"g4_ok": aprovado(res), "g4_total": len(res), "g4_falhas": sum(not r["ok"] for r in res)}
     out["checagens"] = pd.DataFrame([{"gate": r.get("gate"), "checagem": r.get("checagem"), "alvo": r.get("alvo"),
@@ -152,6 +149,8 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         fc = fc.assign(periodo=pd.to_datetime(fc["periodo"]))
         corte = pd.to_datetime(fc["data_corte"]).max()
         f["corte"] = corte
+        if hoje is None:   # T128: a mesma data do executivo (corte ou última leitura diária), não o relógio
+            hoje = medidas.leitura_da_rodada(corte, saidas.get("acompanhamento_diario"))
         f["modelo"] = str(fc["versao_modelo"].iat[0]).split("+")[0] if "versao_modelo" in fc else "—"
         out["niveis"] = fc.groupby(["nivel", "granularidade"]).agg(
             entidades=("entidade_id", "nunique"), linhas=("periodo", "size")).reset_index()
@@ -346,6 +345,7 @@ def _extras(f: dict, ex: dict, hoje: pd.Timestamp | None = None) -> None:
     c = ex.get("cobertura_calibrada")
     if c is not None and len(c):
         f["cob_min"], f["cob_max"] = c["cobertura_calibrada"].min(), c["cobertura_calibrada"].max()
+        f["cob_frase"] = medidas.frase_cobertura(c)       # T128: a mesma frase do executivo
     hoje = _hoje(hoje)
     comp = ex.get("completude")
     fr_rel = np.nan

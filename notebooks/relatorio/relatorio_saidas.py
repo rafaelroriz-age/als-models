@@ -40,7 +40,8 @@ html_rel = relatorio.html(saidas_rel, res_rel, extras=extras_rel)
 (_PASTA_REL / "relatorio.md").write_text(texto_rel, encoding="utf-8")
 (_PASTA_REL / relatorio_html.ARQUIVO_HTML).write_text(html_rel, encoding="utf-8")
 _exec = relatorio_executivo.gerar(_PASTA_REL / relatorio_executivo.ARQUIVO_HTML, tabelas=relatorio_executivo.de_saidas(
-    {**saidas_rel, "calibracao": extras_rel.get("calibracao")}))
+    {**saidas_rel, "calibracao": extras_rel.get("calibracao"), "completude": extras_rel.get("completude"),
+     "cobertura_calibrada": extras_rel.get("cobertura_calibrada")}))   # T128: mesma janela e faixa do técnico
 # os 4 relatórios da entrega (D35) ficam juntos em saida/relatorios/ (o diário regrava os executivos)
 _PASTA_4 = _PASTA_REL / "relatorios"
 _PASTA_4.mkdir(parents=True, exist_ok=True)

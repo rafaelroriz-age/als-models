@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 from src.pipeline.laboratorio import ROTULO_SEM_LAB, unificar_rotulos_lab
-from src.serving import avisos, layout_als, totais_relatorio, viz_als
+from src.serving import avisos, layout_als, medidas, totais_relatorio, viz_als
 from src.serving.contrato import contrato
 from src.serving.relatorio_executivo_js import JS
 
@@ -112,6 +112,15 @@ def _calibracao_pasta(pasta: str | Path) -> pd.DataFrame | None:
     return None
 
 
+def _cobertura_pasta(pasta: str | Path) -> pd.DataFrame | None:
+    """Cobertura p10–p90 medida no backtest (fora do contrato; G5): `<pasta>/backtest/` ou `<pasta>/`. Dá a frase da
+    faixa no "Como ler" (T128), em vez de um número fixo."""
+    for arq in (Path(pasta) / "backtest" / "cobertura_calibrada.parquet", Path(pasta) / "cobertura_calibrada.parquet"):
+        if arq.exists():
+            return pd.read_parquet(arq)
+    return None
+
+
 def _completude_pasta(pasta: str | Path) -> pd.DataFrame | None:
     """Curva de completude da rodada (als_50, fora do contrato), para o aviso de sazonalidade só com meses maduros
     (T125, D43). Sem ela, todos os meses contam como maduros."""
@@ -142,6 +151,11 @@ def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | 
         comp = _completude_pasta(pasta) if pasta is not None else None
         if comp is not None:     # T125
             out["completude"] = comp
+        cob = _cobertura_pasta(pasta) if pasta is not None else None
+        if cob is None and spark.catalog.tableExists(tab_cob := f"{schema}.{gold.nome_tabela('cobertura_calibrada')}"):
+            cob = spark.sql(f"SELECT * FROM {tab_cob}").toPandas()
+        if cob is not None:      # T128
+            out["cobertura_calibrada"] = cob
     elif pasta is not None:
         for nome in (*OBRIGATORIAS, *OPCIONAIS):
             arq = Path(pasta) / contrato(nome).arquivo
@@ -155,6 +169,9 @@ def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | 
         comp = _completude_pasta(pasta)
         if comp is not None:     # T125
             out["completude"] = comp
+        cob = _cobertura_pasta(pasta)
+        if cob is not None:      # T128
+            out["cobertura_calibrada"] = cob
     else:
         raise ValueError("informe spark + schema_gold (Fabric) ou pasta (parquets do contrato)")
     validar_entrada(out)
@@ -164,7 +181,8 @@ def ler_tabelas(spark=None, schema_gold: str | None = None, pasta: str | Path | 
 def de_saidas(saidas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """Entradas a partir das saídas já na memória do notebook (mesmo recorte da leitura)."""
     t = {n: _filtrar(n, df) for n, df in saidas.items() if n in (*OBRIGATORIAS, *OPCIONAIS) and df is not None}
-    for extra in ("calibracao", "completude"):        # fora do contrato: faixa do total (T118), meses maduros (T125)
+    for extra in ("calibracao", "completude", "cobertura_calibrada"):   # fora do contrato: faixa do total (T118),
+        # meses maduros (T125, T128) e cobertura medida no backtest (T128)
         if saidas.get(extra) is not None:
             t[extra] = saidas[extra]
     validar_entrada(t)
@@ -258,6 +276,10 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     im = {pd.Timestamp(m): i for i, m in enumerate(meses)}
     ic = next((i for i, m in enumerate(meses) if pd.Timestamp(m) >= corte), len(meses))
     versao = str(fc["versao_modelo"].iat[0]) if len(fc) else ""
+    # T128: os 12 meses maduros da regra única (medidas.janela_12m), na mesma data de leitura do técnico
+    ini12, fim12 = medidas.janela_12m(corte, t.get("completude"), medidas.leitura_da_rodada(
+        corte, t.get("acompanhamento_diario")))
+    j12 = [int(sum(pd.Timestamp(m) < ini12 for m in meses)), int(sum(pd.Timestamp(m) <= fim12 for m in meses))]
 
     seg_s = fc[fc["nivel"] == "segmento"]
     cli_s = fc[fc["nivel"] == "cliente"].copy()
@@ -287,13 +309,13 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cl["ord"] = pr["ordem_prioridade"].reindex(ids)
     cl["jogo"] = pd.to_numeric(pr["amostras_em_jogo"].reindex(ids), errors="coerce")
 
-    def janela(col: str, a: int, b: int) -> pd.Series:   # soma por cliente dos meses [a, b) relativos ao corte
-        lo, hi = corte + pd.DateOffset(months=a), corte + pd.DateOffset(months=b)
+    def janela(col: str, a: int, b: int, ref: pd.Timestamp = corte) -> pd.Series:   # soma por cliente, meses [a, b)
+        lo, hi = ref + pd.DateOffset(months=a), ref + pd.DateOffset(months=b)            # relativos a `ref`
         w = cli_s[(cli_s["periodo"] >= lo) & (cli_s["periodo"] < hi)]
         return w.groupby("entidade_id")[col].sum(min_count=1).reindex(ids)
 
-    cl["r12"] = janela("realizado", -12, 0).fillna(0.0)
-    cl["r12a"] = janela("realizado", -24, -12)
+    cl["r12"] = janela("realizado", 0, 12, ini12).fillna(0.0)      # T128: 12 meses maduros
+    cl["r12a"] = janela("realizado", -12, 0, ini12)
     cl["p3"] = janela("prev_p50", 0, 3)
     cl["aa3"] = janela("realizado", -12, -9)
     cl["p12"] = janela("prev_p50", 0, 12)
@@ -329,7 +351,8 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     ss = serie(seg_s.assign(_k=seg_s["segmento"].astype(str)).sort_values(["_k", "periodo"]), "s", pos_seg)
     sc = serie(cli_s.assign(_k=cli_s["entidade_id"]).sort_values(["_k", "periodo"]), "c", pos_cli)
 
-    out = {"corte": f"{corte:%Y-%m-%d}", "ic": ic, "versao": versao, "meses": [f"{pd.Timestamp(m):%Y-%m-%d}" for m in meses],
+    out = {"corte": f"{corte:%Y-%m-%d}", "ic": ic, "j12": j12, "cmp3": medidas.comparacao_3m(versao),
+           "rot3": medidas.ROTULO_3M, "versao": versao, "meses": [f"{pd.Timestamp(m):%Y-%m-%d}" for m in meses],
            "dims": dims, "cli": cli, "ss": ss, "sc": sc,
            "filtros": [{"key": k, "label": r} for k, r in FILTROS if k == "cli" or len(dims[k]) > 1],
            "manter": MANTER, "sem_alerta": SEM_ALERTA, "pri_alta": PRIORIDADES["alta"],
@@ -423,10 +446,7 @@ def aviso_sazonal(t: dict[str, pd.DataFrame]) -> str | None:
     corte = pd.to_datetime(fc["data_corte"]).max()
     tot = seg.assign(periodo=pd.to_datetime(seg["periodo"])).groupby("periodo")[["realizado", "prev_p50"]].sum(
         min_count=1)
-    d = t.get("acompanhamento_diario")
-    hoje = corte
-    if d is not None and len(d) and "data_leitura" in d:
-        hoje = max(corte, pd.to_datetime(d["data_leitura"]).max().normalize())
+    hoje = medidas.leitura_da_rodada(corte, t.get("acompanhamento_diario"))   # T128: regra única
     hm, _ = _maduros(tot[tot.index < corte], t.get("completude"), hoje)
     saz = avisos.meses_fora_do_padrao(hm["realizado"], tot.loc[tot.index >= corte, "prev_p50"])
     txt = _texto({"sazonal": saz})
@@ -451,9 +471,10 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
         "<div id='loading'>Carregando dados…</div>",
         "<section id='sec-geral' hidden><h2>Visão geral</h2>"
         "<div class='purpose'><b>Como ler.</b> Previsão = cenário central (p50) dos próximos meses; faixa provável = "
-        "p10 a p90 (8 em cada 10 meses caem dentro). Realizado = amostras coletadas. % Achieved = realizado de 12 meses "
-        "÷ potencial da frota (benchmark de clientes parecidos). Toda variação compara com o mesmo período do ano "
-        "anterior.</div>"
+        f"p10 a p90 ({layout_als.esc(medidas.frase_cobertura(tabelas.get('cobertura_calibrada')))}). Realizado = "
+        "amostras coletadas; os 12 meses são os últimos meses já lançados (o mês que ainda está chegando fica fora). "
+        "% Achieved = realizado de 12 meses ÷ potencial da frota (benchmark de clientes parecidos). "
+        f"{layout_als.esc(_como_comparar(p['cmp3']))}</div>"
         + (f"<div class='notice'>{layout_als.esc(saz)} Vale para o total, sem filtro.</div>" if saz else "")
         + "<div class='kpi-row' id='kpis'></div>"
         + _bloco("g-serie", "Consumo mensal: realizado e previsão", "", _seg("serie", [("mes", "Mês"), ("tri", "Trimestre")]),
@@ -494,6 +515,19 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
     return layout_als.pagina(f"Previsão de consumo · {mes}", "".join(secoes), eyebrow="ALS OilModel · relatório executivo",
                              head=viz_als.head() + totais_relatorio.tag(totais_relatorio.consumo(
                                  tabelas.get("forecast_consumo"), tabelas.get("acompanhamento_diario"))), scripts=scripts, capa_meta=capa)
+
+
+def _como_comparar(modo: str) -> str:
+    """T128: a mesma comparação da previsão de 3 meses do técnico (medidas.comparacao_3m)."""
+    if modo == "ritmo":
+        return ("O modelo do total não tem sazonalidade: a previsão de 3 meses é comparada com o ritmo recente (média "
+                "mensal dos 12 meses × 3), não com o mesmo período do ano anterior. O realizado de 12 meses é comparado "
+                "com os 12 meses anteriores.")
+    if modo == "igual":
+        return ("A previsão repete o mesmo período do ano anterior. O realizado de 12 meses é comparado com os 12 "
+                "meses anteriores.")
+    return ("A previsão de 3 meses é comparada com o mesmo período do ano anterior; o realizado de 12 meses, com os 12 "
+            "meses anteriores.")
 
 
 def _mes_ano(d: pd.Timestamp) -> str:
