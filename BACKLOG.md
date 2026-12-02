@@ -836,7 +836,7 @@ Tarefa T54 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, src/pipeline/backtest_
 ```
 
 ### T55 · Fechar o checklist com o Caio (notebooks, 2 semânticos, ordem de compra, tabelas, labs)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
@@ -1948,7 +1948,7 @@ Tarefa T133 do BACKLOG.md. Leia AGENTS.md e os itens "Não capturado", "linha de
 ```
 
 ### T134 · Referências externas e artefatos para fechar a auditoria
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
