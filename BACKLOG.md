@@ -777,7 +777,7 @@ Tarefa T50 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, os resultados de T
 ```
 
 ### T51 · Lista dos maiores clientes sem segmento e pauta com o negócio
-- **Status:** doing
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** T48
 - **Ambiente:** humano
