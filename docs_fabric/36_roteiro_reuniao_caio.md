@@ -50,7 +50,7 @@ A ponte S360 → Zoho usa códigos do ERP do **Brasil**. Cliente de fora do Bras
   1. **Cliente de vendas sem ponte com o S360** (só no Zoho/Protheus): não há amostra ligada, logo não há laboratório nem país.
   2. **Amostra que ainda não entrou no laboratório:** ~22% das amostras da origem têm `laboratorio_id` vazio (todas sem data de entrada).
 - **Tamanho:** em vendas, 14% da previsão sem país e 15% sem laboratório (R$ 906 mil/mês). No consumo, 20 clientes "sem laboratório".
-- **Dá para puxar de outras tabelas** (proposta T138, ordem de confiança; **ainda não medido**):
+- **Dá para puxar de outras tabelas** (T138, ordem de confiança; **código pronto, ainda não medido no Fabric**, ver [04](04_notas_dados.md)):
 
 | Ordem | De onde | Ligação | Traz |
 |---|---|---|---|

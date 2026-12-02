@@ -30,7 +30,8 @@ from src.features.regras import inicio_mes
 from src.models import cenarios, churn, hierarquia
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
 from src.pipeline import acompanhamento, backtest_fabric
-from src.pipeline.laboratorio import atributos_cliente, mapa_entidade, mix_laboratorio, tabela_laboratorios  # noqa: F401
+from src.pipeline.laboratorio import (atributos_cliente, completar_laboratorio, fontes_laboratorio,  # noqa: F401
+                                    mapa_entidade, mix_laboratorio, tabela_laboratorios)
 from src.pipeline.views import criar_view, tipos_spark  # noqa: F401  (usados como dev.criar_view nos notebooks)
 from src.serving import resumo_cliente
 from src.serving.contrato import CONTRATOS, aprovado, validar
