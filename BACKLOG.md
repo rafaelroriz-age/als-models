@@ -836,7 +836,7 @@ Tarefa T54 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16, src/pipeline/backtest_
 ```
 
 ### T55 · Fechar o checklist com o Caio (notebooks, 2 semânticos, ordem de compra, tabelas, labs)
-- **Status:** doing
+- **Status:** blocked
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
