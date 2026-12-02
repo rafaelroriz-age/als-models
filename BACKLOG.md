@@ -1976,7 +1976,7 @@ Tarefa T135 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05 e src/pipeline/backtes
 ```
 
 ### T136 · Relatórios em português claro, sem estrangeirismo nem jargão
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-software
 - **Depende:** T128, T129, T132, T133
 - **Ambiente:** offline
