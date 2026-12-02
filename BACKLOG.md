@@ -2044,7 +2044,7 @@ Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente 
 - **Pronto:** reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4).
 
 ### T142 · Alinhar setor/segmento Zoho × S360 (Diego)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** humano
