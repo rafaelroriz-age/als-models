@@ -1836,7 +1836,7 @@ Tarefa T125 do BACKLOG.md. Leia AGENTS.md e docs_fabric/13 §3 "Auditoria comple
 Origem: auditoria externa dos 4 HTML e conferência das 14 saídas baixadas (02/12/2026; 13 §3 "Auditoria da rodada de 01/12 19:49"). Ordem: T126, T128, T129, T130 e T131 em paralelo; T127 e T133 depois; T132 por último; T134 é humano.
 
 ### T126 · Completude com teto também na entrada dos modelos
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T121
 - **Ambiente:** offline
@@ -1864,7 +1864,7 @@ Tarefa T127 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/pipeline/backtest
 ```
 
 ### T128 · Consumo: uma janela de 12 meses e a mesma comparação no técnico e no executivo
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-software
 - **Depende:** T125
 - **Ambiente:** offline
@@ -1878,7 +1878,7 @@ Tarefa T128 do BACKLOG.md. Leia AGENTS.md e o achado 3 em docs_fabric/13 §3 "Au
 ```
 
 ### T129 · Vendas: card de 12 meses comparável, gráfico, filtros, churn e H1
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T120
 - **Ambiente:** offline
@@ -1892,7 +1892,7 @@ Tarefa T129 do BACKLOG.md. Leia AGENTS.md e o achado 4 e os itens de vendas em d
 ```
 
 ### T130 · Ações sugeridas e risco coerentes com a queda real
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** T124
 - **Ambiente:** offline
@@ -1906,7 +1906,7 @@ Tarefa T130 do BACKLOG.md. Leia AGENTS.md, docs_fabric/33 §9 e os itens de "Aç
 ```
 
 ### T131 · Versão da rodada: manifesto, cortes iguais e backtest do mesmo corte
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-software
 - **Depende:** T116
 - **Ambiente:** offline
