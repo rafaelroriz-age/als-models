@@ -8,7 +8,7 @@ WHERE data_corte = (SELECT MAX(data_corte) FROM v_als_forecast_consumo)
 ORDER BY nivel, entidade_id, granularidade, periodo;
 
 -- dashboard_alertas
-SELECT tipo, nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, valor_atual, valor_base, variacao_pct, detalhe
+SELECT tipo, nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, valor_atual, valor_base, variacao_pct, detalhe, data_corte
 FROM v_als_alertas
 ORDER BY tipo, entidade_id, periodo;
 

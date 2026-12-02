@@ -66,6 +66,7 @@ Medição somente leitura por `notebooks/00_validacao/02_validar_chaves.py` (sa�
 | Caminho | Conteúdo |
 |---|---|
 | `src/pipeline/fabric.py` | Leitura somente leitura: local via SQL endpoint (pyodbc, login em cache) ou Spark no Fabric |
+| `src/serving/manifesto.py` | T131: `saida/manifesto.json` da rodada (corte, leitura, hora, notebook; por tabela linhas, corte e hash) e leitura dos cortes da pasta; `conferir_saida.py` reprova cortes divergentes. `alertas` e `backtest/cobertura_calibrada` ganharam `data_corte` (alertas continua substituindo a tabela inteira na Gold) |
 | `src/features/regras.py` | Recorrência (E), churn, novo/reativado, status, receita de churn, % Achieved, avulsas, meses contínuos |
 | `src/features/calculadora.py` | Calculadora v8 em Python + leitor/validador da planilha |
 | `src/models/baselines.py` | Ingênuo sazonal, médias móveis 3 e 12 e réplica do Forecast 27 |

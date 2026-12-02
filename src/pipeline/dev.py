@@ -340,7 +340,7 @@ def alertas(serie: pd.DataFrame, corte: pd.Timestamp, base: str = "ano_anterior"
     se = se.assign(queda=1 - se["y"] / se["base_valor"], tipo="sem_envio", detalhe=f"base={base}; mês com até 1 amostra")
     out = pd.concat([q, se], ignore_index=True).merge(dim, on="entidade_id")
     out = out.assign(valor_atual=out["y"].astype(float), valor_base=out["base_valor"].astype(float),
-                     variacao_pct=out["queda"].astype(float))
+                     variacao_pct=out["queda"].astype(float), data_corte=pd.Timestamp(corte))
     return out[CONTRATOS["alertas"].nomes()].reset_index(drop=True)
 
 

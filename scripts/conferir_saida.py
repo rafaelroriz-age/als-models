@@ -8,6 +8,9 @@ Diferença pequena é esperada (o Fabric lê o dado vivo, a referência é de um
 (5% por padrão) o relatório marca REVISAR.
   3. Os 4 relatórios finais em `relatorios/` (T96, docs_fabric/29 §H.2): existem, executivo e técnico de cada KPI têm
      o mesmo corte e o mesmo total previsto, e os totais batem com os parquets (`forecast_consumo`, `forecast_vendas`).
+  3b. (T131) Cortes: todas as tabelas com `data_corte` da pasta (e o `backtest/cobertura_calibrada`) têm o mesmo corte
+     do `forecast_consumo` e batem com `manifesto.json`; backtest de corte anterior reprova. A comparação com
+     `--local` de outra rodada vira "outra rodada" (aviso), não REVISAR.
   4. (T116) Medidas (`medidas_consumo/vendas/diario.parquet`, D40): nomes, pastas e formatos do catálogo de
      src/serving/medidas.py, medidas essenciais presentes, totais iguais aos recalculados das tabelas de origem da pasta
      e aos totais dos relatórios, e o esperado do diário descontando o atraso de lançamento (T104).
@@ -41,6 +44,7 @@ import pandas as pd
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 
+from src.serving import manifesto as _man  # noqa: E402
 from src.serving import medidas as _med  # noqa: E402
 from src.serving import totais_relatorio  # noqa: E402
 from src.serving.contrato import CONTRATOS, aprovado, validar_todas  # noqa: E402
@@ -60,22 +64,25 @@ def comparar(fab: dict[str, pd.DataFrame], loc: dict[str, pd.DataFrame], tol: fl
     """Uma linha por métrica: tabela, métrica, valor no Fabric, valor local, diferença relativa, situação."""
     linhas = []
 
-    def add(tabela, metrica, a, b):
+    def add(tabela, metrica, a, b, outra=False):
         d = _rel(float(a), float(b)) if b is not None else None
         sit = "sem referência" if d is None and b is None else ("REVISAR" if d is None or abs(d) > tol else "ok")
+        if outra and b is not None:
+            sit = "outra rodada"
         linhas.append({"tabela": tabela, "metrica": metrica, "fabric": float(a), "local": None if b is None else float(b),
                        "dif_rel": d, "situacao": sit})
 
     for nome, df in fab.items():
         ref = loc.get(nome)
-        add(nome, "linhas", len(df), None if ref is None else len(ref))
+        outra = ref is not None and (c1 := _man.corte_de(df)) is not None and (c2 := _man.corte_de(ref)) is not None             and c1 != c2          # T131: corte diferente = rodada diferente; diferença de valor não é defeito
+        add(nome, "linhas", len(df), None if ref is None else len(ref), outra)
         if "nivel" in df:
             for nv, g in df.groupby("nivel"):
                 r = None if ref is None else ref[ref["nivel"] == nv]
-                add(nome, f"linhas[{nv}]", len(g), None if r is None else len(r))
+                add(nome, f"linhas[{nv}]", len(g), None if r is None else len(r), outra)
         for col in ("realizado", "prev_p50"):
             if col in df:
-                add(nome, f"soma {col}", df[col].sum(), None if ref is None else ref[col].sum())
+                add(nome, f"soma {col}", df[col].sum(), None if ref is None else ref[col].sum(), outra)
     for nome in loc:
         if nome not in fab:
             linhas.append({"tabela": nome, "metrica": "presente no Fabric", "fabric": 0.0, "local": 1.0,
@@ -118,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
         d = "" if c["dif_rel"] is None else f"{c['dif_rel']:+.1%}"
         lo = "" if c["local"] is None else f"{c['local']:,.0f}"
         print(f"{c['tabela']:<18}{c['metrica']:<26}{c['fabric']:>16,.0f}{lo:>16}{d:>9}  {c['situacao']}")
+    cortes = conferir_cortes(pf)
+    _imprimir_cortes(cortes, fab, loc)
     rel = conferir_relatorios(pf)
     med = conferir_medidas(pf)
     _imprimir_medidas(med)
@@ -125,10 +134,12 @@ def main(argv: list[str] | None = None) -> int:
     qual = qualidade_relatorios(pf / "relatorios", aud if aud.exists() else None)
     _imprimir_qualidade(qual)
     (pf / "conferencia.json").write_text(json.dumps({"g4_aprovado": g4, "falhas": falhas, "comparacao": cmp_,
-                                                     "relatorios": rel, "medidas": med, "qualidade": qual},
+                                                     "relatorios": rel, "medidas": med, "qualidade": qual,
+                                                     "cortes": cortes},
                                                     indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     print(f"\nrelatório: {pf / 'conferencia.json'}")
-    return 0 if g4 and not (rel and rel["problemas"]) and not med["problemas"] and not qual else 1
+    return 0 if (g4 and not (rel and rel["problemas"]) and not med["problemas"] and not qual
+                 and not cortes["problemas"]) else 1
 
 
 def main_html(pasta: Path) -> int:
@@ -142,6 +153,53 @@ def main_html(pasta: Path) -> int:
                                             encoding="utf-8")
     print(f"\nrelatório: {pasta / 'conferencia.json'}")
     return 1 if qual else 0
+
+
+def _br(iso: str) -> str:
+    return f"{pd.Timestamp(iso):%d/%m/%Y}"
+
+
+def conferir_cortes(pasta: Path) -> dict:
+    """T131: todas as tabelas da pasta são da mesma rodada (mesmo `data_corte` do `forecast_consumo`) e batem com o
+    `manifesto.json`, se ele existir. Lista de problemas vazia = aprovado."""
+    pasta = Path(pasta)
+    cortes = _man.cortes_da_pasta(pasta)
+    ref = cortes.get("forecast_consumo") or (max(cortes.values()) if cortes else None)
+    probs: list[str] = []
+    for nome, c in cortes.items():
+        if ref and c != ref:
+            ordem = "anterior" if c < ref else "posterior"
+            dica = (" (o backtest, als_52, não roda no mensal: rodar antes de fechar a rodada, ver docs_fabric/31 §3.9)"
+                    if nome.startswith("backtest") or nome == "backtest_metricas" else "")
+            probs.append(f"{nome}: corte {_br(c)} {ordem} ao da rodada ({_br(ref)}){dica}")
+    m = _man.ler(pasta)
+    if m:
+        if ref and m.get("data_corte") and m["data_corte"] != ref:
+            probs.append(f"manifesto: data_corte {_br(m['data_corte'])}, as tabelas da pasta são de {_br(ref)}")
+        for nome, t in (m.get("tabelas") or {}).items():
+            f = pasta / f"{nome}.parquet"
+            if f.exists():
+                n = _man.linhas_parquet(f)
+                if n != t.get("linhas"):
+                    probs.append(f"manifesto: {nome} tem {t.get('linhas')} linhas, o arquivo da pasta tem {n} "
+                                 "(arquivo de outra rodada ou regravado depois)")
+            c = cortes.get(nome)
+            if c and t.get("data_corte") and c != t["data_corte"]:
+                probs.append(f"manifesto: {nome} com corte {_br(t['data_corte'])}, o arquivo da pasta é de {_br(c)}")
+    return {"referencia": ref, "cortes": cortes, "manifesto": bool(m), "problemas": probs}
+
+
+def _imprimir_cortes(r: dict, fab: dict, loc: dict) -> None:
+    ref = r["referencia"]
+    print(f"\ncortes: {'OK' if not r['problemas'] else 'REVISAR'} (rodada {_br(ref) if ref else 'sem corte'}; "
+          f"manifesto {'lido' if r['manifesto'] else 'ausente'})")
+    for p in r["problemas"]:
+        print("  -", p)
+    outras = [n for n, df in fab.items() if n in loc and (a := _man.corte_de(df)) and (b := _man.corte_de(loc[n]))
+              and a != b]
+    if outras:
+        print(f"  aviso: a referência --local é de outra rodada ({', '.join(outras)}): a comparação abaixo mostra "
+              "\"outra rodada\" e não vale como conferência de valores")
 
 
 def conferir_relatorios(pasta: Path) -> dict | None:

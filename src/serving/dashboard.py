@@ -106,7 +106,8 @@ def gerar_sintetico(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame]:
     alertas = [{"tipo": "queda", "nivel": "cliente", "entidade_id": r.cliente, "entidade_nome": por_id[r.cliente]["nome"],
                 "cliente_id": r.cliente, "segmento": por_id[r.cliente]["segmento"],
                 "periodo": r.periodo.date().isoformat(), "valor_atual": r.valor, "valor_base": r.base_valor,
-                "variacao_pct": r.queda, "detalhe": "base: mesmo mês do ano anterior"} for r in q.itertuples()]
+                "variacao_pct": r.queda, "detalhe": "base: mesmo mês do ano anterior",
+                "data_corte": CORTE.date().isoformat()} for r in q.itertuples()]
     coletas = []
     for e, _, _ in eq_meta:
         for comp in ("motor", "hidraulico"):
@@ -120,7 +121,7 @@ def gerar_sintetico(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame]:
         alertas.append({"tipo": "churn", "nivel": "equipamento", "entidade_id": r.equipamento, "entidade_nome": nome,
                         "cliente_id": cid, "segmento": por_id[cid]["segmento"], "periodo": CORTE.date().isoformat(),
                         "valor_atual": r.horas_sem_coleta, "valor_base": r.intervalo_h, "variacao_pct": np.nan,
-                        "detalhe": f"compartimento {r.compartimento}"})
+                        "detalhe": f"compartimento {r.compartimento}", "data_corte": CORTE.date().isoformat()})
     return forecast, pd.DataFrame(alertas, columns=list(COLUNAS_ALERTAS))
 
 
