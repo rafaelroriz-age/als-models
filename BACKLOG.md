@@ -1989,3 +1989,16 @@ Tarefa T135 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05 e src/pipeline/backtes
 Tarefa T136 do BACKLOG.md. Leia AGENTS.md, docs_fabric/19 §4 e docs_fabric/26 §1–§3. Reescreva os textos, rótulos, cartões e cabeçalhos dos 4 relatórios (consumo e vendas, técnico e executivo) em português claro e objetivo, sem estrangeirismo (Achieved, churn, Forecast, backtest, benchmark, top 10, gap, lgbm) e, nos executivos, sem jargão (p10/p50/p90, WAPE, G4/G5, D3, H1, quantil, horizonte, sem_segmento), com um glossário único em código. Acrescente ao conferir_saida.py --html a checagem de estrangeirismo e teste com data/resultados/resultados_0112_1949. Os números não podem mudar. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
+### T137 · Nome do S360 para cliente sem ponte com o Zoho (clientes de fora do Brasil)
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/pipeline/dev.py, src/serving/pendencias_cadastro.py, tests/test_dev.py, tests/test_pendencias_cadastro.py
+- **Doc:** docs_fabric/15 §9, docs_fabric/04, docs_fabric/13 §3
+- **Pronto:** pedido do usuário (02/12): 999 dos 1.036 clientes `s360:` são de laboratórios de fora do Brasil e aparecem só pelo código, porque o nome vem só do Zoho. (1) `v_als_src_cliente` passa a ler `COALESCE(NULLIF(TRIM(razao_social), ''), NULLIF(TRIM(nome), ''))` da `bronze_s360.cliente`. (2) Em `series_mensais`, uma entidade `s360:` sem nome do Zoho usa esse nome. O ID continua sendo a chave. (3) As pendências de cadastro continuam listando esses clientes como "sem ponte com o Zoho", agora com o nome do S360. (4) Os números não mudam: teste com antes e depois. Conferir antes, com a consulta do 15 §9, quanto do nome está preenchido por país.
+- **Prompt:**
+```text
+Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente `s360:<id>` (sem ponte com o Zoho) mostrar o nome do S360 (razao_social, senão nome, da bronze_s360.cliente) em vez do código, sem mudar chave nem números. A pendência "só pelo ID" vira "sem ponte com o Zoho" com nome. Testes primeiro. Siga a "Regra de pronto" do BACKLOG.md.
+```

@@ -103,3 +103,37 @@ Caio, para ligar os modelos ao Data Agent e deixar tudo rodando sozinho, preciso
 ```
 
 A pergunta 5 define o que dá para chamar de "near real time" (ver [25](25_plano_integracao_agente.md) §5): o realizado do mês só fica tão fresco quanto a carga da Silver.
+
+## 9. Por que os clientes de fora do Brasil aparecem só pelo código (02/12/2026)
+
+**Para explicar ao Caio na reunião.** Medido no `consumo_executivo.html` de 01/12 (`resultados_0112_1520`, 3.016 clientes, 888 mil amostras em 12 meses).
+
+**Causa.** O nome do cliente nos relatórios vem só da razão social do **Zoho**. O cliente do S360 chega ao Zoho por `id_cigam` ou `codigo_legado` (`mapear_s360` em `src/features/base.py`), códigos do ERP do Brasil. O cliente do Chile, do México, da Tchéquia e da Turquia não tem esses códigos, ou tem códigos que não existem no Zoho. Ele fica sem ponte, vira `s360:<cliente_id>`, e o nome cai no próprio ID (`src/pipeline/dev.py`, `series_mensais`). O mesmo motivo deixa o cliente sem segmento (causa C1/S1 do [20](20_plano_checklist_caio_labs_e_sem_segmento.md)) e sem vendas (H7).
+
+**O nome existe no S360, mas o pipeline não lê.** A `bronze_s360.cliente` tem `nome` e `razao_social` ([08 discovery](08_dicionario_de_dados_discovery.md); `razao_social` nula em 25% da tabela inteira). A leitura do cliente (`FONTES` em `dev.py`) traz só `id`, `id_cigam`, `codigo_legado`, `ativo`, `operacao_id` e `currency`. Não sabemos quanto desses campos está preenchido para os clientes de fora.
+
+| País (laboratório) | Clientes só com código | Amostras 12m | Total do país |
+|---|---:|---:|---:|
+| Tchéquia | 731 | 17.952 | 731 clientes, todos sem nome |
+| Chile | 152 `s360:` + 31 `zoho:` + 1 CNPJ | 13.631 | 432 clientes, 76,8 mil amostras |
+| México | 105 | 7.584 | 105, todos sem nome |
+| Turquia | 10 | 85 | 10, todos sem nome |
+| EUA | 1 | 2 | 1 |
+| Brasil (comparação) | 37 `s360:` + 59 `zoho:` + 3 `protheus:` | 15.966 | 1.737 clientes; com CNPJ, 100% com nome |
+
+Do Brasil com CNPJ, nenhum fica sem nome. Dos 1.036 `s360:` da auditoria, 999 são de laboratórios de fora. O Chile é o único país com conta no Zoho para a maior parte dos clientes (277 contas `zoho:`, sem CNPJ). Por isso ele tem nome e os outros países não.
+
+**Perguntas ao Caio.**
+1. Os clientes de fora do Brasil têm cadastro em algum CRM/ERP (Zoho de outro país, outro sistema)? Se sim, qual tabela e qual chave liga ao S360?
+2. Podemos usar o `nome`/`razao_social` do S360 como nome de exibição quando não houver Zoho (T137)? O segmento e as vendas continuam vazios para esses clientes.
+3. Consulta para medir o preenchimento (só leitura, sem nome de cliente na saída):
+
+```sql
+SELECT cl.operacao_id, COUNT(*) AS clientes,
+       SUM(CASE WHEN NULLIF(TRIM(cl.razao_social), '') IS NOT NULL THEN 1 ELSE 0 END) AS com_razao_social,
+       SUM(CASE WHEN NULLIF(TRIM(cl.nome), '') IS NOT NULL THEN 1 ELSE 0 END) AS com_nome
+FROM bronze_s360.cliente cl
+WHERE cl.id IN (SELECT DISTINCT cliente_id FROM bronze_s360.amostra
+                WHERE COALESCE(data_coleta, data_entrada_laboratorio) >= add_months(current_date(), -12))
+GROUP BY cl.operacao_id ORDER BY clientes DESC;
+```
