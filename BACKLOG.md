@@ -512,7 +512,7 @@ Tarefa T32 do BACKLOG.md. Leia AGENTS.md, src/serving/dashboard.py, src/serving/
 ```
 
 ### T33 · Validar as pré-consultas e medir tempo e CU
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-software
 - **Depende:** T32, T40
 - **Ambiente:** humano
@@ -540,7 +540,7 @@ Tarefa T34 do BACKLOG.md. Leia AGENTS.md, docs_fabric/07, docs_fabric/13 (D13, D
 ```
 
 ### T35 · Publicar o modelo semântico e medir
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-ia
 - **Depende:** T34, T40, T56, T73
 - **Ambiente:** humano
@@ -777,7 +777,7 @@ Tarefa T50 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, os resultados de T
 ```
 
 ### T51 · Lista dos maiores clientes sem segmento e pauta com o negócio
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** T48
 - **Ambiente:** humano
@@ -926,7 +926,7 @@ Tarefa T60 do BACKLOG.md. Leia AGENTS.md, docs_fabric/16 (KPI 2), os resultados 
 ```
 
 ### T61 · Rotina mensal de operação e agendamento com o Caio
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** T47
 - **Ambiente:** humano
@@ -1524,7 +1524,7 @@ Tarefa T102 do BACKLOG.md (concluída).
 ```
 
 ### T103 · Pipelines als_pl_mensal e als_pl_diaria no Fabric, agendadas
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** T102
 - **Ambiente:** humano
@@ -1864,7 +1864,7 @@ Tarefa T127 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/pipeline/backtest
 ```
 
 ### T128 · Consumo: uma janela de 12 meses e a mesma comparação no técnico e no executivo
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-software
 - **Depende:** T125
 - **Ambiente:** offline
