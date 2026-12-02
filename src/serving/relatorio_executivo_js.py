@@ -84,7 +84,7 @@ function serie(st){
   if(!st.porCliente){const S=D.ss,f=sel.seg;for(let i=0;i<S.s.length;i++){if(f.size&&!f.has(S.s[i]))continue;add(S,i);}}
   else{const S=D.sc;for(let i=0;i<S.c.length;i++)if(st.mask[S.c[i]])add(S,i);}
   o.calibrada=!st.porCliente&&!sel.seg.size&&!!D.faixa_total;
-  if(o.calibrada)for(let m=D.ic;m<M;m++){o.p10[m]=o.p50[m]*D.faixa_total[0];o.p90[m]=o.p50[m]*D.faixa_total[1];}
+  if(o.calibrada)for(let m=D.ic;m<M;m++){const q=D.faixa_total[Math.min(m-D.ic,D.faixa_total.length-1)];o.p10[m]=o.p50[m]*q[0];o.p90[m]=o.p50[m]*q[1];}
   else for(let m=D.ic;m<M;m++)if(semQ[m]>LIM_SEM_FAIXA*Math.abs(o.p50[m])&&semQ[m]>0){o.sem[m]=1;o.p10[m]=NaN;o.p90[m]=NaN;}
   return o;
 }

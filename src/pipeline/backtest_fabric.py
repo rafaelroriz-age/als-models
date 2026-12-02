@@ -280,27 +280,56 @@ def tabela_nivel_horizonte(res: dict) -> pd.DataFrame:
                          ignore_index=True)
 
 
-def avaliar(prev: pd.DataFrame, corte: pd.Timestamp, h: int = 6, versao: str = "backtest_dev") -> dict:
-    """Tabelas do backtest a partir das previsões longas."""
+def fixar_vencedores(venc: pd.DataFrame, tabela: pd.DataFrame, fixos: dict[str, str]) -> pd.DataFrame:
+    """T132: adotado de cada nível em `fixos` imposto (ex.: o da rodada h1–h6, para medir a cobertura dele até h12
+    sem refazer a escolha). WAPE e viés médios do modelo fixo vêm da mesma tabela; nível fora de `fixos` não muda."""
+    geral = tabela[tabela["segmento"] == TODOS]
+    linhas = []
+    for nivel in dict.fromkeys([*venc["nivel"], *[n for n in fixos if n in set(geral["nivel"])]]):
+        atual = venc[venc["nivel"] == nivel]
+        if nivel not in fixos:
+            linhas.append(atual.iloc[0].to_dict())
+            continue
+        m = geral[(geral["nivel"] == nivel) & (geral["modelo"] == fixos[nivel])]
+        base = atual["baseline"].iat[0] if len(atual) else ""
+        linhas.append({"nivel": nivel, "modelo": fixos[nivel], "baseline": base, "motivo": "fixo (T132)",
+                       "wape_medio": m["wape"].mean(), "vies_medio": m["bias_pct"].mean(),
+                       "wape_baseline": atual["wape_baseline"].iat[0] if len(atual) else np.nan})
+    return pd.DataFrame(linhas, columns=venc.columns if len(venc.columns) else None)
+
+
+def calibrar(prev: pd.DataFrame, venc: pd.DataFrame, h_cal: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(calibração, cobertura calibrada por nível × horizonte) do adotado de cada nível em `venc`.
+    T66: faixa do total calibrada no próprio total (soma dos segmentos do modelo adotado); T132: por horizonte.
+    `h_cal` (T132, validação): calibra só com h ≤ h_cal e mede a cobertura em todos os horizontes de `prev`, como a
+    previsão de h7–h12 de um backtest que só mediu h1–h6 (`calibracao.estender`)."""
+    alvo = prev.merge(venc[["nivel", "modelo"]], on=["nivel", "modelo"])
+    seg = venc.loc[venc["nivel"] == "segmento", "modelo"]
+    tot = calibracao.agregar_total(alvo, seg.iat[0]) if len(seg) else pd.DataFrame()
+    base = prev if h_cal is None else prev[prev["horizonte"] <= h_cal]
+    cal = calibracao.fatores(base[base["modelo"].isin(venc["modelo"].unique())])
+    if len(tot):    # 6 origens × 6 horizontes = 36 pares do total (horizontes juntos): piso menor que o dos demais níveis
+        t = tot if h_cal is None else tot[tot["horizonte"] <= h_cal]
+        cal = pd.concat([cal, calibracao.fatores(t, min_n=MIN_N_TOTAL)], ignore_index=True)
+    cal_alvo = calibracao.aplicar(pd.concat([alvo, tot], ignore_index=True), cal)
+    # só previsões > 0 entram na cobertura (`calibracao.cobertura`): com yhat = 0 a faixa é [0, 0] e o y = 0
+    cob = calibracao.cobertura(cal_alvo) if "yhat_lo" in cal_alvo else pd.DataFrame(
+        columns=["nivel", "horizonte", "cobertura_calibrada"])
+    return cal, cob
+
+
+def avaliar(prev: pd.DataFrame, corte: pd.Timestamp, h: int = 6, versao: str = "backtest_dev",
+            fixos: dict[str, str] | None = None) -> dict:
+    """Tabelas do backtest a partir das previsões longas. A escolha do modelo (G3) usa h1..`h`; a calibração e a
+    cobertura usam todos os horizontes de `prev` (T132: com o backtest em h12, a faixa de h7–h12 é medida).
+    `fixos` {nivel: modelo} impõe o adotado (`fixar_vencedores`)."""
     tab = tabela_comparativa(prev, horizontes=tuple(range(1, h + 1)))
     g3 = avaliar_g3(tab)
     res = resumo_g3(g3)
     venc = vencedores(tab, g3, res)
-    alvo = prev.merge(venc[["nivel", "modelo"]], on=["nivel", "modelo"])
-    # T66: faixa do total calibrada no próprio total (soma dos segmentos do modelo adotado), horizontes juntos
-    seg = venc.loc[venc["nivel"] == "segmento", "modelo"]
-    tot = calibracao.agregar_total(alvo, seg.iat[0]) if len(seg) else pd.DataFrame()
-    cal = calibracao.fatores(prev[prev["modelo"].isin(venc["modelo"].unique())])
-    if len(tot):    # 6 origens × 6 horizontes = 36 pares do total (horizontes juntos): piso menor que o dos demais níveis
-        cal = pd.concat([cal, calibracao.fatores(tot, min_n=MIN_N_TOTAL)], ignore_index=True)
-    cal_alvo = calibracao.aplicar(pd.concat([alvo, tot], ignore_index=True), cal)
-    cal_alvo["horizonte"] = cal_alvo["horizonte"].where(~cal_alvo["nivel"].isin(calibracao.NIVEIS_AGREGADOS), 0)
-    tem = cal_alvo[["yhat_lo", "yhat_hi"]].notna().all(axis=1) if "yhat_lo" in cal_alvo else pd.Series(False, index=cal_alvo.index)
-    # só previsões > 0 entram na cobertura: com yhat = 0 a faixa é [0, 0] e o y = 0 (quase sempre) conta como acerto
-    # trivial; na base local 79% das linhas de cliente são assim e inflavam a cobertura para ~94%
-    tem &= cal_alvo["yhat"] > 0
-    cob = (cal_alvo[tem].assign(dentro=lambda d: (d["y"] >= d["yhat_lo"]) & (d["y"] <= d["yhat_hi"]))
-           .groupby(["nivel", "horizonte"])["dentro"].mean().rename("cobertura_calibrada").reset_index())
+    if fixos:
+        venc = fixar_vencedores(venc, tab, fixos)
+    cal, cob = calibrar(prev, venc)
     cli = prev[(prev["nivel"] == "cliente")]
     top = cli.groupby("id")["y"].sum().nlargest(50).index
     tab_tot, venc_tot = comparar_total(prev, h)

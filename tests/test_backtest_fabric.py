@@ -179,16 +179,17 @@ def resultado_baselines():
 
 
 def test_avaliar_calibra_cliente_por_faixa_e_total_no_proprio_total(resultado_baselines):
-    """T66: a calibração traz faixas de volume no cliente e uma linha do total (horizonte 0), e a cobertura calibrada
-    do total vem do próprio total; os artefatos seguem o contrato (G4) e o G5 lê a cobertura calibrada do adotado."""
+    """T66: a calibração traz faixas de volume no cliente e o total calibrado no próprio total; T132: uma linha do
+    total por horizonte (1 a 12) e a cobertura do total por horizonte medido; os artefatos seguem o contrato (G4) e o
+    G5 lê a cobertura calibrada do adotado."""
     from src.serving import contrato_backtest as cb
     res = resultado_baselines
     cal, cob = res["calibracao"], res["cobertura_calibrada"]
     assert {"faixa", "vol_min", "vol_max"} <= set(cal.columns)
     assert (cal.loc[cal["nivel"] == "cliente", "faixa"] > 0).all()
     tot = cal[cal["nivel"] == "total"]
-    assert len(tot) == 1 and tot["horizonte"].iat[0] == 0 and tot["modo"].iat[0] == "razao"
-    assert (cob.loc[cob["nivel"] == "total", "horizonte"] == 0).all() and (cob["nivel"] == "total").any()
+    assert list(tot["horizonte"]) == list(range(1, calibracao.H_MAX + 1)) and (tot["modo"] == "razao").all()
+    assert set(cob.loc[cob["nivel"] == "total", "horizonte"]) == {0}     # cobertura do total: horizontes juntos
     assert aprovado([r for r in validar("calibracao", cal) if r["gate"] == "G4"]), cb.CALIBRACAO.nomes()
     g5 = [r for r in validar("backtest_metricas", res["backtest_metricas"], cob) if r["gate"] == "G5"]
     assert len(g5) == 1 and "cobertura_calibrada" in g5[0]["alvo"]

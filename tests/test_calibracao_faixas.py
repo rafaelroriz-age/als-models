@@ -69,8 +69,9 @@ def test_total_calibrado_no_proprio_total_e_juntando_horizontes():
     assert set(tot["nivel"]) == {"total"} and len(tot) == 12 * 6
     assert np.isclose(tot["yhat"].iat[0], 600.0)
     cal = calibracao.fatores(tot)
-    assert set(cal["nivel"]) == {"total"} and (cal["horizonte"] == 0).all() and len(cal) == 1
-    novo = calibracao.aplicar(tot.drop(columns="y"), cal)           # qualquer horizonte usa a linha 0
+    # T132: os horizontes juntos estimam um modelo só, que dá uma razão por horizonte (1 a 12)
+    assert set(cal["nivel"]) == {"total"} and list(cal["horizonte"]) == list(range(1, calibracao.H_MAX + 1))
+    novo = calibracao.aplicar(tot.drop(columns="y"), cal)
     assert ((tot["y"] >= novo["yhat_lo"]) & (tot["y"] <= novo["yhat_hi"])).mean() > 0.75
     # mais estreita que somar as faixas dos segmentos (erros dos segmentos não andam juntos)
     seg = calibracao.fatores(prev[prev["nivel"] == "segmento"], min_n=10)

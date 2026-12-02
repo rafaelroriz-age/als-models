@@ -114,6 +114,39 @@ Testes: `tests/test_totais_relatorio.py` e `tests/test_fabric_colar.py`. Suíte:
 
 **02/12 (T126):** o teto de sanidade do fechamento (D45, T121) também vale na série que entra nos modelos. `acompanhamento.completar(..., teto=True)` (padrão; `teto=False` é o T63 puro) usa `acompanhamento.fatores_modelo`: por mês fechado, fator da curva (`fatores_completude`); o total (nível `total`, ou Σ clientes, ou Σ segmentos) é limitado por `teto_fechamento` (maduros = meses ≥ `FRACAO_ALERTA` 90% lançados na leitura); cada segmento pelo próprio teto e pelo fator do total; cliente e equipamento ficam com o fator do total (o do segmento cortava clientes quando a série do cliente não soma a do segmento: quebrava `test_t106_mes_alerta`); o teto nunca leva o fator abaixo de 1. `log_completude` + `texto_log_completude` dão, mês a mês, fração lançada, fator da curva, fator aplicado, teto e se cortou; o `als_50` imprime esse log no lugar do antigo "fator de completude (últimos 3 meses)". Caso de 01/12 reconstruído (total do técnico, curva de 24/11, leitura 01/12): nov/26 entrava com 99,4 mil (fator 1,750) e agora entra com **81,5 mil** (fator 1,435, teto cortou); set e out passam só pela curva (1,011 e 1,060). Média de 12 meses (dez/25–nov/26) do total que entra nos modelos: 78,0 mil → **76,6 mil**, contra 75,3 mil nos 12 meses fechados (+3,6% → +1,6%). Testes: `tests/test_t126_completude_modelo.py` (9; curva sintética que dobra o mês fica ≤ teto). `python -m pytest` em 02/12 no worktree: suíte inteira com 2 falhas, `test_t106_mes_alerta::test_gerar_nao_alerta_o_mes_cru` (corrigida: era o fator do segmento no cliente) e `test_layout_als::test_pagina_padrao_als` (só ambiente: o logo é lido de `data/assets` relativo ao repositório, ausente no worktree); depois da correção, `test_t126` + `test_t106` + `test_dev` + `test_t121` = 54 passed (a segunda rodada inteira foi interrompida por falta de memória da máquina).
 
+**02/12 (T132):** faixas p10–p90 até 12 meses nos três níveis. A medição está em [05](05_criterios_sucesso.md), seção T132.
+
+- **`src/models/calibracao.py`.**
+  - `fatores` calibra só com previsão > 0 e não deixa a razão estreitar de um horizonte para o seguinte.
+  - O total sai com uma linha por horizonte, de 1 a 12 (`_por_horizonte`, √h), não mais no horizonte 0.
+  - Funções novas:
+    - `estender`: horizontes além do medido, até `H_MAX` = 12. `aplicar` a chama sozinha.
+    - `cobertura`: nível × horizonte, só previsão > 0; o total com os horizontes juntos.
+    - `razoes_total`: [q_lo, q_hi] do total por mês previsto.
+  - Tabela antiga (total no horizonte 0) continua aceita.
+- **`src/pipeline/backtest_fabric.py`.**
+  - `calibrar(prev, venc, h_cal)` saiu de `avaliar`. Com `h_cal`, calibra até ali e mede todos os horizontes.
+  - `fixar_vencedores` e `avaliar(..., fixos=)` impõem o adotado.
+  - A escolha do G3 continua em h1..`h`; a calibração usa todos os horizontes de `prev`.
+- **Relatórios.**
+  - `relatorio._faixa_total_calibrada` aplica a razão do horizonte de cada mês.
+  - `relatorio_executivo.faixa_total` virou uma lista [[q_lo, q_hi], ...], e o JS lê a do mês: `D.faixa_total[min(m − ic, n − 1)]`.
+  - `contrato_backtest.CALIBRACAO`: mudou a descrição do `horizonte`.
+- **`scripts/backtest_local.py`.**
+  - Opções novas:
+    - `--modelos nivel=modelo,...`: roda só esses.
+    - `--fixos`: adotados fixos.
+    - `--h-selecao`: horizontes do G3.
+  - Com `--h` ≠ 6, grava em `backtest_local_<corte>_h<h>/`. O checkpoint continua na pasta do h6, com o h no nome.
+  - Grava `cobertura_por_horizonte.csv`, com as colunas medida e "estendida de h1–h6".
+- **Rodada local h12** (adotados MM12/LightGBM; 1.500 séries de treino, lotes de 500): o LightGBM do cliente levou 974 s, sem falta de memória.
+- **Testes:** `tests/test_t132_faixas.py`. Foram ajustados `test_calibracao_faixas`, `test_backtest_fabric` e `test_relatorio_executivo` (total por horizonte; `faixa_total` em lista).
+  - `python -m pytest` inteiro em 02/12 no worktree: interrompido pelo Claude Code por falta de memória na máquina (0,6 GB livres com outros processos), **sem resultado**. Precisa rodar na integração.
+  - Rodadas parciais:
+    - `test_t132_faixas` + `test_calibracao_faixas`: 22 passed.
+    - `test_backtest_fabric` + `test_relatorio_executivo` (antes da última mudança, a cobertura do total com os horizontes juntos): 56 passed e 1 falha, a do JS com o formato antigo, já corrigida. Os testes de JS do executivo (`-k js_faixa`) passaram depois.
+    - Os 3 testes de calibração do `test_backtest_fabric` passaram depois da última mudança.
+
 **02/12 (T127):** candidatos sazonais no backtest do consumo (resultado e tabela em [05](05_criterios_sucesso.md), seção T127).
 
 - **Código.**

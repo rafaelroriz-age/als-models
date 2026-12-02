@@ -6,6 +6,8 @@ móvel nos níveis segmento e cliente (o total é a soma dos segmentos de cada m
 
     ALS_PASTA_DADOS=<checkout>/data python scripts/backtest_local.py --corte 2026-10-01 --desde 2022-10-01
 Rodar sozinho (máquina de 16 GB). `--sem-lgbm` / `--sem-theta` aliviam memória e tempo.
+T132 (faixas até 12 meses): `--h 12 --modelos segmento=media_movel_12,cliente=lgbm --fixos segmento=media_movel_12,cliente=lgbm`
+mede a cobertura h1–h12 do adotado; a saída vai para `backtest_local_<corte>_h12/` (o h6 fica intacto).
 """
 from __future__ import annotations
 
@@ -36,6 +38,10 @@ def series_locais(base: pd.DataFrame, desde: pd.Timestamp, corte: pd.Timestamp) 
     return {"segmento": seg[["id", "periodo", "y", "segmento"]], "cliente": cli[["id", "periodo", "y", "segmento"]]}
 
 
+def _pares(txt: str) -> dict[str, str]:
+    return dict(p.split("=", 1) for p in txt.split(",") if "=" in p)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--corte", default="2026-10-01")
@@ -47,6 +53,12 @@ def main() -> None:
     ap.add_argument("--max-series-lgbm", type=int, default=bf.TREINO_MAX_SERIES_LGBM,
                     help="séries no treino do LightGBM (amostra estável); menor = menos memória")
     ap.add_argument("--lote", type=int, default=bf.LOTE_PREVISAO, help="séries por lote na previsão do LightGBM")
+    ap.add_argument("--modelos", default="",
+                    help="T132: só estes modelos, ex. segmento=media_movel_12,cliente=lgbm (o adotado de cada nível)")
+    ap.add_argument("--fixos", default="",
+                    help="T132: adotados fixos (nivel=modelo,...), sem refazer a escolha; ex. a do backtest h6")
+    ap.add_argument("--h-selecao", type=int, default=None,
+                    help="T132: horizontes da escolha do modelo (G3); a calibração usa todos os h medidos")
     a = ap.parse_args()
     bf.TREINO_MAX_SERIES_LGBM, bf.LOTE_PREVISAO = a.max_series_lgbm, a.lote
     corte, desde = pd.Timestamp(a.corte), pd.Timestamp(a.desde)
@@ -58,11 +70,15 @@ def main() -> None:
     fora = {"lgbm"} if a.sem_lgbm else set()
     fora |= {"theta"} if a.sem_theta else set()
     mpn = {n: tuple(m for m in bf.MODELOS_POR_NIVEL[n] if m not in fora) for n in series}
+    so = _pares(a.modelos)
+    if so:
+        mpn = {n: tuple(m for m in mpn[n] if m == so.get(n, m)) for n in series}
     origens = bf.origens_padrao(corte, a.origens, a.h)
     print({k: (v["id"].nunique(), len(v)) for k, v in series.items()}, "origens:", [o.date() for o in origens])
     t0 = time.perf_counter()
-    saida = dados / "resultados" / f"backtest_local_{corte:%Y%m}"
-    ckpt = saida / "_ckpt"                       # uma previsão por nível × modelo: se cair, a próxima rodada reaproveita
+    saida = dados / "resultados" / (f"backtest_local_{corte:%Y%m}" + ("" if a.h == 6 else f"_h{a.h}"))
+    # uma previsão por nível × modelo (pasta do h6, nome com o h): se cair, a próxima rodada reaproveita
+    ckpt = dados / "resultados" / f"backtest_local_{corte:%Y%m}" / "_ckpt"
     ckpt.mkdir(parents=True, exist_ok=True)
     partes = []
     for nivel, s in series.items():
@@ -80,8 +96,15 @@ def main() -> None:
         cli = prev[prev["nivel"] == "cliente"]
         prev = pd.concat([prev, bf.adicionar_candidatos_vies(cli)[lambda d: d["modelo"].isin(bf.CANDIDATOS_VIES)]],
                          ignore_index=True)
-    res = bf.avaliar(prev, corte, h=a.h, versao="backtest_local")
+    res = bf.avaliar(prev, corte, h=a.h_selecao or a.h, versao="backtest_local", fixos=_pares(a.fixos) or None)
     bf.gravar(res, saida)
+    cob = res["cobertura_calibrada"].rename(columns={"cobertura_calibrada": "medida_h1_h" + str(a.h)})
+    if a.h_selecao and a.h > a.h_selecao:   # T132: calibrar só até h_selecao e estender, como o backtest do Fabric
+        _, ext = bf.calibrar(prev, res["vencedores"], h_cal=a.h_selecao)
+        cob = cob.merge(ext.rename(columns={"cobertura_calibrada": f"estendida_de_h1_h{a.h_selecao}"}),
+                        on=["nivel", "horizonte"], how="outer")
+    cob.to_csv(saida / "cobertura_por_horizonte.csv", index=False)
+    print(cob.round(3).to_string(index=False))
     t = bf.tabela_nivel_horizonte(res)
     t.to_csv(saida / "nivel_horizonte_modelo.csv", index=False)
     print(res["vencedores"].to_string(index=False))
