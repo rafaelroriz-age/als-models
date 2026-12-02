@@ -91,10 +91,29 @@ Entrega escolhida: **(a) dashboard HTML + SQL e (b) modelo semântico**. Método
 - [x] **T30** Notebooks de dev com lakehouse parametrizado; generalizar `fabric_deploy.py` e `fabric_run.py`.
 - [ ] **T31** Publicar e rodar no Fabric, baixar `saida/` e conferir contra o local.
 - [x] **T32** Dashboard (a) com dado real e SQL como pré-consultas.
-- [ ] **T33** Validar pré-consultas e medir tempo e CU.
+- [ ] **T33** Validar pré-consultas e medir tempo e CU. **Parcial (02/12/2026):** linha de base local medida (seção abaixo); a execução no Fabric depende da T31 (`blocked`, 403 FeatureNotAvailable) e não foi feita.
 - [x] **T34** Definição do modelo semântico (b) em TMDL.
 - [ ] **T35** Publicar o semântico e medir refresh e latência.
 - [ ] **T36** Fechamento da fase e plano de operacionalização na F8.
+
+#### T33: pré-consultas, linha de base local (02/12/2026) — execução no Fabric pendente
+
+**Estado.** A T31 segue `blocked`: nenhum notebook `als_*` foi publicado (a API recusa a criação com 403 FeatureNotAvailable) e nada foi executado no Fabric. Como a T33 pede execução nos notebooks publicados, **o item de CU/latência da Fase 5 continua aberto** e a janela da F8 abaixo é só estimativa local. Nada foi publicado nem gravado no Fabric.
+
+**Medido localmente** (DuckDB sobre `data/serving/*.parquet`, saídas reais da T29, as 4 pré-consultas de `src/serving/consultas.py` como temp views `v_als_*`; mediana de 5 execuções, 1 processo, CPU local de 12 lógicas; proxy tempo de parede, não CU):
+
+| Consulta | Linhas | Mediana (s) | Máx. (s) |
+|---|---|---|---|
+| dashboard_forecast (`forecast_consumo`, 247.920 linhas de origem) | 247.920 | 3,67 | 4,71 |
+| dashboard_alertas (203 linhas) | 203 | 0,02 | 0,37 |
+| resumo_entidade (`pct_achieved` 5.662 × agregado do forecast) | 5.662 | 0,17 | 0,34 |
+| consumo_segmento_mes | 1.556 | 0,39 | 0,70 |
+
+Total das 4 consultas ≈ 4,3 s; quase tudo é a materialização das 247.920 linhas do `dashboard_forecast` no cliente, não o SQL em si. Os testes de equivalência pandas × DuckDB seguem em `tests/test_serving.py` (T32).
+
+**Janela estimada para a F8 (provisória).** Com o proxy tempo × núcleos (CU-s ≈ s de parede num notebook Python de 2 vCores, como na T22), as pré-consultas custam ≈ 5–10 CU-s por execução; mesmo com fator 10 de folga para leitura de Files no OneLake e partida da sessão (a medir), ficam abaixo de 2 min e ≈ 100 CU-s, desprezíveis frente ao forecast mensal (≈ 150–1.000 CU-s, T22). A estimativa da T22 (15–20 min por execução mensal) não muda.
+
+**Para fechar a T33 (depende da T31).** (1) Rafael cola/executa `als_50`/`als_51` e anota o tempo de cada célula; (2) Caio lê o CU da execução no Capacity Metrics (docs_fabric/18 passo 9); (3) comparar contagens e somas com a tabela acima; (4) então marcar `[x]` aqui e o item de CU/latência da Fase 5.
 
 #### FinOps: custo × acurácia por modelo (T22, 27/10/2026)
 
