@@ -20,6 +20,11 @@ Diferença pequena é esperada (o Fabric lê o dado vivo, a referência é de um
      forecast_vendas de outra rodada no apêndice, H1 0%/0% sem diagnóstico, percentual como fração crua, valor cru
      (nan/None/True/False) em tabela, diário sem desconto do atraso, rótulos quase duplicados nos filtros dos
      executivos e texto antigo de semântico na auditoria.
+  5b. (T136) Linguagem dos 4 HTML: `estrangeirismo` (Achieved, churn, Forecast, backtest, benchmark, top 10, gap,
+     lgbm...) nos 4 e `jargao` (p10/p50/p90, WAPE, G4/G5, D3, H1, quantil, horizonte, sem_segmento...) nos executivos,
+     pela lista do glossário único (src/serving/glossario.py). Olha o texto que o leitor vê: o HTML, os textos do
+     JavaScript do próprio relatório (a biblioteca Plotly fica de fora), os rótulos dos dados embutidos e dos gráficos.
+     Texto dentro de <code> (nome de tabela, versão do modelo) é identificador e não conta.
 A aprovação (código de saída 0) exige o contrato G4, nenhum problema nas medidas e, se a pasta `relatorios/` existir,
 os 4 relatórios conferidos e sem problema de qualidade. Tudo vai para `conferencia.json`.
 Uso: python scripts/conferir_saida.py [--fabric data/saida] [--local data/serving] [--tol 0.05]
@@ -44,6 +49,7 @@ import pandas as pd
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 
+from src.serving import glossario  # noqa: E402
 from src.serving import manifesto as _man  # noqa: E402
 from src.serving import medidas as _med  # noqa: E402
 from src.serving import totais_relatorio  # noqa: E402
@@ -582,6 +588,129 @@ def _regras_auditoria(h: str, arq: str = "auditoria.html") -> list[dict]:
                "(D27); regerar com o código atual (T109)") for x in AUDITORIA_PROIBIDO if x in t]
 
 
+# ---------------------------------------------------------------- T136: linguagem (estrangeirismo e jargão)
+_SCRIPTS_FORA = ("plotly-embutido", "payload", "als-totais", "report-meta")   # biblioteca e dados (lidos à parte)
+_CHAVES_FORA = {"nome", "id", "versao", "corte", "meses", "periodo", "leitura", "key", "cli_nome", "type", "mode",
+                "fill", "fillcolor", "color", "hoverinfo", "textposition", "orientation", "xref", "yref", "barmode",
+                "tickformat", "hoverformat", "family", "dash", "yanchor", "xanchor", "rangemode", "x", "y", "z"}
+_NAO_TEXTO = r"\d[\d\-T:.]*|#[0-9A-Fa-f]{3,8}|rgba?\([^)]*\)"   # data, número ou cor
+_IDENT = re.compile(r"[a-z0-9_\-.#:/]*|" + _NAO_TEXTO)   # no JavaScript: também chave, classe CSS e id
+_DADO = re.compile(_NAO_TEXTO)
+
+
+def _literais_js(js: str) -> list[str]:
+    """Textos ('...', "..." e `...`) de um código JavaScript. Em template, cada ${...} vira espaço (e o código dentro
+    dele é lido também). Comentários e expressões regulares (/.../) ficam de fora."""
+    out: list[str] = []
+    n = len(js)
+
+    def ler(i: int, fecha: bool) -> int:          # código normal até o fim (ou até a "}" que fecha um ${)
+        prof, ant = 0, "("
+        while i < n:
+            c = js[i]
+            if c in "'\"":
+                j, buf = i + 1, []
+                while j < n and js[j] != c:
+                    buf.append(js[j:j + 2] if js[j] == "\\" else js[j])
+                    j += 2 if js[j] == "\\" else 1
+                out.append("".join(buf))
+                i, ant = j + 1, "a"
+                continue
+            if c == "`":
+                i, ant = tpl(i + 1), "a"
+                continue
+            if js.startswith("//", i):
+                i = js.find(chr(10), i)
+                i = n if i < 0 else i
+                continue
+            if js.startswith("/*", i):
+                i = js.find("*/", i)
+                i = n if i < 0 else i + 2
+                continue
+            if c == "/" and ant in "(,=:[!&|?{};+-*%<>~^":   # expressão regular
+                j, classe = i + 1, False
+                while j < n and (js[j] != "/" or classe):
+                    classe = (classe or js[j] == "[") and js[j] != "]"
+                    j += 2 if js[j] == "\\" else 1
+                i, ant = j + 1, "a"
+                continue
+            if c == "{":
+                prof += 1
+            elif c == "}":
+                if fecha and prof == 0:
+                    return i + 1
+                prof -= 1
+            if not c.isspace():
+                ant = c
+            i += 1
+        return i
+
+    def tpl(i: int) -> int:                        # template literal até a crase que fecha
+        buf = []
+        while i < n and js[i] != "`":
+            if js.startswith("${", i):
+                buf.append(" ")
+                i = ler(i + 2, True)
+                continue
+            buf.append(js[i:i + 2] if js[i] == "\\" else js[i])
+            i += 2 if js[i] == "\\" else 1
+        out.append("".join(buf))
+        return i + 1
+
+    ler(0, False)
+    return out
+
+
+def _strings(obj, chave: str = "") -> list[str]:
+    """Textos de um JSON (rótulos dos dados e dos gráficos), sem os campos que não são texto para o leitor."""
+    if isinstance(obj, dict):
+        return [s for k, v in obj.items() if k not in _CHAVES_FORA for s in _strings(v, k)]
+    if isinstance(obj, list):
+        return [s for v in obj for s in _strings(v, chave)]
+    return [obj] if isinstance(obj, str) else []
+
+
+def _visivel(s: str, rx: re.Pattern = _DADO) -> str | None:
+    s = _limpo(s.replace("<br>", " "))
+    s = re.sub(r"%\{[^}]*\}", " ", s).strip()               # campos do hovertemplate do Plotly
+    return None if not s or rx.fullmatch(s) else s
+
+
+def textos_visiveis(h: str) -> str:
+    """Todo texto que o leitor pode ver no HTML `h`: a página, os textos do JavaScript do relatório, os rótulos dos
+    dados embutidos (payload do consumo, ALS_VENDAS) e dos gráficos estáticos. Sem <code> e sem a biblioteca Plotly."""
+    h = re.sub(r"<code\b[^>]*>.*?</code>", " ", h, flags=re.S | re.I)
+    partes, js = [_texto(h)], []
+    for attrs, corpo in re.findall(r"<script\b([^>]*)>(.*?)</script>", h, flags=re.S | re.I):
+        if re.search(r"\bid=[\"'](%s)[\"']" % "|".join(_SCRIPTS_FORA), attrs) or "src=" in attrs:
+            continue
+        if "application/json" in attrs:
+            try:
+                partes += _strings(json.loads(corpo.replace("<\\/", "</")))
+            except ValueError:
+                pass
+            continue
+        m = re.match(r"\s*window\.ALS_VENDAS=(\{.*?\});?\s*$", corpo, flags=re.S)
+        if m:
+            partes += _strings(_dados_vendas(f"<script>{corpo}</script>") or {})
+            continue
+        js += _literais_js(corpo)
+    partes += _strings(_payload(h) or {})
+    return " · ".join([v for v in map(_visivel, partes) if v] + [v for x in js if (v := _visivel(x, _IDENT))])
+
+
+def _regra_linguagem(h: str, arq: str) -> list[dict]:
+    """T136: estrangeirismo nos 4 relatórios e jargão técnico nos executivos (lista do glossário único)."""
+    executivo = "executivo" in arq
+    out = []
+    for grupo, termos in glossario.achados(textos_visiveis(h), executivo).items():
+        lst = "; ".join(f"\"{t}\" {n}×" + (f" (→ {s})" if (s := glossario.sugestao(t, executivo)) else "")
+                        for t, n in termos.items())
+        quem = "nos executivos" if grupo == "jargao" else "nos relatórios"
+        out.append(_p(arq, grupo, f"{sum(termos.values())} termo(s) fora do glossário {quem} (T136): {lst}"))
+    return out
+
+
 def qualidade_relatorios(pasta: Path, auditoria: Path | None = None) -> list[dict]:
     """T116: problemas de texto e formatação nos HTML de `pasta` e em `auditoria` (padrão: `auditoria.html` em
     `pasta` ou na pasta de cima). Lista vazia = aprovado. Arquivo ausente não conta aqui (é do T96)."""
@@ -593,6 +722,7 @@ def qualidade_relatorios(pasta: Path, auditoria: Path | None = None) -> list[dic
         if not f.exists():
             continue
         h = f.read_text(encoding="utf-8")
+        out += _regra_linguagem(h, arq)
         if arq == "consumo_tecnico.html":
             out += _regras_consumo_tecnico(_texto(h), h, _corte(h), tem_vendas, arq)
             out += _regras_tabelas(h, arq)
