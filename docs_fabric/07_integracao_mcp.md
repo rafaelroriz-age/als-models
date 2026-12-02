@@ -130,3 +130,13 @@ Se o MCP for escolhido, adicionar à **Fase 5 — Entrega e handoff**:
 - **Testes:** `tests/test_semantico.py` (11 testes, verdes; a suíte completa tem 1 falha pré-existente, `tests/test_comparacao.py::test_g3_oraculo_bate_baselines_e_tem_cobertura`, que já falha no `main` f8a4c12 sem a T34): tabelas e colunas do TMDL = contrato, tipos, partições lendo o parquet certo, parâmetros sem valor real, relacionamentos entre colunas existentes, medidas referenciando só colunas e medidas existentes, drift gerador × arquivos versionados e variante DirectLake.
 - **Não validado:** o modelo não foi aberto no Power BI Desktop nem publicado (sem acesso e sem confirmação; D13), e as saídas reais em `saida/` ainda não existem. Validação no serviço, refresh, CU e latência ficam para a T35.
 - **Limitações:** `pct_achieved` no nível equipamento não tem `cliente_id` (o filtro de cliente só pega as linhas de nível cliente); `forecast_vendas` no nível cliente não tem segmento (filtrar segmento e cliente juntos zera as vendas por cliente). As duas se resolvem acrescentando a coluna no contrato.
+
+## Publicação do modelo semântico (T35, 02/12): bloqueada, aguardando confirmação
+
+- **Estado:** nada foi publicado, atualizado ou lido no Fabric. A T35 exige confirmação explícita do usuário para escrever no workspace de produção, e ela não veio neste lote; a tarefa fica `blocked`. Sem números de refresh, consulta ou CU. Falhas: nenhuma tentativa feita. Suíte local: 312 passed, 2 skipped.
+- **O que seria criado (para o Caio confirmar):**
+  1. Um item novo `SemanticModel` (`als_oilmodel`) no workspace de produção, a partir de `src/serving/semantico/als_oilmodel.SemanticModel/` (TMDL, modo Import, 8 tabelas de dados + `Medidas`, 14 relacionamentos, 32 medidas).
+  2. Os parâmetros `Workspace`, `Lakehouse` e `PastaSaida` preenchidos só no serviço (nada no git).
+  3. Um refresh que lê, sem gravar, os parquet de `Files/als_oilmodel/saida/`. Nenhuma tabela Delta e nenhum dado existente é alterado (D13).
+- **Pré-requisitos que ainda faltam:** as saídas reais em `saida/` (T31) e, pelo achado da T31, a API de criação de itens devolve 403 `FeatureNotAvailable` (sem licença própria). Caminho viável: o Caio publica a pasta TMDL pelo roteiro do doc 18 passo 10 (D15), e depois cabe medir.
+- **Depois da publicação (roteiro de medição):** comparar consumo, potencial, % Achieved e alertas com as pré-consultas da T32; medir tempo de refresh, tempo de consulta e CU no app de métricas da capacidade.
