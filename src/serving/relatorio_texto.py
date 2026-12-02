@@ -218,8 +218,9 @@ def frases_resumo(f: dict) -> list[str]:
     if not _vazio(f.get("pot_12m_pa")) and f.get("pot_12m_pa"):
         pa = f["real_12m_pa"] / f["pot_12m_pa"]
         txt = (f"**Potencial: a frota ativa comportaria {_mil(f['pot_12m_pa'])} amostras/ano; o realizado é "
-               f"{_pct(pa)} disso (% Achieved)**, ou seja, cerca de {_mil(f.get('gap_total'))} amostras/ano não "
-               f"capturadas nos clientes abaixo do benchmark.")
+               f"{_pct(pa)} disso (% Achieved)**, um valor líquido: clientes acima do potencial compensam os abaixo. "
+               f"Somando só os clientes abaixo do benchmark, o espaço não capturado é de "
+               f"{_mil(f.get('gap_total'))} amostras/ano (soma, cliente a cliente, de potencial − realizado).")
         if f.get("gap_segmentos_top3"):
             txt += " O espaço se concentra em " + ", ".join(f"{k} ({_pct(v)})" for k, v in f["gap_segmentos_top3"]) + "."
         s.append(txt)
@@ -277,7 +278,10 @@ def como_chegamos(f: dict) -> list[str]:
             "de um mês só)" if k > 1 else "")
     out.append(f"**Alertas:** `queda` = cliente com coleta em {mes} mais de 20% abaixo do mesmo mês do ano "
                f"anterior (RN-05){conf}; `sem_envio` = cliente que mandou 0 ou 1 amostra em {mes}. Só clientes com "
-               "base de pelo menos 50 amostras, para tirar o ruído dos pequenos.")
+               "base de pelo menos 50 amostras, para tirar o ruído dos pequenos. **Borda:** alerta só se a queda passa de "
+               "20,0% (20,0% exatos não alertam); a regra roda na série completada pela defasagem de lançamento, e a "
+               "queda mostrada é a do realizado observado, então um cliente com −20,6% observado pode ficar fora se, "
+               "completado o mês, a queda ficar em 20% ou menos. A queda é mostrada com 1 decimal, sem arredondar a regra.")
     return out
 
 

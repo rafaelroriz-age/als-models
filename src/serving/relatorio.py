@@ -238,7 +238,9 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         if len(sg):
             s = sg.set_index("entidade_id")[["realizado_12m", "potencial_12m"]]
             s["% Achieved"] = s["realizado_12m"] / s["potencial_12m"].where(s["potencial_12m"] > 0) * 100
-            s["não capturado"] = (s["potencial_12m"] - s["realizado_12m"]).clip(lower=0)
+            # T133: uma definição só: soma, por cliente com potencial, de max(0, potencial − realizado); o líquido do
+            # segmento (potencial − realizado) deixa clientes acima do benchmark compensarem os abaixo
+            s["não capturado"] = gap.groupby("segmento")["gap"].sum().reindex(s.index).fillna(0.0)
             if "prev_por_segmento" in out:
                 s = s.join(out["prev_por_segmento"].set_index("segmento")["prev_p50"].rename(f"previsão {MESES_PREV}m"))
             s = s.sort_values("realizado_12m", ascending=False)
@@ -267,6 +269,8 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         out["alertas_por_tipo"] = (al.groupby(["tipo", "segmento"]).size().rename("alertas").reset_index()
                                    .sort_values("alertas", ascending=False) if len(al) else
                                    pd.DataFrame(columns=["tipo", "segmento", "alertas"]))
+        f["alertas_seg_total"] = len(out["alertas_por_tipo"])
+        f["alertas_seg_mostrados"] = min(TOP, f["alertas_seg_total"])   # T133: a tabela corta em TOP linhas
         q = al[al["tipo"] == "queda"].nlargest(TOP, "valor_base") if len(al) else al
         q = q.assign(variacao_pct=q["variacao_pct"] * 100, perda=q["valor_base"] - q["valor_atual"])
         out["maiores_quedas"] = q[["entidade_nome", "segmento", "periodo", "valor_base", "valor_atual", "perda",
@@ -390,6 +394,12 @@ def _extras(f: dict, ex: dict, hoje: pd.Timestamp | None = None) -> None:
 
 
 # ---------------------------------------------------------------- saída Markdown
+def _aviso_corte(f: dict) -> list[str]:
+    """T133: frase quando a tabela de alertas por segmento mostra só parte das linhas."""
+    n, m = f.get("alertas_seg_total", 0), f.get("alertas_seg_mostrados", 0)
+    return [f"_Mostrando {m} de {n} combinações de tipo e segmento (as mais frequentes)._", ""] if n > m else []
+
+
 def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, titulo: str = "",
              extras: dict | None = None) -> str:
     """Texto para colar no Teams/e-mail."""
@@ -426,7 +436,7 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
         p += ["### 5. Clientes: % Achieved e maior potencial não capturado", "", _md(t["pct_faixas"]), "",
               _md(t["maior_gap_potencial"]), ""]
     if "maiores_quedas" in t:
-        p += ["### 6. Alertas de queda e sem envio", "", _md(t["alertas_por_tipo"].head(10)), "", f"Top {TOP} quedas (maior base):", "",
+        p += ["### 6. Alertas de queda e sem envio", "", _md(t["alertas_por_tipo"].head(TOP)), "", *_aviso_corte(f), f"Top {TOP} quedas (maior base):", "",
               _md(t["maiores_quedas"]), ""]
     p += ["### 7. Cuidados de leitura", ""] + [f"- {x}" for x in cuidados(f)] + [""]
     if "pendencias_cadastro" in t:
