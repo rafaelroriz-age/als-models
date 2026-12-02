@@ -1864,7 +1864,7 @@ Tarefa T127 do BACKLOG.md. Leia AGENTS.md, docs_fabric/05, src/pipeline/backtest
 ```
 
 ### T128 · Consumo: uma janela de 12 meses e a mesma comparação no técnico e no executivo
-- **Status:** doing
+- **Status:** todo
 - **Papel:** @engenheiro-software
 - **Depende:** T125
 - **Ambiente:** offline
@@ -1878,7 +1878,7 @@ Tarefa T128 do BACKLOG.md. Leia AGENTS.md e o achado 3 em docs_fabric/13 §3 "Au
 ```
 
 ### T129 · Vendas: card de 12 meses comparável, gráfico, filtros, churn e H1
-- **Status:** doing
+- **Status:** todo
 - **Papel:** @cientista-dados
 - **Depende:** T120
 - **Ambiente:** offline
