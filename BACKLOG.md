@@ -2074,7 +2074,7 @@ Tarefa T137 do BACKLOG.md. Leia AGENTS.md e docs_fabric/15 §9. Faça o cliente 
 - **Pronto:** reunião de 02/12 (pós-entrega). Desenho dos alertas por exceção, destino (CRM ao abrir a conta) e ROI rotulado como estimativa (37 R5/R6).
 
 ### T145 · Onboarding de clientes que compraram e não enviaram (Max)
-- **Status:** doing
+- **Status:** blocked
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** humano
