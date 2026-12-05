@@ -325,12 +325,16 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 #### Bloco J: churn progressivo e aderência (reunião 02/12, pós-entrega; [37](37_reuniao_churn_aderencia_2026-12-02.md))
 
 - [x] **T139** Rascunho de previsão + aderência por cliente/família/compartimento (Icaro). Feito só o proxy de aderência por equipamento e cliente ([37](37_reuniao_churn_aderencia_2026-12-02.md) §5); família, compartimento e previsão ficam para o Fabric (T143).
-- [ ] **T140** Planilha de frequência de coleta da Bianca (Caio solicita).
+- [x] **T140** Planilha de frequência de coleta da Bianca (Caio solicita). Recebida em 05/12: Calculadora v9 (maio/2026), perfil e diferenças contra a v8 no [38](38_calculadora_v9_bianca.md); confirmar com a Bianca na T150.
 - [ ] **T141** Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade.
 - [ ] **T142** Alinhar setor/segmento Zoho × S360 (Diego).
 - [ ] **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados).
 - [ ] **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360.
 - [ ] **T145** Onboarding de clientes que compraram e não enviaram (Max).
+- [ ] **T147** Calculadora v9: ler, regenerar os specs e travar a diferença contra a v8.
+- [ ] **T148** Frequência de coleta e meses de uso por família em tabela de apoio (insumo da T141).
+- [ ] **T149** Potencial: medir o efeito da v9 (−19,5% no total) sem mudar número publicado.
+- [ ] **T150** Perguntas à Bianca e ao Caio sobre a v9 (rascunho; não enviar).
 
 #### T33: pré-consultas, linha de base local (02/12/2026) — execução no Fabric pendente
 

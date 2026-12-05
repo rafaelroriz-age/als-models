@@ -2032,14 +2032,14 @@ Tarefa T139 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T140 · Planilha de frequência de coleta da Bianca (Caio solicita)
-- **Status:** blocked
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** humano
 - **Dificuldade:** média
 - **Toca:** docs_fabric/37
 - **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
-- **Pronto:** reunião de 02/12 (pós-entrega). Planilha recebida, perfilada no doc 04 e frequência por família disponível para T141. Seguir sem a planilha (usuário, 02/12): ela é lida em `Raio X.docx` (ata de 01/12, fora do git) e o usuário ainda precisa de acesso à planilha.
+- **Pronto:** reunião de 02/12 (pós-entrega). Planilha recebida, perfilada no doc 04 e frequência por família disponível para T141. Seguir sem a planilha (usuário, 02/12): ela é lida em `Raio X.docx` (ata de 01/12, fora do git) e o usuário ainda precisa de acesso à planilha. **Recebida em 05/12/2026:** `Calculadora de amostras v9 - horimetros preventiva - maio.2026 (1).xlsx` (Bianca; mesmas 4 abas da v8, com os intervalos de coleta atualizados). As famílias citadas na reunião (colhedora de cana, caminhão, trator, colhedora de algodão) são as da aba AGRO; perfil e diferenças contra a v8 em docs_fabric/38. A identificação com a planilha pedida pelo Caio é inferência a confirmar na T150.
 - **Prompt:**
 ```text
 Tarefa T140 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabric/13 §1–§2. Planilha de frequência de coleta da Bianca (Caio solicita). Critério de pronto: reunião de 02/12 (pós-entrega). Planilha recebida, perfilada no doc 04 e frequência por família disponível para T141. Siga a "Regra de pronto" do BACKLOG.md.
@@ -2053,7 +2053,7 @@ Tarefa T140 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 - **Dificuldade:** média
 - **Toca:** docs_fabric/37
 - **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
-- **Pronto:** reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Nota: depende de T140 e T142. T140 saiu das dependências (seguir sem a planilha da Bianca).
+- **Pronto:** reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Nota: depende de T140 e T142. T140 saiu das dependências (seguir sem a planilha da Bianca). Desde 05/12 a frequência por família/compartimento (intervalo em horas) e os meses de uso por ano (sazonalidade) estão na Calculadora v9 ([38](docs_fabric/38_calculadora_v9_bianca.md)); a T148 os transforma em tabela de apoio para esta regra.
 - **Prompt:**
 ```text
 Tarefa T141 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabric/13 §1–§2. Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade. Critério de pronto: reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Siga a "Regra de pronto" do BACKLOG.md.
@@ -2127,4 +2127,64 @@ Tarefa T145 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 R4, docs_fabric/26 e s
 - **Prompt:**
 ```text
 Tarefa T146 do BACKLOG.md. Leia AGENTS.md e docs_fabric/14 §3. Corrigir a célula do manifesto (T131) no als_kpi_mensal do Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+## Bloco O — Calculadora v9 da Bianca (05/12/2026)
+
+> Planilha nova: intervalos de coleta maiores, logo menos amostras por máquina (250 → 500 h e 1.250 → 1.500 h), potencial das 3 abas −19,5% (14.487 → 11.655 amostras/ano sem diesel). Perfil e diferenças em [docs_fabric/38](docs_fabric/38_calculadora_v9_bianca.md). A planilha e a conversão em texto ficam fora do git (`.gitignore`; repositório público).
+
+### T147 · Calculadora v9: ler, regenerar os specs e travar a diferença contra a v8
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/features/calculadora.py, specs/calculadora_familias.csv, specs/calculadora_compartimentos.csv, tests/test_calculadora.py, tests/conftest.py, scripts/fabric_deploy.py, notebooks/00_validacao/02_engenharia_reversa_planilhas.py, docs_fabric/38
+- **Doc:** docs_fabric/38 §1–§3, docs_fabric/14 §1–§2, docs_fabric/04
+- **Pronto:** `ler_calculadora` lê a v9 (já lê: 4 abas, 50 blocos, 48 reproduzidos pela regra ⌊horas ÷ intervalo⌋; as 2 divergências são as mesmas da v8: Agro CAMINHÕES e CAMINHÕES CANA "com diesel", planilha 315 e 450 contra 495 da regra) e os specs são regenerados com a coluna `versao` (v8 e v9 lado a lado, sem apagar a v8). O nome do arquivo (v8 em `conftest.py`, `fabric_deploy.py` e no notebook 02) passa a ser parâmetro/descoberta por padrão `Calculadora de amostras v*`, pegando a mais nova. Teste trava os totais da v9 (sem diesel 11.655; com diesel 12.656; 3 por compartimento = os da v8) e o diff contra a v8 (14.487 sem diesel; −19,5%). Planilha e conversão em texto seguem fora do git.
+- **Prompt:**
+```text
+Tarefa T147 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38, src/features/calculadora.py, tests/test_calculadora.py e notebooks/00_validacao/02_engenharia_reversa_planilhas.py. A planilha v9 está na raiz do checkout principal (fora do git; em worktree use o caminho absoluto). Torne o arquivo da Calculadora configurável (padrão: a versão mais nova `Calculadora de amostras v*.xlsx`), regenere specs/calculadora_*.csv com a coluna `versao` mantendo a v8, e escreva testes primeiro: totais da v9 e diff v8→v9 em docs_fabric/38 §1. Investigue as 2 divergências herdadas (Agro CAMINHÕES e CAMINHÕES CANA com diesel) e registre a causa ou deixe como pendência na T150. Não versione a planilha. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T148 · Frequência de coleta e meses de uso por família, em tabela de apoio para o churn (insumo da T141)
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T147
+- **Ambiente:** offline
+- **Dificuldade:** média
+- **Toca:** specs/frequencia_coleta_familias.csv, src/features/calculadora.py, tests/test_calculadora.py, docs_fabric/38, docs_fabric/37
+- **Doc:** docs_fabric/38 §3, docs_fabric/37 R2–R3, docs_fabric/13 §2
+- **Pronto:** tabela `specs/frequencia_coleta_familias.csv` (sem dado de cliente) com, por família, compartimento e variante: intervalo de coleta (h), coletas/ano esperadas, horas e meses de uso por ano (sazonalidade: Agro 3 a 12 meses; Florestal 3 a 9) e nº de compartimentos cadastrados (denominador da aderência hierárquica, 37 R2). Casa as famílias da Calculadora (22 em 3 setores, 14 §2) com `equipamento.familia_equipamento_id` do S360 onde `data/` permitir; o que não casar fica listado com motivo. Resumo em 38 §3 e nota no 37 §3: quais famílias têm uso sazonal (a janela de churn de 4/6 meses classifica mal essas, 37 R3) e qual intervalo vale por compartimento. Não altera nenhum relatório.
+- **Prompt:**
+```text
+Tarefa T148 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3, docs_fabric/37 R2–R3 e docs_fabric/14 §2. Com a saída da T147 (specs da v9), gere specs/frequencia_coleta_familias.csv: por família e compartimento, intervalo (h), coletas/ano esperadas, horas/ano, meses de uso/ano e nº de compartimentos cadastrados. Tente o de-para com `familia_equipamento_id` usando data/ (ALS_PASTA_DADOS no worktree); liste o que não casar. Testes primeiro. Registre no 38 §3 e no 37. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T149 · Potencial: medir o efeito da v9 (−19,5% no total) antes de mudar qualquer número
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** T147
+- **Ambiente:** offline
+- **Dificuldade:** média
+- **Toca:** scripts/medir_potencial_v9.py, tests/test_medir_potencial_v9.py, docs_fabric/38, docs_fabric/13
+- **Doc:** docs_fabric/38 §2, docs_fabric/13 §2–§3, docs_fabric/14 §1
+- **Pronto:** só medição, sem mudar relatório nem Gold. (1) Comparar a taxa de amostras/ano por família da v9 com a da v8 e com o consumo Real observado por equipamento ativo da mesma família (12 meses, `data/`); dizer em quais famílias o Real passa do que a v9 espera (a v8 já deixava 26% dos clientes com potencial abaixo do realizado). (2) Efeito, em amostras/ano e em R$ (ticket R$ 1.950 × conversão 5%), da queda de 19,6% sobre o Potencial por segmento, na hipótese de o Potencial adotar a Calculadora. (3) Hoje o Potencial vem do Customer Status (valor colado, 1.314 clientes, 1,19 mi amostras/ano) e do benchmark da T16 (`dev.py potencial`): registrar que a v9 **não muda** esses números e que só passa a valer se houver decisão (T150, pergunta 7). Resultado e recomendação em 38 §2 e em 13 §2.
+- **Prompt:**
+```text
+Tarefa T149 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §2, docs_fabric/14 §1 (R1, Potencial), src/pipeline/dev.py (potencial) e specs/calculadora_familias.csv. Escreva scripts/medir_potencial_v9.py (com teste sintético primeiro) que compara v8 × v9 × Real por família e estima o efeito da queda no Potencial por segmento. Dados reais só em data/ (ALS_PASTA_DADOS no worktree). Não altere relatórios, Gold nem medidas. Registre no 38 §2 e no 13 §2. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T150 · Perguntas à Bianca e ao Caio sobre a Calculadora v9 (rascunho; não enviar)
+- **Status:** todo
+- **Papel:** @gestor-projetos
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/38, docs_fabric/13
+- **Doc:** docs_fabric/38 §4, docs_fabric/13 §5
+- **Pronto:** texto curto, em português claro, com as 8 perguntas do 38 §4 (rascunho para o usuário enviar; o agente não envia): (1) por que 250 h viraram 500 h nos compartimentos de motor, hidráulico, transmissão e eixos, e 1.250 h viraram 1.500 h na Florestal: é nova regra de preventiva ou ajuste de cadastro? (com 500 h, a colheitadeira de 300 h/ano vai de 3 para 0 amostras); (2) "Escavadeira: 556 máquinas, 2.000 h" é frota real ou exemplo? Ela responde por 99,6% do total de Construção/Mineração (10.008 de 10.048); (3) Escavadeira sem meses trabalhados (célula vazia) e várias células `#DIV/0!` (tratores de esteira, 6WD, caminhões), o que preencher; (4) caminhões por km: sem km rodados o resultado é 0 (Const/Min) e a divergência de 315 × 495 no Agro; (5) Florestal passou de 12 para 9 meses no Forwarder, e os outros blocos mantêm 3–9: confirmar; (6) ticket R$ 1.950 e conversão 5% (dealer) ainda valem?; (7) a Calculadora passa a ser a fonte do Potencial ou só referência de frequência para o churn (37 R3)?; (8) esta é a planilha de frequência que o Caio ia pedir à Bianca (T140), ou ainda existe outra? Resposta registrada no 13 §5; só depois a T149 vira recomendação.
+- **Prompt:**
+```text
+Tarefa T150 do BACKLOG.md. Leia AGENTS.md e docs_fabric/38 §4. Redija (sem enviar) a mensagem curta à Bianca e ao Caio com as 8 perguntas do campo Pronto, em português claro, e registre as respostas do usuário no 13 §5 quando ele trouxer. Siga a "Regra de pronto" do BACKLOG.md.
 ```

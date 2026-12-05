@@ -35,6 +35,7 @@ Acesso via lakehouse `LakehouseOel` no Microsoft Fabric. S360, Protheus e Zoho j
 | Arquivo | O que faz | Campos principais |
 |---------|-----------|-------------------|
 | Calculadora de amostras (Bahia, out/2022) | amostras/ano por tipo de equipamento | segmento, tipo de equipamento, horas trabalhadas, meses/ano, ponto de coleta, período de coleta, total de coletas, amostras/ano e /mês, ticket médio, conversão |
+| Calculadora de amostras v9 (Bianca, mai/2026) | mesma estrutura da v8, intervalos de coleta atualizados | 4 abas, 50 blocos de família; sem cliente nem equipamento real; amostras/ano sem diesel 11.655 (v8: 14.487); perfil em [38](38_calculadora_v9_bianca.md) |
 | Customer Status 2026 | base de clientes (2.388; 1.479 ativos; 233 recorrentes), um por linha | Raiz CNPJ, ERP ID, Sales Reps, Sector, Segment, Last Date Sales/Sample, vendas e amostras por período, Annual Sample Potential, % Achieved, equipamentos testados, Faturamento 12 meses |
 | Forecast (Keli/Diego) | receita mensal estimada por componente | Receita Recorrente, Não Recorrente Ativa, Novos, Reativados, Churn, Receita Total, Variáveis de Mercado, Novo Total, Projeção por Amostra |
 
