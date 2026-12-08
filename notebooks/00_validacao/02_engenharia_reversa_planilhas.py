@@ -1,8 +1,10 @@
 """Fase 0: engenharia reversa das planilhas (R1, R2, H4) e validação das réplicas em Python.
 
-Saídas versionadas (configuração, sem dado de cliente): specs/calculadora_familias.csv, specs/calculadora_compartimentos.csv.
+Saídas versionadas (configuração, sem dado de cliente): specs/calculadora_familias.csv, specs/calculadora_compartimentos.csv,
+com a coluna `versao` (v8 e v9 da Calculadora; 38 e T147).
 Saídas com dado de cliente: <dados>/planilhas/*.parquet|json (fora do git).
-No Fabric: suba as 3 .xlsx para Files/als_oilmodel/planilhas e defina ALS_PASTA_PLANILHAS para essa pasta.
+No Fabric: suba as .xlsx para Files/als_oilmodel/planilhas e defina ALS_PASTA_PLANILHAS para essa pasta.
+Uso: `python 02_...py --so-calculadora` regenera só as specs da Calculadora (não toca nos dados de cliente).
 """
 from __future__ import annotations
 
@@ -15,13 +17,12 @@ sys.path.insert(0, str(RAIZ))
 
 import pandas as pd  # noqa: E402
 
-from src.features.calculadora import ler_calculadora  # noqa: E402
+from src.features.calculadora import calculadoras, ler_calculadora  # noqa: E402
 from src.features.regras import ParametrosRecorrencia, status_real  # noqa: E402
 from src.models.baselines import ler_forecast27, regra_forecast27  # noqa: E402
 from src.pipeline.fabric import pasta_dados, salvar_json  # noqa: E402
 
 PLANILHAS = Path(os.environ.get("ALS_PASTA_PLANILHAS", RAIZ))
-CALC = PLANILHAS / "Calculadora de amostras v8 - horimetros preventiva - out.2022.xlsx"
 F27 = PLANILHAS / "Forecast 27.xlsx"
 CS = PLANILHAS / "Customer Status Novo_Geral_Novas Carteiras 2026.xlsx"
 SAIDA = pasta_dados(RAIZ) / "planilhas"
@@ -31,17 +32,23 @@ REF_STATUS = pd.Timestamp("2026-08-10")  # data de referência que maximiza a co
 
 
 def calculadora() -> dict:
-    blocos, comps = ler_calculadora(CALC)
+    """Lê todas as versões da Calculadora na pasta (v8, v9...) e grava as specs com a coluna `versao`.
+    O resumo é da versão mais nova."""
+    partes = [ler_calculadora(arq, versao=v) for v, arq in calculadoras(PLANILHAS).items()]
+    blocos = pd.concat([b for b, _ in partes], ignore_index=True)
+    comps = pd.concat([c for _, c in partes], ignore_index=True)
     if SPECS.exists():
         blocos.to_csv(SPECS / "calculadora_familias.csv", index=False, encoding="utf-8")
         comps.to_csv(SPECS / "calculadora_compartimentos.csv", index=False, encoding="utf-8")
+    nova = blocos[blocos["versao"] == blocos["versao"].iloc[-1]]
     return {
-        "blocos": len(blocos),
-        "familias_distintas": int(blocos["familia"].nunique()),
-        "familias_por_setor": blocos.groupby("setor")["familia"].nunique().to_dict(),
-        "blocos_reproduzidos": int(blocos["reproduz"].sum()),
-        "blocos_divergentes": blocos.loc[~blocos["reproduz"], ["setor", "familia", "variante",
-                                         "amostras_ano_planilha", "amostras_ano_python"]].to_dict("records"),
+        "versoes": list(blocos["versao"].unique()),
+        "blocos": len(nova),
+        "familias_distintas": int(nova["familia"].nunique()),
+        "familias_por_setor": nova.groupby("setor")["familia"].nunique().to_dict(),
+        "blocos_reproduzidos": int(nova["reproduz"].sum()),
+        "blocos_divergentes": nova.loc[~nova["reproduz"], ["setor", "familia", "variante",
+                                       "amostras_ano_planilha", "amostras_ano_python"]].to_dict("records"),
     }
 
 
@@ -82,6 +89,10 @@ def customer_status() -> dict:
 
 
 def main() -> None:
+    if "--so-calculadora" in sys.argv:
+        c = calculadora()
+        print(f"Calculadora {c['versoes']}: {c['blocos_reproduzidos']}/{c['blocos']} blocos reproduzidos (versão nova)")
+        return
     res = {"calculadora": calculadora(), "forecast27": forecast27(), "customer_status": customer_status()}
     salvar_json(res, SAIDA / "engenharia_reversa.json")
     c, f, s = res["calculadora"], res["forecast27"], res["customer_status"]
