@@ -78,6 +78,16 @@ Perfil executado contra o SQL endpoint do LakehouseOel (somente leitura); tabela
 - **Outras fontes de laboratório/país (02/12, não medidas):** `recebimento_amostra` (+ `recebimento_amostra_amostra`) tem `laboratorio_id`; `cliente.operacao_id` dá país; `zoho.accounts` tem `billing_country` e `cod_pais_totvs`; o Protheus tem `filial` nas notas; `usuario.laboratorio_padrao_id`. Explica e ataca os 14–15% da previsão de vendas sem país/laboratório (cliente de vendas sem ponte com o S360). Roteiro: [36](36_roteiro_reuniao_caio.md) §3; tarefa T138.
 - **Segmento do Zoho com grafias quase iguais (T115, 01/12/2026):** a auditoria de 01/12 achou "Mid Stream" × "Mid-stream" e "Extraction (Up-stream)" × "Extraction Up Stream". `base.padronizar_segmento`, chamada no `mapa_zoho`, junta rótulos com a mesma chave (minúsculas, só [a-z0-9]; mesma regra de `auditoria._norm_rotulo`) e fica com a grafia mais frequente (no empate, a primeira em ordem alfabética). Vale para consumo e vendas, que usam o mesmo `mapa_zoho`. Os segmentos da Gold diminuem em até 2 (33 → 31). A Silver continua com as duas grafias: a correção definitiva é no cadastro do Zoho. Teste: `tests/test_base.py::test_t115_segmentos_quase_duplicados_viram_um_rotulo`.
 
+## Laboratório e país inferidos (T138, 02/12/2026)
+
+- **Código:** `laboratorio.fontes_laboratorio()` normaliza as fontes e `laboratorio.completar_laboratorio()` preenche o que a amostra não deu. Exportadas em `dev` para o notebook.
+- **Ordem do laboratório:** (1) `recebimento_amostra(_amostra).laboratorio_id`; (2) laboratório mais usado do cliente em qualquer período; (3) `filial` do Protheus mapeada pela tabela filial → laboratório (sem a tabela do Caio, a fonte fica vazia); (4) `usuario.laboratorio_padrao_id`. **País:** o da amostra → o do laboratório inferido → `cliente.operacao_id` → `zoho.accounts.billing_country`/`cod_pais_totvs`.
+- **Marcação:** colunas `origem_laboratorio` (`medido` = laboratório principal da amostra, nunca trocado; `inferido`), `fonte_laboratorio` e `fonte_pais`. Cliente só de vendas entra por `entidades=`. País nunca vira laboratório.
+- **Totais:** só atributos mudam; teste `tests/test_laboratorio.py` prova que a soma sem filtro e as linhas do medido ficam iguais antes e depois.
+- **Cobertura:** `completar_laboratorio` devolve a tabela `cobertura` (fonte × clientes × % do peso, ex.: previsão de vendas), pronta para medir no Fabric.
+- **Pendente (não medido):** a medição real no Fabric (R$ 906 mil/mês sem laboratório) não rodou: esta tarefa é offline e sem acesso ao Fabric. Falta ligar `fontes_laboratorio` em `als_50_pre_consultas.py` com as leituras das 4 tabelas, rodar e registrar a `cobertura` aqui. Também depende do Caio (36 §4, itens 1–2: aceitar "inferido" e a tabela filial → laboratório). `origem_laboratorio` ainda não está no contrato de `resumo_cliente` nem de `mix_laboratorio` (fora do `Toca`): vai numa tarefa de contrato.
+- **Testes:** 395 passam; falha só `test_layout_als::test_pagina_padrao_als` (logotipo ausente no worktree, sem relação).
+
 ## Pendências de cadastro além do top 10 (T122, 01/12/2026)
 
 `src/serving/pendencias_cadastro.py` (T114) ganhou três listas no mesmo `saida/pendencias_cadastro.csv` (mesmas colunas; gravado a cada mensal pelo `als_51`) e na seção 8 do relatório técnico (top 10 de cada, com a coluna "o que falta"):

@@ -150,3 +150,128 @@ def atributos_cliente(mix: pd.DataFrame | None, clientes: pd.DataFrame, accounts
         out[col] = out[col].astype(object).where(out[col].notna(), None)
     out.index.name = "cliente_id"
     return out
+
+
+# --- T138: laboratório e país inferidos por outras tabelas ------------------------------------------------------
+# Ordem de confiança (docs_fabric/36 §3). Só preenche o que a amostra não deu; o medido nunca é trocado.
+ORDEM_FONTES_LAB = ("recebimento", "historico_cliente", "filial_protheus", "usuario_padrao")
+ORDEM_FONTES_PAIS = ("laboratorio_inferido", "operacao_cliente", "zoho_pais")
+ORIGEM_MEDIDO, ORIGEM_INFERIDO = "medido", "inferido"
+
+
+def _por_cliente(df: pd.DataFrame | None, col: str, peso: str | None = None) -> pd.Series:
+    """Série cliente_id → valor mais frequente de `col` (peso opcional); vazio/ausente → série vazia."""
+    if df is None or not len(df) or col not in df:
+        return pd.Series(dtype=object)
+    d = df.dropna(subset=["cliente_id", col]).copy()
+    d["cliente_id"] = d["cliente_id"].astype(str)
+    d["_p"] = pd.to_numeric(d[peso], errors="coerce").fillna(0.0) if peso and peso in d else 1.0
+    g = d.groupby(["cliente_id", col], as_index=False)["_p"].sum()
+    g = g.sort_values(["cliente_id", "_p", col], ascending=[True, False, True]).drop_duplicates("cliente_id")
+    return g.set_index("cliente_id")[col]
+
+
+def _id_lab(s: pd.Series) -> pd.Series:
+    n = pd.to_numeric(s, errors="coerce")
+    return pd.Series(np.where(n.notna(), n.fillna(0).astype("int64").astype(str), None), index=s.index, dtype=object)
+
+
+def fontes_laboratorio(*, recebimento: pd.DataFrame | None = None, historico: pd.DataFrame | None = None,
+                       filial_cliente: pd.DataFrame | None = None, filial_lab: pd.DataFrame | None = None,
+                       usuario: pd.DataFrame | None = None) -> dict[str, pd.Series]:
+    """Normaliza as fontes de laboratório para {fonte: Series cliente_id(entidade) → laboratorio_id (str)}.
+    recebimento/historico: [cliente_id, laboratorio_id, amostras]; filial_cliente: [cliente_id, filial, valor?];
+    filial_lab: [filial, laboratorio_id] (tabela do Caio); usuario: [cliente_id, laboratorio_id]."""
+    out = {"recebimento": _id_lab(_por_cliente(recebimento, "laboratorio_id", "amostras")),
+           "historico_cliente": _id_lab(_por_cliente(historico, "laboratorio_id", "amostras"))}
+    fil = pd.Series(dtype=object)
+    if filial_cliente is not None and len(filial_cliente) and filial_lab is not None and len(filial_lab):
+        fl = filial_lab.assign(filial=lambda x: x["filial"].astype(str).str.strip())
+        mapa = fl.dropna(subset=["laboratorio_id"]).drop_duplicates("filial").set_index("filial")["laboratorio_id"]
+        f = filial_cliente.assign(filial=lambda x: x["filial"].astype(str).str.strip())
+        f = f[f["filial"].isin(mapa.index)].assign(laboratorio_id=lambda x: x["filial"].map(mapa))
+        fil = _id_lab(_por_cliente(f, "laboratorio_id", "valor"))
+    out["filial_protheus"] = fil
+    out["usuario_padrao"] = _id_lab(_por_cliente(usuario, "laboratorio_id"))
+    return out
+
+
+def completar_laboratorio(atributos: pd.DataFrame, mix: pd.DataFrame | None, labs: pd.DataFrame | None,
+                          fontes: dict[str, pd.Series], *, entidades=None, operacao_cliente: pd.Series | None = None,
+                          pais_zoho: pd.Series | None = None, peso: pd.Series | None = None):
+    """Completa laboratório e país por cliente (entidade) com as fontes de `fontes_laboratorio`, na ordem de
+    ORDEM_FONTES_LAB, e o país por ORDEM_FONTES_PAIS. Devolve (atributos, cobertura).
+
+    O que a amostra deu (laboratório principal que não seja `sem_laboratorio`) é `medido` e nunca muda; o que veio
+    das outras tabelas é `inferido`. Colunas novas: `origem_laboratorio` (medido/inferido/None) e
+    `fonte_laboratorio`/`fonte_pais` (de onde veio). `entidades` acrescenta clientes só de vendas (sem ponte com o
+    S360). `cobertura` = [campo, fonte, clientes, peso, pct_peso] (cada fonte sobre o que ainda faltava; `peso` =
+    ex.: previsão de vendas por cliente). Números de totais não mudam: só preenche atributos."""
+    out = atributos.copy()
+    if entidades is not None:
+        novos = pd.Index([str(e) for e in entidades]).difference(out.index.astype(str))
+        out = out.reindex(out.index.astype(str).append(novos))
+    out.index = out.index.astype(str)
+    out.index.name = "cliente_id"
+    for c in ("pais", "laboratorio_principal_nome", "grupo_lab"):
+        if c not in out:
+            out[c] = None
+    w = (pd.to_numeric(peso, errors="coerce").fillna(0.0).groupby(peso.index.astype(str)).sum()
+         .reindex(out.index).fillna(0.0)) if peso is not None else pd.Series(1.0, index=out.index)
+    tot = float(w.sum()) or 1.0
+
+    t = tabela_laboratorios(labs).set_index("laboratorio_id")
+    medido = pd.Series(False, index=out.index)
+    if mix is not None and len(mix):
+        pr = mix[mix["principal"]].set_index("cliente_id")
+        medido = pd.Series(pr["laboratorio_id"].reindex(out.index).fillna(SEM_LAB).ne(SEM_LAB), index=out.index)
+    out["origem_laboratorio"] = pd.Series(np.where(medido, ORIGEM_MEDIDO, None), index=out.index, dtype=object)
+    out["fonte_laboratorio"] = pd.Series(np.where(medido, "amostra", None), index=out.index, dtype=object)
+    out["fonte_pais"] = pd.Series(np.where(out["pais"].notna(), "amostra", None), index=out.index, dtype=object)
+    out["laboratorio_id_inferido"] = pd.Series(None, index=out.index, dtype=object)
+    linhas = []
+
+    def _cob(campo, fonte, idx):
+        linhas.append({"campo": campo, "fonte": fonte, "clientes": int(len(idx)), "peso": float(w.reindex(idx).sum()),
+                       "pct_peso": float(w.reindex(idx).sum()) / tot})
+
+    for nome in ORDEM_FONTES_LAB:
+        s = fontes.get(nome)
+        if s is None or not len(s):
+            _cob("laboratorio", nome, out.index[:0])
+            continue
+        s = s.copy()
+        s.index = s.index.astype(str)
+        s = s[s.index.isin(out.index) & s.notna()]
+        s = s[s.map(lambda v: v in t.index and v != SEM_LAB)]      # laboratório que existe na tabela
+        falta = out["origem_laboratorio"].isna()
+        idx = s.index[falta.reindex(s.index).to_numpy()]
+        _cob("laboratorio", nome, idx)
+        out.loc[idx, "laboratorio_id_inferido"] = s.loc[idx]
+        out.loc[idx, "origem_laboratorio"] = ORIGEM_INFERIDO
+        out.loc[idx, "fonte_laboratorio"] = nome
+    inf = out["origem_laboratorio"].eq(ORIGEM_INFERIDO)
+    ids = out.loc[inf, "laboratorio_id_inferido"]
+    out.loc[inf, "laboratorio_principal_nome"] = ids.map(t["laboratorio_nome"]).to_numpy()
+    out.loc[inf, "grupo_lab"] = ids.map(t["grupo_lab"]).to_numpy()
+
+    # país: o da amostra (já em `atributos`) → o do laboratório inferido → operacao_id do cliente → Zoho
+    def _preenche_pais(nome, s):
+        if s is None or not len(s):
+            _cob("pais", nome, out.index[:0])
+            return
+        s = s.copy()
+        s.index = s.index.astype(str)
+        s = s[s.index.isin(out.index) & s.notna()]
+        idx = s.index[out["pais"].isna().reindex(s.index).to_numpy()]
+        _cob("pais", nome, idx)
+        out.loc[idx, "pais"] = s.loc[idx]
+        out.loc[idx, "fonte_pais"] = nome
+
+    _preenche_pais("laboratorio_inferido", ids.map(t["pais"]).dropna())
+    _preenche_pais("operacao_cliente", operacao_cliente)
+    _preenche_pais("zoho_pais", pais_zoho)
+    out = out.drop(columns="laboratorio_id_inferido")
+    for col in out:
+        out[col] = out[col].astype(object).where(out[col].notna(), None)
+    return out, pd.DataFrame(linhas, columns=["campo", "fonte", "clientes", "peso", "pct_peso"])
