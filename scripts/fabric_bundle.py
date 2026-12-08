@@ -33,6 +33,7 @@ FONTES_DIARIO = ["src.pipeline.acompanhamento", "src.pipeline.dev", "src.pipelin
 NB53 = RAIZ / "notebooks/relatorio/auditoria_saidas.py"
 NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
 NB_SPE = RAIZ / "notebooks/50_dev/als_59_sem_primeiro_envio.py"
+NB_SEGMENTO = RAIZ / "notebooks/50_dev/als_58_alinhamento_segmento.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -331,6 +332,15 @@ def construir_sem_primeiro_envio() -> dict:
            "`Files/als_oilmodel/saida/relatorios/sem_primeiro_envio.html`, com filtros e os botões Baixar XLSX e "
            "Baixar PDF. Não cria tabela.")
     return construir_simples(NB_SPE, ["src.serving.sem_primeiro_envio", "src.pipeline.dev", "src.pipeline.fabric"], doc)
+def construir_alinhamento_segmento() -> dict:
+    """Notebook `als_58_alinhamento_segmento` (T142): segmento Zoho × S360 pela ponte da T14, só leitura."""
+    doc = ("# als_58_alinhamento_segmento\n\nAlinhamento de setor/segmento Zoho × S360 (T142, docs_fabric/37). Só "
+           "leitura: relaciona o cliente S360 à conta Zoho pela ponte existente, mede a cobertura de segmento antes e "
+           "depois, lista os conflitos e usa o Zoho onde o S360 falta (coluna `origem`: s360/zoho/conflito/"
+           "sem_segmento), clientes antigos e de maior volume 12m primeiro. Grava só arquivos em "
+           "`Files/als_oilmodel/saida/segmento_alinhamento/`; nenhuma tabela.")
+    return construir_simples(NB_SEGMENTO, ["src.pipeline.segmento_alinhamento", "src.pipeline.dev",
+                                           "src.pipeline.fabric"], doc)
 
 
 def publicar(nb: dict, workspace: str | None, lakehouse: str, pasta: str) -> None:
