@@ -84,12 +84,12 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 
 > **Desde 24/11 a entrega final está no [26](26_entrega_final_relatorios.md) (D35):** 2 semânticos (`als_consumo`, `als_vendas`) e 4 relatórios HTML (técnico e executivo × KPI), atualizados diariamente, prazo **qui 03/12/2026**. O Data Agent saiu do escopo; T54, T64, T77 e T80 congeladas. O bloco abaixo (plano de 18/11) fica como histórico.
 
-- [x] **T84** dividir o semântico em consumo e vendas (25/11) · [x] **T85** Gold de vendas (25/11: contratos `vendas_mensal`, `vendas_parametros`, `vendas_classes`, gravação no `als_kpi_vendas`; a `forecast_vendas` é da T60) · [ ] **T59** rodar o KPI 2 no Fabric (encontro 1, 26/11) · [x] **T60** forecast de vendas (25/11) · [x] **T86** leitor dos semânticos (25/11).
+- [x] **T84** dividir o semântico em consumo e vendas (25/11) · [x] **T85** Gold de vendas (25/11: contratos `vendas_mensal`, `vendas_parametros`, `vendas_classes`, gravação no `als_kpi_vendas`; a `forecast_vendas` é da T60) · [x] **T59** rodar o KPI 2 no Fabric (rodada de 01/12) · [x] **T60** forecast de vendas (25/11) · [x] **T86** leitor dos semânticos (25/11).
 - [x] **T92** estilo final: técnico e executivo com filtros, gerados pelos notebooks de colar (24/11, D37) · [x] **T87** R1 consumo executivo · [x] **T88** R2 consumo técnico · [x] **T89** R3/R4 vendas · [x] **T90** diário completo (25/11; a checagem HTML × Gold ficou para a T96) · [ ] **T83** SharePoint · [ ] **T91** aceite (03/12).
 - **26/11 (D38, plano vigente no [29](29_plano_vigente_entrega_03-12.md)):** 3 notebooks (mensal = consumo + vendas, diário, validação), Gold no schema `ds_forecast`. Itens novos, feitos em 26/11 (D39): [x] **T93** notebook mensal único · [x] **T94** pacote só com os 3 notebooks e os parâmetros de produção (`--producao`) · [x] **T95** roteiro do semântico corrigido · [x] **T96** checagem dos 4 HTML (diário D6 e `conferir_saida`) · [x] **T97** Plotly embutido. Próximo: rodar no Fabric (29 §0.1).
 - **30/11 (D40, operação no [31](31_notebooks_sem_semantico_e_pipelines.md)):** semânticos fora (sem licença); camada de medidas nos notebooks. [x] **T98** medidas em Python · [x] **T99** Gold `als_fc_medidas_*` · [x] **T100** semântico fora do caminho · [x] **T101** verificação da Gold nos notebooks · [x] **T102** pacote regerado · [ ] **T103** pipelines `als_pl_mensal`/`als_pl_diaria` e rodada oficial (01/12, Rafael; rodada oficial feita e conferida). [x] **T104** diário desconta o atraso de lançamento (D41) · [x] **T105** `forecast_vendas` de outra rodada fora do KPI 1 e "Como acertamos" sem mês incompleto nem previsão retroativa (D42).
 - **01/12 (revisão dos 5 HTML e auditoria complementar, qualidade final; D43–D46):** [x] **T106** alertas no último mês maduro · [x] **T107** consumo: comparações honestas e textos · [x] **T109** auditoria sem semântico · [x] **T111** vendas: viés no escopo e faixa (D44) · [x] **T112** vendas: H1, formatação e frases · [x] **T113** ações priorizadas · [x] **T115** segmentos padronizados · [x] **T114** pendências de cadastro · [x] **T116** conferência automática de qualidade · [x] **T118** faixa do executivo calibrada pela Gold · [x] **T119** rótulo único sem laboratório · [x] **T120** vendas: mês corrente, filtro sem salto, sazonalidade · [x] **T121** teto de sanidade no fechamento estimado (D45) · [x] **T122** cadastro além do top 10 · [x] **T117** fechamento · [x] **T123** auditoria SHAP/LIME do M4 ([33](33_auditoria_xai_churn.md)) · [x] **T124** texto dos fatores de churn (só fator que eleva o risco; prob < 0,2 sem fator) · [x] **T125** consumo com aviso de sazonalidade e "recorrente" com universo explícito · [ ] recolar mensal e diário e rodar de novo no Fabric (Rafael) · [ ] conferir a curva de completude na leitura de ~15/12.
-- **02/12 (auditoria da rodada de 01/12 19:49; 13 §3):** [x] **T126** completude com teto na entrada dos modelos · [x] **T127** sazonalidade no forecast de consumo (candidatos no backtest; adoção depende da T132) · [x] **T128** janela única de 12 meses e mesma comparação técnico × executivo · [x] **T129** vendas: card 12m, gráfico, filtros, churn, H1 (entrega parcial, ver 13 §3) · [x] **T130** ações e risco coerentes com a queda · [x] **T131** manifesto da rodada e backtest no mesmo corte · [x] **T135** backtest com segmentos unificados · [x] **T137** nome do S360 sem ponte com o Zoho · [x] **T132** faixas que abrem com o horizonte (cobertura 80% de h1 a h12 no cliente e no segmento, [05](05_criterios_sucesso.md)) · [ ] **T133** não capturado, potencial, alertas · [ ] **T134** referências externas e recolagem (humano) · [x] **T146** célula do manifesto no Fabric (pacote sem o módulo; recolar o `als_kpi_mensal`).
+- **02/12 (auditoria da rodada de 01/12 19:49; 13 §3):** [x] **T126** completude com teto na entrada dos modelos · [x] **T127** sazonalidade no forecast de consumo (candidatos no backtest; adoção depende da T132) · [x] **T128** janela única de 12 meses e mesma comparação técnico × executivo · [x] **T129** vendas: card 12m, gráfico, filtros, churn, H1 (entrega parcial, ver 13 §3) · [x] **T130** ações e risco coerentes com a queda · [x] **T131** manifesto da rodada e backtest no mesmo corte · [x] **T135** backtest com segmentos unificados · [x] **T137** nome do S360 sem ponte com o Zoho · [x] **T132** faixas que abrem com o horizonte (cobertura 80% de h1 a h12 no cliente e no segmento, [05](05_criterios_sucesso.md)) · [x] **T133** não capturado, potencial, alertas e borda de 20% (08/12) · [x] **T134** referências externas dispensadas nesta fase (D47) · [x] **T146** célula do manifesto no Fabric (pacote sem o módulo; recolar o `als_kpi_mensal`) · [x] **T136** relatórios em português claro, glossário único (`glossario.py`; [26](26_entrega_final_relatorios.md) §3) · [x] **T138** laboratório e país inferidos com `origem_laboratorio` (medição no Fabric pendente; [04](04_notas_dados.md)).
 - [x] **30/11 (D41b):** executivo de vendas com filtros combináveis de segmento, país e laboratório (T89).
 
 > **Desde 18/11 o plano está no [25](25_plano_integracao_agente.md) §5:** Rodada 0 (T71, alinhamento com o Caio) → Rodada 3 (KPI 1 pronto para o agente: Bloco J pendente, T56, T72–T75) → Rodada 4 (KPI 2 com T58–T60, churn T76, frascos T77, segmento e laboratórios) → Rodada 5 (cenários T78, função T79, rotina T61, tempo e CU T33). O texto abaixo é o plano de 12/11 e fica como referência: os itens abertos dele foram absorvidos pelas rodadas do 25.
@@ -103,7 +103,7 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 
 ### Rodada 2: KPI 1 com modelo de verdade (executada em 16–17/11; resultado em [23](23_resultados_rodada_2.md))
 
-- [x] Diagnóstico `als_49` 17/17 OK; backtest segmento+cliente (T41, parcial: falta equipamento); `als_kpi_completo` com o modelo adotado (T47), G4 137/138.
+- [x] Diagnóstico `als_49` 17/17 OK; backtest segmento+cliente (T41, done: rodadas de 01/12 conferidas; equipamento segue fora); `als_kpi_completo` com o modelo adotado (T47), G4 137/138.
 - [ ] Cobertura do cliente (0,93) fora de 0,75–0,85 e G5 reprovado → T66 feita em 18/11 (local: cliente 80% nas previsões > 0, faixa do total ±11%; confirmar no Fabric). Previsão do total plana → T63, T65. Nova rodada depois do Bloco J (T64, T67, T68 pendentes).
 
 - **Antes, local:** T48 (funil do `sem_segmento` na base local); código do diagnóstico de segmento e laboratório (T49 e T52, notebook `als_53`); pacote regerado. Se a T58 ficar pronta a tempo, o `als_kpi_vendas` entra nesta rodada.
@@ -301,7 +301,7 @@ O Rafael perde licença e ambiente próprio no Fabric; o Caio cria os itens e o 
 
 Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md); tarefas T48–T57, Bloco H do [BACKLOG](../BACKLOG.md); decisões D21–D23 em [13](13_revisao_alinhamento_reuniao_2026-10-21.md).
 
-- [ ] **T55** Fechar o checklist com o Caio (notebooks, 2 semânticos, ordem de compra, tabelas no lakehouse, 8 laboratórios).
+- [x] **T55** Fechar o checklist com o Caio (notebooks, 2 semânticos, ordem de compra, tabelas no lakehouse, 8 laboratórios). Resolvida com o Caio (02/12, D47); semânticos saíram da entrega (D40).
 - [x] **T48** (24/11) Funil de causas do `sem_segmento` na base local (17,1% das amostras; 50 maiores = 78% do grupo).
 - [ ] **T49** Diagnóstico de segmento no Fabric (campos S360/Zoho, cruzamento com laboratório).
 - [ ] **T50** `segmento_final` + `segmento_origem`, com antes e depois (meta proposta ≤ 5%).
@@ -317,7 +317,7 @@ Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md
 Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BACKLOG.md), Bloco I.
 
 - [x] **T58** (24/11) Notebook `als_kpi_vendas` (receita por componente, consumo → receita, kit × análise, cross-check do Zoho), só leitura.
-- [ ] **T59** Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2 com número.
+- [x] **T59** Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2 com número (rodadas de 01/12, conferidas em 13 §3).
 - [x] **T60** `forecast_vendas` mensal por componente, com backtest, contrato, relatório e TMDL de vendas (25/11; rodar no Fabric com o `als_kpi_vendas`).
 - [x] **T61** Rotina mensal de operação: roteiro de uma página e agendamento com o Caio (02/12/2026: rotina mensal e registro da virada de 01/12 no [18](18_passo_a_passo_rafael.md); o agendamento é a T103).
 - [ ] **T62** Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12; passo 0 = teste de upload em `Files/`).
@@ -327,11 +327,11 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [x] **T139** Rascunho de previsão + aderência por cliente/família/compartimento (Icaro). Feito só o proxy de aderência por equipamento e cliente ([37](37_reuniao_churn_aderencia_2026-12-02.md) §5); família, compartimento e previsão ficam para o Fabric (T143).
 - [x] **T140** Planilha de frequência de coleta da Bianca (Caio solicita). Recebida em 05/12: Calculadora v9 (maio/2026), perfil e diferenças contra a v8 no [38](38_calculadora_v9_bianca.md); confirmar com a Bianca na T150.
 - [ ] **T141** Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade.
-- [ ] **T142** Alinhar setor/segmento Zoho × S360 (Diego).
+- [x] **T142** Alinhar setor/segmento Zoho × S360 (Diego). `als_58_alinhamento_segmento` + `segmento_alinhamento` (D53); cobertura depois do S360 sai da execução no Fabric.
 - [ ] **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados).
 - [ ] **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360.
-- [ ] **T145** Onboarding de clientes que compraram e não enviaram (Max).
-- [ ] **T147** Calculadora v9: ler, regenerar os specs e travar a diferença contra a v8.
+- [x] **T145** Onboarding de clientes que compraram e não enviaram (Max). HTML com XLSX e PDF (`als_59_sem_primeiro_envio`; [37](37_reuniao_churn_aderencia_2026-12-02.md) §6).
+- [x] **T147** Calculadora v9: ler, regenerar os specs e travar a diferença contra a v8 (08/12; [38](38_calculadora_v9_bianca.md) §0).
 - [ ] **T148** Frequência de coleta e meses de uso por família em tabela de apoio (insumo da T141).
 - [ ] **T149** Potencial: medir o efeito da v9 (−19,5% no total) sem mudar número publicado.
 - [ ] **T150** Perguntas à Bianca e ao Caio sobre a v9 (rascunho; não enviar).
