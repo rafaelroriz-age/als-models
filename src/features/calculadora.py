@@ -178,3 +178,40 @@ def ler_calculadora(path: str | Path, versao: str | None = None) -> tuple[pd.Dat
     b.insert(0, "versao", versao)
     c.insert(0, "versao", versao)
     return b, c
+
+
+def frequencia_coleta(blocos: pd.DataFrame, comps: pd.DataFrame, versao: str | None = None) -> pd.DataFrame:
+    """Uma linha por compartimento de cada bloco (família × detalhe × variante): intervalo, coletas/ano por máquina,
+    uso anual (h ou km), meses de uso e nº de compartimentos cadastrados (denominador da aderência, 37 R2).
+
+    `comps` não traz o detalhe, e a mesma família repete na aba (Trator de pneu, Harvester, Forwarder): os
+    compartimentos são atribuídos aos blocos pela ordem, com `n_compartimentos` como tamanho de cada fatia.
+    `familia_equipamento_id` fica vazio: o S360 só tem o código, sem nome de família (docs_fabric/14 §2)."""
+    versao = versao or blocos["versao"].iloc[-1]
+    b = blocos[blocos["versao"] == versao].reset_index(drop=True)
+    c = comps[comps["versao"] == versao].reset_index(drop=True)
+    if int(b["n_compartimentos"].sum()) != len(c):
+        raise ValueError(f"{versao}: {int(b['n_compartimentos'].sum())} compartimentos nos blocos, {len(c)} nas linhas")
+    linhas, i = [], 0
+    for _, bl in b.iterrows():
+        n = int(bl["n_compartimentos"])
+        fatia = c.iloc[i:i + n]
+        i += n
+        if not (fatia["aba"].eq(bl["aba"]).all() and fatia["familia"].eq(bl["familia"]).all()
+                and fatia["variante"].eq(bl["variante"]).all()):
+            raise ValueError(f"{versao}: compartimentos fora de ordem em {bl['familia']} ({bl['variante']})")
+        uso = _uso({"horas": bl["horas_ano"] if pd.notna(bl["horas_ano"]) else 0,
+                    "km": bl["km_ano"] if pd.notna(bl["km_ano"]) else 0})
+        sem_horas = (bl["horas_ano"] if pd.notna(bl["horas_ano"]) else 0) <= 1
+        meses = bl["meses_ano"]
+        for _, cp in fatia.iterrows():
+            linhas.append({
+                "versao": versao, "setor": bl["setor"], "aba": bl["aba"], "familia": bl["familia"],
+                "detalhe": bl["detalhe"], "variante": bl["variante"], "compartimento": cp["compartimento"],
+                "intervalo": cp["intervalo"], "unidade": "km" if sem_horas and (uso > 0 or (cp["intervalo"] or 0) >= 5000) else "h",
+                "uso_ano": uso or None, "sem_uso_informado": not uso,
+                "horas_ano": bl["horas_ano"], "km_ano": bl["km_ano"], "meses_ano": meses,
+                "sazonal": bool(pd.notna(meses) and 0 < meses < 12), "coletas_ano": cp["coletas_python"],
+                "n_compartimentos": n, "familia_equipamento_id": None, "de_para": "sem_de_para",
+            })
+    return pd.DataFrame(linhas)

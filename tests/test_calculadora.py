@@ -159,3 +159,82 @@ def test_specs_tem_v8_e_v9():
     comp = pd.read_csv(RAIZ / "specs" / "calculadora_compartimentos.csv")
     assert fam.groupby("versao").size().to_dict() == {"v8": 50, "v9": 50}
     assert set(comp["versao"]) == {"v8", "v9"}
+
+
+# --- T148: frequência de coleta por família e compartimento ---
+
+def _blocos_comps():
+    from src.features.calculadora import frequencia_coleta  # noqa: F401
+    b = pd.DataFrame([
+        dict(versao="v9", aba="A", setor="Agro", familia="TRATOR", detalhe="x", variante="sem_diesel", maquinas=1,
+             horas_ano=1000.0, km_ano=None, meses_ano=3.0, n_compartimentos=2),
+        dict(versao="v9", aba="A", setor="Agro", familia="TRATOR", detalhe="y", variante="sem_diesel", maquinas=1,
+             horas_ano=500.0, km_ano=None, meses_ano=12.0, n_compartimentos=1),
+        dict(versao="v9", aba="A", setor="Agro", familia="CAMINHAO", detalhe=None, variante="sem_diesel", maquinas=1,
+             horas_ano=0.0, km_ano=60000.0, meses_ano=None, n_compartimentos=1),
+    ])
+    c = pd.DataFrame([
+        dict(versao="v9", aba="A", familia="TRATOR", variante="sem_diesel", linha=1, compartimento="MOTOR",
+             intervalo=250.0, coletas_planilha=4.0, coletas_python=4.0),
+        dict(versao="v9", aba="A", familia="TRATOR", variante="sem_diesel", linha=2, compartimento="DIFERENCIAL",
+             intervalo=1000.0, coletas_planilha=1.0, coletas_python=1.0),
+        dict(versao="v9", aba="A", familia="TRATOR", variante="sem_diesel", linha=1, compartimento="MOTOR",
+             intervalo=500.0, coletas_planilha=1.0, coletas_python=1.0),
+        dict(versao="v9", aba="A", familia="CAMINHAO", variante="sem_diesel", linha=9, compartimento="MOTOR",
+             intervalo=15000.0, coletas_planilha=4.0, coletas_python=4.0),
+    ])
+    return b, c
+
+
+def test_frequencia_separa_blocos_repetidos_pela_ordem():
+    from src.features.calculadora import frequencia_coleta
+    b, c = _blocos_comps()
+    f = frequencia_coleta(b, c)
+    assert len(f) == 4
+    x = f[f["detalhe"] == "x"]
+    assert x["n_compartimentos"].tolist() == [2, 2]
+    assert x["coletas_ano"].tolist() == [4, 1]
+    assert f[f["detalhe"] == "y"]["intervalo"].tolist() == [500.0]
+
+
+def test_frequencia_unidade_sazonalidade_e_de_para_vazio():
+    from src.features.calculadora import frequencia_coleta
+    b, c = _blocos_comps()
+    f = frequencia_coleta(b, c)
+    assert set(f[f["familia"] == "CAMINHAO"]["unidade"]) == {"km"}
+    assert set(f[f["familia"] == "TRATOR"]["unidade"]) == {"h"}
+    assert f[f["detalhe"] == "x"]["sazonal"].all()
+    assert not f[f["detalhe"] == "y"]["sazonal"].any()
+    assert not f[f["familia"] == "CAMINHAO"]["sazonal"].any()  # meses desconhecidos não viram sazonal
+    assert f["sem_uso_informado"].tolist() == [False] * 4
+    assert f["familia_equipamento_id"].isna().all()
+    assert (f["de_para"] == "sem_de_para").all()
+
+
+def test_frequencia_recusa_contagem_inconsistente():
+    from src.features.calculadora import frequencia_coleta
+    b, c = _blocos_comps()
+    with pytest.raises(ValueError):
+        frequencia_coleta(b, c.iloc[:-1])
+
+
+def test_spec_frequencia_coleta_familias():
+    f = pd.read_csv(RAIZ / "specs" / "frequencia_coleta_familias.csv")
+    assert set(f["versao"]) == {"v9"}
+    assert set(f["setor"]) == set(SETORES_SD)
+    assert f["familia"].nunique() >= 20
+    assert (f.groupby(["aba", "familia", "detalhe", "variante"], dropna=False)["n_compartimentos"].first() > 0).all()
+    assert f["coletas_ano"].min() >= 0
+    assert f["intervalo"].dropna().ge(0).all() and f["intervalo"].fillna(0).le(0).sum() == 5  # compartimentos sem intervalo na planilha
+    assert set(f["unidade"]) <= {"h", "km"}
+    assert f.loc[f["sazonal"], "meses_ano"].between(1, 11).all()
+
+
+def test_frequencia_caminhao_sem_km_infere_unidade_pelo_intervalo():
+    from src.features.calculadora import frequencia_coleta
+    b, c = _blocos_comps()
+    b.loc[2, ["horas_ano", "km_ano"]] = [None, None]
+    c.loc[3, "coletas_python"] = 0.0
+    f = frequencia_coleta(b, c)
+    cam = f[f["familia"] == "CAMINHAO"].iloc[0]
+    assert cam["unidade"] == "km" and cam["sem_uso_informado"] and cam["coletas_ano"] == 0
