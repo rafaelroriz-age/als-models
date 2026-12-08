@@ -1,4 +1,4 @@
-"""Calculadora de amostras v8 (out/2022) reproduzida em Python: regra do potencial por família de equipamento.
+"""Calculadora de amostras (v8 out/2022, v9 maio/2026) reproduzida em Python: regra do potencial por família de equipamento.
 
 Regra por família: amostras/ano = máquinas × Σ_compartimentos ⌊uso_ano / intervalo_compartimento⌋,
 onde uso_ano = horas trabalhadas, ou km rodados quando horas ≤ 1 (caminhões).
@@ -7,10 +7,15 @@ Faturamento (dealer) = amostras × conversão × ticket.
 from __future__ import annotations
 
 import math
+import os
+import re
 from pathlib import Path
 
 import pandas as pd
 
+PADRAO_ARQUIVO = "Calculadora de amostras v*.xlsx"
+_RE_VERSAO = re.compile(r"Calculadora de amostras v(\d+)", re.IGNORECASE)
+PASTA_PADRAO = Path(__file__).resolve().parents[2]
 TICKET_PADRAO = 1950.0
 CONVERSAO_PADRAO = 0.05
 ABAS_SETOR = {
@@ -67,9 +72,46 @@ def _uso(params: dict) -> float:
     return horas if horas > 1 else (params.get("km") or 0)
 
 
-def ler_calculadora(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Retorna (blocos, compartimentos). Usa valores calculados da planilha só para validar a reprodução."""
+def versao_da_planilha(path: str | Path) -> str:
+    """'Calculadora de amostras v9 - ....xlsx' -> 'v9'."""
+    m = _RE_VERSAO.search(Path(path).name)
+    if not m:
+        raise ValueError(f"nome sem versão (esperado 'Calculadora de amostras vN'): {Path(path).name}")
+    return f"v{int(m.group(1))}"
+
+
+def calculadoras(pasta: str | Path | None = None) -> dict[str, Path]:
+    """Todas as versões na pasta, da mais antiga para a mais nova (pelo número, não pelo texto)."""
+    pasta = Path(pasta or os.environ.get("ALS_PASTA_PLANILHAS", PASTA_PADRAO))
+    achadas: dict[str, Path] = {}
+    for p in pasta.glob(PADRAO_ARQUIVO):
+        v = versao_da_planilha(p)
+        if v in achadas:
+            raise ValueError(f"duas planilhas {v} em {pasta}: {achadas[v].name} e {p.name}")
+        achadas[v] = p
+    return dict(sorted(achadas.items(), key=lambda kv: int(kv[0][1:])))
+
+
+def achar_calculadora(pasta: str | Path | None = None, versao: str | None = None) -> Path:
+    """Arquivo da Calculadora. ALS_CALCULADORA (caminho completo) tem prioridade; sem ela, a versão pedida
+    ou, por padrão, a mais nova da pasta (ALS_PASTA_PLANILHAS ou raiz do repositório)."""
+    env = os.environ.get("ALS_CALCULADORA")
+    if env:
+        return Path(env)
+    achadas = calculadoras(pasta)
+    if not achadas:
+        raise FileNotFoundError(f"nenhuma '{PADRAO_ARQUIVO}' em {pasta or PASTA_PADRAO}")
+    if versao is None:
+        return next(reversed(achadas.values()))
+    return achadas[versao]
+
+
+def ler_calculadora(path: str | Path, versao: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Retorna (blocos, compartimentos), ambos com a coluna `versao` na primeira posição.
+    Usa valores calculados da planilha só para validar a reprodução."""
     import openpyxl
+
+    versao = versao or versao_da_planilha(path)
 
     wv = openpyxl.load_workbook(path, data_only=True)
     blocos, comps = [], []
@@ -132,4 +174,7 @@ def ler_calculadora(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     b = pd.DataFrame(blocos)
     b["reproduz"] = (b["amostras_ano_planilha"].fillna(-1) == b["amostras_ano_python"]) | (
         b["amostras_ano_planilha"].isna() & (b["amostras_ano_python"] == 0))
-    return b, pd.DataFrame(comps)
+    c = pd.DataFrame(comps)
+    b.insert(0, "versao", versao)
+    c.insert(0, "versao", versao)
+    return b, c

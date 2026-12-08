@@ -2,6 +2,13 @@
 
 Recebida em 05/12/2026 (`Calculadora de amostras v9 - horimetros preventiva - maio.2026 (1).xlsx`), na raiz do checkout. A planilha e a conversão em texto ficam **fora do git** (`.gitignore`; o repositório é público). Lida com `src/features/calculadora.py` (`ler_calculadora`) e comparada célula a célula com a v8 (out/2022, [14](14_fase0_engenharia_reversa_e_base_de_codigo.md) §2). Tarefas: T147–T150 no [BACKLOG](../BACKLOG.md), Bloco O.
 
+## 0. Como a planilha entra no código (T147, 08/12/2026)
+
+- **Arquivo:** `achar_calculadora()` em `src/features/calculadora.py` escolhe a **versão mais nova** `Calculadora de amostras v*.xlsx` da pasta (`ALS_PASTA_PLANILHAS`; padrão: raiz do repositório). A comparação é pelo **número** da versão (v10 > v9). `ALS_CALCULADORA` (caminho completo) tem prioridade. Duas planilhas da mesma versão na pasta dão erro.
+- **Coluna `versao`:** `ler_calculadora()` põe `v8`/`v9` como primeira coluna de blocos e compartimentos. `specs/calculadora_familias.csv` (50 + 50 blocos) e `specs/calculadora_compartimentos.csv` trazem as duas versões. Regerar: `python notebooks/00_validacao/02_engenharia_reversa_planilhas.py --so-calculadora`.
+- **Resultado dos testes (08/12/2026, Python da base Anaconda):** `python -m pytest`: **793 passed, 4 skipped, 8 failed** em 16 min. Os 8 que falham (`test_layout_als::test_pagina_padrao_als`, 2 em `test_serving`, 5 em `test_t135_backtest_segmentos`) **já falham no commit base** (`9658c7fc`), sem nenhuma mudança da T147; são de relatório/Gold e ficam para o dono de cada um. Todos os testes da Calculadora passam, com as planilhas reais lidas. A planilha v9 fica fora do git (`*.xlsx` no `.gitignore`); em worktree, `ALS_PASTA_PLANILHAS` aponta para o checkout principal.
+- **Reprodução:** v9 reproduz 48 de 50 blocos (as mesmas 2 divergências da v8, causa no §4 item 4).
+
 ## 1. O que mudou da v8 para a v9
 
 Mesma estrutura: 4 abas (Construção/Mineração, Agro, Florestal e MSC), 50 blocos de família, mesma regra por compartimento: coletas/ano = ⌊horas de uso no ano ÷ intervalo de coleta⌋ × máquinas. **Mudaram só os intervalos e dois parâmetros da Florestal** (194 células de valor diferentes, quase todas efeito dos intervalos):
@@ -47,6 +54,9 @@ Com o diesel: 12.656 (v9). Pela regra de 3 por compartimento: 10.095 + 1.062 + 1
 2. **Escavadeira com 556 máquinas e 2.000 h** é frota real ou exemplo? Responde por **99,6%** do total de Construção/Mineração (10.008 de 10.048 amostras/ano). As demais famílias do setor têm 0 ou 1 máquina.
 3. **Células vazias e `#DIV/0!`:** Escavadeira sem meses trabalhados; Tratores de esteira, Motoniveladora com 6WD, Cotton Picker e Utilitário com 0 máquinas; várias médias por mês dão erro.
 4. **Caminhões em km:** sem km rodados o resultado é zero em Construção/Mineração. No Agro, "CAMINHÕES" e "CAMINHÕES CANA" com diesel dão **315 e 450 na planilha contra 495 pela regra** (a mesma divergência da v8: 48 de 50 blocos reproduzidos).
+   - **Causa (T147, verificada nas fórmulas da aba AGRO, não no leitor):** são **erros da própria planilha**, não da regra. (a) CAMINHÕES com diesel: as células de coletas de TRANSMISSÃO (`AF34`), COMANDOS (`AF38`) e DIESEL (`AF39`) têm **0 digitado** no lugar da fórmula `ROUNDDOWN` (as demais linhas têm a fórmula). Com as fórmulas: 6+6+6+6+3+3+3 = 33 coletas × 15 = **495**; a planilha soma 21 × 15 = 315. (b) CAMINHÕES CANA com diesel: o total `AJ29` é `=AJ10`, que copia o total do bloco **sem** diesel (450), e deixa de fora o DIESEL (3 coletas × 15 = 45). A fórmula correta seria `=SUM(AJ33:AJ39)*AJ26`, como no bloco de CAMINHÕES (`AF29`). Os dois casos estão travados em `tests/test_calculadora.py::test_causa_das_divergencias_agro_v9`.
+   - **Efeito:** só o com-diesel muda. Com as fórmulas corrigidas, o total com diesel vai de 12.656 para **12.881** (+180 + 45). O sem diesel (11.655) não muda. Nenhum número publicado depende disso.
+   - **Pendência (T150, pergunta 4):** pedir à Bianca que confirme se corrige a planilha; até lá o leitor reproduz a fórmula da regra, não a célula digitada.
 5. **Florestal:** o primeiro Forwarder passou de 12 para 9 meses; os demais blocos mantêm 3 a 9. Confirmar.
 6. **Ticket R$ 1.950 e conversão 5%** (dealer) ainda valem?
 7. **A Calculadora passa a ser a fonte do Potencial** ou só referência de frequência para o churn?
