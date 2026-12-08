@@ -66,6 +66,22 @@ def test_checagem_acusa_divergencia_falta_e_arquivo_velho(quatro):
     assert any("sem o bloco de totais" in p for p in totais_relatorio.conferir(quatro))
 
 
+def test_exige_data_leitura_no_executivo(quatro):  # noqa: F811
+    assert totais_relatorio.conferir(quatro, exige_leitura=True) == []
+    # tira a data da leitura do bloco do executivo de vendas: a checagem tem de acusar só esse arquivo
+    p = quatro / "vendas_executivo.html"
+    t = totais_relatorio.ler(p.read_text(encoding="utf-8"))
+    sem = {k: v for k, v in t.items() if k != "data_leitura"}
+    p.write_text(p.read_text(encoding="utf-8").replace(totais_relatorio.tag(t), totais_relatorio.tag(sem)),
+                 encoding="utf-8")
+    probs = totais_relatorio.conferir(quatro, exige_leitura=True)
+    assert "vendas_executivo.html: sem a data da leitura no bloco de totais" in probs
+    # o técnico ainda traz a data: a divergência também aparece (executivo None × técnico)
+    assert any("data_leitura difere" in p for p in probs) and len(probs) == 2
+    # sem a exigência, a ausência não é problema, mas a divergência continua sendo
+    assert not any("sem a data" in p for p in totais_relatorio.conferir(quatro))
+
+
 def test_sql_do_esperado_so_le():
     from fabric_guard import violacoes   # scripts/ no sys.path pelo conftest dos testes do pacote
     for sql in (totais_relatorio.sql_consumo("ds_forecast.als_fc_forecast_consumo"),

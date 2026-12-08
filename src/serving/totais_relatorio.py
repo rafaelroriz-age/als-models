@@ -136,11 +136,13 @@ def _igual(a, b) -> bool:
 
 
 def conferir(pasta: str | Path, esperado: dict | None = None, desde: float | None = None,
-             mes: dict | None = None) -> list[str]:
+             mes: dict | None = None, exige_leitura: bool = False) -> list[str]:
     """Problemas encontrados nos 4 HTML de `pasta` (lista vazia = tudo certo).
     `esperado`: {"consumo": {...}, "vendas": {...}} da Gold ou dos parquets; `desde`: epoch do início da execução
     (arquivo mais antigo = não regravado); `mes`: totais do mês corrente que o executivo de cada KPI deve trazer
-    ({"consumo": {"data_leitura", "realizado_mes"}, "vendas": {"data_leitura", "faturado_mes"}})."""
+    ({"consumo": {"data_leitura", "realizado_mes"}, "vendas": {"data_leitura", "faturado_mes"}}).
+    `exige_leitura` (T91): o bloco de totais do executivo tem de trazer `data_leitura`; se o técnico também trouxer,
+    as duas datas batem."""
     pasta = Path(pasta)
     problemas: list[str] = []
     for kpi, (arq_exec, arq_tec) in ARQUIVOS.items():
@@ -158,11 +160,16 @@ def conferir(pasta: str | Path, esperado: dict | None = None, desde: float | Non
                 continue
             tot[arq] = t
         chave = "prev_3m_p50" if kpi == "consumo" else "fat_3m_p50"
+        if exige_leitura and arq_exec in tot and "data_leitura" not in tot[arq_exec]:
+            problemas.append(f"{arq_exec}: sem a data da leitura no bloco de totais")
         if len(tot) == 2:
             e, t = tot[arq_exec], tot[arq_tec]
             for k in ("data_corte", chave):
                 if not _igual(e.get(k), t.get(k)):
                     problemas.append(f"{kpi}: {k} difere entre executivo ({e.get(k)}) e técnico ({t.get(k)})")
+            if "data_leitura" in t and e.get("data_leitura") != t["data_leitura"]:
+                problemas.append(f"{kpi}: data_leitura difere entre executivo ({e.get('data_leitura')}) e "
+                                 f"técnico ({t['data_leitura']})")
         esp = (esperado or {}).get(kpi)
         for arq, t in tot.items():
             for k, v in (esp or {}).items():

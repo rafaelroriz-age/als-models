@@ -189,6 +189,20 @@ No dia 1 de cada mês: als_kpi_completo (KPI 1) e als_kpi_vendas (KPI 2) regrava
 4. Os números batem entre o executivo, o técnico e a Gold. O total previsto de cada KPI é igual nos dois relatórios, conferido com `conferir_saida.py`.
 5. O `python -m pytest` está verde e a barreira `fabric_guard.py` só aceita a gravação de `als_fc_*`.
 
+**Registro do aceite (T91, 08/12/2026, worktree `backlog-T91`).** Situação por item:
+
+| Item | Situação | Como foi conferido |
+|---|---|---|
+| 1 · semânticos | não se aplica desde 30/11 (D40, doc 31): sem semântico, o diário grava as medidas em `als_fc_medidas_*` | — |
+| 2 · 4 HTML com data da leitura | o script confere: os 4 existem em `relatorios/`, o executivo de cada KPI traz `data_leitura`, e executivo e técnico têm a mesma data | `scripts/conferir_saida.py` (bloco "relatórios"), `totais_relatorio.conferir(exige_leitura=True)`. A cópia no SharePoint é T83, bloqueada e fora do aceite (usuário, 02/12) |
+| 3 · execução agendada sozinha | **não comprovada** | Não há registro de execução das 07:00 no Monitor: o doc 31 §3.6 e §4 seguem sem marca e o doc 32 mantém "Primeira execução agendada sozinha ☐ 02/12". O agente não lê o Monitor do Fabric. Para fechar: anexar aqui o nome da execução, o horário e o `CHECAGEM OK` do diário |
+| 4 · totais iguais entre executivo, técnico e Gold | o script confere os totais de consumo (previsão de 3 meses, `data_corte`) e de vendas (faturamento de 3 meses) entre os 4 HTML e os parquets da pasta | `totais_relatorio.conferir` com `esperado_pasta` (T96). A checagem de `relatorios/` ausente agora reprova (código 1) |
+| 5 · pytest e `fabric_guard.py` | `python -m pytest` deu **845 passed, 10 skipped, 3 failed** (19 min, 08/12). As 3 falhas são as já conhecidas do T136 (sem relação com esta mudança): `test_layout_als::test_pagina_padrao_als`, `test_serving::test_consultas_rodam_e_batem_com_o_parquet[real]` e `test_serving::test_dashboard_das_saidas_do_parquet[real]`. `fabric_guard.py` não mudou nesta tarefa | `python -m pytest` |
+
+Mudança de código (T91): a pasta `relatorios/` deixou de ser opcional (sem ela, a conferência reprova com "pasta relatorios/ não baixada"); o executivo precisa trazer `data_leitura` (`exige_leitura`); e, quando o técnico também traz a data, ela tem de bater com a do executivo. Testes: `tests/test_totais_relatorio.py::test_exige_data_leitura_no_executivo` e `tests/test_conferir_saida.py::test_referencia_local_confere_com_ela_mesma` (espera código 1, porque `data/serving` não tem `relatorios/`).
+
+**Checklist (§7) fica sem marca até o item 3.** Sem uma execução agendada comprovada, o aceite não fecha.
+
 ## 8. Riscos
 
 | Risco | Efeito | Contingência |
