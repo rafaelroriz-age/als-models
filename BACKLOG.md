@@ -540,7 +540,7 @@ Tarefa T34 do BACKLOG.md. Leia AGENTS.md, docs_fabric/07, docs_fabric/13 (D13, D
 ```
 
 ### T35 · Publicar o modelo semântico e medir
-- **Status:** doing
+- **Status:** blocked
 - **Papel:** @engenheiro-ia
 - **Depende:** T34, T40, T56, T73
 - **Ambiente:** humano
@@ -2060,7 +2060,7 @@ Tarefa T141 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T142 · Alinhar setor/segmento Zoho × S360 (Diego)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** offline
