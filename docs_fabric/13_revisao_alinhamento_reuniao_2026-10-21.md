@@ -406,6 +406,12 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 - **T146 (feita):** o pacote de colagem embute os imports `src.*` das células (ver a seção de 02/12 17:44).
 - **T147 (feita):** a Calculadora é lida pela versão mais nova (`versao` nos specs v8/v9); v9 reproduz 48 de 50 blocos. **Descoberta:** as 2 divergências são erros da própria planilha (0 digitado no lugar da fórmula `ROUNDDOWN` em CAMINHÕES com diesel; total `AJ29 = AJ10` em CAMINHÕES CANA); com as fórmulas, o total com diesel vai de 12.656 para 12.881, o sem diesel (11.655) não muda e nenhum número publicado depende disso. Confirmar com a Bianca na T150. Suíte: 793 passaram, 4 puladas, 8 falharam (já falhavam no commit base; layout, `test_serving`, T135).
 
+### Fechamento do lote T148 (08/12/2026)
+- **T148 (feita):** `frequencia_coleta()` em `src/features/calculadora.py` gera `specs/frequencia_coleta_familias.csv` (345 compartimentos; intervalo, coletas/ano, meses de uso, `n_compartimentos`). Detalhes e testes em [38](38_calculadora_v9_bianca.md) §3.1.
+- **Descoberta (dados):** a janela fixa de 4/6 meses da R3 ([37](37_reuniao_churn_aderencia_2026-12-02.md)) classifica mal as famílias sazonais (3 a 9 meses de uso por ano: Trator de pneu, Forwarder, Skidder, Colheitadeira, Colhedora de cana, Cotton picker, Pulverizador, Harvester; Caminhões e Plataformas de Construção/Mineração: 9); as demais de Construção/Mineração são contínuas (12). Para a R2 o denominador da aderência é `n_compartimentos` (1 a 11).
+- **Descoberta:** nenhuma das 22 famílias casou com `familia_equipamento_id` (o S360 em `data/` só tem `equipamento_id` e `cliente_id`); 70 linhas sem horas/km na planilha (`coletas_ano` 0 não significa "não coleta") e 5 compartimentos sem intervalo. Confirma a pendência R2 do [14](14_fase0_engenharia_reversa_e_base_de_codigo.md) §2.
+- **Pergunta aberta (§5):** tabela de família do S360 (código → nome) ou mapa manual da Bianca, para a T141 usar a tabela por equipamento.
+
 ### Alinhamento de segmento Zoho × S360 (T142, 02/12/2026; [37](37_reuniao_churn_aderencia_2026-12-02.md) §7)
 - Base local (corte 01/10/2026, 12 meses), só o lado do Zoho, porque a base bruta não tem o segmento do S360. 1.996 clientes; 1.088 têm segmento do Zoho (54,5% dos clientes, 82,9% das amostras). Os 908 sem segmento somam 154,9 mil amostras, o mesmo número do 15 §10.
 - **568 dos 908 sem segmento não têm ponte com o Zoho** (`s360:`). Para eles, o segmento do S360 é a única fonte possível.
@@ -440,6 +446,7 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 
 ## 5. Pontos ainda sem resposta (não bloqueiam a Fase 0)
 
+- **Família do S360 (T148, [38](38_calculadora_v9_bianca.md) §3.1):** o Caio pode fornecer a tabela de família (código → nome) do S360, ou a Bianca o mapa feito à mão, para casar as 22 famílias da Calculadora com `familia_equipamento_id`?
 - **Calculadora v9 (T150, [38](38_calculadora_v9_bianca.md) §4):** por que os intervalos subiram de 250 h para 500 h (e 1.250 h para 1.500 h)? A Escavadeira de 556 máquinas é frota real? Ticket e conversão seguem valendo? A Calculadora passa a ser fonte do Potencial ou só referência de frequência? Esta é a planilha de frequência pedida pelo Caio (T140)?
 - Meta numérica de acurácia (MAPE) por KPI e horizontes de previsão.
 - Cadência exigida: semanal é requisito ou desejável?

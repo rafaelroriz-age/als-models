@@ -332,7 +332,7 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [ ] **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360.
 - [x] **T145** Onboarding de clientes que compraram e não enviaram (Max). HTML com XLSX e PDF (`als_59_sem_primeiro_envio`; [37](37_reuniao_churn_aderencia_2026-12-02.md) §6).
 - [x] **T147** Calculadora v9: ler, regenerar os specs e travar a diferença contra a v8 (08/12; [38](38_calculadora_v9_bianca.md) §0).
-- [ ] **T148** Frequência de coleta e meses de uso por família em tabela de apoio (insumo da T141).
+- [x] **T148** Frequência de coleta e meses de uso por família em tabela de apoio (insumo da T141) (08/12; `specs/frequencia_coleta_familias.csv`, [38](38_calculadora_v9_bianca.md) §3.1; de-para com `familia_equipamento_id` pendente).
 - [ ] **T149** Potencial: medir o efeito da v9 (−19,5% no total) sem mudar número publicado.
 - [ ] **T150** Perguntas à Bianca e ao Caio sobre a v9 (rascunho; não enviar).
 
