@@ -54,3 +54,28 @@ Script: `scripts/rascunho_aderencia_t139.py` (lê `data/base/base_equipamento_me
 Leitura: a maior parte da "aderência baixa" é equipamento que parou de enviar (churn de equipamento, R1), não corte parcial de compartimento. A previsão de 3 e 12 meses não foi gerada aqui: não há forecast local (`data/forecast/` vazio) e o dado local termina em set/2026; ela sai do Gold `ds_forecast`/M1–M6 no Fabric. Próximo passo para o Icaro: rodar a mesma conta no Fabric com o cadastro real de compartimentos e abrir por família e tipo de compartimento (T143).
 
 Testes (02/12, worktree, sem `ALS_PASTA_DADOS`): `python -m pytest` deu 732 passed, 20 failed, 8 errors, 10 skipped. As falhas ficam em testes que leem `data/` (ex.: `test_totais_relatorio.py`); esta tarefa só adiciona um script e este texto, sem tocar em `src/`. Não reexecutado com os dados reais.
+
+## 6. T145: clientes sem primeiro envio (R4, para o Max)
+
+Rótulo próprio **"sem primeiro envio"**, separado do churn: cliente com nota de saída no Protheus e **nenhuma amostra no S360**, em qualquer data e em qualquer dos seus cadastros (a ponte é a mesma do KPI 2, `mapear_s360`/`mapear_protheus`). Compras com CFOP fora do faturamento (x554, x557, x922) não contam.
+
+| Peça | Caminho |
+|---|---|
+| Regras, planilha e HTML | `src/serving/sem_primeiro_envio.py` (`montar`, `gerar_xlsx`, `gerar_html`, `gravar`) |
+| Notebook do Fabric (só leitura, temp views `v_als_spe_*`) | `notebooks/50_dev/als_59_sem_primeiro_envio.py`; pacote de colagem `als_kpi_sem_primeiro_envio` (`python scripts/fabric_colar.py --todos`) |
+| Saída | `Files/als_oilmodel/saida/relatorios/sem_primeiro_envio.html` (local: `data/saida/relatorios/`, fora do git: tem nome de cliente) |
+| Testes (dados sintéticos) | `tests/test_sem_primeiro_envio.py` (10): regra de inclusão, CFOP excluído, janela, base local agregada, lista vazia, os dois botões, o XLSX embutido abre no openpyxl, escape de texto, SQL só de leitura, notebook passa na barreira |
+
+O HTML é autocontido (layout ALS, sem internet): filtros por situação, segmento, país, laboratório e vendedor, busca por nome/código/CNPJ, ordenação clicando no título da coluna (começa pelo maior valor comprado), **Baixar XLSX** (planilha gerada na rodada com openpyxl, embutida em base64, abas "Clientes" e "Como ler") e **Baixar PDF** (impressão da tabela já filtrada, A4 paisagem, com os filtros escritos no topo).
+
+**Descoberta na base local (extração de 27/10/2026, notas 08/2024–10/2026):** 348 clientes compraram sem amostra ligada (R$ 24,93 mi), mas a maioria não é onboarding. Faturar análise (CFOP x933, análise processada) prova que o laboratório recebeu amostra. Por isso a lista tem a coluna **Situação**, e o filtro começa em Onboarding:
+
+| Situação | Clientes | Valor comprado | Leitura |
+|---|---|---|---|
+| Onboarding: comprou kit e não enviou | 38 | R$ 2,30 mi (R$ 1,07 mi em kits) | A lista de trabalho do Max. Todos compraram há 30 dias ou mais; 1ª compra: 19 em 2024, 14 em 2025, 5 em 2026; mediana de R$ 23,1 mil; 31 sem cadastro no S360 |
+| Conferir cadastro: faturou análise sem amostra ligada | 132 | R$ 20,32 mi | O cliente envia, mas o código Protheus não está ligado ao S360 (falha de ponte, entra nas pendências de cadastro da T114) |
+| Só outras saídas: conferir se é venda | 178 | R$ 2,31 mi | Só remessa, bonificação ou outra saída sem kit nem análise |
+
+Na base local, 278 dos 348 estão sem segmento e 248 não têm conta no Zoho nem cadastro no S360. A base local não traz produto, filial, vendedor nem país, então essas colunas saem "não informado". O notebook do Fabric preenche: produto e quantidade de `notassaida`, filial que faturou como laboratório, dono da conta no Zoho (`proprietario`) ou `nome_vendedor` do contas a receber, e país pelo `operacao_id` do S360. Se a coluna de vendedor não existir na origem, a view é recriada sem ela. **Ainda não rodado no Fabric.**
+
+Testes (02/12, worktree, com `ALS_PASTA_DADOS`): `python -m pytest` deu 791 passed, 8 failed, 5 skipped. As 8 falhas não vêm desta tarefa: `test_t135_backtest_segmentos` (5: `relatorio_backtest.explicacao_niveis` ausente e rótulo "Mid Stream" × "Mid-stream"), `test_serving[real]` (2: `alertas` real sem `data_corte`) e `test_layout_als` (o logo `data/assets/logo_als.png` não existe no worktree). Depois de incluir a coluna Situação, os testes afetados foram rodados de novo: `test_sem_primeiro_envio`, `test_fabric_colar`, `test_fabric_run` e `test_fabric_guard`, com 124 passed. O JavaScript embutido passou no `node --check`. A página não foi aberta num navegador automatizado, porque não há Playwright na máquina.
