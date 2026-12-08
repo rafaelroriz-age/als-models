@@ -701,7 +701,7 @@ Tarefa T45 do BACKLOG.md (concluída em 11/11/2026). Ver dev.alertas e backtest_
 ```
 
 ### T46 · Potencial com família de equipamento e critério validado com o negócio
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** T47
 - **Ambiente:** humano
@@ -749,7 +749,7 @@ Tarefa T48 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, src/backtest/compa
 ```
 
 ### T49 · Diagnóstico de segmento no Fabric (campos candidatos e cruzamento com laboratório)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @analista-dados
 - **Depende:** T48
 - **Ambiente:** humano
@@ -1776,7 +1776,7 @@ Tarefa T122 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 
 ```
 
 ### T91 · Aceite da entrega final (03/12)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** T90, T96, T103
 - **Ambiente:** humano
@@ -2046,7 +2046,7 @@ Tarefa T140 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T141 · Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** T142
 - **Ambiente:** humano
@@ -2162,7 +2162,7 @@ Tarefa T148 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3, docs_fabric/37 R2
 ```
 
 ### T149 · Potencial: medir o efeito da v9 (−19,5% no total) antes de mudar qualquer número
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @cientista-dados
 - **Depende:** T147
 - **Ambiente:** offline
