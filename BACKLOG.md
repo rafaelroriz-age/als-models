@@ -2102,7 +2102,7 @@ Tarefa T144 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T145 · Onboarding de clientes que compraram e não enviaram (Max)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** —
 - **Ambiente:** offline
