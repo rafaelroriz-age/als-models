@@ -4,7 +4,8 @@
 Filtros (listas com busca, como os slicers do Power BI: cada lista mostra só o que tem dado nos demais filtros):
 laboratório principal, segmento, classe do cliente, porte, alerta, prioridade (T113), ação sugerida e cliente. Seções: visão geral
 (KPIs e série mensal realizado × previsão com faixa), mês corrente (se houver leitura diária), segmentos e
-laboratórios, mapa de calor por mês, potencial e % Achieved, clientes para agir e cenários (se houver).
+laboratórios, mapa de calor por mês, potencial e % do potencial atingido, clientes para agir e cenários (se houver).
+Textos e rótulos em português claro, pelo glossário único (`glossario`, T136): sem estrangeirismo nem jargão.
 
 Entrada única (`ler_tabelas`): no Fabric, as tabelas Gold `<schema_gold>.als_fc_*` por Spark SQL (só o último corte);
 local ou sem Gold, os parquets do contrato em `Files/als_oilmodel/saida/`. Obrigatório: `forecast_consumo` (níveis
@@ -35,7 +36,7 @@ import pandas as pd
 
 from src.models.calibracao import razoes_total
 from src.pipeline.laboratorio import ROTULO_SEM_LAB, unificar_rotulos_lab
-from src.serving import avisos, layout_als, medidas, totais_relatorio, viz_als
+from src.serving import avisos, glossario, layout_als, medidas, totais_relatorio, viz_als
 from src.serving.contrato import contrato
 from src.serving.relatorio_executivo_js import JS
 
@@ -58,10 +59,8 @@ MESES_HIST = 36          # meses de histórico no payload (mais o horizonte da p
 MANTER = "Manter acompanhamento"
 SEM_LAB = ROTULO_SEM_LAB          # T119: um rótulo só, definido em src/pipeline/laboratorio.py
 SEM_PAIS = "sem país"
-CLASSES = {"recorrente": "Recorrente", "nao_recorrente_ativo": "Não recorrente ativo", "novo": "Novo",
-           "reativado": "Reativado", "churn": "Parado (churn)",
-           "zerado": "Zerado (3+ meses sem amostra)"}
-ALERTAS = {"queda": "Queda > 20%", "sem_envio": "Sem envio"}
+CLASSES = glossario.CLASSES       # T136: os mesmos rótulos nos 4 relatórios
+ALERTAS = glossario.ALERTAS
 SEM_ALERTA = "Sem alerta"
 PRIORIDADES = {"alta": "Alta", "media": "Média", "baixa": "Baixa", "inativo": "Inativo (12 meses sem amostra)",
                "manter": "Manter"}   # T113 (resumo_cliente.priorizar)
@@ -324,7 +323,7 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     pos_cli = {c: i for i, c in enumerate(cl["cliente_id"])}
 
     segs = sorted(set(cl["seg"]) | set(seg_s["segmento"].astype(str)), key=lambda x: x.lower())
-    dims: dict[str, list[str]] = {"seg": segs}
+    dims: dict[str, list[str]] = {"seg": [glossario.segmento(s) for s in segs]}   # T136: "Sem segmento" no filtro
     cli_cols: dict[str, list] = {}
     for k in ("pais", "lab", "classe", "porte", "alerta", "pri", "acao"):
         ordem = None
@@ -407,7 +406,7 @@ def _cenarios(c: pd.DataFrame | None) -> list | None:
     if c is None or c.empty:
         return None
     c = c.sort_values(["nivel", "segmento", "horizonte_meses", "tipo_variacao", "variacao_pct"])
-    return [[str(r.segmento), int(r.horizonte_meses), str(r.tipo_variacao), _f(r.variacao_pct, 3), _f(r.consumo_base_p50),
+    return [[glossario.segmento(r.segmento), int(r.horizonte_meses), str(r.tipo_variacao), _f(r.variacao_pct, 3), _f(r.consumo_base_p50),
              _f(r.consumo_cenario_p50), _f(r.delta_amostras), _f(r.delta_faturamento, 0)] for r in c.itertuples()]
 
 
@@ -468,10 +467,12 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
         "<div class='filter-grid' id='filter-grid'></div><div class='notice' id='aviso-fonte' hidden></div></div>",
         "<div id='loading'>Carregando dados…</div>",
         "<section id='sec-geral' hidden><h2>Visão geral</h2>"
-        "<div class='purpose'><b>Como ler.</b> Previsão = cenário central (p50) dos próximos meses; faixa provável = "
-        f"p10 a p90 ({layout_als.esc(medidas.frase_cobertura(tabelas.get('cobertura_calibrada')))}). Realizado = "
-        "amostras coletadas; os 12 meses são os últimos meses já lançados (o mês que ainda está chegando fica fora). "
-        "% Achieved = realizado de 12 meses ÷ potencial da frota (benchmark de clientes parecidos). "
+        "<div class='purpose'><b>Como ler.</b> <b>Previsão</b> é o cenário provável dos próximos meses. A "
+        f"<b>{glossario.FAIXA}</b> vai do cenário baixo ao alto: "
+        f"{layout_als.esc(medidas.frase_cobertura(tabelas.get('cobertura_calibrada')))}. <b>Realizado</b> são as "
+        "amostras coletadas nos últimos 12 meses já lançados (o mês que ainda está chegando fica fora). "
+        f"<b>{glossario.PCT_POTENCIAL}</b> é o realizado dividido pelo que a frota comportaria se o cliente coletasse "
+        "como os melhores clientes parecidos. "
         f"{layout_als.esc(_como_comparar(p['cmp3']))}</div>"
         + (f"<div class='notice'>{layout_als.esc(saz)} Vale para o total, sem filtro.</div>" if saz else "")
         + "<div class='kpi-row' id='kpis'></div>"
@@ -483,13 +484,13 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
                       + _bloco("g-dia", "Ritmo do mês por segmento", "", "", 320) + "</section>")
     secoes += [
         "<section id='sec-seg' hidden><h2>Segmentos e laboratórios</h2>"
-        + _bloco("g-seg", "Por segmento", "", _seg("seg", [("amostras", "Amostras"), ("pa", "% Achieved")]))
-        + _bloco("g-lab", "Por laboratório", "", _seg("lab", [("amostras", "Amostras"), ("pa", "% Achieved")]))
+        + _bloco("g-seg", "Por segmento", "", _seg("seg", [("amostras", "Amostras"), ("pa", PCT)]))
+        + _bloco("g-lab", "Por laboratório", "", _seg("lab", [("amostras", "Amostras"), ("pa", PCT)]))
         + _bloco("g-heat", "Consumo por mês", "", _seg("heat", [("seg", "Segmento"), ("lab", "Laboratório"),
                                                                  ("cli", "Cliente")]), 420) + "</section>",
-        "<section id='sec-pot' hidden><h2>Potencial e % Achieved</h2>"
-        + _bloco("g-faixas", "Clientes por faixa de % Achieved", "", "", 300)
-        + _bloco("g-gap", "Maior potencial não capturado", "", "", 420) + "</section>",
+        "<section id='sec-pot' hidden><h2>Potencial da frota</h2>"
+        + _bloco("g-faixas", f"Clientes por {glossario.PCT_POTENCIAL}", "", "", 300)
+        + _bloco("g-naocap", "Clientes com mais potencial não capturado", "", "", 420) + "</section>",
         "<section id='sec-cli' hidden><h2>Clientes para agir</h2>"
         + _bloco("g-acoes", "Ações sugeridas", "", "", 300)
         + "<figure class='chart-block'><div class='chart-head'><figcaption>Lista de clientes</figcaption>"
@@ -501,7 +502,8 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
         secoes.append("<section id='sec-cen' hidden><h2>E se? Cenários</h2>"
                       + _bloco("g-cen", "Efeito de variações da frota e das coletas", "",
                                _seg("cen", [("3", "3 meses"), ("6", "6 meses"), ("12", "12 meses")]), 340) + "</section>")
-    secoes.append("<footer>Fonte: " + layout_als.esc(fonte or "tabelas als_fc_*") + f" · modelo {layout_als.esc(p['versao'])}"
+    secoes.append("<footer>Fonte: <code>" + layout_als.esc(fonte or "tabelas als_fc_*") + "</code> · versão "
+                  f"<code>{layout_als.esc(p['versao'].split('+')[-1])}</code>"
                   " · laboratório = laboratório principal do cliente (o que mais processou amostras dele em 12 meses)."
                   "</footer>")
     meta = {"corte": p["corte"]}
@@ -515,12 +517,15 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
                                  tabelas.get("forecast_consumo"), tabelas.get("acompanhamento_diario"))), scripts=scripts, capa_meta=capa)
 
 
+PCT = glossario.ROTULOS_JS["pct_pot"]     # rótulo curto (botões e colunas)
+
+
 def _como_comparar(modo: str) -> str:
     """T128: a mesma comparação da previsão de 3 meses do técnico (medidas.comparacao_3m)."""
     if modo == "ritmo":
-        return ("O modelo do total não tem sazonalidade: a previsão de 3 meses é comparada com o ritmo recente (média "
-                "mensal dos 12 meses × 3), não com o mesmo período do ano anterior. O realizado de 12 meses é comparado "
-                "com os 12 meses anteriores.")
+        return ("A previsão do total não muda de um mês para o outro, por isso os 3 próximos meses são comparados com "
+                "o ritmo recente (média mensal dos últimos 12 meses × 3), não com o ano anterior. O realizado de 12 meses "
+                "é comparado com os 12 meses anteriores.")
     if modo == "igual":
         return ("A previsão repete o mesmo período do ano anterior. O realizado de 12 meses é comparado com os 12 "
                 "meses anteriores.")

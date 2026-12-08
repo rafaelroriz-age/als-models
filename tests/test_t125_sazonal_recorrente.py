@@ -59,7 +59,7 @@ def test_consumo_tecnico_avisa_sazonalidade_com_meses_maduros():
     assert saz["media"] == pytest.approx(f["media_12m"]) == pytest.approx((3 * 62_000 + 9 * 80_000) / 12)
     assert [m["mes_aa"] for m in saz["meses"]] == list(pd.date_range("2025-12-01", periods=3, freq="MS"))
     av = aviso_consumo(f)
-    assert av and "dez/25" in av and "dez/26" in av and "abaixo do p50" in av and "Sazonalidade" in av
+    assert av and "dez/25" in av and "dez/26" in av and "abaixo da previsão" in av and "Sazonalidade" in av
     assert "62,0 mil" in av and "78,0 mil" in av
     assert av in cuidados(f)
     h = relatorio.html({"forecast_consumo": _fc()}, extras={"completude": COMP, "hoje": HOJE})
@@ -113,9 +113,9 @@ def test_vendas_aviso_sazonal_usa_o_helper_comum(tab_vendas):  # noqa: F811
 
 def test_vendas_tecnico_explica_recorrente_do_forecast27(tab_vendas):  # noqa: F811
     h = relatorio_vendas.html_tecnico(tab_vendas)
-    assert "Classes de cliente (Forecast 27)" in h
+    assert "Classes de cliente (planilha comercial)" in h   # T136
     vc = tab_vendas["vendas_classes"]
     n = int(vc.loc[vc["classe"] == "recorrente", "clientes"].sum())
     frase = relatorio_vendas.frase_recorrente(tab_vendas)
-    assert frase and f"{n} cliente" in frase and "Forecast 27" in frase and "S360" in frase
+    assert frase and f"{n} cliente" in frase and "planilha comercial" in frase and "S360" in frase
     assert html.escape(frase) in h

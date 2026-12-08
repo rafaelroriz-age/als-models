@@ -56,7 +56,7 @@ def test_executivo_lab_sem_rotulos_iguais_ignorando_caixa(tabelas):
 
 def test_tecnico_tem_backtest_h1_e_limitacoes(tabelas):
     h = relatorio_vendas.html_tecnico(tabelas)
-    for txt in ("Componentes do total", "Backtest da regra", "Limitações", "Ponte e cobertura", "EBIT fora"):
+    for txt in ("Componentes do total", "Teste no passado da regra", "Limitações", "Ponte e cobertura", "EBIT fora"):
         assert txt in h, txt
     assert "CLIENTE SECRETO" not in h
 
@@ -102,7 +102,7 @@ def test_tecnico_classes_em_percentual_e_fora_do_escopo_no_backtest(tabelas):
     sem_pares = {**tabelas, "backtest_vendas": tabelas["backtest_vendas"].drop(columns=["realizado_total"])}
     assert "realizado fora do escopo" not in relatorio_vendas.html_tecnico(sem_pares)    # tolera a ausência (antes da T111)
     h = relatorio_vendas.html_tecnico({**sem_pares, "backtest_vendas_metricas": btm.assign(pct_fora_escopo=0.05)})
-    assert "realizado fora do escopo" in h and "5,0%" in h[h.index("<h2>Backtest da regra"):]
+    assert "realizado fora do escopo" in h and "5,0%" in h[h.index("<h2>Teste no passado da regra"):]
 
 
 def test_sem_forecast_e_entrada_invalida(tabelas):
@@ -143,9 +143,9 @@ def test_d44_aviso_de_escopo_no_tecnico_e_no_executivo(tabelas):
     bt = tabelas["backtest_vendas"]
     assert {"realizado_total", "pct_fora_escopo"} <= set(bt.columns)      # vem do backtest da T111
     av = relatorio_vendas.aviso_escopo(tabelas)
-    assert av and "novos e reativados" in av and "D3" in av
+    assert av and "novos e reativados" in av and "D3" not in av   # T136: sem sigla no texto do executivo
     tec = relatorio_vendas.html_tecnico(tabelas)
-    sec = tec[tec.index("<h2>Backtest da regra"):]
+    sec = tec[tec.index("<h2>Teste no passado da regra"):]
     assert "fora do escopo" in sec and "viés contra o total" in sec and "realizado (base)" in sec
     assert av.split(":")[0] in tec
     exe = relatorio_vendas.html_executivo(tabelas)
@@ -187,7 +187,7 @@ def test_t120_filtro_rateia_o_churn_e_bate_com_o_total(tabelas):
         assert soma == pytest.approx(p["total"][k], rel=1e-6, abs=0.05), k
     assert sum(p["total"]["churn"]) > 0
     exe = relatorio_vendas.html_executivo({**tabelas, "forecast_vendas": fv})
-    assert "o churn é só do total" not in exe and "churn rateado" in exe
+    assert "o churn é só do total" not in exe and "G.perda+' rateada pela base" in exe   # T136
 
 
 def test_t120_aviso_de_sazonalidade_quando_o_mes_do_ano_anterior_foi_baixo(tabelas):

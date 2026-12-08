@@ -9,6 +9,8 @@ R3: previsão de 3 e 12 meses com faixa e comparação com o ano anterior, mês 
 (recorrente, não recorrente, churn) e filtros combináveis de segmento, país e laboratório principal, que recalculam
 cartões, gráficos e tabelas. R4: ponte e cobertura, H1 (oportunidades do Zoho), R$ por amostra, classes, componentes, backtest da regra
 e limitações. HTML estável (mesma entrada → mesmo texto). Sem nome de cliente: só agregados.
+T136: textos e rótulos pelo glossário único (`glossario`): sem estrangeirismo nos dois e sem jargão no executivo; a
+planilha "Forecast 27" aparece uma vez só em cada relatório, entre parênteses ("planilha comercial (Forecast 27)").
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.serving import avisos, layout_als, totais_relatorio, viz_als
+from src.serving import avisos, glossario, layout_als, totais_relatorio, viz_als
 from src.serving.relatorio_executivo import SEM_LAB, SEM_PAIS, rotulos_lab
 from src.serving.relatorio_html import _kpi, _sec, _tab_html
 from src.serving.relatorio_texto import _mes, _mil, _n, _pct
@@ -32,6 +34,12 @@ FILTROS = (("seg", "Segmento"), ("pais", "País"), ("lab", "Laboratório"))
 COLS = (("p10", "faturamento_p10"), ("p50", "faturamento_p50"), ("p90", "faturamento_p90"), ("rec", "recorrente_base"),
         ("nrec", "nao_recorrente"), ("churn", "churn"))
 C = viz_als.CORES
+COMPONENTES = glossario.COMPONENTES      # T136: rótulos dos componentes da previsão (mesmos nos 4 relatórios)
+_PARAMETROS = {"alvo": "base", "entidades": "clientes", "receita": "receita (R$)",
+               "receita_por_amostra": "R$ por amostra", "mediana_por_entidade": "mediana por cliente (R$)"}
+_CLASSES_COLS = {"receita_12m": "receita 12 meses (R$)", "receita_mensal": "receita mensal (R$)",
+                 "pct_receita": "% da receita", "em_escopo": "na previsão"}
+_BACKTEST_COLS = {"horizonte": "meses à frente", "wape": "erro (WAPE)", "bias_pct": "viés", "cobertura": "cobertura da faixa"}
 
 
 class EntradaInvalida(ValueError):
@@ -143,14 +151,15 @@ def _payload(t: dict) -> dict:
         r = [None if pd.isna(ini) or p < ini else _f(x) for p, x in zip(v["periodo"], v["faturamento"])]
         hist = {"m": [f"{p:%Y-%m-%d}" for p in v["periodo"]], "r": r,
                 "inicio": None if pd.isna(ini) else f"{ini:%Y-%m-%d}"}
-    return {"m": [f"{pd.Timestamp(p):%Y-%m-%d}" for p in meses], "dims": dims,
+    rotulos = {k: ([glossario.segmento(x) for x in v] if k == "seg" else v) for k, v in dims.items()}   # T136
+    return {"m": [f"{pd.Timestamp(p):%Y-%m-%d}" for p in meses], "dims": rotulos,
             "filtros": [{"key": k, "label": r} for k, r in FILTROS if len(dims[k]) > 1],
             "total": series(fv[fv["nivel"] == "total"]),
             "ss": [{"seg": pos["seg"][s], **series(g, 2)} for s, g in seg.groupby(nomes_seg, sort=True)],
             "cubo": cubo, "hist": hist}
 
 
-_JS = r"""<script>(function(){const D=window.ALS_VENDAS,A=window.ALS,C=A.C,esc=A.esc,fi=A.fmtInt;
+_JS = r"""<script>(function(){const D=window.ALS_VENDAS,A=window.ALS,C=A.C,G=A.G,esc=A.esc,fi=A.fmtInt;
 const K=['p10','p50','p90','rec','nrec','churn'],CHAVES=['seg','pais','lab'],sel={},widgets=[];
 CHAVES.forEach(k=>sel[k]=new Set());
 const casa=(l,f,fora)=>CHAVES.every(k=>k===fora||!f[k].size||f[k].has(l[k]));
@@ -165,12 +174,12 @@ const porCliente=()=>sel.pais.size>0||sel.lab.size>0;
 const descricao=()=>D.filtros.filter(f=>sel[f.key].size).map(f=>f.label+': '+[...sel[f.key]].map(v=>D.dims[f.key][v]).join(', ')).join(' · ');
 function grafico(o){const tr=[],x=D.m;
  if(!filtrado()&&D.hist.m)tr.push({type:'scatter',mode:'lines+markers',name:'realizado',x:D.hist.m,y:D.hist.r,line:{color:C.real,width:2},marker:{size:4}});
- tr.push({type:'scatter',mode:'lines',name:'p10',x,y:o.p10,line:{width:0},showlegend:false,hoverinfo:'skip'});
- tr.push({type:'scatter',mode:'lines',name:'faixa p10–p90',x,y:o.p90,fill:'tonexty',fillcolor:C.faixa,line:{width:0}});
- tr.push({type:'scatter',mode:'lines+markers',name:'previsão (p50)',x,y:o.p50,line:{color:C.prev,width:2,dash:'dash'},marker:{size:4}});
+ tr.push({type:'scatter',mode:'lines',name:G.baixo,x,y:o.p10,line:{width:0},showlegend:false,hoverinfo:'skip'});
+ tr.push({type:'scatter',mode:'lines',name:G.faixa,x,y:o.p90,fill:'tonexty',fillcolor:C.faixa,line:{width:0}});
+ tr.push({type:'scatter',mode:'lines+markers',name:'previsão',x,y:o.p50,line:{color:C.prev,width:2,dash:'dash'},marker:{size:4}});
  A.draw('g-prev',tr,A.layout({height:360,margin:{l:80,r:20,t:10,b:40},xaxis:{type:'date',tickformat:'%b/%y'},yaxis:{title:{text:'R$'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}));
- const cp=[{type:'bar',name:'recorrente (Forecast 27)',x,y:o.rec,marker:{color:C.navy}},{type:'bar',name:'não recorrente ativo',x,y:o.nrec,marker:{color:C.claro}}];
- if(o.churn.some(v=>v>0))cp.push({type:'bar',name:'churn (perda)',x,y:o.churn.map(v=>-v),marker:{color:C.bad}});
+ const cp=[{type:'bar',name:'base recorrente',x,y:o.rec,marker:{color:C.navy}},{type:'bar',name:'não recorrente ativo',x,y:o.nrec,marker:{color:C.claro}}];
+ if(o.churn.some(v=>v>0))cp.push({type:'bar',name:G.perda,x,y:o.churn.map(v=>-v),marker:{color:C.bad}});
  A.draw('g-comp',cp,A.layout({height:320,barmode:'relative',margin:{l:80,r:20,t:10,b:40},xaxis:{type:'date',tickformat:'%b/%y'},yaxis:{title:{text:'R$'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}));}
 function tabela(id,k,titulo){const el=document.getElementById(id);
  const linhas=D.dims[k].map((nome,v)=>{if(sel[k].size&&!sel[k].has(v))return null;const o=calc({...sel,[k]:new Set([v])});
@@ -186,7 +195,7 @@ function desenhar(){const o=calc(sel),f=filtrado();
  kf.innerHTML=f?cartao('Faturamento previsto · 3 meses',o,3)+cartao('Faturamento previsto · 12 meses',o,12):'';
  grafico(o);tabela('tab-seg','seg','segmento');tabela('tab-pais','pais','país');tabela('tab-lab','lab','laboratório');
  document.getElementById('rec-nota').textContent=!f?'Mostrando o total.':'Filtros: '+descricao()
-  +(porCliente()?'. Soma dos clientes filtrados, com o churn rateado pela base de cada cliente.':'.')
+  +(porCliente()?'. Soma dos clientes filtrados, com a '+G.perda+' rateada pela base de cada cliente.':'.')
   +' Realizado, mês corrente e R$ por amostra aparecem só sem filtro.';}
 // listas com busca; cada uma mostra só o que tem valor sob os outros filtros
 function disponiveis(k){const s=new Set(D.cubo.filter(l=>casa(l,sel,k)).map(l=>l[k]));
@@ -238,10 +247,10 @@ def aviso_escopo(t: dict) -> str | None:
     b_base, fora, b_tot = float(btm["bias_pct"].mean()), float(fe["pct_fora_escopo"].mean()), float(
         fe["bias_total_pct"].mean())
     lado = "acima" if b_tot < 0 else "abaixo"
-    return (f"A previsão cobre só a base de clientes (recorrentes e não recorrentes ativos) e é plana mês a mês: "
-            f"no backtest, dentro da base ela errou {_pct(b_base, 1, True)} em média; novos e reativados, fora da "
-            f"previsão por regra (D3), foram ~{_pct(fora)} do faturamento. Contra o faturamento total o viés foi "
-            f"{_pct(b_tot, 1, True)}, então o realizado tende a ficar {lado} do p50.")
+    return (f"A previsão cobre só a base de clientes (recorrentes e não recorrentes ativos) e é plana mês a mês. "
+            f"No {glossario.TESTE_PASSADO}, dentro da base, ela errou {_pct(b_base, 1, True)} em média; novos e "
+            f"reativados, que ficam fora da previsão, foram ~{_pct(fora)} do faturamento. Contra o faturamento total, "
+            f"o desvio foi {_pct(b_tot, 1, True)}: o realizado tende a ficar {lado} da previsão.")
 
 
 LIMIAR_SAZONAL = avisos.LIMIAR_SAZONAL     # T120; T125: definido no helper comum
@@ -265,7 +274,7 @@ def aviso_sazonal(t: dict, limiar: float = LIMIAR_SAZONAL) -> str | None:
     partes = [f"{_mes(m['mes_aa'])} faturou {_r(m['real_aa'])} ({_pct(m['desvio'], 0, True)} sobre a média), contra "
               f"{_r(m['prev'])} previstos para {_mes(m['mes'])}" for m in saz["meses"]]
     return (f"Sazonalidade: a previsão é plana mês a mês, mas {'; '.join(partes)}. A média dos últimos 12 meses é "
-            f"{_r(saz['media'])}; nesses meses o realizado tende a ficar {saz['lado']} do p50.")
+            f"{_r(saz['media'])}; nesses meses o realizado tende a ficar {saz['lado']} da previsão.")
 
 
 def frase_recorrente(t: dict) -> str | None:
@@ -274,7 +283,7 @@ def frase_recorrente(t: dict) -> str | None:
     if vc is None or not len(vc) or "classe" not in vc:
         return None
     n = int(vc.loc[vc["classe"].astype(str) == "recorrente", "clientes"].sum())
-    return (f"\"Recorrente\" aqui é a classe do {avisos.ORIGEM_CLASSE['vendas']}, calculada sobre o faturamento do "
+    return (f"\"Recorrente\" aqui é a classe da {avisos.ORIGEM_CLASSE['vendas']}, calculada sobre o faturamento do "
             f"Protheus: {n} clientes faturaram em pelo menos 6 dos últimos 12 meses, o último nos últimos 90 dias. "
             f"No relatório de consumo, \"recorrente\" é a classe do {avisos.ORIGEM_CLASSE['consumo']} (mesma regra "
             "sobre as amostras), com outro universo de clientes: os dois números não se comparam.")
@@ -289,11 +298,11 @@ def frase_churn(t: dict) -> str | None:
     tot, ch = fv[fv["nivel"] == "total"], vc[vc["classe"].astype(str) == "churn"]
     if not len(tot) or not len(ch):
         return None
-    return (f"Dois churns, duas bases: R$ {_mil(tot['churn'].iloc[0])} por mês, no componente do total, é a perda "
-            f"esperada (média histórica do Forecast 27, descontada da base); R$ {_mil(ch['receita_mensal'].sum())} "
-            f"por mês, na tabela de classes, é o que os {_n(ch['clientes'].sum())} clientes que já pararam faturaram "
-            "nos últimos 12 meses, divididos por 12. Um é a perda prevista, o outro o que já pararam: não se somam "
-            "nem se comparam.")
+    return (f"Duas perdas, duas bases. R$ {_mil(tot['churn'].iloc[0])} por mês é a perda esperada com "
+            f"{glossario.CLIENTES_PERDIDOS} (média histórica da {glossario.PLANILHA}, descontada da base). "
+            f"R$ {_mil(ch['receita_mensal'].sum())} por mês é o que os {_n(ch['clientes'].sum())} clientes que já "
+            "pararam faturavam (últimos 12 meses ÷ 12, tabela de classes). Uma é previsão; a outra, o que já parou: "
+            "não se somam nem se comparam.")
 
 
 def comparacao_12m(t: dict) -> dict | None:
@@ -342,7 +351,7 @@ def _leitura_base(c: dict | None) -> str:
     if not c or c["var_escopo"] is None:
         return ""
     return (f"{_pct(c['var_escopo'], 1, True)} vs {_r(c['real_escopo'])} da mesma base (sem novos, reativados e "
-            "parados, D3)")
+            "parados)")
 
 
 def _ano_anterior(vm: pd.DataFrame | None, meses: list[pd.Timestamp]) -> float | None:
@@ -412,9 +421,11 @@ def html_executivo(t: dict, fonte: str = "") -> str:
         filtro,
         _sec("Visão geral", "<p class='muted' id='rec-nota'></p><div class='kpi-row' id='kpi-total'>" + "".join(cards)
              + "</div><div class='kpi-row' id='kpi-filtro' hidden></div><div class='purpose'><b>Como ler</b><ol>"
-             "<li>Previsão = regra do Forecast 27 calculada dos dados: base dos clientes recorrentes e não recorrentes "
-             "ativos menos a perda média com churn. Novos e reativados ficam fora (D3).</li>"
-             "<li>Faixa p10–p90: quanto a regra errou nos últimos 12 meses (backtest), aplicada à previsão.</li>"
+             f"<li>Previsão = regra da {glossario.PLANILHA_NOME}, calculada com os dados: faturamento dos clientes "
+             "recorrentes e não recorrentes ativos, menos a perda média com clientes perdidos. Novos e reativados "
+             "ficam fora.</li>"
+             f"<li>{glossario.FAIXA.capitalize()}: o quanto a regra errou nos últimos 12 meses "
+             f"({glossario.TESTE_PASSADO}), aplicado à previsão.</li>"
              + (f"<li>{_h.escape(aviso_escopo(t))}</li>" if aviso_escopo(t) else "")
              + (f"<li>{_h.escape(aviso_sazonal(t))}</li>" if aviso_sazonal(t) else "") +
              "<li>Use os filtros para combinar segmento, país e laboratório principal do cliente. O realizado aparece só "
@@ -422,18 +433,18 @@ def html_executivo(t: dict, fonte: str = "") -> str:
              + (f"<li>{_h.escape(nota_sem)}</li>" if nota_sem else "")
              + (f"<li>{_h.escape(nota_hist)}</li>" if nota_hist else "") + "</ol></div>", "sec-geral"),
         _sec("Previsão mensal", viz_als.figura("g-prev", "Faturamento mensal: realizado e previsão", [],
-                                                nota="R$ por mês; faixa laranja = p10 a p90")
-             + viz_als.figura("g-comp", "Componentes da previsão", [], nota="recorrente + não recorrente − churn",
-                              altura=320)),
+                                                nota=f"R$ por mês; área laranja = {glossario.FAIXA}")
+             + viz_als.figura("g-comp", "Componentes da previsão", [],
+                              nota=f"base recorrente + não recorrente − {glossario.PERDA_CLIENTES}", altura=320)),
         _sec("Por segmento", "<div class='scroll' id='tab-seg'></div>"),
         _sec("Por país", "<div class='scroll' id='tab-pais'></div><p class='muted'>Soma dos clientes de cada país (país "
-             "pelo S360, T53). O faturamento vem do Protheus (Brasil, em R$): países sem ponte com o Protheus aparecem "
-             "sem valor ou não aparecem.</p>"),
+             "pelo cadastro do S360). O faturamento vem do Protheus (Brasil, em R$): países sem ligação com o Protheus "
+             "aparecem sem valor ou não aparecem.</p>"),
         _sec("Por laboratório", "<div class='scroll' id='tab-lab'></div><p class='muted'>Laboratório = o que mais "
              "processou amostras do cliente em 12 meses; todo o faturamento do cliente conta nele.</p>"),
     ]
-    corpo.append(f"<footer>Fonte: {_h.escape(fonte or 'tabelas als_fc_* da Gold')}. EBIT fora (sem fonte, D2)."
-                 "</footer>")
+    corpo.append(f"<footer>Fonte: <code>{_h.escape(fonte or 'tabelas als_fc_* da Gold')}</code>. Sem EBIT: não há "
+                 "fonte de custo.</footer>")
     dados = "<script>window.ALS_VENDAS=" + viz_als._json(pay) + ";</script>"
     return layout_als.pagina("Vendas · executivo", "".join(corpo), eyebrow="ALS OilModel · vendas",
                              data=f"Corte {corte:%d/%m/%Y}", head=_head(t, fv),
@@ -450,8 +461,8 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
     cob = t.get("cobertura") or {}
     li = lambda xs: "<ul class='tight'>" + "".join(f"<li>{x}</li>" for x in xs) + "</ul>"  # noqa: E731
     corpo = ["<header class='top'><div class='eyebrow'>ALS OilModel · vendas (KPI 2) · técnico</div>"
-             f"<h1>Forecast de faturamento · corte {corte:%d/%m/%Y}</h1><div class='chips'>"
-             f"<span class='chip neutral'>modelo {_h.escape(versao)}</span></div></header>"]
+             f"<h1>Previsão de faturamento · corte {corte:%d/%m/%Y}</h1><div class='chips'>"
+             f"<span class='chip neutral'>versão do modelo <code>{_h.escape(versao)}</code></span></div></header>"]
     if cob:
         corpo.append(_sec("Ponte e cobertura", li([
             f"Faturamento de 12 meses: {_r(cob.get('faturamento_12m'))}; amostras: {_mil(cob.get('amostras_12m'))}.",
@@ -460,12 +471,13 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
             f"CFOP excluídos (remessas): {_r(cob.get('cfop_excluido_12m'))} em 12 meses."])))
         itens = itens_h1(cob)
         if itens:
-            corpo.append(_sec("H1 · oportunidades do Zoho", li(itens)))
+            corpo.append(_sec("H1 · oportunidades do Zoho (hipótese 1: dupla contagem)", li(itens)))
     comp = tot.assign(mês=[_mes(p) for p in tot["periodo"]])
     comp = comp[[c for c in ("mês", "recorrente_base", "nao_recorrente", "churn", "var_mercado", "faturamento_p10",
                              "faturamento_p50", "faturamento_p90") if c in comp]]   # componente ausente não derruba
-    corpo.append(_sec("Componentes do total (Forecast 27)", _tab_html(comp) + (
-        f"<p class='muted'>{_h.escape(frase_churn(t))}</p>" if frase_churn(t) else "")))
+    comp = comp.rename(columns=COMPONENTES)
+    corpo.append(_sec("Componentes do total", f"<p class='muted'>Regra da {glossario.PLANILHA_NOME}: base recorrente "
+                      f"+ não recorrente − {glossario.PERDA_CLIENTES} + variação de mercado.</p>" + _tab_html(comp)))
     for nome, titulo in (("vendas_parametros", "R$ por amostra (12 meses)"),
                          ("vendas_classes", f"Classes de cliente ({avisos.ORIGEM_CLASSE['vendas']})")):
         df = t.get(nome)
@@ -475,6 +487,11 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
                 df = df.assign(pct_receita=df["pct_receita"].map(_pct_auto))
             if "em_escopo" in df:
                 df = df.assign(em_escopo=df["em_escopo"].map(lambda v: "—" if pd.isna(v) else ("sim" if v else "não")))
+            if "classe" in df:               # T136: rótulos do glossário
+                df = df.assign(classe=df["classe"].map(lambda v: glossario.CLASSES.get(str(v), str(v))))
+            if "alvo" in df:
+                df = df.assign(alvo=df["alvo"].map(lambda v: {"analise": "análise"}.get(str(v), str(v))))
+            df = df.rename(columns={**_PARAMETROS, **_CLASSES_COLS})
             nota = " ".join(x for x in (frase_recorrente(t), frase_churn(t)) if x) if nome == "vendas_classes" else None
             corpo.append(_sec(titulo, _tab_html(df) + (f"<p class='muted'>{_h.escape(nota)}</p>" if nota else "")))
     btm = t.get("backtest_vendas_metricas")
@@ -498,7 +515,7 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
         fig = ""
         if bt is not None and len(bt):
             b = bt[bt["h"] == 1].assign(periodo=lambda x: pd.to_datetime(x["periodo"])).sort_values("periodo")
-            fig = viz_als.figura("g-bt", "Backtest (1 mês à frente): previsto × realizado", [
+            fig = viz_als.figura("g-bt", f"{glossario.TESTE_PASSADO.capitalize()} (1 mês à frente): previsto × realizado", [
                 {"type": "scatter", "mode": "lines+markers", "name": "realizado (base)" if "realizado_total" in b
                  else "realizado", "x": [f"{p:%Y-%m-%d}" for p in b["periodo"]],
                  "y": [_f(v) for v in b["realizado"]], "line": {"color": C["navy"]}},
@@ -508,14 +525,18 @@ def html_tecnico(t: dict, fonte: str = "") -> str:
                 {"type": "scatter", "mode": "lines+markers", "name": "previsto", "x": [f"{p:%Y-%m-%d}" for p in b["periodo"]],
                  "y": [_f(v) for v in b["previsto"]], "line": {"dash": "dash"}}],
                 {"xaxis": {"type": "date", "tickformat": "%b/%y"}, "yaxis": {"title": {"text": "R$"}}}, altura=300)
-        corpo.append(_sec("Backtest da regra", _tab_html(tab) + fig + "<p class='muted'>Rolling origin nos 12 meses "
-                          "anteriores ao corte; a faixa p10–p90 usa os quantis 10 e 90 de realizado ÷ previsto.</p>"))
+        corpo.append(_sec(f"{glossario.TESTE_PASSADO.capitalize()} da regra", _tab_html(tab.rename(columns=_BACKTEST_COLS))
+                          + fig + "<p class='muted'>Origem móvel nos 12 meses anteriores ao corte: a cada mês, a regra "
+                          "prevê os meses seguintes só com o que se sabia até ali. WAPE = "
+                          f"{glossario.SIGLAS['WAPE']}. A faixa provável (p10–p90) usa os quantis 10 e 90 de realizado "
+                          "÷ previsto.</p>"))
     corpo.append(_sec("Limitações", li([
         "EBIT fora: não há fonte de custo (D2).",
         aviso_escopo(t) or "Novos e reativados fora do escopo (D3); a previsão é da base atual.",
         *([aviso_sazonal(t)] if aviso_sazonal(t) else []),
-        "Churn é uma perda agregada: rateado entre segmentos pela base de cada um e fora do nível cliente da Gold; "
-        "no executivo, o filtro por país/laboratório rateia o churn do total pela base de cada cliente (T120).",
+        f"A {glossario.PERDA_CLIENTES} é agregada: rateada entre segmentos pela base de cada um e fora do nível "
+        "cliente da Gold; no executivo, o filtro por país/laboratório rateia a perda do total pela base de cada "
+        "cliente (T120).",
         "Faturamento do Protheus (Brasil, em R$). Clientes de Chile, México, Tchéquia e Turquia sem ponte com o "
         "Protheus não têm faturamento aqui (H7, consultas 9–11 do doc 27).",
         "Variação de mercado = 0 (sem fonte automática)."])))

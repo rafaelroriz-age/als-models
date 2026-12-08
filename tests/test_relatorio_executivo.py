@@ -58,7 +58,7 @@ def test_pagina_no_padrao_da_referencia(tabelas):
     assert h.startswith("<!DOCTYPE html>") and 'class="app-header"' in h and 'id="print-cover"' in h
     assert viz_als.head() in h and "window.ALS" in h          # Plotly embutido (T97) + base comum
     assert "class='filter-bar'" in h and "id='filter-grid'" in h            # painel de filtros com busca
-    for sec in ("Visão geral", "Mês corrente", "Segmentos e laboratórios", "Potencial e % Achieved", "Clientes para agir"):
+    for sec in ("Visão geral", "Mês corrente", "Segmentos e laboratórios", "Potencial da frota", "Clientes para agir"):
         assert f">{sec}</h2>" in h, sec
     assert "DecompressionStream" in h and len(h) - len(viz_als.head()) < 2_000_000   # dados; o Plotly embutido (T97) soma ~4,7 MB
 

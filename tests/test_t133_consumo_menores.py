@@ -34,7 +34,7 @@ def test_texto_nao_liga_gap_ao_percentual_liquido():
     f = relatorio.resumo({"pct_achieved": _pa()})["fatos"]
     f.update(real_12m_pa=450.0, pot_12m_pa=750.0)
     txt = " ".join(frases_resumo(f))
-    assert "% Achieved" in txt and "Somando só os clientes abaixo" in txt
+    assert "% do potencial atingido" in txt and "clientes abaixo da referência" in txt   # T136
     assert "líquido" in txt
 
 

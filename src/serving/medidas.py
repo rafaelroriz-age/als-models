@@ -96,10 +96,10 @@ def frase_cobertura(cob: pd.DataFrame | None) -> str:
         pd.to_numeric(cob["cobertura_calibrada"], errors="coerce").dropna()
     alvo = f"{COBERTURA_DECLARADA * 100:.0f}%"
     if not len(s):
-        return f"a cobertura medida no backtest não veio nesta rodada (alvo {alvo})"
+        return f"a medida de quantas vezes ela acertou não veio nesta rodada (alvo {alvo})"  # T136: sem estrangeirismo
     a, b = (f"{v * 100:.0f}%" for v in (s.min(), s.max()))
     faixa = a if a == b else f"{a} a {b}"
-    return f"cobriu o realizado em {faixa} dos casos no backtest (alvo {alvo})"
+    return f"no teste no passado, ela cobriu o realizado em {faixa} dos casos (alvo {alvo})"   # T136
 
 
 @dataclass(frozen=True)

@@ -1,9 +1,13 @@
 """Texto do relatório das saídas (src/serving/relatorio.py): formatação pt-BR e a narrativa em linguagem de negócio
-(Em resumo, Como chegamos aqui, Cuidados de leitura), a partir dos `fatos` calculados em `relatorio.resumo`."""
+(Em resumo, Como chegamos aqui, Cuidados de leitura), a partir dos `fatos` calculados em `relatorio.resumo`.
+T136: português claro, com os rótulos do glossário único (`glossario`); as siglas do técnico (p10/p50/p90, WAPE, G4,
+G5) são explicadas na primeira vez."""
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+
+from src.serving import glossario
 
 MESES_PREV = 6
 TOP = 10
@@ -107,9 +111,10 @@ def nota_sem_sazonalidade(f: dict) -> str:
     """Nota da tabela mensal (seção 3) quando a previsão não tem sazonalidade."""
     if not f.get("sem_sazonalidade"):
         return ""
-    return (f"Previsão sem sazonalidade: o modelo do total (`{_modelo_total(f.get('modelo'))}`) prevê o mesmo volume "
-            "todo mês. A coluna do mesmo mês do ano anterior mostra a sazonalidade do ano passado; a variação não é "
-            "crescimento esperado. Compare a previsão com o ritmo recente (média dos últimos 12 meses fechados).")
+    return (f"Previsão sem sazonalidade: o modelo do total ({glossario.modelo(_modelo_total(f.get('modelo')))}) prevê "
+            "o mesmo volume todo mês. A coluna do mesmo mês do ano anterior mostra a sazonalidade do ano passado; a "
+            "variação não é crescimento esperado. Compare a previsão com o ritmo recente (média dos últimos 12 meses "
+            "fechados).")
 
 
 def _alerta_conf(f: dict) -> int:
@@ -121,9 +126,7 @@ def _incompletos(f: dict) -> str:
     return ", ".join(f"{_mes(m['mes'])} (~{_pct(m['fracao'])} lançado)" for m in f.get("meses_incompletos") or [])
 
 
-_DESCR = {"ingenuo_sazonal": "repete o mesmo mês do ano anterior", "media_movel_3": "média dos últimos 3 meses",
-          "media_movel_12": "média dos últimos 12 meses", "theta": "Theta (tendência amortecida + sazonalidade)",
-          "tsb": "TSB (consumo intermitente)", "lgbm": "LightGBM global (aprende com todas as séries ao mesmo tempo)"}
+_DESCR = {"lgbm": f"{glossario.MODELO_ML} (aprende com todas as séries ao mesmo tempo)"}   # demais: glossario.modelo
 
 
 def _tendencia(f: dict) -> float:
@@ -153,7 +156,7 @@ def como_ler(f: dict) -> list[str]:
         pot = (f"Nos últimos 12 meses foram {_mil(f['real_12m_pa'])} amostras de {_mil(f['pot_12m_pa'])} possíveis "
                f"({_pct(f['real_12m_pa'] / f['pot_12m_pa'])}).")
     else:
-        pot = "O potencial não veio nesta execução, então o % Achieved fica vazio."
+        pot = f"O potencial não veio nesta execução, então o {glossario.PCT_POTENCIAL} fica vazio."
     n_cli = f.get("n_clientes")
     if f.get("alertas") is not None and n_cli:
         quando = f"Em {_mes(f['alerta_mes'])}" if f.get("alerta_mes") is not None else "Neste corte"
@@ -176,8 +179,10 @@ def como_ler(f: dict) -> list[str]:
     else:
         cli = "A tabela por cliente não veio nesta execução."
     return [
-        f"**Previsão**: o número do meio (p50) é o mais provável e a **faixa** (p10 a p90) é onde o real deve cair. {prev}",
-        f"**Potencial** é o que a frota comportaria; **% Achieved** é o consumo real dividido pelo potencial. {pot}",
+        f"**Previsão**: o cenário provável (p50) é o número do meio; a **{glossario.FAIXA}** vai do cenário baixo (p10) "
+        f"ao alto (p90) e é onde o real deve cair. {prev}",
+        f"**Potencial** é o que a frota comportaria; **{glossario.PCT_POTENCIAL}** é o consumo real dividido pelo "
+        f"potencial. {pot}",
         "**Alerta**: queda de mais de 20% contra o mesmo mês do ano anterior"
         + (f", por {_alerta_conf(f)} meses seguidos" if _alerta_conf(f) > 1 else "") + f". {ale}",
         f"**Sem segmento**: cliente sem segmento no cadastro comercial. {seg}",
@@ -190,7 +195,7 @@ def frases_resumo(f: dict) -> list[str]:
     s = []
     if f.get("n_3m"):
         txt = (f"**Próximos {f['n_3m']} meses ({_mes(f['ini_3m'])} a {_mes(f['fim_3m'])}): cerca de "
-               f"{_mil(f['prev_3m'])} amostras** (cenário central), numa faixa provável de "
+               f"{_mil(f['prev_3m'])} amostras** (cenário provável), numa faixa provável de "
                f"{_faixa(f['prev_3m_p10'], f['prev_3m_p90'])}.")
         if _ingenuo(f):
             txt += " É o mesmo volume do mesmo período do ano anterior: o modelo desta versão repete o ano anterior."
@@ -218,14 +223,15 @@ def frases_resumo(f: dict) -> list[str]:
     if not _vazio(f.get("pot_12m_pa")) and f.get("pot_12m_pa"):
         pa = f["real_12m_pa"] / f["pot_12m_pa"]
         txt = (f"**Potencial: a frota ativa comportaria {_mil(f['pot_12m_pa'])} amostras/ano; o realizado é "
-               f"{_pct(pa)} disso (% Achieved)**, um valor líquido: clientes acima do potencial compensam os abaixo. "
-               f"Somando só os clientes abaixo do benchmark, o espaço não capturado é de "
+               f"{_pct(pa)} disso ({glossario.PCT_POTENCIAL})**. É um valor líquido: clientes acima do potencial "
+               f"compensam os abaixo. Só nos clientes abaixo da {glossario.REFERENCIA}, o {glossario.NAO_CAPTURADO} é de "
                f"{_mil(f.get('gap_total'))} amostras/ano (soma, cliente a cliente, de potencial − realizado).")
         if f.get("gap_segmentos_top3"):
-            txt += " O espaço se concentra em " + ", ".join(f"{k} ({_pct(v)})" for k, v in f["gap_segmentos_top3"]) + "."
+            txt += " Ele se concentra em " + ", ".join(f"{glossario.segmento(k)} ({_pct(v)})"
+                                                       for k, v in f["gap_segmentos_top3"]) + "."
         s.append(txt)
     elif f.get("clientes_pa") is not None:
-        s.append("**Potencial ainda não calculado nesta execução** (% Achieved vazio).")
+        s.append(f"**Potencial ainda não calculado nesta execução** ({glossario.PCT_POTENCIAL} vazio).")
     if f.get("alertas"):
         segs = ", ".join(f"{k} ({v})" for k, v in f.get("alerta_seg_top", {}).items())
         k, m = _alerta_conf(f), pd.Timestamp(f["alerta_mes"])
@@ -235,13 +241,14 @@ def frases_resumo(f: dict) -> list[str]:
                f"{conf}, somando {_mil(f['alerta_perda'])} amostras a menos em {_mes(m)}; mais frequentes em {segs}.")
         if f.get("alertas_sem_envio"):
             txt += (f" Outros {f['alertas_sem_envio']} clientes grandes não mandaram amostra em {_mes(m)} "
-                    "(`sem_envio`): checar atraso ou cadastro antes de tratar como perda.")
+                    "(alerta \"sem envio\"): checar atraso ou cadastro antes de tratar como perda.")
         s.append(txt)
     elif f.get("alertas") == 0:
         s.append("Nenhum cliente com queda acima de 20% "
                  + (f"em {_mes(f['alerta_mes'])}." if f.get("alerta_mes") is not None else "no último mês fechado."))
     s += confiabilidade(f)
-    s.append(f"Validação do contrato das saídas (G4): **{'aprovada' if f['g4_ok'] else 'REPROVADA'}** "
+    s.append(f"Validação do formato das saídas (G4: colunas, tipos e chaves): "
+             f"**{'aprovada' if f['g4_ok'] else 'REPROVADA'}** "
              f"({f['g4_total'] - f['g4_falhas']}/{f['g4_total']} checagens).")
     return s
 
@@ -256,28 +263,29 @@ def como_chegamos(f: dict) -> list[str]:
                    "segmento), lidos sem alterar nada no lakehouse. Ficam de fora amostras excluídas, avulsas (sem "
                    "equipamento cadastrado) e datas implausíveis.")
     out.append("**Cliente:** clientes do S360 com o mesmo CNPJ raiz no Zoho viram um cliente só; o segmento vem do "
-               "Zoho. Cliente sem segmento no Zoho aparece como `sem_segmento`.")
+               f"Zoho. Cliente sem segmento no Zoho aparece como \"{glossario.SEM_SEGMENTO}\".")
     if _ingenuo(f):
-        out.append(f"**Previsão (modelo `{f.get('modelo', '—')}`):** para cada cliente, equipamento e segmento, o "
-                   "cenário central de cada mês é o realizado do mesmo mês do ano anterior; a faixa provável (p10 a "
-                   "p90) vem de quanto essa entidade variou de um ano para o outro. É a régua mínima: o modelo do "
-                   "backtest (notebook als_52) só entra se errar menos que ela.")
+        out.append(f"**Previsão ({glossario.modelo(f.get('modelo', '—'))}):** para cada cliente, equipamento e "
+                   "segmento, o cenário provável de cada mês é o realizado do mesmo mês do ano anterior; a faixa "
+                   "provável vem de quanto ele variou de um ano para o outro. É a régua mínima: outro modelo só entra "
+                   f"se errar menos que ela no {glossario.TESTE_PASSADO} (notebook als_52).")
     else:
-        por = "; ".join(f"{k}: {_DESCR.get(v, v)}" for k, v in
+        por = "; ".join(f"{k}: {_DESCR.get(v) or glossario.modelo(v)}" for k, v in
                         (x.split("=") for x in str(f.get("modelo", "")).split(",") if "=" in x))
-        out.append(f"**Previsão:** em cada nível, o modelo que errou menos no backtest (cortes passados comparados com o "
-                   f"que aconteceu) sem aumentar o viés. {por}. A faixa p10–p90 foi calibrada no backtest para "
-                   "conter o realizado em 80% dos casos.")
+        out.append(f"**Previsão:** em cada nível, o modelo que errou menos no {glossario.TESTE_PASSADO} (prever meses "
+                   f"passados e comparar com o que aconteceu) sem aumentar o viés. {por}. A faixa provável foi ajustada "
+                   "nesse teste para conter o realizado em 80% dos casos.")
     out.append("**Potencial (KPI 1 Potencial):** quantas amostras a frota ativa (equipamentos com coleta nos últimos "
                "12 meses) faria se cada cliente amostrasse como os 25% melhores clientes parecidos (mesmo segmento, "
                "família de equipamento e porte de frota). A faixa vem da reamostragem desses clientes parecidos. "
-               "**% Achieved** = realizado dos últimos 12 meses ÷ potencial anual (decisão D6).")
+               f"**{glossario.PCT_POTENCIAL}** = realizado dos últimos 12 meses ÷ potencial anual (decisão D6).")
     mes = _mes(f["alerta_mes"]) if f.get("alerta_mes") is not None else "o último mês fechado"
     k = _alerta_conf(f)
     conf = (f" e também nos {k - 1} meses anteriores ({k} meses seguidos; a confirmação corta os falsos positivos "
             "de um mês só)" if k > 1 else "")
-    out.append(f"**Alertas:** `queda` = cliente com coleta em {mes} mais de 20% abaixo do mesmo mês do ano "
-               f"anterior (RN-05){conf}; `sem_envio` = cliente que mandou 0 ou 1 amostra em {mes}. Só clientes com "
+    out.append(f"**Alertas:** **queda** = cliente com coleta em {mes} mais de 20% abaixo do mesmo mês do ano "
+               f"anterior (regra de negócio RN-05){conf}; **sem envio** = cliente que mandou 0 ou 1 amostra em {mes}. "
+               "Só clientes com "
                "base de pelo menos 50 amostras, para tirar o ruído dos pequenos. **Borda:** alerta só se a queda passa de "
                "20,0% (20,0% exatos não alertam); a regra roda na série completada pela defasagem de lançamento, e a "
                "queda mostrada é a do realizado observado, então um cliente com −20,6% observado pode ficar fora se, "
@@ -295,7 +303,7 @@ def aviso_sazonal(f: dict) -> str | None:
     partes = [f"{_mes(m['mes_aa'])} teve {_mil(m['real_aa'])} amostras ({_pct(m['desvio'], 0, True)} sobre a média), "
               f"contra {_mil(m['prev'])} previstas para {_mes(m['mes'])}" for m in saz["meses"]]
     return (f"**Sazonalidade:** a previsão não repete o padrão do ano: {'; '.join(partes)}. A média dos 12 meses "
-            f"fechados é {_mil(saz['media'])}; nesses meses o realizado tende a ficar {saz['lado']} do p50.")
+            f"fechados é {_mil(saz['media'])}; nesses meses o realizado tende a ficar {saz['lado']} da previsão.")
 
 
 def frase_recorrente(f: dict) -> str | None:
@@ -304,27 +312,27 @@ def frase_recorrente(f: dict) -> str | None:
     if n is None:
         return None
     return (f"**\"Recorrente\" aqui é a classe do S360:** {_n(n)} clientes mandaram amostra em pelo menos 6 dos "
-            "últimos 12 meses, a última nos últimos 90 dias. No relatório de vendas, \"recorrente\" é a classe do "
-            "Forecast 27 (mesma regra sobre o faturamento do Protheus), com outro universo de clientes: os dois "
-            "números não se comparam.")
+            "últimos 12 meses, a última nos últimos 90 dias. No relatório de vendas, \"recorrente\" é a classe da "
+            f"{glossario.PLANILHA_NOME}, com a mesma regra sobre o faturamento do Protheus e outro universo de "
+            "clientes: os dois números não se comparam.")
 
 
 def cuidados(f: dict) -> list[str]:
     """Limitações que o leitor precisa ter em mente, calculadas a partir das saídas."""
     c = []
     if f.get("share_sem_segmento", 0) >= 0.10:
-        c.append(f"**{_pct(f['share_sem_segmento'])} da previsão está em `sem_segmento`** (clientes sem segmento no "
-                 "Zoho). Os números por segmento subestimam os segmentos reais; completar o cadastro no Zoho melhora "
-                 "a leitura e o benchmark de potencial.")
+        c.append(f"**{_pct(f['share_sem_segmento'])} da previsão está em \"{glossario.SEM_SEGMENTO}\"** (clientes sem "
+                 "segmento no Zoho). Os números por segmento subestimam os segmentos reais; completar o cadastro no "
+                 f"Zoho melhora a leitura e a {glossario.REFERENCIA} de potencial.")
     tend = _tendencia(f)
     if _ingenuo(f) and not _vazio(tend) and abs(tend) >= 0.03:
         c.append(f"**A previsão não acompanha a tendência:** o realizado dos últimos 12 meses ficou {_pct(tend, 1, True)} "
-                 "contra os 12 anteriores, mas o modelo desta versão repete o ano anterior. O modelo do backtest (T15) "
-                 "precisa capturar essa tendência para ser adotado.")
+                 "contra os 12 anteriores, mas o modelo desta versão repete o ano anterior. Um modelo novo só é "
+                 f"adotado se captar essa tendência no {glossario.TESTE_PASSADO}.")
     if f.get("sem_sazonalidade"):
-        txt = (f"**Previsão sem sazonalidade:** o modelo do total (`{_modelo_total(f.get('modelo'))}`) prevê o mesmo "
-               "volume todo mês, por isso o resumo compara a previsão com o ritmo recente (média dos 12 meses "
-               "fechados), não com o ano anterior.")
+        txt = (f"**Previsão sem sazonalidade:** o modelo do total ({glossario.modelo(_modelo_total(f.get('modelo')))}) "
+               "prevê o mesmo volume todo mês, por isso o resumo compara a previsão com o ritmo recente (média dos 12 "
+               "meses fechados), não com o ano anterior.")
         if not _vazio(f.get("var_aa_min")) and not _vazio(f.get("var_aa_max")):
             txt += (f" Na seção 3, a variação contra o mesmo mês do ano anterior vai de {_pct(f['var_aa_min'], 1, True)} "
                     f"a {_pct(f['var_aa_max'], 1, True)} só porque a previsão é plana e o ano passado não foi.")
@@ -333,8 +341,8 @@ def cuidados(f: dict) -> list[str]:
     if saz:
         c.append(saz)
     if not _vazio(f.get("faixa_media")) and f["faixa_media"] >= 0.2:
-        c.append(f"**A faixa provável é larga (±{_pct(f['faixa_media'])} do cenário central, em média).** Use o cenário "
-                 "central para planejar e a faixa como alerta de risco.")
+        c.append(f"**A faixa provável é larga (±{_pct(f['faixa_media'])} do cenário provável, em média).** Use o "
+                 "cenário provável para planejar e a faixa como alerta de risco.")
     fr = f.get("fracao_ultimo")
     inc = f.get("meses_incompletos") or []
     if inc:
@@ -374,17 +382,18 @@ def cuidados(f: dict) -> list[str]:
                  "\"Como acertamos\": não é a previsão que a gestão tinha no início do mês.")
     if f.get("clientes_com_pot") is not None:
         if f["clientes_com_pot"] == 0:
-            c.append("**Potencial vazio:** esta execução não calculou o potencial; % Achieved e não capturado ficam em branco.")
+            c.append(f"**Potencial vazio:** esta execução não calculou o potencial; {glossario.PCT_POTENCIAL} e "
+                     f"{glossario.NAO_CAPTURADO} ficam em branco.")
         else:
             txt = ("**Potencial é referência, não meta:** é o ritmo dos 25% melhores clientes parecidos. Cliente "
-                   "acima de 100% já amostra mais que o benchmark. O critério (quantil 75%) ainda será validado "
+                   "acima de 100% já amostra mais que a referência. O critério dos 25% melhores ainda será validado "
                    "com o negócio.")
             acima = f.get("seg_acima_100") or []
             if acima:
-                lst = ", ".join(f"{k} ({_pct(v)})" for k, v in acima[:8]) + (
+                lst = ", ".join(f"{glossario.segmento(k)} ({_pct(v)})" for k, v in acima[:8]) + (
                     f" e mais {len(acima) - 8}" if len(acima) > 8 else "")
-                txt += (f" Segmentos acima de 100%: {lst}. Neles o benchmark fica abaixo do que já se faz, o não "
-                        "capturado conta 0 e o potencial deve ser lido com cautela.")
+                txt += (f" Segmentos acima de 100%: {lst}. Neles a referência fica abaixo do que já se faz, o "
+                        f"{glossario.NAO_CAPTURADO} conta 0 e o potencial deve ser lido com cautela.")
             c.append(txt)
     if f.get("alerta_zero"):
         c.append(f"**{f['alerta_zero']} alertas de queda têm mês atual com 0–1 amostra**: pode ser atraso de envio ou "
@@ -392,25 +401,26 @@ def cuidados(f: dict) -> list[str]:
     rec = frase_recorrente(f)
     if rec:
         c.append(rec)
-    fora = [x for x, falta in (("métricas de backtest (rodar o notebook als_52)", not f.get("venc")),
+    fora = [x for x, falta in ((f"medidas do {glossario.TESTE_PASSADO} (rodar o notebook als_52)", not f.get("venc")),
                                 ("previsão de vendas/faturamento (KPI 2)", not f.get("tem_vendas")),
-                                ("churn de compartimento (depende de horímetro)", True)) if falta]
+                                ("compartimentos que deixam de ser amostrados (depende de horímetro)", True)) if falta]
     c.append(f"**Fora desta versão:** {', '.join(fora[:-1]) + ' e ' + fora[-1] if len(fora) > 1 else fora[0]}.")
     return c
 
 
 def confiabilidade(f: dict) -> list[str]:
-    """Quão confiável é a previsão: erro do modelo adotado no backtest e das previsões dos meses anteriores."""
+    """Quão confiável é a previsão: erro do modelo adotado no teste no passado e das previsões dos meses anteriores."""
     s = []
-    for v in f.get("venc", []):
-        txt = (f"**Confiabilidade ({v['nivel']}):** no backtest, `{v['modelo']}` errou {_pct(v['wape_medio'], 1)} "
-               "(WAPE médio de 1 a 6 meses à frente)")
+    for i, v in enumerate(f.get("venc", [])):
+        txt = (f"**Confiabilidade ({v['nivel']}):** {_pct(v['wape_medio'], 1)} de erro no {glossario.TESTE_PASSADO}, "
+               f"de 1 a 6 meses à frente ({glossario.modelo(v['modelo'])}")
+        txt += f"; WAPE, {glossario.SIGLAS['WAPE']})" if i == 0 else "; WAPE)"
         if v.get("wape_baseline") and v["modelo"] != v.get("baseline"):
-            txt += f", contra {_pct(v['wape_baseline'], 1)} da régua `{v['baseline']}`"
+            txt += f", contra {_pct(v['wape_baseline'], 1)} da régua ({glossario.modelo(v['baseline'])})"
         s.append(txt + ".")
     s += f.get("explica_niveis") or []   # T135: candidato recusado (G3/viés), régua por nível, ingênuo sazonal
     if f.get("cob_frase"):
-        s.append(f"**Faixa p10–p90 calibrada:** {f['cob_frase']}.")   # T128: medidas.frase_cobertura
+        s.append(f"**Faixa provável:** {f['cob_frase']}.")   # T128: medidas.frase_cobertura
     for e in f.get("erro_snap", []):
         s.append(f"**Como acertamos:** a previsão feita em {_mes(e['corte'])} para {_mes(e.get('mes', e['corte']))} errou "
                  f"{_pct(e['wape'], 1)} no nível {e['nivel']} (viés {_pct(e['bias_pct'], 1, True)}).")

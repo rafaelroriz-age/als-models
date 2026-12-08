@@ -7,8 +7,8 @@ página, paleta validada da referência, layout base, locale pt-BR e ajuste de l
   §D.3), lida do pacote Python `plotly` instalado (no Fabric e local), para o relatório abrir com gráficos sem internet
   e sem depender da CDN liberada no proxy (≈ 4,7 MB por arquivo). Sem o pacote, cai para a CDN (`HEAD`).
   `para_notebook(html)` troca o Plotly embutido pela CDN só para exibir no notebook (`displayHTML`), sem pesar a saída.
-- `JS_BASE` define `window.ALS` (formatação, `draw`, `layout`, gráficos estáticos e impressão) e precisa vir antes
-  dos scripts de cada relatório.
+- `JS_BASE` define `window.ALS` (formatação, `draw`, `layout`, gráficos estáticos, impressão e `G`, os rótulos do
+  glossário único, T136) e precisa vir antes dos scripts de cada relatório.
 - `figura(...)` monta um bloco de gráfico estático (traços e layout em JSON, desenhados no carregamento): é o que o
   relatório técnico usa. O executivo desenha os mesmos blocos pelo JS, a partir dos filtros.
 Se a biblioteca não carregar, cada gráfico mostra o aviso no lugar e as tabelas continuam legíveis.
@@ -19,6 +19,8 @@ import html as _h
 import json
 import re
 from functools import lru_cache
+
+from src.serving import glossario
 
 PLOTLY_URL = "https://cdn.plot.ly/plotly-2.35.2.min.js"
 HEAD = f'<script src="{PLOTLY_URL}" charset="utf-8"></script>'   # fallback sem o pacote `plotly`
@@ -73,7 +75,8 @@ def _json(obj) -> str:
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
 
 
-JS_BASE = "<script>window.ALS=(function(){'use strict';const C=" + _json(CORES) + r""";
+JS_BASE = ("<script>window.ALS=(function(){'use strict';const C=" + _json(CORES) + ",G="
+           + json.dumps(glossario.ROTULOS_JS, ensure_ascii=False) + r""";
 const LOC='pt-BR',MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const ok=v=>v!=null&&isFinite(v);
 const fmtInt=v=>ok(v)?Math.round(v).toLocaleString(LOC):'—';
@@ -109,7 +112,7 @@ window.addEventListener('beforeprint',()=>plots().forEach(el=>{const h=(el._full
 const b=el.closest('.chart-block');if(b)b.classList.toggle('print-tall',h+PRINT_EXTRA>PRINT_H);Plotly.relayout(el,{width:PRINT_W});}));
 window.addEventListener('afterprint',()=>plots().forEach(el=>Plotly.relayout(el,{width:null}).then(()=>Plotly.Plots.resize(el))));}
 function iniciar(){if(window.Plotly){registerLocale();setupPrint();}renderStatic();}
-return {C,ok,fmtInt,fmtPct,esc,mesAno,fmtData,layout,draw,gunzipJson,iniciar,MES};})();</script>"""
+return {C,G,ok,fmtInt,fmtPct,esc,mesAno,fmtData,layout,draw,gunzipJson,iniciar,MES};})();</script>""")
 
 
 def figura(pid: str, titulo: str, traces: list[dict], layout: dict | None = None, nota: str = "",

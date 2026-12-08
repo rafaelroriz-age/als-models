@@ -2,12 +2,13 @@
 
 Mesmo desenho da referência `relatorio_entrada_producao.html`: os dados vêm compactados na página, cada filtro é uma
 lista com busca e chips, as listas mostram só o que tem dado nos demais filtros (como os slicers do Power BI) e todos
-os gráficos e KPIs são recalculados a cada mudança. Depende de `window.ALS` (src/serving/viz_als.JS_BASE).
+os gráficos e KPIs são recalculados a cada mudança. Depende de `window.ALS` (src/serving/viz_als.JS_BASE); os rótulos
+comuns aos 4 relatórios vêm de `window.ALS.G` (glossário único, src/serving/glossario.py, T136).
 """
 
 JS = r"""
 (function(){'use strict';
-const A=window.ALS,C=A.C,esc=A.esc,fi=A.fmtInt,fp=A.fmtPct,ok=A.ok;
+const A=window.ALS,C=A.C,G=A.G,esc=A.esc,fi=A.fmtInt,fp=A.fmtPct,ok=A.ok;
 let D,N,M,LAST,I_MANTER,I_SEM_AL,I_ALTA,I_INAT,PRI_COM;
 const sel={};
 const modo={serie:'mes',seg:'amostras',lab:'amostras',heat:'seg',lista:'pri',cen:'12'};
@@ -91,12 +92,12 @@ function serie(st){
 // texto da faixa de uma janela de meses [lo, hi): calibrada, soma (com aviso) ou indisponível
 function faixaTxt(o,lo,hi){
   hi=Math.min(M,hi);let k=-1;for(let m=lo;m<hi;m++)if(o.sem[m]){k=m;break;}
-  if(k===lo)return 'sem faixa p10–p90 (o modelo não tem quantis nesses meses)';
-  if(k>lo)return `sem faixa p10–p90 a partir de ${A.mesAno(D.meses[k])}`;
+  if(k===lo)return 'sem faixa provável (o modelo não calcula cenário baixo e alto nesses meses)';
+  if(k>lo)return `sem faixa provável a partir de ${A.mesAno(D.meses[k])}`;
   const t=`${fi(soma(o.p10,lo,hi))}–${fi(soma(o.p90,lo,hi))}`;
   return o.calibrada?`faixa ${t}`:`soma das faixas ${t} (mais larga que a real)`;
 }
-// por categoria (segmento, laboratório ou cliente): realizado 12m e previsão 12m, e % Achieved dos clientes
+// por categoria (segmento, laboratório ou cliente): realizado 12m e previsão 12m, e % do potencial dos clientes
 function porCategoria(st,k){
   const n=k==='cli'?N:D.dims[k].length,r=new Float64Array(n),p=new Float64Array(n),rr=new Float64Array(n),pp=new Float64Array(n),tem=new Uint8Array(n);
   if(k==='seg'&&!st.porCliente){const S=D.ss,f=sel.seg,ic=D.ic;
@@ -131,7 +132,7 @@ function renderKpis(st,o){
     tile('Previsão próximos 3 meses',fi(p3),faixaTxt(o,ic,ic+3)+(c3?' · '+c3:'')),
     tile(`Previsão próximos ${nf} meses`,fi(p12),faixaTxt(o,ic,ic+12)+(nf===12&&cmp(p12,r12,'vs últimos 12 meses')?' · '+cmp(p12,r12,'vs últimos 12 meses'):'')),
     tile('Realizado últimos 12 meses',fi(r12),[T.fim12?`amostras até ${A.mesAno(T.fim12)}`:'amostras',cmp(r12,r12a,'vs 12 meses anteriores')].filter(x=>x).join(' · ')),
-    tile('% Achieved',fp(pa),pp?`potencial ${fi(pp)}/ano · ${fi(gap)} não capturadas nos clientes abaixo do potencial`:'sem potencial calculado',clsPa(pa)),
+    tile(G.pct_pot_longo,fp(pa),pp?`potencial ${fi(pp)}/ano · ${fi(gap)} não capturadas nos clientes abaixo do potencial`:'sem potencial calculado',clsPa(pa)),
     tile('Clientes',fi(nCli),`${fi(nAlta)} prioritários · ${fi(nAcao)} com ação · ${fi(nInat)} inativos`),
     tile('Clientes com alerta',fi(nAl),Object.entries(al).map(([a,n])=>`${fi(n)} ${a.toLowerCase()}`).join(' · ')||'nenhum',nAl?'warn':''),
   ].join('');
@@ -153,12 +154,12 @@ function renderSerie(st,o){
   const tr=[];
   if(pk.length){
     tr.push({type:'scatter',mode:'lines',x:pk,y:pk.map(k=>nul(P.get(k).p90)),line:{width:0},showlegend:false,hoverinfo:'skip'});
-    tr.push({type:'scatter',mode:'lines',x:pk,y:pk.map(k=>nul(P.get(k).p10)),name:'faixa provável (p10–p90)',fill:'tonexty',fillcolor:C.faixa,line:{width:0},hoverinfo:'skip'});}
+    tr.push({type:'scatter',mode:'lines',x:pk,y:pk.map(k=>nul(P.get(k).p10)),name:G.faixa,fill:'tonexty',fillcolor:C.faixa,line:{width:0},hoverinfo:'skip'});}
   tr.push({type:'scatter',mode:'lines+markers',name:'realizado',x:hk,y:hk.map(k=>H.get(k).v),line:{color:C.real,width:2.4},marker:{size:5},
     customdata:hk.map(k=>rotK(k)),hovertemplate:'<b>realizado</b><br>%{customdata}: %{y:,.0f}<extra></extra>'});
-  if(pk.length){const x=[...pk],y=pk.map(k=>P.get(k).p50),cd=pk.map(k=>{const p=P.get(k);return `${rotK(k)}: ${fi(p.p50)} `+(ok(p.p10)?`(faixa ${fi(p.p10)}–${fi(p.p90)})`:'(sem faixa p10–p90)');});
+  if(pk.length){const x=[...pk],y=pk.map(k=>P.get(k).p50),cd=pk.map(k=>{const p=P.get(k);return `${rotK(k)}: ${fi(p.p50)} `+(ok(p.p10)?`(faixa ${fi(p.p10)}–${fi(p.p90)})`:'(sem faixa provável)');});
     if(hk.length){const u=hk[hk.length-1];x.unshift(u);y.unshift(H.get(u).v);cd.unshift(`${rotK(u)}: ${fi(H.get(u).v)} (realizado)`);}
-    tr.push({type:'scatter',mode:'lines+markers',name:'previsão (p50)',x,y,customdata:cd,line:{color:C.prev,width:2.4,dash:'dash'},marker:{size:5},
+    tr.push({type:'scatter',mode:'lines+markers',name:'previsão',x,y,customdata:cd,line:{color:C.prev,width:2.4,dash:'dash'},marker:{size:5},
       hovertemplate:'<b>previsão</b><br>%{customdata}<extra></extra>'});}
   const kp=[...hk,...pk];
   if(kp.some(k=>POT.get(k)>0))tr.push({type:'scatter',mode:'lines',name:'potencial',x:kp,y:kp.map(k=>POT.get(k)),visible:'legendonly',
@@ -167,9 +168,9 @@ function renderSerie(st,o){
   A.draw('g-serie',hk.length||pk.length?tr:[],A.layout({height:360,margin:{l:70,r:20,t:10,b:40},shapes,
     xaxis:{type:'date',tickformat:g==='mes'?'%b/%y':'%b/%y',hoverformat:'%b/%Y'},yaxis:{title:{text:'amostras'}},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}));
   document.getElementById('g-serie-nota').textContent=(st.porCliente?'Soma dos clientes filtrados (com filtro de laboratório, classe, porte, alerta, ação ou cliente, vale a previsão de cada cliente). ':'Total dos segmentos selecionados (modelo adotado no nível segmento, o mesmo do relatório técnico). ')
-    +'Linha azul: realizado; tracejado laranja: previsão; área laranja: faixa provável ('+(o.calibrada?'calibrada no total pelo backtest'
-      :'soma das faixas '+(st.porCliente?'dos clientes':'dos segmentos')+': os quantis não se somam, então a área é mais larga que a faixa real do conjunto')
-    +').'+(o.sem.some(v=>v)?' Meses em que o modelo não tem p10–p90 ficam sem faixa.':'')+' O potencial aparece ao clicar na legenda: sem filtro de cliente é o potencial por segmento (anual ÷ 12, constante); com filtro de cliente é a soma dos clientes, que entram só a partir do primeiro mês de cada cliente, por isso começa mais baixo.';
+    +'Linha azul: realizado. Tracejado laranja: previsão. Área laranja: '+G.faixa+' ('+(o.calibrada?'ajustada no total pelo '+G.teste
+      :'soma das faixas '+(st.porCliente?'dos clientes':'dos segmentos')+': as faixas não se somam, então a área fica mais larga que a real')
+    +').'+(o.sem.some(v=>v)?' Meses sem cenário baixo e alto ficam sem faixa.':'')+' O potencial aparece ao clicar na legenda: sem filtro de cliente é o potencial por segmento (anual ÷ 12, constante); com filtro de cliente é a soma dos clientes, que entram só a partir do primeiro mês de cada cliente, por isso começa mais baixo.';
 }
 
 // ── barras horizontais por categoria ──
@@ -177,7 +178,7 @@ function barras(id,lista,k){
   const m=modo[k],h=Math.max(260,(m==='pa'?22:34)*lista.length+90);
   if(m==='pa'){const l=lista.filter(x=>ok(x.pa)).sort((a,b)=>b.pa-a.pa).slice(0,40).reverse(),y=l.map(x=>curto(x.nome,40));
     A.draw(id,l.length?[{type:'bar',orientation:'h',y,x:l.map(x=>x.pa),marker:{color:l.map(x=>corPa(x.pa))},text:l.map(x=>fp(x.pa)),textposition:'outside',cliponaxis:false,
-      customdata:l.map(x=>x.nome),hovertemplate:'<b>%{customdata}</b><br>% Achieved: %{x:.0%}<extra></extra>'}]:[],
+      customdata:l.map(x=>x.nome),hovertemplate:'<b>%{customdata}</b><br>'+G.pct_pot+': %{x:.0%}<extra></extra>'}]:[],
       A.layout({height:Math.max(260,22*l.length+90),showlegend:false,margin:{l:10,r:50,t:10,b:40},
       xaxis:{tickformat:'.0%',gridcolor:C.grade,rangemode:'tozero'},yaxis:{automargin:true,tickformat:'',rangemode:'normal'},
       shapes:[{type:'line',xref:'x',yref:'paper',x0:1,x1:1,y0:0,y1:1,line:{color:C.neutro,width:1,dash:'dot'}}]}),'Sem potencial calculado para os filtros selecionados.');
@@ -203,7 +204,7 @@ function renderHeat(st){
   const x=[];for(let m=lo;m<hi;m++)x.push(D.meses[m]);
   const nomes=vis.map(r=>rot(k,r.c)),y=nomes.map(s=>curto(s,34));
   const cd=vis.map(r=>x.map((_,j)=>(lo+j<ic?'realizado':'previsão')+' · '+A.mesAno(x[j])));
-  document.getElementById('g-heat-nota').textContent='Uma linha por item, do maior realizado em 12 meses para o menor; uma coluna por mês. À esquerda da linha tracejada, realizado; à direita, previsão (p50). Quanto mais escura a célula, mais amostras.'
+  document.getElementById('g-heat-nota').textContent='Uma linha por item, do maior realizado em 12 meses para o menor; uma coluna por mês. À esquerda da linha tracejada, realizado; à direita, previsão. Quanto mais escura a célula, mais amostras.'
     +(lst.length>MAX_LINHAS?` Mostrando os ${MAX_LINHAS} maiores de ${fi(lst.length)}; para ver outros, use os filtros.`:'');
   if(!vis.length){A.draw('g-heat',[],{});return;}
   A.draw('g-heat',[{type:'heatmap',x,y,z:vis.map(r=>x.map((_,j)=>r.a[lo+j]||null)),customdata:cd,colorscale:C.heat,zmin:0,xgap:1,ygap:1,hoverongaps:false,
@@ -218,7 +219,7 @@ function renderHeat(st){
       shapes:ic<M?[{type:'line',xref:'x',yref:'paper',x0:D.meses[ic],x1:D.meses[ic],y0:0,y1:1,line:{color:'#1A1A1A',width:1.5,dash:'dash'}}]:[]}));
 }
 
-// ── potencial e % Achieved ──
+// ── potencial e % do potencial atingido ──
 function renderPotencial(st){
   const F=[['abaixo de 50%',0,0.5,C.bad],['50% a 80%',0.5,0.8,C.warn],['80% a 100%',0.8,1,C.ok],['acima de 100%',1,Infinity,C.navy]];
   const n=[0,0,0,0],gap=[0,0,0,0],lst=[];
@@ -228,18 +229,18 @@ function renderPotencial(st){
   A.draw('g-faixas',tot?[{type:'bar',x:F.map(f=>f[0]),y:n,marker:{color:F.map(f=>f[3])},text:n.map(v=>`${fi(v)} (${fp(v/tot)})`),textposition:'outside',cliponaxis:false,
     customdata:gap.map(fi),hovertemplate:'%{x}: %{y:,.0f} clientes<br>potencial não capturado: %{customdata}<extra></extra>'}]:[],
     A.layout({height:300,showlegend:false,margin:{l:60,r:20,t:24,b:40},yaxis:{title:{text:'clientes'}}}),'Sem potencial calculado para os filtros selecionados.');
-  document.getElementById('g-faixas-nota').textContent='% Achieved = realizado de 12 meses ÷ potencial anual da frota do cliente. Abaixo de 50% é oportunidade comercial; acima de 100%, o cliente já coleta mais do que o benchmark.';
-  const top=lst.sort((a,b)=>b.g-a.g).slice(0,15).reverse(),y=top.map(x=>curto(D.cli.nome[x.i],40)),cd=top.map(x=>`${D.cli.nome[x.i]} · % Achieved ${fp(x.pa)}`);
-  A.draw('g-gap',top.length?[{type:'bar',orientation:'h',name:'realizado 12 meses',y,x:top.map(x=>x.r),customdata:cd,marker:{color:C.real},hovertemplate:'<b>%{customdata}</b><br>realizado: %{x:,.0f}<extra></extra>'},
+  document.getElementById('g-faixas-nota').textContent=G.pct_pot_longo+' = realizado de 12 meses ÷ potencial anual da frota do cliente. Abaixo de 50%: oportunidade comercial. Acima de 100%: o cliente já coleta mais que a '+G.referencia+'.';
+  const top=lst.sort((a,b)=>b.g-a.g).slice(0,15).reverse(),y=top.map(x=>curto(D.cli.nome[x.i],40)),cd=top.map(x=>`${D.cli.nome[x.i]} · ${G.pct_pot} ${fp(x.pa)}`);
+  A.draw('g-naocap',top.length?[{type:'bar',orientation:'h',name:'realizado 12 meses',y,x:top.map(x=>x.r),customdata:cd,marker:{color:C.real},hovertemplate:'<b>%{customdata}</b><br>realizado: %{x:,.0f}<extra></extra>'},
     {type:'bar',orientation:'h',name:'não capturado',y,x:top.map(x=>x.g),customdata:cd,marker:{color:C.claro},hovertemplate:'<b>%{customdata}</b><br>não capturado: %{x:,.0f}<extra></extra>'}]:[],
     A.layout({height:Math.max(260,26*top.length+90),barmode:'stack',margin:{l:10,r:20,t:10,b:40},
       xaxis:{gridcolor:C.grade,separatethousands:true,tickformat:',d'},yaxis:{automargin:true,tickformat:'',rangemode:'normal'},legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'}}),'Nenhum cliente abaixo do potencial nos filtros selecionados.');
-  document.getElementById('g-gap-nota').textContent='Os 15 clientes com mais amostras por ano entre o potencial da frota e o que coletam hoje (barra inteira = potencial anual).';
+  document.getElementById('g-naocap-nota').textContent='Os 15 clientes com mais amostras por ano entre o potencial da frota e o que coletam hoje (barra inteira = potencial anual).';
 }
 
 // ── clientes para agir ──
 const COLS=[['ord','#',1],['nome','Cliente'],['seg','Segmento'],['lab','Laboratório'],['classe','Classe (S360)'],['alerta','Alerta'],['pri','Prioridade'],['acao','Ação sugerida'],['jogo','Em jogo/ano',1],
-  ['r12','Realizado 12m',1],['v12','Var. 12m',1],['p3','Previsão 3m',1],['v3','vs ano ant.',1],['pa','% Achieved',1],['expl','Explicação']];
+  ['r12','Realizado 12m',1],['v12','Var. 12m',1],['p3','Previsão 3m',1],['v3','vs ano ant.',1],['pa',G.pct_pot,1],['expl','Explicação']];
 function renderClientes(st){
   const I_ACAO_INAT=D.dims.acao.findIndex(a=>a.startsWith('Inativo'));
   const cont=new Map();for(let i=0;i<N;i++)if(st.mask[i])cont.set(D.cli.acao[i],(cont.get(D.cli.acao[i])||0)+1);
@@ -273,7 +274,7 @@ function renderDia(st){
   if(!st.porCliente){const R=d.seg;for(let i=0;i<R.s.length;i++){if(sel.seg.size&&!sel.seg.has(R.s[i]))continue;add(seg(R.s[i]),R,i);if(sel.seg.size)add(t,R,i);}
     if(!sel.seg.size&&d.tot)add(t,d.tot,0);}
   else{const R=d.cli;for(let i=0;i<R.c.length;i++){const c=R.c[i];if(!st.mask[c])continue;add(t,R,i);add(seg(D.cli.seg[c]),R,i);}}
-  const sit=d.semproj?['curva de lançamento acima do teto de sanidade: o fechamento fica acima de '+fi(t.r)+', sem número ainda','']
+  const sit=d.semproj?['o mês ainda está chegando: fecha acima de '+fi(t.r)+'; aguardar as próximas leituras','']
     :t.p50?(t.proj<t.p10?['abaixo da faixa','bad']:t.proj>t.p90?['acima da faixa','warn']:['dentro da faixa','ok']):['sem previsão',''];
   document.getElementById('kpis-dia').innerHTML=[
     tile('Realizado no mês',fi(t.r),`até ${A.fmtData(d.leitura)} (${d.dias} de ${d.ndias} dias)`),
@@ -307,7 +308,7 @@ function renderCen(){
 function renderCharts(){const st=LAST,o=serie(st);
   renderKpis(st,o);renderSerie(st,o);renderDia(st);
   barras('g-seg',porCategoria(st,'seg'),'seg');barras('g-lab',porCategoria(st,'lab'),'lab');
-  document.getElementById('g-seg-nota').textContent='Realizado nos últimos 12 meses e previsão para os próximos 12, por segmento. Em "% Achieved": realizado ÷ potencial dos clientes do segmento (linha tracejada = 100%).';
+  document.getElementById('g-seg-nota').textContent='Realizado nos últimos 12 meses e previsão para os próximos 12, por segmento. Em "'+G.pct_pot+'": realizado ÷ potencial dos clientes do segmento (linha tracejada = 100%).';
   document.getElementById('g-lab-nota').textContent='Mesmo gráfico por laboratório principal do cliente (o laboratório que mais processou amostras dele em 12 meses).';
   renderHeat(st);renderPotencial(st);renderClientes(st);renderCen();
   document.querySelectorAll('.seg[data-seg]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.v===modo[s.dataset.seg])));}
