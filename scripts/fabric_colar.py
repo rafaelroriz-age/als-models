@@ -48,7 +48,9 @@ def _nb_autocontido(py: Path, doc: str) -> dict:
 
 def _nb_paises() -> dict:
     doc = ("# als_53_diagnostico_segmento_lab\n\nPor que só aparece o Brasil? Só leitura: laboratórios, funil por país e "
-           "CRM/ERP. Grava um JSON em `Files/als_oilmodel/saida/`. Não cria tabela (docs_fabric/27).")
+           "CRM/ERP (T52) e, no fim, o diagnóstico de segmento (T49: campos candidatos do Zoho e do S360 entre os clientes sem "
+           "segmento, concordância e cruzamento com laboratório e país). Grava JSON em `Files/als_oilmodel/saida/`. Não cria tabela "
+           "(docs_fabric/27, docs_fabric/20 §4).")
     return _nb_autocontido(PAISES, doc)
 
 
