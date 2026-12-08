@@ -57,17 +57,17 @@ def _res(vies_lgbm=0.12, vies_mm12=0.02):
 
 def test_tecnico_explica_rejeicao_do_lgbm_no_segmento_com_vies_de_cada_um():
     txt = " ".join(rb.explicacao_niveis(_res()))
-    assert "LightGBM" in txt and "viés" in txt
+    assert "modelo de aprendizado de máquina com faixa" in txt and "viés" in txt
     assert "17" in txt and "22" in txt
     assert "+12,0%" in txt and "+2,0%" in txt and "na régua" in txt
     assert "média dos últimos 12 meses" in txt and "média dos últimos 3 meses" in txt
 
 
 def test_explicacao_aparece_no_relatorio_e_some_sem_o_caso():
-    assert any("LightGBM" in f for f in rb.frases(_res()))
+    assert any("modelo de aprendizado de máquina com faixa" in f for f in rb.frases(_res()))
     res = _res()
     res["tabela"] = res["tabela"][res["tabela"]["modelo"] != "lgbm"]
-    assert not any("LightGBM" in f for f in rb.explicacao_niveis(res))
+    assert not any("modelo de aprendizado de máquina com faixa" in f for f in rb.explicacao_niveis(res))
 
 
 def test_ingenuo_sazonal_puro_e_o_pior_registrado_na_explicacao():
@@ -96,7 +96,7 @@ def _res_perde_h3():
 
 def test_explicacao_diz_o_horizonte_perdido_quando_o_motivo_e_o_g3():
     txt = " ".join(rb.explicacao_niveis(_res_perde_h3()))
-    assert "LightGBM" in txt and "h3" in txt and "25,0%" in txt and "24,0%" in txt
+    assert "modelo de aprendizado de máquina com faixa" in txt and "h3" in txt and "25,0%" in txt and "24,0%" in txt
     assert "+1,0%" in txt and "+5,0%" in txt
     assert "viés maior" not in txt
 
@@ -106,7 +106,7 @@ def test_explicacao_aceita_backtest_metricas_do_contrato():
     r = _res()
     bm = r["tabela"].assign(segmento="todos")
     txt = " ".join(rb.explicacao_niveis({"tabela": bm, "vencedores": r["vencedores"]}))
-    assert "LightGBM" in txt and "+12,0%" in txt
+    assert "modelo de aprendizado de máquina com faixa" in txt and "+12,0%" in txt
 
 
 def test_relatorio_tecnico_do_consumo_traz_a_explicacao():
@@ -115,7 +115,7 @@ def test_relatorio_tecnico_do_consumo_traz_a_explicacao():
     f = {"venc": _res()["vencedores"].to_dict("records"),
          "explica_niveis": rb.explicacao_niveis(_res())}
     txt = " ".join(rt.confiabilidade(f))
-    assert "LightGBM" in txt and "média dos últimos 3 meses" in txt
+    assert "modelo de aprendizado de máquina com faixa" in txt and "média dos últimos 3 meses" in txt
 
 
 def test_fatos_do_relatorio_montam_a_explicacao_com_backtest_metricas():
@@ -125,7 +125,7 @@ def test_fatos_do_relatorio_montam_a_explicacao_com_backtest_metricas():
     bm = r["tabela"].assign(segmento="todos", kpi="consumo_real", data_corte=pd.Timestamp("2026-12-01"))
     f = {}
     relatorio._extras(f, {"vencedores": r["vencedores"], "backtest_metricas": bm})
-    assert any("LightGBM" in x for x in f["explica_niveis"])
+    assert any("modelo de aprendizado de máquina com faixa" in x for x in f["explica_niveis"])
 
 
 def test_vies_comparado_em_modulo_por_horizonte_como_na_regra():
