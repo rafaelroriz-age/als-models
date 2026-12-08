@@ -2134,7 +2134,7 @@ Tarefa T146 do BACKLOG.md. Leia AGENTS.md e docs_fabric/14 §3. Corrigir a célu
 > Planilha nova: intervalos de coleta maiores, logo menos amostras por máquina (250 → 500 h e 1.250 → 1.500 h), potencial das 3 abas −19,5% (14.487 → 11.655 amostras/ano sem diesel). Perfil e diferenças em [docs_fabric/38](docs_fabric/38_calculadora_v9_bianca.md). A planilha e a conversão em texto ficam fora do git (`.gitignore`; repositório público).
 
 ### T147 · Calculadora v9: ler, regenerar os specs e travar a diferença contra a v8
-- **Status:** doing
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** offline
