@@ -112,6 +112,31 @@ def modelo(nome: str):
 
 
 # ---------------------------------------------------------------- séries
+def rotulos_unificados(seg: pd.Series) -> pd.Series:
+    """Rótulo único de segmento (T135): `comparacao.rotular_segmento` (nulo, vazio, '-' → sem_segmento; sem ponto
+    final) e depois `potencial.normalizar_segmento` (T115: 'Mid Stream' = 'Mid-stream'). Calcula só nos valores
+    distintos: a série do cliente/equipamento tem milhões de linhas e poucas dezenas de segmentos."""
+    from src.backtest.comparacao import rotular_segmento
+    from src.models.potencial import normalizar_segmento
+
+    codigos, distintos = pd.factorize(seg, use_na_sentinel=True)
+    rot = rotular_segmento(pd.Series(list(distintos) + [None], dtype=object)).map(normalizar_segmento).to_numpy()
+    return pd.Series(rot[codigos], index=seg.index, dtype=object)   # código −1 (nulo) cai no último: sem_segmento
+
+
+def unificar_segmentos(s: pd.DataFrame, nivel: str) -> pd.DataFrame:
+    """[id, periodo, y, segmento] com o rótulo único (T135). No nível segmento o id também é o rótulo, e as séries de
+    grafias diferentes do mesmo segmento são somadas mês a mês; nos outros níveis só a coluna `segmento` muda."""
+    if s.empty or "segmento" not in s:
+        return s
+    s = s.assign(segmento=rotulos_unificados(s["segmento"]))
+    if nivel != "segmento":
+        return s
+    s = s.assign(id=rotulos_unificados(s["id"]))
+    s = s.assign(segmento=s["id"])
+    return s.groupby(["id", "periodo", "segmento"], as_index=False, sort=True)["y"].sum()[["id", "periodo", "y", "segmento"]]
+
+
 def series_por_nivel(serie: pd.DataFrame, niveis=("segmento", "cliente", "equipamento"),
                      amostra_equip: int | None = 20_000, ate: pd.Timestamp | None = None,
                      seed: int = 0) -> dict[str, pd.DataFrame]:
@@ -120,6 +145,7 @@ def series_por_nivel(serie: pd.DataFrame, niveis=("segmento", "cliente", "equipa
     out = {}
     for nivel in niveis:
         s = serie[serie["nivel"] == nivel].rename(columns={"entidade_id": "id"})[["id", "periodo", "y", "segmento"]]
+        s = unificar_segmentos(s, nivel)   # T135: estrato da amostra e recorte por segmento com o rótulo único
         if nivel == "equipamento" and len(s):
             fim = pd.Timestamp(ate) if ate is not None else s["periodo"].max()
             jan = s[(s["periodo"] > fim - pd.DateOffset(months=12)) & (s["periodo"] <= fim)]
@@ -152,6 +178,7 @@ def rodar(series: dict[str, pd.DataFrame], origens: list, h: int = 6,
     for nivel, s in series.items():
         if s.empty:
             continue
+        s = unificar_segmentos(s, nivel)   # T135: idempotente; cobre séries montadas fora de `series_por_nivel`
         for nome in mpn.get(nivel, BASELINES):
             t0 = pd.Timestamp.now()
             p = rolling_origin(s, {nome: modelo(nome)}, origens, h=h)
@@ -165,7 +192,7 @@ def rodar(series: dict[str, pd.DataFrame], origens: list, h: int = 6,
             prev = pd.concat([prev, adicionar_candidatos_vies(cli)[lambda d: d["modelo"].isin(CANDIDATOS_VIES)]],
                              ignore_index=True)
     if len(prev):
-        prev["segmento"] = prev["segmento"].fillna("sem_segmento").astype(str)
+        prev["segmento"] = rotulos_unificados(prev["segmento"]).astype(str)
     return prev
 
 

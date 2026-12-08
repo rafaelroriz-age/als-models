@@ -57,6 +57,7 @@ def main() -> None:
                     help="T132: só estes modelos, ex. segmento=media_movel_12,cliente=lgbm (o adotado de cada nível)")
     ap.add_argument("--fixos", default="",
                     help="T132: adotados fixos (nivel=modelo,...), sem refazer a escolha; ex. a do backtest h6")
+    ap.add_argument("--sufixo", default="", help="T135: sufixo da pasta de saída (ex. _t135), para não sobrescrever a rodada anterior")
     ap.add_argument("--h-selecao", type=int, default=None,
                     help="T132: horizontes da escolha do modelo (G3); a calibração usa todos os h medidos")
     a = ap.parse_args()
@@ -76,14 +77,15 @@ def main() -> None:
     origens = bf.origens_padrao(corte, a.origens, a.h)
     print({k: (v["id"].nunique(), len(v)) for k, v in series.items()}, "origens:", [o.date() for o in origens])
     t0 = time.perf_counter()
-    saida = dados / "resultados" / (f"backtest_local_{corte:%Y%m}" + ("" if a.h == 6 else f"_h{a.h}"))
+    saida = dados / "resultados" / (f"backtest_local_{corte:%Y%m}" + ("" if a.h == 6 else f"_h{a.h}") + a.sufixo)
     # uma previsão por nível × modelo (pasta do h6, nome com o h): se cair, a próxima rodada reaproveita
     ckpt = dados / "resultados" / f"backtest_local_{corte:%Y%m}" / "_ckpt"
     ckpt.mkdir(parents=True, exist_ok=True)
     partes = []
     for nivel, s in series.items():
         for nome in mpn[nivel]:
-            arq = ckpt / f"{nivel}_{nome}_o{a.origens}_h{a.h}_{desde:%Y%m}.parquet"
+            # `_rot`: rótulo de segmento unificado (T135); checkpoints sem a marca têm as grafias antigas
+            arq = ckpt / f"{nivel}_{nome}_o{a.origens}_h{a.h}_{desde:%Y%m}_rot.parquet"
             if arq.exists():
                 p = pd.read_parquet(arq)
             else:
