@@ -152,3 +152,13 @@ Se o MCP for escolhido, adicionar à **Fase 5 — Entrega e handoff**:
 - Notebook `als_kpi_registro_cenario` (`notebooks/50_dev/als_55_registro_modelo.py`): lê `<schema_gold>.als_fc_forecast_consumo`, testa a função e, com `registrar = 1`, registra `als_fc_prever_cenario` com tags `commit`, `versao_dados` e `data_corte`.
 - **Roteiro do Caio:** (1) colar e rodar o notebook com `registrar = 1` depois de cada rodada mensal; (2) no item de modelo ML `als_fc_prever_cenario`, ativar o endpoint (ou criar uma User Data Function que chame o modelo); (3) no Azure AI Foundry, registrar a ferramenta com a descrição de `ENTRADA` e a saída `SAIDA`; (4) o agente do Foundry usa o Data Agent para perguntas sobre dados gravados e a função para "e se" fora da grade da `als_fc_cenarios`. Nada é publicado por este repositório. Testes: `tests/test_funcao_cenario.py`.
 
+
+## Publicação do modelo semântico (T35, 02/12): bloqueada (superada pela D40, sem semânticos)
+
+- **Estado:** nada foi publicado, atualizado ou lido no Fabric. A T35 exige confirmação explícita do usuário para escrever no workspace de produção, e ela não veio neste lote; a tarefa fica `blocked`. Sem números de refresh, consulta ou CU. Falhas: nenhuma tentativa feita. Suíte local: 312 passed, 2 skipped.
+- **O que seria criado (para o Caio confirmar):**
+  1. Um item novo `SemanticModel` (`als_oilmodel`) no workspace de produção, a partir de `src/serving/semantico/als_oilmodel.SemanticModel/` (TMDL, modo Import, 8 tabelas de dados + `Medidas`, 14 relacionamentos, 32 medidas).
+  2. Os parâmetros `Workspace`, `Lakehouse` e `PastaSaida` preenchidos só no serviço (nada no git).
+  3. Um refresh que lê, sem gravar, os parquet de `Files/als_oilmodel/saida/`. Nenhuma tabela Delta e nenhum dado existente é alterado (D13).
+- **Pré-requisitos que ainda faltam:** as saídas reais em `saida/` (T31) e, pelo achado da T31, a API de criação de itens devolve 403 `FeatureNotAvailable` (sem licença própria). Caminho viável: o Caio publica a pasta TMDL pelo roteiro do doc 18 passo 10 (D15), e depois cabe medir.
+- **Depois da publicação (roteiro de medição):** comparar consumo, potencial, % Achieved e alertas com as pré-consultas da T32; medir tempo de refresh, tempo de consulta e CU no app de métricas da capacidade.
