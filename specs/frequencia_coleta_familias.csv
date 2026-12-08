@@ -1,0 +1,346 @@
+versao,setor,aba,familia,detalhe,variante,compartimento,intervalo,unidade,uso_ano,sem_uso_informado,horas_ano,km_ano,meses_ano,sazonal,coletas_ano,n_compartimentos,familia_equipamento_id,de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,,sem_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,,sem_diesel,ARREFECIMENTO,1000.0,h,1000.0,False,1000.0,,12.0,False,1.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,,sem_diesel,TRANSMISSÃO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,,sem_diesel,SISTEMA HIDRÁULICO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,,sem_diesel,EIXO DIANTEIRO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,,sem_diesel,EIXO TRASEIRO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,,sem_diesel,MOTOR,500.0,h,500.0,False,500.0,,12.0,False,1.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,,sem_diesel,ARREFECIMENTO,1000.0,h,500.0,False,500.0,,12.0,False,0.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,,sem_diesel,TRANSMISSÃO,500.0,h,500.0,False,500.0,,12.0,False,1.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,,sem_diesel,SISTEMA HIDRÁULICO,500.0,h,500.0,False,500.0,,12.0,False,1.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,,sem_diesel,EIXO DIANTEIRO,500.0,h,500.0,False,500.0,,12.0,False,1.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,,sem_diesel,EIXO TRASEIRO,500.0,h,500.0,False,500.0,,12.0,False,1.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,,sem_diesel,MOTOR,500.0,h,2000.0,False,2000.0,,,False,4.0,5,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,,sem_diesel,ARREFECIMENTO,1000.0,h,2000.0,False,2000.0,,,False,2.0,5,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,,sem_diesel,SISTEMA HIDRÁULICO,500.0,h,2000.0,False,2000.0,,,False,4.0,5,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,,sem_diesel,REDUÇÃO FINAL ESQUERDA,500.0,h,2000.0,False,2000.0,,,False,4.0,5,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,,sem_diesel,REDUÇÃO FINAL DIREITA,500.0,h,2000.0,False,2000.0,,,False,4.0,5,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,,sem_diesel,MOTOR,500.0,h,,True,,,,False,0.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,,sem_diesel,ARREFECIMENTO,1000.0,h,,True,,,,False,0.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,,sem_diesel,SISTEMA HIDRÁULICO,500.0,h,,True,,,,False,0.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,,sem_diesel,SISTEMA HIDROSTÁTICO,500.0,h,,True,,,,False,0.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,,sem_diesel,REDUÇÃO FINAL ESQUERDA,500.0,h,,True,,,,False,0.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,,sem_diesel,REDUÇÃO FINAL DIREITA,500.0,h,,True,,,,False,0.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,todos os modelos,sem_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,todos os modelos,sem_diesel,ARREFECIMENTO,1000.0,h,1000.0,False,1000.0,,12.0,False,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,todos os modelos,sem_diesel,TRANSMISSÃO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,todos os modelos,sem_diesel,SISTEMA HIDRÁULICO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,todos os modelos,sem_diesel,EIXO TRASEIRO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,todos os modelos,sem_diesel,TANDEM DIREITO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,todos os modelos,sem_diesel,TANDEM ESQUERDO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,MOTOR,500.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,ARREFECIMENTO,1000.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,TRANSMISSÃO,500.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,SISTEMA HIDRÁULICO,500.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,EIXO TRASEIRO,500.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,TANDEM DIREITO,500.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,TANDEM ESQUERDO,500.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,REDUÇÃO FINAL ESQUERDA (se equipado com 6WD),500.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,,sem_diesel,REDUÇÃO FINAL DIREITA (se equipado com 6WD),500.0,h,,True,,,,False,0.0,9,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,sem_diesel,MOTOR,15000.0,km,,True,,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,sem_diesel,TRANSMISSÃO,,h,,True,,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,sem_diesel,DIFERENCIAL Dianteiro,30000.0,km,,True,,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,sem_diesel,DIFERENCIAL Traseiro,30000.0,km,,True,,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,sem_diesel,RADIADOR (ARREFECIMENTO),30000.0,km,,True,,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,sem_diesel,COMANDOS,,h,,True,,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,sem_diesel,DIESEL,,h,,True,,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,sem_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,sem_diesel,TRANSMISSÃO,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,sem_diesel,DIFERENCIAL Dianteiro,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,sem_diesel,DIFERENCIAL Traseiro,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,1000.0,False,1000.0,,9.0,True,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,sem_diesel,Hidraulico,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,sem_diesel,DIESEL,,h,1000.0,False,1000.0,,9.0,True,,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,modelo/horimetro específico,com_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,modelo/horimetro específico,com_diesel,ARREFECIMENTO,1000.0,h,1000.0,False,1000.0,,12.0,False,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,modelo/horimetro específico,com_diesel,TRANSMISSÃO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,modelo/horimetro específico,com_diesel,SISTEMA HIDRÁULICO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,modelo/horimetro específico,com_diesel,EIXO DIANTEIRO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,modelo/horimetro específico,com_diesel,EIXO TRASEIRO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Retroescavadeira,modelo/horimetro específico,com_diesel,ÓLEO DIESEL,1000.0,h,1000.0,False,1000.0,,12.0,False,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,modelo/horimetro específico,com_diesel,MOTOR,500.0,h,500.0,False,500.0,,12.0,False,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,modelo/horimetro específico,com_diesel,ARREFECIMENTO,1000.0,h,500.0,False,500.0,,12.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,modelo/horimetro específico,com_diesel,TRANSMISSÃO,500.0,h,500.0,False,500.0,,12.0,False,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,modelo/horimetro específico,com_diesel,SISTEMA HIDRÁULICO,500.0,h,500.0,False,500.0,,12.0,False,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,modelo/horimetro específico,com_diesel,EIXO DIANTEIRO,500.0,h,500.0,False,500.0,,12.0,False,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,modelo/horimetro específico,com_diesel,EIXO TRASEIRO,500.0,h,500.0,False,500.0,,12.0,False,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Pá carregadeira,modelo/horimetro específico,com_diesel,ÓLEO DIESEL,1000.0,h,500.0,False,500.0,,12.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,modelo/horimetro específico,com_diesel,MOTOR,500.0,h,2000.0,False,2000.0,,0.0,False,4.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,modelo/horimetro específico,com_diesel,ARREFECIMENTO,1000.0,h,2000.0,False,2000.0,,0.0,False,2.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,modelo/horimetro específico,com_diesel,SISTEMA HIDRÁULICO,500.0,h,2000.0,False,2000.0,,0.0,False,4.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,modelo/horimetro específico,com_diesel,REDUÇÃO FINAL ESQUERDA,500.0,h,2000.0,False,2000.0,,0.0,False,4.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,modelo/horimetro específico,com_diesel,REDUÇÃO FINAL DIREITA,500.0,h,2000.0,False,2000.0,,0.0,False,4.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Escavadeira,modelo/horimetro específico,com_diesel,ÓLEO DIESEL,1000.0,h,2000.0,False,2000.0,,0.0,False,2.0,6,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,modelo/horimetro específico,com_diesel,MOTOR,500.0,h,,True,0.0,,0.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,modelo/horimetro específico,com_diesel,ARREFECIMENTO,1000.0,h,,True,0.0,,0.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,modelo/horimetro específico,com_diesel,SISTEMA HIDRÁULICO,500.0,h,,True,0.0,,0.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,modelo/horimetro específico,com_diesel,SISTEMA HIDROSTÁTICO,500.0,h,,True,0.0,,0.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,modelo/horimetro específico,com_diesel,REDUÇÃO FINAL ESQUERDA,500.0,h,,True,0.0,,0.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,modelo/horimetro específico,com_diesel,REDUÇÃO FINAL DIREITA,500.0,h,,True,0.0,,0.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Tratores de esteira,modelo/horimetro específico,com_diesel,DIESEL,1000.0,h,,True,0.0,,0.0,False,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,modelo/horimetro específico,com_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,8,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,modelo/horimetro específico,com_diesel,ARREFECIMENTO,1000.0,h,1000.0,False,1000.0,,12.0,False,1.0,8,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,modelo/horimetro específico,com_diesel,TRANSMISSÃO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,8,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,modelo/horimetro específico,com_diesel,SISTEMA HIDRÁULICO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,8,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,modelo/horimetro específico,com_diesel,EIXO TRASEIRO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,8,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,modelo/horimetro específico,com_diesel,TANDEM DIREITO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,8,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,modelo/horimetro específico,com_diesel,TANDEM ESQUERDO,500.0,h,1000.0,False,1000.0,,12.0,False,2.0,8,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora,modelo/horimetro específico,com_diesel,DIESEL,1000.0,h,1000.0,False,1000.0,,12.0,False,1.0,8,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,MOTOR,500.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,ARREFECIMENTO,1000.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,TRANSMISSÃO,500.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,SISTEMA HIDRÁULICO,500.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,EIXO TRASEIRO,500.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,TANDEM DIREITO,500.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,TANDEM ESQUERDO,500.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,DIESEL,1000.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,REDUÇÃO FINAL ESQUERDA (se equipado com 6WD),500.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,Motoniveladora com 6WD,modelo/horimetro específico,com_diesel,REDUÇÃO FINAL DIREITA (se equipado com 6WD),500.0,h,,True,0.0,,0.0,False,0.0,10,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,com_diesel,MOTOR,15000.0,km,,True,0.0,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,com_diesel,TRANSMISSÃO,0.0,h,,True,0.0,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,com_diesel,DIFERENCIAL Dianteiro,30000.0,km,,True,0.0,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,com_diesel,DIFERENCIAL Traseiro,30000.0,km,,True,0.0,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,com_diesel,RADIADOR (ARREFECIMENTO),30000.0,km,,True,0.0,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,com_diesel,COMANDOS,30000.0,km,,True,0.0,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,CAMINHÕES,genérico,com_diesel,DIESEL,60000.0,km,,True,0.0,,9.0,True,0.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,com_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,com_diesel,TRANSMISSÃO,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,com_diesel,DIFERENCIAL Dianteiro,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,com_diesel,DIFERENCIAL Traseiro,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,1000.0,False,1000.0,,9.0,True,1.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,com_diesel,Hidraulico,500.0,h,1000.0,False,1000.0,,9.0,True,2.0,7,,sem_de_para
+v9,Construção/Mineração,CONST-MIN-Calc Real base prevt,PLATAFORMAS?,genérico,com_diesel,DIESEL,1000.0,h,1000.0,False,1000.0,,9.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,sem_diesel,MOTOR,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,sem_diesel,REDUÇÃO FINAL DIREITA,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,sem_diesel,REDUÇÃO FINAL ESQUERDA,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,sem_diesel,SISTEMA HIDRÁULICO,1000.0,h,3000.0,False,3000.0,,9.0,True,3.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,sem_diesel,CAIXA 4 FUROS,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,sem_diesel,CAIXA PICADOR,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,sem_diesel,CORTADOR DE BASE,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,3000.0,False,3000.0,,9.0,True,3.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU (5000),,sem_diesel,MOTOR,500.0,h,3000.0,False,3000.0,,3.0,True,6.0,3,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU (5000),,sem_diesel,TRANSMISSÃO / HIDRÁULICO/DIF.T,500.0,h,3000.0,False,3000.0,,3.0,True,6.0,3,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU (5000),,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,3000.0,False,3000.0,,3.0,True,3.0,3,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,sem_diesel,MOTOR,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,sem_diesel,TRANSMISSÃO / HIDRÁULICO / DIF.T,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,sem_diesel,DIFERENCIAL DIANTEIRO,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,sem_diesel,REDUÇÃO FINAL DIANTEIRA DIREITA,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,sem_diesel,REDUÇÃO FINAL DIANTEIRA ESQUERDA,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,1500.0,False,1500.0,,7.0,True,1.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,,sem_diesel,MOTOR,500.0,h,300.0,False,300.0,,6.0,True,0.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,,sem_diesel,TRANSMISSÃO / HIDRÁULICO,500.0,h,300.0,False,300.0,,6.0,True,0.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,,sem_diesel,DIFERENCIAL,500.0,h,300.0,False,300.0,,6.0,True,0.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,,sem_diesel,REDUÇÃO FINAL DIREITA,500.0,h,300.0,False,300.0,,6.0,True,0.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,,sem_diesel,REDUÇÃO FINAL ESQUERDA,500.0,h,300.0,False,300.0,,6.0,True,0.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,300.0,False,300.0,,6.0,True,0.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,,sem_diesel,MOTOR,500.0,h,800.0,False,800.0,,9.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,,sem_diesel,REDUÇÃO DIANTEIRA DIREITA,500.0,h,800.0,False,800.0,,9.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,,sem_diesel,REDUÇÃO DIANTEIRA ESQUERDA,500.0,h,800.0,False,800.0,,9.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,,sem_diesel,REDUÇÃO TRASEIRA DIREITA,500.0,h,800.0,False,800.0,,9.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,,sem_diesel,REDUÇÃO TRASEIRA ESQUERDA,500.0,h,800.0,False,800.0,,9.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,,sem_diesel,SISTEMA HIDRÁULICO,500.0,h,800.0,False,800.0,,9.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,800.0,False,800.0,,9.0,True,0.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,sem_diesel,MOTOR,500.0,h,,True,,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,sem_diesel,TRANSMISSÃO / HIDRÁULICO,500.0,h,,True,,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,sem_diesel,REDUÇÃO FINAL DIANTEIRA DIREITA,500.0,h,,True,,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,sem_diesel,REDUÇÃO FINAL DIANTEIRA ESQUERDA,500.0,h,,True,,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,sem_diesel,REDUÇÃO FINAL TRASEIRA DIREITA,500.0,h,,True,,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,sem_diesel,REDUÇÃO FINAL TRASEIRA DIREITA,500.0,h,,True,,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,,True,,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,sem_diesel,DIESEL,1000.0,h,,True,,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,UTILITÁRIO,horimetro até 800h,sem_diesel,MOTOR,500.0,h,,True,,,,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,UTILITÁRIO,horimetro até 800h,sem_diesel,TRANSMISSÃO / DIFERENCIAL,500.0,h,,True,,,,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,UTILITÁRIO,horimetro até 800h,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,,True,,,,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,UTILITÁRIO,horimetro até 800h,sem_diesel,DIESEL,1000.0,h,,True,,,,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,sem_diesel,MOTOR,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,sem_diesel,TRANSMISSÃO,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,sem_diesel,DIFERENCIAL Dianteiro,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,sem_diesel,DIFERENCIAL Traseiro,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,3000.0,False,3000.0,,7.0,True,3.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,sem_diesel,COMANDOS,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),sem_diesel,MOTOR,500.0,h,3000.0,False,3000.0,,12.0,False,6.0,5,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),sem_diesel,TRANSMISSÃO,500.0,h,3000.0,False,3000.0,,12.0,False,6.0,5,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),sem_diesel,DIFERENCIAL Dianteiro,500.0,h,3000.0,False,3000.0,,12.0,False,6.0,5,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),sem_diesel,DIFERENCIAL Traseiro,500.0,h,3000.0,False,3000.0,,12.0,False,6.0,5,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),sem_diesel,RADIADOR (ARREFECIMENTO),500.0,h,3000.0,False,3000.0,,12.0,False,6.0,5,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,MOTO-BOMBA,genérico,sem_diesel,MOTOR,500.0,h,3080.0,False,3080.0,,7.0,True,6.0,1,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,Manipulador,,sem_diesel,MOTOR,500.0,h,600.0,False,600.0,,12.0,False,1.0,3,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,Manipulador,,sem_diesel,TRANSMISSÃO / HIDRÁULICO/DIF.T,500.0,h,600.0,False,600.0,,12.0,False,1.0,3,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,Manipulador,,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,600.0,False,600.0,,12.0,False,0.0,3,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,MOTOR,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,REDUÇÃO FINAL DIREITA,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,REDUÇÃO FINAL ESQUERDA,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,SISTEMA HIDRÁULICO,1000.0,h,3000.0,False,3000.0,,9.0,True,3.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,CAIXA 4 FUROS,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,CAIXA PICADOR,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,CORTADOR DE BASE,500.0,h,3000.0,False,3000.0,,9.0,True,6.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,3000.0,False,3000.0,,9.0,True,3.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEDORA DE CANA,modelo/horimetro específico,com_diesel,DIESEL,1000.0,h,3000.0,False,3000.0,,9.0,True,3.0,9,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 2,com_diesel,MOTOR,500.0,h,3000.0,False,3000.0,,3.0,True,6.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 2,com_diesel,TRANSMISSÃO / HIDRÁULICO/DIF.T,500.0,h,3000.0,False,3000.0,,3.0,True,6.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 2,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,3000.0,False,3000.0,,3.0,True,3.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 2,com_diesel,DIESEL,1000.0,h,3000.0,False,3000.0,,3.0,True,3.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,com_diesel,MOTOR,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,com_diesel,TRANSMISSÃO / HIDRÁULICO / DIF.T,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,com_diesel,DIFERENCIAL DIANTEIRO,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,com_diesel,REDUÇÃO FINAL DIANTEIRA DIREITA,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,com_diesel,REDUÇÃO FINAL DIANTEIRA ESQUERDA,500.0,h,1500.0,False,1500.0,,7.0,True,3.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,1500.0,False,1500.0,,7.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,TRATOR DE PNEU,4 X 4 - >1000h/ano,com_diesel,DIESEL,1000.0,h,1500.0,False,1500.0,,7.0,True,1.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,todos os modelos,com_diesel,MOTOR,500.0,h,300.0,False,300.0,,6.0,True,0.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,todos os modelos,com_diesel,TRANSMISSÃO / HIDRÁULICO,500.0,h,300.0,False,300.0,,6.0,True,0.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,todos os modelos,com_diesel,DIFERENCIAL,500.0,h,300.0,False,300.0,,6.0,True,0.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,todos os modelos,com_diesel,REDUÇÃO FINAL DIREITA,500.0,h,300.0,False,300.0,,6.0,True,0.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,todos os modelos,com_diesel,REDUÇÃO FINAL ESQUERDA,500.0,h,300.0,False,300.0,,6.0,True,0.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,todos os modelos,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,300.0,False,300.0,,6.0,True,0.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COLHEITADEIRA,todos os modelos,com_diesel,DIESEL,1000.0,h,300.0,False,300.0,,6.0,True,0.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,todos os modelos,com_diesel,MOTOR,500.0,h,800.0,False,800.0,,9.0,True,1.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,todos os modelos,com_diesel,REDUÇÃO DIANTEIRA DIREITA,500.0,h,800.0,False,800.0,,9.0,True,1.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,todos os modelos,com_diesel,REDUÇÃO DIANTEIRA ESQUERDA,500.0,h,800.0,False,800.0,,9.0,True,1.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,todos os modelos,com_diesel,REDUÇÃO TRASEIRA DIREITA,500.0,h,800.0,False,800.0,,9.0,True,1.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,todos os modelos,com_diesel,REDUÇÃO TRASEIRA ESQUERDA,500.0,h,800.0,False,800.0,,9.0,True,1.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,todos os modelos,com_diesel,SISTEMA HIDRÁULICO,500.0,h,800.0,False,800.0,,9.0,True,1.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,todos os modelos,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,800.0,False,800.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,PULVERIZADOR,todos os modelos,com_diesel,DIESEL,1000.0,h,800.0,False,800.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,com_diesel,MOTOR,500.0,h,,True,0.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,com_diesel,TRANSMISSÃO / HIDRÁULICO,500.0,h,,True,0.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,com_diesel,REDUÇÃO FINAL DIANTEIRA DIREITA,500.0,h,,True,0.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,com_diesel,REDUÇÃO FINAL DIANTEIRA ESQUERDA,500.0,h,,True,0.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,com_diesel,REDUÇÃO FINAL TRASEIRA DIREITA,500.0,h,,True,0.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,com_diesel,REDUÇÃO FINAL TRASEIRA DIREITA,500.0,h,,True,0.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,,True,0.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,COTTON PICKER,todos os modelos,com_diesel,DIESEL,1000.0,h,,True,0.0,,9.0,True,0.0,8,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,UTILITÁRIO,horimetro até 800h,com_diesel,MOTOR,500.0,h,,True,0.0,,0.0,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,UTILITÁRIO,horimetro até 800h,com_diesel,TRANSMISSÃO / DIFERENCIAL,500.0,h,,True,0.0,,0.0,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,UTILITÁRIO,horimetro até 800h,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,,True,0.0,,0.0,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,UTILITÁRIO,horimetro até 800h,com_diesel,DIESEL,1000.0,h,,True,0.0,,0.0,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,com_diesel,MOTOR,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,com_diesel,TRANSMISSÃO,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,com_diesel,DIFERENCIAL Dianteiro,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,com_diesel,DIFERENCIAL Traseiro,500.0,h,3000.0,False,3000.0,,7.0,True,6.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,3000.0,False,3000.0,,7.0,True,3.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,com_diesel,COMANDOS,1000.0,h,3000.0,False,3000.0,,7.0,True,3.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES,genérico,com_diesel,DIESEL,1000.0,h,3000.0,False,3000.0,,7.0,True,3.0,7,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),com_diesel,MOTOR,500.0,h,3000.0,False,3000.0,0.0,12.0,False,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),com_diesel,TRANSMISSÃO,500.0,h,3000.0,False,3000.0,0.0,12.0,False,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),com_diesel,DIFERENCIAL Dianteiro,500.0,h,3000.0,False,3000.0,0.0,12.0,False,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),com_diesel,DIFERENCIAL Traseiro,500.0,h,3000.0,False,3000.0,0.0,12.0,False,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),com_diesel,RADIADOR (ARREFECIMENTO),500.0,h,3000.0,False,3000.0,0.0,12.0,False,6.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,CAMINHÕES CANA,km (comum 65mil km/safra),com_diesel,DIESEL,1000.0,h,3000.0,False,3000.0,0.0,12.0,False,3.0,6,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,MOTO-BOMBA,genérico,com_diesel,MOTOR,500.0,h,3080.0,False,3080.0,,7.0,True,6.0,2,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,MOTO-BOMBA,genérico,com_diesel,DIESEL,1000.0,h,3080.0,False,3080.0,,7.0,True,3.0,2,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,Manipulador,4 X 2,com_diesel,MOTOR,500.0,h,600.0,False,600.0,,12.0,False,1.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,Manipulador,4 X 2,com_diesel,TRANSMISSÃO / HIDRÁULICO/DIF.T,500.0,h,600.0,False,600.0,,12.0,False,1.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,Manipulador,4 X 2,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,600.0,False,600.0,,12.0,False,0.0,4,,sem_de_para
+v9,Agro,AGRO-Calc Real base preventiva,Manipulador,4 X 2,com_diesel,DIESEL,1000.0,h,600.0,False,600.0,,12.0,False,0.0,4,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,MOTOR,350.0,h,1600.0,False,1600.0,,9.0,True,4.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,CAIXA DE TRANSMISSÃO,650.0,h,1600.0,False,1600.0,,9.0,True,2.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,DIFERENCIAL DIANTEIRO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,DIFERENCIAL TRASEIRO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,BOOGIE DIANT. DIREITO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,BOOGIE DIANT. ESQUERDO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,BOOGIE TRAS. DIREITO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,BOOGIE TRAS. ESQUERDO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,SISTEMA HIDRAULICO,650.0,h,1600.0,False,1600.0,,9.0,True,2.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,sem_diesel,RADIADOR,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,sem_diesel,MOTOR,300.0,h,1200.0,False,1200.0,,3.0,True,4.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,sem_diesel,CAIXA DE TRANSMISSÃO,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,sem_diesel,DIFERENCIAL DIANTEIRO,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,sem_diesel,DIFERENCIAL TRASEIRO,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,sem_diesel,CUBO DA RODA (PLANETARIA),600.0,h,1200.0,False,1200.0,,3.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,sem_diesel,SISTEMA HIDRÁULICO,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,sem_diesel,TANDEM,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,sem_diesel,RADIADOR,1200.0,h,1200.0,False,1200.0,,3.0,True,1.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,sem_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,7.0,True,2.0,5,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,sem_diesel,HIDRÁULICO,500.0,h,1000.0,False,1000.0,,7.0,True,2.0,5,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,sem_diesel,COMANDO FINAL DIREITO,500.0,h,1000.0,False,1000.0,,7.0,True,2.0,5,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,sem_diesel,COMANDO FINAL ESQUERDO,500.0,h,1000.0,False,1000.0,,7.0,True,2.0,5,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,1000.0,False,1000.0,,7.0,True,1.0,5,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,6.0,True,2.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,TRANSMISSÃO,500.0,h,1000.0,False,1000.0,,6.0,True,2.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,DIFERENCIAL DIANTEIRO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,DIFERENCIAL TRASEIRO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,SISTEMA HIDRÁULICO,500.0,h,1000.0,False,1000.0,,6.0,True,2.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,COMANDO FINAL DIANTEIRO DIREITO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,COMANDO FINAL DIANTEIRO ESQUERDO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,COMANDO FINAL TRASEIRO DIREITO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,COMANDO FINAL TRASEIRO ESQUERDO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,sem_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,1000.0,False,1000.0,,6.0,True,1.0,10,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,MOTOR,350.0,h,1600.0,False,1600.0,,9.0,True,4.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,CAIXA DE TRANSMISSÃO,650.0,h,1600.0,False,1600.0,,9.0,True,2.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,DIFERENCIAL DIANTEIRO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,DIFERENCIAL TRASEIRO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,BOOGIE DIANT. DIREITO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,BOOGIE DIANT. ESQUERDO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,BOOGIE TRAS. DIREITO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,BOOGIE TRAS. ESQUERDO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,SISTEMA HIDRAULICO,650.0,h,1600.0,False,1600.0,,9.0,True,2.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,RADIADOR,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,sem_diesel,CAIXA DIVISORA DAS BOMBAS,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,sem_diesel,MOTOR,300.0,h,1200.0,False,1200.0,,9.0,True,4.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,sem_diesel,CAIXA DE TRANSMISSÃO,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,sem_diesel,DIFERENCIAL DIANTEIRO,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,sem_diesel,DIFERENCIAL TRASEIRO,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,sem_diesel,CUBO DA RODA (PLANETARIA),600.0,h,1200.0,False,1200.0,,9.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,sem_diesel,SISTEMA HIDRÁULICO,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,sem_diesel,TANDEM,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,sem_diesel,RADIADOR,1200.0,h,1200.0,False,1200.0,,9.0,True,1.0,8,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,MOTOR,350.0,h,1600.0,False,1600.0,,9.0,True,4.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,CAIXA DE TRANSMISSÃO,650.0,h,1600.0,False,1600.0,,9.0,True,2.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,DIFERENCIAL DIANTEIRO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,DIFERENCIAL TRASEIRO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,BOOGIE DIANT. DIREITO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,BOOGIE DIANT. ESQUERDO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,BOOGIE TRAS. DIREITO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,BOOGIE TRAS. ESQUERDO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,SISTEMA HIDRAULICO,650.0,h,1600.0,False,1600.0,,9.0,True,2.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,RADIADOR,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,PONSSE,com_diesel,DIESEL,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,MOTOR,300.0,h,1200.0,False,1200.0,,3.0,True,4.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,CAIXA DE TRANSMISSÃO,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,DIFERENCIAL DIANTEIRO,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,DIFERENCIAL TRASEIRO,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,CUBO DA RODA (PLANETARIA),600.0,h,1200.0,False,1200.0,,3.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,SISTEMA HIDRÁULICO,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,TANDEM,600.0,h,1200.0,False,1200.0,,3.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,RADIADOR,1200.0,h,1200.0,False,1200.0,,3.0,True,1.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FORWARDER,-,com_diesel,DIESEL,1200.0,h,1200.0,False,1200.0,,3.0,True,1.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,com_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,7.0,True,2.0,6,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,com_diesel,HIDRÁULICO,500.0,h,1000.0,False,1000.0,,7.0,True,2.0,6,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,com_diesel,COMANDO FINAL DIREITO,500.0,h,1000.0,False,1000.0,,7.0,True,2.0,6,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,com_diesel,COMANDO FINAL ESQUERDO,500.0,h,1000.0,False,1000.0,,7.0,True,2.0,6,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,1000.0,False,1000.0,,7.0,True,1.0,6,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,FELLER,-,com_diesel,DIESEL,1000.0,h,1000.0,False,1000.0,,7.0,True,1.0,6,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,MOTOR,500.0,h,1000.0,False,1000.0,,6.0,True,2.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,TRANSMISSÃO,500.0,h,1000.0,False,1000.0,,6.0,True,2.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,DIFERENCIAL DIANTEIRO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,DIFERENCIAL TRASEIRO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,SISTEMA HIDRÁULICO,500.0,h,1000.0,False,1000.0,,6.0,True,2.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,COMANDO FINAL DIANTEIRO DIREITO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,COMANDO FINAL DIANTEIRO ESQUERDO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,COMANDO FINAL TRASEIRO DIREITO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,COMANDO FINAL TRASEIRO ESQUERDO,750.0,h,1000.0,False,1000.0,,6.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,RADIADOR (ARREFECIMENTO),1000.0,h,1000.0,False,1000.0,,6.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,SKIDDER,-,com_diesel,DIESEL,1000.0,h,1000.0,False,1000.0,,6.0,True,1.0,11,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,MOTOR,350.0,h,1600.0,False,1600.0,,9.0,True,4.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,CAIXA DE TRANSMISSÃO,650.0,h,1600.0,False,1600.0,,9.0,True,2.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,DIFERENCIAL DIANTEIRO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,DIFERENCIAL TRASEIRO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,BOOGIE DIANT. DIREITO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,BOOGIE DIANT. ESQUERDO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,BOOGIE TRAS. DIREITO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,BOOGIE TRAS. ESQUERDO,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,SISTEMA HIDRAULICO,650.0,h,1600.0,False,1600.0,,9.0,True,2.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,RADIADOR,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,DIESEL,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,PONSSE,com_diesel,CAIXA DIVISORA DAS BOMBAS,1500.0,h,1600.0,False,1600.0,,9.0,True,1.0,12,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,MOTOR,300.0,h,1200.0,False,1200.0,,9.0,True,4.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,CAIXA DE TRANSMISSÃO,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,DIFERENCIAL DIANTEIRO,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,DIFERENCIAL TRASEIRO,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,CUBO DA RODA (PLANETARIA),600.0,h,1200.0,False,1200.0,,9.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,SISTEMA HIDRÁULICO,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,TANDEM,600.0,h,1200.0,False,1200.0,,9.0,True,2.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,RADIADOR,1200.0,h,1200.0,False,1200.0,,9.0,True,1.0,9,,sem_de_para
+v9,Florestal,FLORESTA-Calc Real base prevent,HARVESTER,-,com_diesel,DIESEL,1200.0,h,1200.0,False,1200.0,,9.0,True,1.0,9,,sem_de_para

@@ -36,6 +36,8 @@ Participantes: Luis, Icaro, Diego, Caio, Max. Escopo: **próxima fase**, depois 
 | Alertas automáticos (queda, compartimento não monitorado, falha/intervenção, recuperação) | Icaro, Caio | T144 |
 | Onboarding de clientes que compraram e não enviaram | Max | T145 |
 
+**Nota T148 (08/12/2026):** a tabela [specs/frequencia_coleta_familias.csv](../specs/frequencia_coleta_familias.csv) ([38](38_calculadora_v9_bianca.md) §3.1) dá, por família e compartimento, o intervalo, as coletas/ano e os meses de uso. Para a R3, a janela de 4/6 meses classifica mal as famílias sazonais (Trator de pneu 3 a 7 meses de uso, Forwarder 3 a 9, Skidder e Colheitadeira 6, Colhedora de cana, Cotton picker, Pulverizador e Harvester 9); Construção/Mineração é contínua (12), exceto Caminhões e Plataformas (9). Para a R2, o denominador é `n_compartimentos` (1 a 11). O de-para com `familia_equipamento_id` ainda não existe: `data/` não tem a tabela de família.
+
 ## 4. Como o projeto se encaixa
 
 O que este repositório já tem e serve de base: consumo Real e Potencial por cliente (KPI 1), M4 churn com `fatores_churn`, segmentos unificados (T135), Gold `ds_forecast`. O que falta: cadastro de compartimentos por equipamento (verificar no S360, [08](08_dicionario_de_dados_discovery.md)), a planilha da Bianca e o segmento saneado. Nada disso entra antes de 03/12.
