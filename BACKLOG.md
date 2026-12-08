@@ -2148,7 +2148,7 @@ Tarefa T147 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38, src/features/calculad
 ```
 
 ### T148 · Frequência de coleta e meses de uso por família, em tabela de apoio para o churn (insumo da T141)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T147
 - **Ambiente:** offline
