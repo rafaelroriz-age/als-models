@@ -2162,7 +2162,7 @@ Tarefa T148 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3, docs_fabric/37 R2
 ```
 
 ### T149 · Potencial: medir o efeito da v9 (−19,5% no total) antes de mudar qualquer número
-- **Status:** doing
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** T147
 - **Ambiente:** offline
