@@ -1,0 +1,19 @@
+segmento,setor,sazonal_real,meses_baixos_real,meses_uso_calc_min,meses_uso_calc_mediana,fracao_familias_sazonais,calc_sazonal,concordancia
+Cement and Aggregates,Construção/Mineração,False,0,9.0,12.0,0.4058,False,concordam_continuo
+Chemicals,,False,0,,,,False,sem_calculadora
+Construction,Construção/Mineração,False,0,9.0,12.0,0.4058,False,concordam_continuo
+Consumer products,,True,1,,,,False,sem_calculadora
+Fixed Plant,,True,1,,,,False,sem_calculadora
+Generators,,False,0,,,,False,sem_calculadora
+Grains,Agro,False,0,3.0,7.0,1.0,True,calc_sazonal_real_continuo
+Lubricants,,False,0,,,,False,sem_calculadora
+Maritime and Waterway,,False,0,,,,False,sem_calculadora
+Mobile,,False,0,,,,False,sem_calculadora
+Personal,,False,0,,,,False,sem_calculadora
+Power Plants,,False,0,,,,False,sem_calculadora
+Preparation,Construção/Mineração,False,0,9.0,12.0,0.4058,False,concordam_continuo
+Railway,,False,0,,,,False,sem_calculadora
+Road,,False,0,,,,False,sem_calculadora
+Steel,,False,0,,,,False,sem_calculadora
+Sugar cane,Agro,True,4,9.0,9.0,0.6071,True,concordam_sazonal
+sem_segmento,,False,0,,,,False,sem_calculadora

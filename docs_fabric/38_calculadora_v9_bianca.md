@@ -95,6 +95,10 @@ Gerada por `frequencia_coleta()` (`src/features/calculadora.py`) a partir dos sp
 - **De-para com `familia_equipamento_id`: não casou nenhuma das 22 famílias.** Em `data/` o S360 só tem `equipamento_id` e `cliente_id` (`base/bruto/equipamentos.parquet`) e a base mensal por equipamento; nenhuma tabela traz o código ou o nome da família (confirma a pendência R2 do [14](14_fase0_engenharia_reversa_e_base_de_codigo.md) §2). Por isso `familia_equipamento_id` fica vazio e `de_para = sem_de_para` nas 345 linhas. Para casar: pedir ao Caio a tabela de família do S360 (código → nome) ou o mapa feito à mão pela Bianca; o resto é juntar pela coluna `familia`.
 - **Sem uso informado (70 linhas, `sem_uso_informado`):** Colheitadeira, Cotton picker, Utilitário, Trator de esteira, Motoniveladora 6WD e os Caminhões de Construção/Mineração não têm horas nem km na planilha; `coletas_ano` fica 0 e **não** deve ser lido como "não coleta". Escavadeira e Trator de esteira também têm 0 ou vazio nos meses de uso; ali `sazonal` é falso por falta de dado. Entra na lista de perguntas do §4. Cinco compartimentos (Caminhões e Plataformas de Construção/Mineração) vêm sem intervalo (vazio ou 0): `coletas_ano` 0 ou vazio.
 
+#### T156 (09/12/2026): sazonalidade real × meses de uso
+
+O cruzamento dos meses de uso desta tabela com o índice mensal do consumo real por segmento está no [37](37_reuniao_churn_aderencia_2026-12-02.md) §12 (concordam em Cana e em Construção; não concordam em Grãos). A regra padrão (meses vazios = 12; `sem_uso_informado` nunca vira "não coleta") é `aplicar_regra_padrao()` em `src/features/sazonalidade.py`; a tabela em si não mudou.
+
 #### T154 (09/12/2026): de-para por palavra no modelo, **parcial: falta a saída da T153**
 
 - **Bloqueio:** a saída da T153 (`Files/als_oilmodel/saida/frequencia_real/`, em especial `modelos_familia.csv`) **não está em `data/`**, e `base/bruto/equipamentos.parquet` não tem coluna de modelo nem de família. Sem ela não há como ligar os 515 `familia_equipamento_id` às 22 famílias; nenhum id foi inventado. `familia_equipamento_id` segue vazio e `de_para = sem_de_para` nas 345 linhas.

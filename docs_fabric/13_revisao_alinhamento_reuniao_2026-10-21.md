@@ -472,6 +472,11 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 - **Testes:** 11 novos (`tests/test_churn_segmento.py`, com antes/depois). Suíte do commit: resta 1 falha conhecida (`test_backlog`, espaço no caminho do backlog), fora do escopo.
 - **Para o Gestor/usuário:** o §5 não teve pergunta respondida por este lote; BACKLOG e PROGRESSO não foram alterados aqui.
 
+### Sazonalidade por segmento no consumo real (T156, 09/12/2026; [37](37_reuniao_churn_aderencia_2026-12-02.md) §12)
+- **Descoberta por dados:** nos 36 meses até set/2026, **só Cana é fortemente sazonal** (índice 0,43 em jan, 0,44 fev, 0,56 mar, 0,60 dez; 1,15 a 1,47 de mai a nov; cerca de 31% das amostras). Grãos, Construção, Ferrovia e os demais segmentos confiáveis ficam entre 0,70 e 1,27. `specs/sazonalidade_segmento.csv` (só agregado) e `specs/sazonalidade_cruzamento.csv`; função `indice_sazonal()` em `src/features/sazonalidade.py`.
+- **Cruzamento com a Calculadora:** concordam em Cana (9 meses de uso) e em Construção/Preparação (contínuas); **não concordam em Grãos** (Calculadora 3 a 9 meses de uso por máquina, agregado cai só 14 a 30% em dez). Hipótese (a testar por cliente): frotas mistas e safras defasadas.
+- **Regra padrão (hipótese a validar com a Bianca):** meses vazios = 12 (contínuo); `sem_uso_informado` nunca vira "não coleta" (coletas/ano fica vazio); janela de churn por segmento usa o índice real só quando `sazonal_real` e `confiavel` (hoje, Cana). Entra como insumo da T141 (R3); não altera relatório nem Gold.
+
 ### Alinhamento de segmento Zoho × S360 (T142, 02/12/2026; [37](37_reuniao_churn_aderencia_2026-12-02.md) §7)
 - Base local (corte 01/10/2026, 12 meses), só o lado do Zoho, porque a base bruta não tem o segmento do S360. 1.996 clientes; 1.088 têm segmento do Zoho (54,5% dos clientes, 82,9% das amostras). Os 908 sem segmento somam 154,9 mil amostras, o mesmo número do 15 §10.
 - **568 dos 908 sem segmento não têm ponte com o Zoho** (`s360:`). Para eles, o segmento do S360 é a única fonte possível.
