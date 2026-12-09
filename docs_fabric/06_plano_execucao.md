@@ -338,7 +338,7 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [x] **T148** Frequência de coleta e meses de uso por família em tabela de apoio (insumo da T141) (08/12; `specs/frequencia_coleta_familias.csv`, [38](38_calculadora_v9_bianca.md) §3.1; de-para com `familia_equipamento_id` pendente).
 - [x] **T149** Potencial: medir o efeito da v9 (−19,5% no total) sem mudar número publicado (08/12; `scripts/medir_potencial_v9.py`, [38](38_calculadora_v9_bianca.md) §2.1; recomendação: manter o Potencial atual).
 - [x] **T150** Mensagem curta à Bianca e ao Caio sobre a v9 (refeita em 08/12 depois de perguntar aos documentos e aos dados: 5 das 8 perguntas já respondidas; rascunho pronto em 09/12 em [38](38_calculadora_v9_bianca.md) §4; não enviado, o envio é do usuário; depende da T155).
-- [ ] **T153** Frequência real de coleta no S360: horas de troca por tipo de compartimento e família (`als_60`, somente leitura; o Rafael roda no Fabric).
+- [ ] **T153** Frequência real de coleta no S360: horas de troca por tipo de compartimento e família (`als_60_frequencia_real`, somente leitura; **código e testes prontos em 09/12/2026**, pacote `als_kpi_frequencia_real`; falta o Rafael rodar no Fabric e trazer `saida/frequencia_real/`).
 - [ ] **T154** De-para da família da Calculadora com `familia_equipamento_id` por modelo e nome do compartimento (depende da T153).
 - [x] **T155** Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira (−27,0%) (08/12; `specs/calculadora_diff_v8_v9.csv`, `diff_versoes()`, `tests/test_calculadora.py`; [38](38_calculadora_v9_bianca.md) §1 e §4).
 - [ ] **T156** Sazonalidade por segmento no consumo real, cruzada com os meses de uso da Calculadora (insumo da T141).

@@ -239,7 +239,7 @@ def test_notebooks_registrados_passam_no_guard_e_nao_usam_tables(monkeypatch):
         assert fr.violacoes(texto) == [], nome
         if "50_dev" in py.parts:
             assert "saveAs" + "Table" not in texto and "/Tables/" not in texto
-            if nome not in ("als_49_diagnostico", "als_53_diagnostico_segmento_lab", "als_55_registro_modelo", "als_57_avaliacao_agente"):  # só leem e não criam view
+            if nome not in ("als_49_diagnostico", "als_53_diagnostico_segmento_lab", "als_55_registro_modelo", "als_57_avaliacao_agente", "als_60_frequencia_real"):  # só leem e não criam view
                 assert "createOrReplaceTempView" in texto or "criar_view" in texto
 
 
