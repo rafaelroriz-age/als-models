@@ -2074,7 +2074,7 @@ Tarefa T142 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 §1–§3, docs_fabric
 ```
 
 ### T143 · Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T141
 - **Ambiente:** fabric
