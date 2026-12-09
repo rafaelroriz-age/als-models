@@ -2053,7 +2053,7 @@ Tarefa T140 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 - **Dificuldade:** média
 - **Toca:** docs_fabric/37
 - **Doc:** docs_fabric/37 §1–§3, docs_fabric/13 §1–§2
-- **Pronto:** reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Nota: depende de T140 e T142. T140 saiu das dependências (seguir sem a planilha da Bianca). Desde 05/12 a frequência por família/compartimento (intervalo em horas) e os meses de uso por ano (sazonalidade) estão na Calculadora v9 ([38](docs_fabric/38_calculadora_v9_bianca.md)); a T148 os transforma em tabela de apoio para esta regra.
+- **Pronto:** reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Nota: depende de T140 e T142. T140 saiu das dependências (seguir sem a planilha da Bianca). Desde 05/12 a frequência por família/compartimento (intervalo em horas) e os meses de uso por ano (sazonalidade) estão na Calculadora v9 ([38](docs_fabric/38_calculadora_v9_bianca.md)); a T148 os transforma em tabela de apoio para esta regra. Insumos novos (08/12, [38](docs_fabric/38_calculadora_v9_bianca.md) §4): a T156 traz o índice de sazonalidade por segmento medido no consumo real (cana-de-açúcar é o único fortemente sazonal: dez–mar em 43–60% da média) e a T154 o de-para família da Calculadora × `familia_equipamento_id`; sem a T154 a regra vale por segmento, não por família.
 - **Prompt:**
 ```text
 Tarefa T141 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabric/13 §1–§2. Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade. Critério de pronto: reunião de 02/12 (pós-entrega). Regra documentada no 13 §1 e aplicada ao M4; cliente sazonal não vira churn; 'sem primeiro envio' separado (37 R3/R4). Siga a "Regra de pronto" do BACKLOG.md.
@@ -2169,22 +2169,120 @@ Tarefa T148 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3, docs_fabric/37 R2
 - **Dificuldade:** média
 - **Toca:** scripts/medir_potencial_v9.py, tests/test_medir_potencial_v9.py, docs_fabric/38, docs_fabric/13
 - **Doc:** docs_fabric/38 §2, docs_fabric/13 §2–§3, docs_fabric/14 §1
-- **Pronto:** só medição, sem mudar relatório nem Gold. (1) Comparar a taxa de amostras/ano por família da v9 com a da v8 e com o consumo Real observado por equipamento ativo da mesma família (12 meses, `data/`); dizer em quais famílias o Real passa do que a v9 espera (a v8 já deixava 26% dos clientes com potencial abaixo do realizado). (2) Efeito, em amostras/ano e em R$ (ticket R$ 1.950 × conversão 5%), da queda de 19,6% sobre o Potencial por segmento, na hipótese de o Potencial adotar a Calculadora. (3) Hoje o Potencial vem do Customer Status (valor colado, 1.314 clientes, 1,19 mi amostras/ano) e do benchmark da T16 (`dev.py potencial`): registrar que a v9 **não muda** esses números e que só passa a valer se houver decisão (T150, pergunta 7). Resultado e recomendação em 38 §2 e em 13 §2.
+- **Pronto:** só medição, sem mudar relatório nem Gold. (1) Comparar a taxa de amostras/ano por família da v9 com a da v8 e com o consumo Real observado por equipamento ativo da mesma família (12 meses, `data/`); dizer em quais famílias o Real passa do que a v9 espera (a v8 já deixava 26% dos clientes com potencial abaixo do realizado). (2) Efeito, em amostras/ano e em R$ (ticket R$ 1.950 × conversão 5%), da queda de 19,6% sobre o Potencial por segmento, na hipótese de o Potencial adotar a Calculadora. (3) Hoje o Potencial vem do Customer Status (valor colado, 1.314 clientes, 1,19 mi amostras/ano) e do benchmark da T16 (`dev.py potencial`): registrar que a v9 **não muda** esses números e que só passa a valer se houver decisão (T150, pergunta 7). Resultado e recomendação em 38 §2 e em 13 §2. **Acréscimo de 08/12 ([38](docs_fabric/38_calculadora_v9_bianca.md) §4):** (4) reportar o efeito também **sem a Escavadeira** (556 máquinas × 2.000 h, 78,5% de toda a queda; sem ela a queda é −27,0%, de 2.255 para 1.647, e não −19,5%); (5) comparar a taxa da planilha (5 a 18 amostras/máquina/ano) com o real medido por equipamento ativo (média 5,44, mediana 2 em 12 meses até set/26); a comparação por família só vale depois da T154, até lá por setor.
 - **Prompt:**
 ```text
 Tarefa T149 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §2, docs_fabric/14 §1 (R1, Potencial), src/pipeline/dev.py (potencial) e specs/calculadora_familias.csv. Escreva scripts/medir_potencial_v9.py (com teste sintético primeiro) que compara v8 × v9 × Real por família e estima o efeito da queda no Potencial por segmento. Dados reais só em data/ (ALS_PASTA_DADOS no worktree). Não altere relatórios, Gold nem medidas. Registre no 38 §2 e no 13 §2. Siga a "Regra de pronto" do BACKLOG.md.
 ```
 
-### T150 · Perguntas à Bianca e ao Caio sobre a Calculadora v9 (rascunho; não enviar)
+### T150 · Mensagem curta à Bianca e ao Caio sobre a Calculadora v9 (rascunho; não enviar)
 - **Status:** todo
 - **Papel:** @gestor-projetos
-- **Depende:** —
+- **Depende:** T155
 - **Ambiente:** humano
 - **Dificuldade:** baixa
 - **Toca:** docs_fabric/38, docs_fabric/13
-- **Doc:** docs_fabric/38 §4, docs_fabric/13 §5
-- **Pronto:** texto curto, em português claro, com as 8 perguntas do 38 §4 (rascunho para o usuário enviar; o agente não envia): (1) por que 250 h viraram 500 h nos compartimentos de motor, hidráulico, transmissão e eixos, e 1.250 h viraram 1.500 h na Florestal: é nova regra de preventiva ou ajuste de cadastro? (com 500 h, a colheitadeira de 300 h/ano vai de 3 para 0 amostras); (2) "Escavadeira: 556 máquinas, 2.000 h" é frota real ou exemplo? Ela responde por 99,6% do total de Construção/Mineração (10.008 de 10.048); (3) Escavadeira sem meses trabalhados (célula vazia) e várias células `#DIV/0!` (tratores de esteira, 6WD, caminhões), o que preencher; (4) caminhões por km: sem km rodados o resultado é 0 (Const/Min) e a divergência de 315 × 495 no Agro; (5) Florestal passou de 12 para 9 meses no Forwarder, e os outros blocos mantêm 3–9: confirmar; (6) ticket R$ 1.950 e conversão 5% (dealer) ainda valem?; (7) a Calculadora passa a ser a fonte do Potencial ou só referência de frequência para o churn (37 R3)?; (8) esta é a planilha de frequência que o Caio ia pedir à Bianca (T140), ou ainda existe outra? Resposta registrada no 13 §5; só depois a T149 vira recomendação.
+- **Doc:** docs_fabric/38 §4, docs_fabric/13 §3 e §5
+- **Pronto:** refeita em 08/12: as 8 perguntas originais foram feitas antes aos documentos e aos dados ([38](docs_fabric/38_calculadora_v9_bianca.md) §4, tabela "pergunta → resposta achada"). Respondidas pelo repositório e fechadas: ticket R$ 1.950 e conversão 5% (R$ 97,50 por amostra, contra R$ 81,5 a R$ 127 medidos no Protheus; o KPI 2 não usa esses parâmetros), Florestal 12→9 meses (não muda nenhum total; só sazonalidade), "é a planilha da Bianca?" (sim: autoria do arquivo e ata de 01/12) e a causa de 315 × 495 (4 células da planilha). Sobram só: **(1)** por que o MOTOR passou de 250 para 500 h (Agro, Construção/Mineração, Florestal) e a Florestal de 1.250 para 1.500 h, e se vale para todos os clientes ou só para um perfil (óleo, equipamento novo); **(2)** a Escavadeira de 556 máquinas × 2.000 h é frota real ou exemplo? Ela é 99,6% de Construção/Mineração e **78,5% de toda a queda** (sem ela a queda é −27,0%, não −19,5%); **(3)** pedido, não pergunta: corrigir na aba AGRO as células AF34, AF38 e AF39 (0 digitado no lugar da fórmula) e AJ29 (`=AJ10`, que copia o total sem diesel) e preencher meses, horas ou km das famílias com volume (Escavadeira, caminhões; 70 linhas sem uso informado); **(4)** ao Caio: confirmar a recomendação (a Calculadora vira referência de frequência para churn e aderência; o Potencial segue Customer Status + T16 até existir o de-para de família, T154) e dizer se existe tabela com o nome da família além do que o S360 já tem. Opcional, uma linha: há outro estudo de frequência além desta planilha? Texto curto, em português claro, com os números da T155 (rascunho para o usuário enviar; o agente não envia). Registrar no 13 §3 as respostas já achadas e tirar do §5 as perguntas respondidas; as respostas da Bianca e do Caio entram no 13 §5 quando o usuário trouxer. Só depois a T149 vira recomendação.
 - **Prompt:**
 ```text
-Tarefa T150 do BACKLOG.md. Leia AGENTS.md e docs_fabric/38 §4. Redija (sem enviar) a mensagem curta à Bianca e ao Caio com as 8 perguntas do campo Pronto, em português claro, e registre as respostas do usuário no 13 §5 quando ele trouxer. Siga a "Regra de pronto" do BACKLOG.md.
+Tarefa T150 do BACKLOG.md. Leia AGENTS.md e docs_fabric/38 §4 (tabela "pergunta → resposta achada") e o resultado da T155. Redija (sem enviar) a mensagem curta à Bianca e ao Caio com as 4 questões do campo Pronto (duas perguntas à Bianca, um pedido de correção de 4 células e uma confirmação ao Caio), em português claro, com os números corrigidos da T155. Registre no 13 §3 as respostas que o repositório já deu (ticket × R$ por amostra, autoria da planilha, sem Escavadeira −27,0%, cana única sazonal) e tire do §5 as perguntas respondidas. Registre as respostas do usuário no 13 §5 quando ele trouxer. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T151 · Consumo: churn por segmento nos relatórios técnico e executivo
+- **Status:** todo
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** média
+- **Toca:** src/serving/relatorio.py, src/serving/relatorio_texto.py, src/serving/relatorio_executivo.py, src/serving/relatorio_executivo_js.py, src/serving/glossario.py, tests/
+- **Doc:** docs_fabric/26 §1–§3, docs_fabric/33, docs_fabric/13 §3
+- **Pronto:** hoje o consumo só mostra o churn como uma contagem de clientes com risco alto (frase em `relatorio_texto.py`) e como classe/ação por cliente no executivo; a tabela de segmentos não tem churn. (1) Técnico e executivo ganham, por segmento, nº de clientes perdidos (classe churn) e em risco alto (M4, prob ≥ 0,5), amostras/ano perdidas (realizado 12m anterior dos clientes perdidos) e % do segmento, com os mesmos números nos dois relatórios e respondendo aos filtros do executivo (país, laboratório, classe, porte). (2) Cliente 'sem primeiro envio' (37 R4) e cliente sazonal (37 R3) ficam fora do churn, com rótulo próprio. (3) Texto em português claro (T136), termos no glossário único; `conferir_saida.py --html` continua verde. (4) Os números dos demais cartões não mudam (teste antes/depois).
+- **Prompt:**
+```text
+Tarefa T151 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §1–§3, docs_fabric/33 e docs_fabric/37 R1–R4. Acrescente churn por segmento (clientes perdidos, em risco alto, amostras/ano perdidas e % do segmento) à tabela de segmentos do relatório técnico (src/serving/relatorio.py) e ao executivo (relatorio_executivo.py/_js.py), a partir de resumo_cliente (classe, prob_churn_3m, realizado_12m). Respeite os filtros do executivo, exclua 'sem primeiro envio' e sazonais, use o glossário (T136). Testes primeiro, com teste de que os demais números não mudam. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T152 · Consumo: churn por equipamento/família/compartimento nos relatórios
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T141, T143, T154
+- **Ambiente:** fabric
+- **Dificuldade:** alta
+- **Toca:** src/models/churn.py, src/serving/medidas.py, src/serving/contrato.py, src/serving/relatorio.py, src/serving/relatorio_executivo.py, src/serving/relatorio_executivo_js.py, tests/
+- **Doc:** docs_fabric/37 R1–R3, docs_fabric/38 §3, docs_fabric/13 §1–§3, docs_fabric/25
+- **Pronto:** nenhum relatório de consumo tem nível de equipamento (só cliente e segmento). Com o cadastro de compartimentos e o de-para de família da T154 (pendência R2 do 14; o dicionário do S360 não tem tabela com o nome da família, então o de-para sai de `modelo`, fabricante e nome do compartimento, validado pela Bianca) e a tabela `specs/frequencia_coleta_familias.csv` (T148): (1) churn progressivo por família, equipamento e compartimento (equipamento que parou, compartimento cortado com o equipamento ainda ativo), com janela por sazonalidade (37 R3); (2) tabela `als_fc_*` nova (D27) e medida em `medidas.py` (aderência hierárquica, 37 R2); (3) seção nos dois relatórios com churn por família e compartimento, ligada ao filtro de segmento; (4) contrato, testes e pacote regerado; execução no Fabric pelo Rafael (doc 17/18).
+- **Prompt:**
+```text
+Tarefa T152 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37, docs_fabric/38 §3, docs_fabric/13 e src/models/churn.py. Com as saídas da T141 e T143, leve o churn progressivo (família → equipamento → compartimento) e a aderência hierárquica para a Gold (tabela als_fc_* nova, medida em medidas.py, contrato) e para uma seção dos relatórios técnico e executivo de consumo, com o filtro de segmento. Testes primeiro. Regere o pacote (scripts/fabric_colar.py); não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T153 · Frequência real de coleta no S360: horas de troca por tipo de compartimento e família (notebook `als_60`)
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** fabric
+- **Dificuldade:** média
+- **Toca:** notebooks/50_dev/als_60_frequencia_real.py, src/pipeline/frequencia_real.py, scripts/fabric_colar.py, src/pipeline/fabric_bundle.py, tests/test_frequencia_real.py, docs_fabric/38, docs_fabric/04
+- **Doc:** docs_fabric/38 §3 e §4, docs_fabric/04, docs_fabric/08 discovery (`amostra`, `compartimento`, `equipamento`, `tipo_compartimento_traducao`)
+- **Pronto:** responde com dado o que a Calculadora só afirma (perguntas 1, 2 e 3 do 38 §4). Notebook de **somente leitura** (sem tabela; saída em `Files/als_oilmodel/saida/frequencia_real/`, sem dado de cliente nos arquivos agregados) que mede no S360: **(a)** por tipo de compartimento (nome em português de `tipo_compartimento_traducao`, que a Calculadora chama de MOTOR, TRANSMISSÃO, DIFERENCIAL etc.) e por `familia_equipamento_id`: mediana, quartis e P90 de `amostra.horas_oleo` e do salto de `horimetro_equipado` entre coletas consecutivas do mesmo compartimento, e a parcela das coletas perto de 250 h e de 500 h (diz se a prática real é a v8 ou a v9); **(b)** horas por ano por equipamento (Δ horímetro ÷ Δ dias entre a primeira e a última leitura de 12 meses), mediana e quartis por família (testa as 2.000 h da Escavadeira e preenche as 70 linhas "sem uso informado"); **(c)** nº de equipamentos ativos por família (testa as 556 máquinas); **(d)** lista de `modelo` e `fabricante_equipamento_id` mais frequentes por `familia_equipamento_id` (entrada da T154). Qualidade do horímetro: descartar negativos e ignorar valores acima do percentil 99 (hoje 85 negativos e P99 de 618 mil h, doc 04); só leituras de 12 meses e dos 36 anteriores, com cobertura de `horimetro_equipado` (58% preenchido) e `horas_oleo` (41%) por família. Teste com dados sintéticos (DuckDB) antes. Pacote de colagem `als_kpi_frequencia_real` (`python scripts/fabric_colar.py --todos`); o Rafael cola e roda no Fabric (docs 17/18) e traz os arquivos. Resultado em 38 §3 e §4 e nota no 04.
+- **Prompt:**
+```text
+Tarefa T153 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3 e §4, docs_fabric/04 (horímetro) e o dicionário docs_fabric/08_dicionario_de_dados_discovery.md (tabelas amostra, compartimento, equipamento, tipo_compartimento_traducao). Escreva src/pipeline/frequencia_real.py (pandas puro, com testes sintéticos primeiro) e o notebook notebooks/50_dev/als_60_frequencia_real.py, somente leitura, que calcula por tipo de compartimento e por família: horas_oleo e salto do horímetro entre coletas, parcela perto de 250 h e 500 h, horas por ano por equipamento, equipamentos ativos e os modelos mais frequentes. Descarte negativos e valores acima do P99. Saída só em Files/als_oilmodel/saida/frequencia_real/. Use o padrão dos notebooks als_58 e als_59 e o pacote de colagem (scripts/fabric_colar.py). Não execute no Fabric. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T154 · De-para da família da Calculadora com `familia_equipamento_id` do S360
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T153
+- **Ambiente:** offline
+- **Dificuldade:** média
+- **Toca:** src/features/calculadora.py, specs/familia_de_para.csv, specs/frequencia_coleta_familias.csv, tests/test_calculadora.py, docs_fabric/38, docs_fabric/14
+- **Doc:** docs_fabric/38 §3.1, docs_fabric/14 §2 (pendência R2), docs_fabric/37 R2
+- **Pronto:** `data/` e o dicionário do S360 não têm tabela com o nome da família (só `familia_equipamento_id`, 515 valores), por isso a T148 deixou as 345 linhas `sem_de_para`. Com a saída da T153 (modelos e fabricantes mais frequentes por família e nomes de compartimento), propor o de-para das 22 famílias da Calculadora: regra por palavra no `modelo` (ex.: "ESCAVADEIRA", "HARVESTER", "COLHEDORA"), conferida pelos compartimentos que a família realmente tem; cada linha com `familia_equipamento_id` (um ou vários), regra usada, equipamentos cobertos, e `confianca` (alta, média, baixa). **Lista de validação para a Bianca** (uma página, só o que não ficou alto). Preenche `familia_equipamento_id` e `de_para` em `specs/frequencia_coleta_familias.csv`; o que não casar fica com motivo. Sem dado de cliente nos arquivos versionados. Libera a T141 por família, a T143 e a T152. Se o `modelo` não bastar, aí sim a pergunta ao Caio (tabela de família do S360).
+- **Prompt:**
+```text
+Tarefa T154 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3.1, docs_fabric/14 §2 (pendência R2) e a saída da T153 (arquivos de Files/als_oilmodel/saida/frequencia_real/ trazidos pelo usuário para data/). Com testes primeiro, proponha o de-para das 22 famílias da Calculadora com familia_equipamento_id por palavra no modelo e pelos compartimentos observados; grave specs/familia_de_para.csv (família, ids, regra, equipamentos cobertos, confiança), preencha familia_equipamento_id e de_para em specs/frequencia_coleta_familias.csv (função frequencia_coleta em src/features/calculadora.py) e escreva a lista curta de validação para a Bianca no 38 §3.1. Sem dado de cliente no git. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T155 · Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira
+- **Status:** todo
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** baixa
+- **Toca:** src/features/calculadora.py, specs/calculadora_diff_v8_v9.csv, tests/test_calculadora.py, docs_fabric/38
+- **Doc:** docs_fabric/38 §1 e §4, docs_fabric/13 §3
+- **Pronto:** o 38 §1 diz que 250→500 h valeu para "motor, hidráulico, transmissão, eixos, reduções" em Construção/Mineração e Agro. O diff por compartimento (blocos alinhados pela ordem dentro da família repetida: Forwarder, Harvester, Trator de pneu; chave aba + família + variante + compartimento + ordem) mostra, sem diesel: Construção/Mineração só **MOTOR** (7 linhas; hidráulico, transmissão e eixos já eram 500 h na v8); Agro MOTOR (10) e 6 linhas (diferenciais, reduções finais, transmissão); Florestal MOTOR (2) e 15 linhas de 1.250→1.500 h (bogies, diferenciais, radiador, caixa divisora); mais 4 linhas com célula vazia numa das versões, a verificar. Gerar `specs/calculadora_diff_v8_v9.csv` (uma linha por compartimento que mudou: setor, família, variante, compartimento, intervalo v8, intervalo v9, coletas v8 e v9) e uma função `diff_versoes()`; corrigir a tabela do 38 §1; acrescentar o efeito **sem a Escavadeira** (v8 2.255 → v9 1.647 amostras/ano, −27,0%; a Escavadeira, 556 máquinas × 2.000 h, responde por −2.224 de −2.832, 78,5%, e por 99,6% de Construção/Mineração) e o efeito por família; registrar que o arquivo v8 ("out/2022") foi salvo pela última vez em 28/08/2026 por Bahia e a v9 em 03/12/2026 (metadados do `.xlsx`; só primeiro nome no doc). Teste trava esses números com a planilha real e com dados sintéticos. Nenhum relatório muda.
+- **Prompt:**
+```text
+Tarefa T155 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §1 e §4, src/features/calculadora.py, specs/calculadora_compartimentos.csv e tests/test_calculadora.py. Com testes primeiro, escreva diff_versoes() que alinha v8 e v9 por aba + família + variante + compartimento + ordem (famílias repetidas) e gere specs/calculadora_diff_v8_v9.csv com os compartimentos cujo intervalo mudou (e os 4 com célula vazia numa das versões, explicando). Corrija a tabela do 38 §1 (em Construção/Mineração só o motor mudou), acrescente o efeito sem a Escavadeira (2.255 → 1.647, −27,0%; Escavadeira = 78,5% da queda) e a nota sobre as datas de gravação dos arquivos. Só primeiro nome de pessoas nos docs. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T156 · Sazonalidade por segmento no consumo real, cruzada com os meses de uso da Calculadora (insumo da T141)
+- **Status:** todo
+- **Papel:** @especialista-dados
+- **Depende:** T148
+- **Ambiente:** offline
+- **Dificuldade:** média
+- **Toca:** src/features/sazonalidade.py, specs/sazonalidade_segmento.csv, specs/frequencia_coleta_familias.csv, tests/test_sazonalidade.py, docs_fabric/37, docs_fabric/38, docs_fabric/13
+- **Doc:** docs_fabric/37 R3, docs_fabric/38 §3.1, docs_fabric/13 §1–§3
+- **Pronto:** o 37 R3 pede janela de churn por segmento e sazonalidade; a Calculadora dá meses de uso por família, mas só 22 famílias e com 70 linhas sem informação. O consumo real (base cliente × mês, 36 meses até set/26, `data/`) mostra por segmento o índice mensal (média do mês ÷ média geral), medido em 05/12: **Sugar cane** é o único fortemente sazonal (dez–mar em 43–60% da média; mai–nov em 115–147%, abr em 86%; cerca de um terço das amostras dos 36 meses), coerente com os 9 meses da colhedora de cana; Grains, Construction, Railway etc. ficam entre 70% e 120%. Gerar `specs/sazonalidade_segmento.csv` (segmento, mês, índice, nº de clientes e de amostras; só agregado, sem dado de cliente) e a função `indice_sazonal()`; marcar `sazonal_real` (algum mês abaixo de 70% da média) e cruzar com `sazonal` da Calculadora por setor/segmento (Agro, Florestal, Construção/Mineração), dizendo onde concordam e onde não (grãos: a Calculadora diz 3 a 7 meses de uso para trator, o consumo agregado cai só 14–30% em dez/jan). Regra padrão para o que a planilha não informa: meses vazios = 12 (contínuo) e `sem_uso_informado` nunca vira "não coleta". Resultado no 37 R3 (janela por segmento: o que dá para usar já) e no 13 §3. Não altera relatório nem Gold.
+- **Prompt:**
+```text
+Tarefa T156 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 R3, docs_fabric/38 §3.1 e specs/frequencia_coleta_familias.csv. Com testes primeiro (série sintética), escreva src/features/sazonalidade.py com indice_sazonal() (índice por segmento e mês a partir de data/base/base_cliente_mes.parquet, 36 meses; ALS_PASTA_DADOS no worktree) e grave specs/sazonalidade_segmento.csv só com agregados. Cruze com os meses de uso da Calculadora, registre onde concordam e onde não, e escreva a regra padrão para meses vazios e linhas sem uso informado. Registre no 37 R3 e no 13 §3. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T157 · Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint)
+- **Status:** todo
+- **Papel:** @engenheiro-software
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** média
+- **Toca:** notebooks/50_dev/als_56_diario.py, notebooks/50_dev/ (mensal), src/serving/totais_relatorio.py, scripts/conferir_saida.py, tests/test_arquivar_relatorios.py, docs_fabric/29 §D.4, docs_fabric/26, docs_fabric/39
+- **Doc:** docs_fabric/29 §D.4, docs_fabric/13 §2
+- **Pronto:** a cópia diária ao SharePoint é manual (29 §D.4), então cada arquivo precisa mostrar de quando é. (1) Função `arquivar_relatorios(pasta, agora)` em `src/serving/` que grava os 4 HTML de `saida/relatorios/` com carimbo no nome (`consumo_executivo_2026-12-09_0705.html`, hora de São Paulo) e, **só depois de gravar e conferir que os 4 novos existem e não estão vazios**, apaga os carimbados antigos da mesma família (mantém os de hoje). Se a geração falhar no meio, os antigos ficam. (2) Decidir e registrar no 29 §D.4 o que fazer com o link do SharePoint: o carimbo no nome quebra a regra de "mesmo nome para o link não mudar"; proposta: manter também os 4 nomes fixos (sem carimbo) como cópia estável para o link e usar os carimbados só para conferência, ou então carimbar só dentro do cabeçalho e do `<title>`. Escolher uma opção e justificar. (3) Colocar a data e a hora da geração no cabeçalho e no `<title>` de cada relatório, se já não estiver (a data de leitura já aparece no cabeçalho; conferir). (4) `conferir_saida.py` e `totais_relatorio.py` aceitam os nomes com carimbo (hoje esperam os 4 nomes fixos). (5) Atualizar o passo a passo manual do 29 §D.4 (passos 2 a 6) e o 39. Não publica nem executa no Fabric; o pacote vai por colagem (Fase 5c).
+- **Prompt:**
+```text
+Tarefa T157 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §D.4, notebooks/50_dev/als_56_diario.py (etapa D5, PASTA_4) e src/serving/totais_relatorio.py (ARQUIVOS). Com testes primeiro (pasta temporária), escreva a função que grava os 4 relatórios com carimbo de data e hora no nome e apaga os carimbados antigos só depois de confirmar que os 4 novos foram gravados. Resolva a tensão com o "mesmo nome para o link do SharePoint não mudar" (manter nome fixo também, ou carimbar só no conteúdo) e registre a escolha no 29 §D.4. Ajuste conferir_saida.py e totais_relatorio.py aos nomes com carimbo e o passo a passo manual. Siga a "Regra de pronto" do BACKLOG.md.
 ```

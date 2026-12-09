@@ -41,7 +41,7 @@ scripts/      fabric_probe.py (descoberta local); fabric_colar.py (pacote de col
 | RN-08 | Inatividade do equipamento inferida por engenharia reversa: coluna de ativo do S360, intervalos entre coletas e vida útil por família/segmento (ex.: colhedora de cana ~7 anos). O horímetro é uma leitura por coleta, não série contínua | Proposta T05: ativo = `equipamento.ativo = 1` e coleta nos últimos 12 meses (recall de 88,9% no backtest); família e vida útil não melhoram a regra. Ver doc 13 §3 |
 | RN-09 | Sazonalidade: Cana (parada nov-mar), MT (soja/milho/algodão), Indústria (mensal/bimestral), Locomotiva (semanal) | Parcial (item 7) |
 | RN-10 | Cross-check: descontar faturado no mês (Protheus), pedidos pendentes e oportunidades ativas (Zoho). Hipótese a testar: oportunidades >80% somam ao forecast vs só descontam | Em teste por protótipo (H1) |
-| RN-11 | Ticket médio R$ 1.950 e conversão 5% (out/2022) | **Defasado** (item 4) |
+| RN-11 | Ticket médio R$ 1.950 e conversão 5% (out/2022) | **Defasado** (item 4). 08/12: R$ 97,50 por amostra, consistente com o medido no Protheus (R$ 81,5 a R$ 127); o KPI 2 não usa esses parâmetros ([38](38_calculadora_v9_bianca.md) §4) |
 | RN-12 | Recorrência de amostras distinta da recorrência de faturamento (cliente compra e distribui a unidades/concessionárias que processam) | A descobrir nos dados (R6) |
 | RN-13 | Calculadora cobre ~20–30 famílias (estimativa do Bahia) de >400 no S360 | Cobertura exata a descobrir (R2) |
 | RN-14 | Taxa de retorno kit→amostra (histórico informal ~70–80%) como elo venda→consumo | A derivar dos dados (R4) |

@@ -330,11 +330,18 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [x] **T142** Alinhar setor/segmento Zoho × S360 (Diego). `als_58_alinhamento_segmento` + `segmento_alinhamento` (D53); cobertura depois do S360 sai da execução no Fabric.
 - [ ] **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados).
 - [ ] **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360.
+- [ ] **T151** Consumo: churn por segmento nos relatórios técnico e executivo (hoje só contagem de risco alto e classe por cliente).
+- [ ] **T152** Consumo: churn por equipamento/família/compartimento nos relatórios (depende de T141, T143 e do de-para de família da T154).
 - [x] **T145** Onboarding de clientes que compraram e não enviaram (Max). HTML com XLSX e PDF (`als_59_sem_primeiro_envio`; [37](37_reuniao_churn_aderencia_2026-12-02.md) §6).
 - [x] **T147** Calculadora v9: ler, regenerar os specs e travar a diferença contra a v8 (08/12; [38](38_calculadora_v9_bianca.md) §0).
 - [x] **T148** Frequência de coleta e meses de uso por família em tabela de apoio (insumo da T141) (08/12; `specs/frequencia_coleta_familias.csv`, [38](38_calculadora_v9_bianca.md) §3.1; de-para com `familia_equipamento_id` pendente).
 - [ ] **T149** Potencial: medir o efeito da v9 (−19,5% no total) sem mudar número publicado.
-- [ ] **T150** Perguntas à Bianca e ao Caio sobre a v9 (rascunho; não enviar).
+- [ ] **T150** Mensagem curta à Bianca e ao Caio sobre a v9 (refeita em 08/12 depois de perguntar aos documentos e aos dados: 5 das 8 perguntas já respondidas, [38](38_calculadora_v9_bianca.md) §4; rascunho, não enviar; depende da T155).
+- [ ] **T153** Frequência real de coleta no S360: horas de troca por tipo de compartimento e família (`als_60`, somente leitura; o Rafael roda no Fabric).
+- [ ] **T154** De-para da família da Calculadora com `familia_equipamento_id` por modelo e nome do compartimento (depende da T153).
+- [ ] **T155** Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira (−27,0%).
+- [ ] **T156** Sazonalidade por segmento no consumo real, cruzada com os meses de uso da Calculadora (insumo da T141).
+- [ ] **T157** Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint).
 
 #### T33: pré-consultas, linha de base local (02/12/2026) — execução no Fabric pendente
 

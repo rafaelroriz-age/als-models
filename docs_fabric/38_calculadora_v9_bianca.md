@@ -13,6 +13,8 @@ Recebida em 05/12/2026 (`Calculadora de amostras v9 - horimetros preventiva - ma
 
 Mesma estrutura: 4 abas (Construção/Mineração, Agro, Florestal e MSC), 50 blocos de família, mesma regra por compartimento: coletas/ano = ⌊horas de uso no ano ÷ intervalo de coleta⌋ × máquinas. **Mudaram só os intervalos e dois parâmetros da Florestal** (194 células de valor diferentes, quase todas efeito dos intervalos):
 
+> **Correção de 08/12 (T150 refeita, §4 pergunta 1):** a linha de 250 h → 500 h da tabela abaixo vale para o **motor** (e para 6 compartimentos do Agro). Em Construção/Mineração, hidráulico, transmissão e eixos já eram 500 h na v8. A T155 refaz esta tabela por compartimento.
+
 | O que | v8 | v9 |
 |---|---|---|
 | Intervalo de coleta, Construção/Mineração e Agro (motor, hidráulico, transmissão, eixos, reduções etc.) | 250 h | **500 h** |
@@ -45,7 +47,7 @@ Com o diesel: 12.656 (v9). Pela regra de 3 por compartimento: 10.095 + 1.062 + 1
 
 - **Intervalos de coleta por compartimento (h):** Construção/Mineração 500 e 1.000 (caminhões em km: 15.000, 30.000 e 60.000); Agro 500 e 1.000; Florestal 300 a 1.500 (varia por marca e família).
 - **Meses trabalhados por ano** (a sazonalidade que o 37 R3 pede): Agro vai de 3 (trator de pneu "5000") a 12 (caminhão cana, manipulador); colhedora de cana 9; Florestal 3 a 9; Construção/Mineração 12, e 9 em plataformas e caminhões. Bate com a ata de 02/12: soja/cana têm janela curta; mineração é contínua.
-- As famílias que o Caio citou na reunião (colhedora de cana, caminhão, trator, colhedora de algodão) são as da aba **AGRO** (colhedora de cana, caminhões e caminhões cana, trator de pneu, cotton picker). Por isso a T140 foi dada como recebida; a confirmação com a Bianca é a pergunta 8.
+- As famílias que o Caio citou na reunião (colhedora de cana, caminhão, trator, colhedora de algodão) são as da aba **AGRO** (colhedora de cana, caminhões e caminhões cana, trator de pneu, cotton picker). Por isso a T140 foi dada como recebida; a autoria do arquivo (Bianca) e a ata de 01/12 confirmam (§4 pergunta 8).
 - A planilha não tem cliente nem equipamento real: são exemplos por família. Falta o de-para com `equipamento.familia_equipamento_id` do S360 (pendência R2 do [14](14_fase0_engenharia_reversa_e_base_de_codigo.md)); entra na T148.
 
 ### 3.1 Tabela de apoio `specs/frequencia_coleta_familias.csv` (T148, 08/12/2026)
@@ -57,22 +59,41 @@ Gerada por `frequencia_coleta()` (`src/features/calculadora.py`) a partir dos sp
 - **De-para com `familia_equipamento_id`: não casou nenhuma das 22 famílias.** Em `data/` o S360 só tem `equipamento_id` e `cliente_id` (`base/bruto/equipamentos.parquet`) e a base mensal por equipamento; nenhuma tabela traz o código ou o nome da família (confirma a pendência R2 do [14](14_fase0_engenharia_reversa_e_base_de_codigo.md) §2). Por isso `familia_equipamento_id` fica vazio e `de_para = sem_de_para` nas 345 linhas. Para casar: pedir ao Caio a tabela de família do S360 (código → nome) ou o mapa feito à mão pela Bianca; o resto é juntar pela coluna `familia`.
 - **Sem uso informado (70 linhas, `sem_uso_informado`):** Colheitadeira, Cotton picker, Utilitário, Trator de esteira, Motoniveladora 6WD e os Caminhões de Construção/Mineração não têm horas nem km na planilha; `coletas_ano` fica 0 e **não** deve ser lido como "não coleta". Escavadeira e Trator de esteira também têm 0 ou vazio nos meses de uso; ali `sazonal` é falso por falta de dado. Entra na lista de perguntas do §4. Cinco compartimentos (Caminhões e Plataformas de Construção/Mineração) vêm sem intervalo (vazio ou 0): `coletas_ano` 0 ou vazio.
 
-## 4. Problemas de qualidade e perguntas para a Bianca e o Caio (T150)
+## 4. As 8 perguntas, feitas primeiro aos documentos e aos dados (T150 refeita, 08/12/2026)
 
-1. **Intervalos de 250 h para 500 h** (e 1.250 h para 1.500 h na Florestal): nova regra de preventiva ou ajuste de cadastro? Vale para todas as famílias? (Efeito: Colheitadeira de 300 h/ano vai a zero.)
-2. **Escavadeira com 556 máquinas e 2.000 h** é frota real ou exemplo? Responde por **99,6%** do total de Construção/Mineração (10.008 de 10.048 amostras/ano). As demais famílias do setor têm 0 ou 1 máquina.
-3. **Células vazias e `#DIV/0!`:** Escavadeira sem meses trabalhados; Tratores de esteira, Motoniveladora com 6WD, Cotton Picker e Utilitário com 0 máquinas; várias médias por mês dão erro.
-4. **Caminhões em km:** sem km rodados o resultado é zero em Construção/Mineração. No Agro, "CAMINHÕES" e "CAMINHÕES CANA" com diesel dão **315 e 450 na planilha contra 495 pela regra** (a mesma divergência da v8: 48 de 50 blocos reproduzidos).
-   - **Causa (T147, verificada nas fórmulas da aba AGRO, não no leitor):** são **erros da própria planilha**, não da regra. (a) CAMINHÕES com diesel: as células de coletas de TRANSMISSÃO (`AF34`), COMANDOS (`AF38`) e DIESEL (`AF39`) têm **0 digitado** no lugar da fórmula `ROUNDDOWN` (as demais linhas têm a fórmula). Com as fórmulas: 6+6+6+6+3+3+3 = 33 coletas × 15 = **495**; a planilha soma 21 × 15 = 315. (b) CAMINHÕES CANA com diesel: o total `AJ29` é `=AJ10`, que copia o total do bloco **sem** diesel (450), e deixa de fora o DIESEL (3 coletas × 15 = 45). A fórmula correta seria `=SUM(AJ33:AJ39)*AJ26`, como no bloco de CAMINHÕES (`AF29`). Os dois casos estão travados em `tests/test_calculadora.py::test_causa_das_divergencias_agro_v9`.
+A T150 nasceu com 8 perguntas para a Bianca e o Caio. Antes de enviar qualquer coisa, cada uma foi feita ao repositório (docs, specs, `data/`) e aos metadados e fórmulas das próprias planilhas. Cinco ficaram respondidas, duas viraram pedidos objetivos e uma é decisão. A mensagem curta que sobra está na T150 do [BACKLOG](../BACKLOG.md).
+
+| # | Pergunta | Resposta achada | Fonte | O que sobra |
+|---|---|---|---|---|
+| 1 | 250 h → 500 h: nova regra ou cadastro? | O §1 acima **exagerava**. Blocos alinhados, v8 × v9, sem diesel: em Construção/Mineração só o **MOTOR** mudou (7 linhas; hidráulico, transmissão e eixos já eram 500 h na v8); no Agro, MOTOR (10) e 6 linhas (diferenciais, reduções, transmissão); na Florestal, MOTOR (2) e 15 linhas de 1.250 → 1.500 h (bogies, diferenciais, radiador, caixa divisora). Mais 4 linhas com célula vazia numa das versões, a verificar (T155) | `specs/calculadora_compartimentos.csv` | O **porquê** é só da Bianca. Evidência para a conversa: `amostra.horas_oleo` (41% preenchido) e `horimetro_equipado` (58%) dão as horas reais entre coletas por compartimento (T153) |
+| 2 | Escavadeira de 556 máquinas × 2.000 h é frota real? | Os dados não identificam: 20 clientes têm de 540 a 620 equipamentos com coleta em 12 meses. O que pesa: essa **única célula** é 99,6% de Construção/Mineração e **78,5% de toda a queda** (−2.224 de −2.832). **Sem a Escavadeira a queda é −27,0%** (2.255 → 1.647), não −19,5%. A planilha dá 18 amostras por máquina por ano; o real é 5,44 por equipamento ativo (mediana 2; 166.600 equipamentos, 907 mil amostras em 12 meses até set/26) | `calculadora_familias.csv`; `base_equipamento_mes.parquet` | Pergunta à Bianca, agora com o número que pesa. A T153 mede as horas por ano reais |
+| 3 | Células vazias e `#DIV/0!` | Os `#DIV/0!` são só "amostras por mês trabalhado" (Escavadeira sem meses); nenhum total os usa (`C2` soma as colunas de amostras por ano). O que importa é a falta de meses, horas ou km em 70 linhas (§3.1) | fórmulas da aba CONST-MIN | **Regra padrão no código** (meses vazios = 12, contínuo; `sem_uso_informado` nunca vira "não coleta", T156). Pedir à Bianca só as famílias com volume (Escavadeira, caminhões) |
+| 4 | Caminhões em km e 315 × 495 | Causa provada em quatro células da própria planilha (item 4 abaixo) | `test_causa_das_divergencias_agro_v9` | Vira **pedido** de correção, não pergunta |
+| 5 | Florestal, primeiro Forwarder de 12 para 9 meses | Só esse bloco mudou e **não altera nenhum total** (as horas por ano são digitadas); só afeta a sazonalidade. No consumo real, **cana-de-açúcar é o único segmento fortemente sazonal**: dez–mar em 43–60% da média e mai–nov em 115–147% (abr, 86%), coerente com os 9 meses da colhedora de cana. Grãos, construção, ferrovia e os demais ficam entre 70% e 120% | `data/base/base_cliente_mes.parquet`, 36 meses até set/26, por segmento (agregado) | **Fechada.** Florestal não tem segmento próprio nos dados; fica como a planilha diz (T156 registra o índice) |
+| 6 | Ticket R$ 1.950 e conversão 5% | R$ 1.950 × 5% = **R$ 97,50 por amostra**. Medido no Protheus em 12 meses até set/26: **R$ 81,5 por amostra (análise) e R$ 127 (faturamento total)**. A ordem de grandeza bate e o KPI 2 **não usa** esses parâmetros (usa o R$ por amostra medido, por segmento). A taxa de 70% já tinha saído em 21/10 (D4) | `data/kpi2/vendas_t58/receita_por_amostra.parquet`; 13 R7 e D4 | **Fechada.** RN-11 e R7: "não usado no KPI 2; valor consistente com o medido" |
+| 7 | A Calculadora vira fonte do Potencial? | Bahia (reunião de 21/10): a planilha aplica **por cliente**, com a família e os pontos de coleta de cada equipamento; "não evoluiu porque reflete a identidade do equipamento"; cobre 20 a 30 famílias (~80% do negócio). Ela é uma tabela de **taxa por máquina**, não de população: soma 11.655 amostras por ano contra 907 mil amostras reais em 12 meses (1,3%). Sem o de-para de família (T154) não dá para aplicá-la à frota do S360 | transcrição da reunião de 21/10 (fora do git); 13 R1 e T05 | **Decisão** do Rafael e do Caio. Recomendação: referência de frequência (churn e aderência) agora; o Potencial segue Customer Status + T16 até existir o de-para |
+| 8 | É a planilha de frequência da Bianca (T140)? | **Sim.** A Bianca é a autora dos dois arquivos (criação em 2019, nos metadados); a ata de 01/12 cita colhedora de cana, caminhão, trator e colhedora de algodão, que são as famílias da aba AGRO. A v9 foi gravada em 03/12/2026 (Excel Online); a v8 "out/2022" foi gravada pela última vez em 28/08/2026 pelo Bahia, então os valores dela podem não ser de 2022 | metadados do `.xlsx`; ata de 01/12; [37](37_reuniao_churn_aderencia_2026-12-02.md) §2 | **Fechada.** Opcional, uma linha: há outro estudo de frequência além desta planilha? |
+
+Problemas de qualidade da planilha (para o pedido de correção):
+
+1. **Escavadeira** (556 máquinas, 2.000 h, sem meses): ver pergunta 2.
+2. **Sem uso informado:** Tratores de esteira, Motoniveladora 6WD, Cotton picker e Utilitário com 0 máquinas; Colheitadeira, Cotton picker, Utilitário, Trator de esteira, Motoniveladora 6WD e os Caminhões de Construção/Mineração sem horas nem km (70 linhas; §3.1).
+3. **Caminhões em km:** sem km rodados o resultado é zero em Construção/Mineração.
+4. **Duas divergências herdadas da v8 (48 de 50 blocos reproduzidos).** Causa (T147, verificada nas fórmulas da aba AGRO, não no leitor): **erros da própria planilha**, não da regra. (a) CAMINHÕES com diesel: as células de coletas de TRANSMISSÃO (`AF34`), COMANDOS (`AF38`) e DIESEL (`AF39`) têm **0 digitado** no lugar da fórmula `ROUNDDOWN`. Com as fórmulas: 6+6+6+6+3+3+3 = 33 coletas × 15 = **495**; a planilha soma 21 × 15 = 315. (b) CAMINHÕES CANA com diesel: o total `AJ29` é `=AJ10`, que copia o total do bloco **sem** diesel (450) e deixa de fora o DIESEL (3 coletas × 15 = 45). A fórmula correta seria `=SUM(AJ33:AJ39)*AJ26`, como no bloco de CAMINHÕES (`AF29`). Os dois casos estão travados em `tests/test_calculadora.py::test_causa_das_divergencias_agro_v9`.
    - **Efeito:** só o com-diesel muda. Com as fórmulas corrigidas, o total com diesel vai de 12.656 para **12.881** (+180 + 45). O sem diesel (11.655) não muda. Nenhum número publicado depende disso.
-   - **Pendência (T150, pergunta 4):** pedir à Bianca que confirme se corrige a planilha; até lá o leitor reproduz a fórmula da regra, não a célula digitada.
-5. **Florestal:** o primeiro Forwarder passou de 12 para 9 meses; os demais blocos mantêm 3 a 9. Confirmar.
-6. **Ticket R$ 1.950 e conversão 5%** (dealer) ainda valem?
-7. **A Calculadora passa a ser a fonte do Potencial** ou só referência de frequência para o churn?
-8. **Esta é a planilha de frequência de coleta que o Caio ia pedir à Bianca** (T140), ou ainda existe outra?
+   - Até a Bianca corrigir, o leitor reproduz a fórmula da regra, não a célula digitada.
 
 Aba **MSC:** tabela simples de parque de máquinas (100 a 1.000) × amostras (12 coletas a cada 1.000 h, 500 h/ano, 5% de críticas); inalterada. Não entra em nenhum modelo.
 
 ## 5. Próximos passos
 
-T147 (ler e regenerar os specs, com `versao`), T148 (tabela de frequência por família), T149 (medir o efeito no Potencial, sem mudar relatório), T150 (perguntas ao Caio e à Bianca; rascunho, não enviar).
+| Tarefa | O que faz | Ambiente |
+|---|---|---|
+| T155 | Corrige o §1 (só o motor e poucos compartimentos mudaram), gera `specs/calculadora_diff_v8_v9.csv` e trava o efeito sem a Escavadeira (−27,0%) | offline |
+| T156 | Índice de sazonalidade por segmento no consumo real, cruzado com os meses de uso da Calculadora; regra para meses vazios (insumo da T141) | offline |
+| T150 | Mensagem curta à Bianca e ao Caio: motor 250 → 500 h, Escavadeira, pedido de correção de 4 células, confirmação da recomendação sobre o Potencial (rascunho; o agente não envia) | humano, depois da T155 |
+| T153 | Notebook `als_60`, somente leitura: horas reais entre coletas e horas por ano por tipo de compartimento e família no S360 | fabric (o Rafael cola e roda) |
+| T154 | De-para família da Calculadora × `familia_equipamento_id` por `modelo` e nome do compartimento, com lista de validação para a Bianca | offline, depois da T153 |
+| T149 | Mede o efeito no Potencial (agora também sem a Escavadeira e contra o real por equipamento) | offline, em andamento |
+
+Ordem: T155 e T156 em paralelo, depois a T150; T153 → T154 → T141, T143 e T152.

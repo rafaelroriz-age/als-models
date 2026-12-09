@@ -386,9 +386,19 @@ Duas melhorias opcionais:
      - **Outlook "em caso de falha"** [F, [alertas de pipeline](https://learn.microsoft.com/en-us/fabric/data-factory/create-alerts-for-pipeline-runs)].
 
      Risco: o conector está em *preview*.
-  2. **Manual** (contingência): o Caio ou o Rafael baixa os 4 arquivos de `Files/` e sobe na pasta. Leva uns 2 minutos por dia.
-  3. **Power Automate:** não achei ação documentada que leia arquivo do OneLake [F: busca sem resultado], então não está recomendado.
+     **Conferido em 08/12:** a página da Microsoft lista o SharePoint Online File (preview) como **origem e destino** da atividade Copiar dados (formatos de destino: Avro, Binário, Texto delimitado, JSON, ORC; campo "Diretório" = pasta da biblioteca onde os arquivos são gravados) [F, [conector](https://learn.microsoft.com/en-us/fabric/data-factory/connector-sharepoint-online-file-copy-activity), atualizada em 04/08/2026]. A afirmação de que ele "só lê" está errada. Não está documentado como ele trata sobrescrita; testar [C].
+  2. **Manual** (contingência): o Caio (quem tem licença) baixa os 4 arquivos de `Files/` e sobe na pasta. Leva uns 2 minutos por dia. Passo a passo abaixo.
+  3. **Power Automate:** não achei ação documentada que leia arquivo do OneLake [F: busca sem resultado], então não está recomendado. O caminho possível seria o conector ADLS Gen2 apontando para o endereço do OneLake, com autenticação; não foi testado e é o mais frágil [S].
   4. Notebook enviando pelo Microsoft Graph: exige registro de aplicativo e segredo (TI) e é chamada de API. **Fora.**
+- **Passo a passo manual (sem pipeline, sem TI):**
+  1. Conferir que o diário rodou: no Fabric, abrir o notebook ou o histórico de execuções e ver a execução das 07:00 concluída.
+  2. No Lakehouse, abrir **Files → als_oilmodel → saida → relatorios**. Devem aparecer os 4 arquivos `.html` com a data de hoje na coluna de modificação.
+  3. Em cada arquivo: **⋯ (mais opções) → Baixar**. Os 4 vão para a pasta Downloads do computador [S: o download é arquivo por arquivo].
+  4. No SharePoint, abrir a biblioteca **Relatórios ALS OilModel → forecast/** e arrastar os 4 arquivos para dentro, ou **Carregar → Arquivos**.
+  5. Quando o SharePoint avisar que os arquivos já existem, escolher **Substituir** (não "Manter os dois"). Assim o link não muda [S: testar].
+  6. Conferir a coluna **Modificado** dos 4 arquivos e abrir um deles baixado para ver a data de leitura no cabeçalho do relatório.
+  - **Meio-termo sem TI:** com o aplicativo *OneLake file explorer* (Windows) a pasta `relatorios/` aparece no computador, e a biblioteca do SharePoint pode ser sincronizada pelo OneDrive. Um agendamento do Windows (Agendador de Tarefas + `robocopy`) copia uma pasta na outra. Exige um computador ligado e com sessão aberta [S: não testado].
+  - **Quem faz:** o Rafael não tem licença do Fabric, então os passos 1–3 são do Caio. O passo 4 em diante é do Rafael se tiver permissão de edição na biblioteca.
 - **Quem terá acesso** [C]: R1 e R3 para gestão, comercial e laboratório; R2 e R4 para o time de dados. Os relatórios **têm nome de cliente**: compartilhar só com grupos internos, **nunca** "qualquer pessoa com o link".
 
 ---
