@@ -88,3 +88,122 @@ def test_concordancia():
     cs = pd.Series({"a": "Grains", "b": "Mobile", "c": "Road"})
     r = concordancia(zoho, cs)
     assert r["ambos"] == 2 and r["iguais"] == 1 and r["pct"] == pytest.approx(0.5)
+
+
+# ---------------------------------------------------------------- T50: segmento final com origem
+from src.pipeline.segmento import (ORIGENS, ParametrosSegmento, herdar_grupo, inferir_pela_frota,  # noqa: E402
+                                   resumo_origem, segmento_final)
+
+
+def _fontes(*linhas):
+    return pd.DataFrame(list(linhas), columns=["entidade", "origem", "segmento"])
+
+
+def test_origens_na_ordem_do_doc20():
+    assert ORIGENS == ("zoho", "outro_campo_zoho", "planilha", "s360", "grupo", "inferido", "sem_segmento")
+
+
+def test_segmento_final_ordem_de_confianca(contas, lista):
+    ents = pd.Series([RAIZ[k] for k in ["ok", "c2", "c3", "c4", "c5"]] + ["s360:1", "s360:2", "s360:3"])
+    fontes = _fontes(
+        (RAIZ["ok"], "planilha", "Road"),              # Zoho vale mais que a planilha
+        (RAIZ["c2"], "s360", "Road"), (RAIZ["c2"], "outro_campo_zoho", "Sugar cane"),  # outro campo > S360
+        (RAIZ["c3"], "planilha", "Grains"), (RAIZ["c3"], "s360", "Road"),               # planilha > S360
+        ("s360:1", "s360", "Road"),
+        ("s360:2", "planilha", "N/A"),                 # N/A nunca conta como segmento
+    )
+    r = segmento_final(ents, contas, fontes, lista=lista).set_index("entidade")
+    assert (r.loc[RAIZ["ok"], "segmento"], r.loc[RAIZ["ok"], "segmento_origem"]) == ("Grains", "zoho")
+    assert (r.loc[RAIZ["c2"], "segmento"], r.loc[RAIZ["c2"], "segmento_origem"]) == ("Sugar cane", "outro_campo_zoho")
+    assert (r.loc[RAIZ["c3"], "segmento"], r.loc[RAIZ["c3"], "segmento_origem"]) == ("Grains", "planilha")
+    assert (r.loc["s360:1", "segmento"], r.loc["s360:1", "segmento_origem"]) == ("Road", "s360")
+    for e in ("s360:2", "s360:3"):
+        assert (r.loc[e, "segmento"], r.loc[e, "segmento_origem"]) == ("sem_segmento", "sem_segmento")
+    assert set(r["segmento_origem"]) <= set(ORIGENS)
+
+
+def test_zoho_traco_nao_ganha_de_segmento_valido(contas):
+    """C4: duas contas com traço e uma com Road → o traço é vazio, vale Road (origem zoho)."""
+    r = segmento_final(pd.Series([RAIZ["c4"]]), contas).set_index("entidade")
+    assert (r.loc[RAIZ["c4"], "segmento"], r.loc[RAIZ["c4"], "segmento_origem"]) == ("Road", "zoho")
+
+
+def test_sem_fontes_reproduz_o_zoho_do_pipeline(contas):
+    ents = pd.Series([RAIZ[k] for k in ["ok", "c2", "c3", "c5"]] + ["s360:9"])
+    r = segmento_final(ents, contas).set_index("entidade")["segmento"]
+    atual = segmento_atual(contas).reindex(ents).fillna("sem_segmento")
+    assert r.reindex(ents).tolist() == atual.tolist()
+
+
+def test_lista_descarta_rotulo_fora_e_unifica_grafia(contas, lista):
+    fontes = _fontes((RAIZ["c2"], "planilha", "Mining"), (RAIZ["c3"], "planilha", "grains"))
+    r = segmento_final(pd.Series([RAIZ["c2"], RAIZ["c3"]]), contas, fontes, lista=lista).set_index("entidade")
+    assert r.loc[RAIZ["c2"], "segmento_origem"] == "sem_segmento"       # "Mining" fora da lista
+    assert r.loc[RAIZ["c3"], "segmento"] == "Grains"                     # grafia da lista
+
+
+def test_nao_altera_dados_de_origem(contas, lista):
+    fontes = _fontes((RAIZ["c2"], "planilha", "Road"))
+    grupos = pd.DataFrame({"entidade": [RAIZ["c2"], RAIZ["c3"]], "grupo": ["g", "g"]})
+    c0, f0, g0 = contas.copy(), fontes.copy(), grupos.copy()
+    segmento_final(pd.Series([RAIZ["c2"], RAIZ["c3"]]), contas, fontes, lista=lista, grupos=grupos,
+                   p=ParametrosSegmento(usar_grupo=True))
+    pd.testing.assert_frame_equal(contas, c0)
+    pd.testing.assert_frame_equal(fontes, f0)
+    pd.testing.assert_frame_equal(grupos, g0)
+
+
+def test_heranca_por_grupo_desligada_por_padrao(contas):
+    ents = pd.Series([RAIZ["ok"], RAIZ["c2"]])
+    grupos = pd.DataFrame({"entidade": [RAIZ["ok"], RAIZ["c2"]], "grupo": ["g1", "g1"]})
+    r = segmento_final(ents, contas, grupos=grupos).set_index("entidade")
+    assert r.loc[RAIZ["c2"], "segmento_origem"] == "sem_segmento"
+    r = segmento_final(ents, contas, grupos=grupos, p=ParametrosSegmento(usar_grupo=True)).set_index("entidade")
+    assert (r.loc[RAIZ["c2"], "segmento"], r.loc[RAIZ["c2"], "segmento_origem"]) == ("Grains", "grupo")
+
+
+def test_herdar_grupo_so_de_cadastro_e_moda():
+    conhecidos = pd.DataFrame({"entidade": ["a", "b", "c"], "segmento": ["Road", "Road", "Grains"],
+                               "segmento_origem": ["zoho", "planilha", "inferido"]})
+    grupos = pd.DataFrame({"entidade": ["a", "b", "c", "x", "y"], "grupo": ["g", "g", "g", "g", "h"]})
+    h = herdar_grupo(pd.Series(["x", "y"]), grupos, conhecidos).set_index("entidade")["segmento"]
+    assert h.to_dict() == {"x": "Road"}        # y: grupo sem nenhum segmento de cadastro
+
+
+def _frota_conhecida():
+    # 3 clientes de cana com tratores (fam 1) e 1 de mineração com caminhões (fam 2)
+    return pd.DataFrame({"entidade": ["a", "b", "c", "d", "x", "y", "z"],
+                         "familia": ["1", "1", "1", "2", "1", "2", "1"],
+                         "n_equip": [10, 8, 5, 20, 6, 2, 4]})
+
+
+def test_inferir_pela_frota_com_limiar_e_frota_minima():
+    seg = pd.DataFrame({"entidade": ["a", "b", "c", "d"], "segmento": ["Sugar cane"] * 3 + ["Mining"],
+                        "segmento_origem": ["zoho"] * 4})
+    frota = _frota_conhecida()
+    frota = pd.concat([frota, pd.DataFrame({"entidade": ["w", "w"], "familia": ["1", "2"], "n_equip": [3, 3]})])
+    inf = inferir_pela_frota(pd.Series(["x", "y", "z", "w"]), frota, seg,
+                             ParametrosSegmento(usar_inferido=True, limiar_inferido=0.6, min_equip_inferido=3))
+    inf = inf.set_index("entidade")["segmento"]
+    assert inf.get("x") == "Sugar cane" and inf.get("z") == "Sugar cane"
+    assert "y" not in inf                       # só 2 equipamentos (< min_equip)
+    assert "w" not in inf                       # metade cana, metade mineração: abaixo do limiar
+
+
+def test_inferido_desligado_por_padrao_e_marcado_quando_ligado(contas):
+    ents = pd.Series([RAIZ["ok"], "s360:7"])
+    frota = pd.DataFrame({"entidade": [RAIZ["ok"], "s360:7"], "familia": ["1", "1"], "n_equip": [5, 5]})
+    r = segmento_final(ents, contas, frota=frota).set_index("entidade")
+    assert r.loc["s360:7", "segmento_origem"] == "sem_segmento"
+    r = segmento_final(ents, contas, frota=frota,
+                       p=ParametrosSegmento(usar_inferido=True)).set_index("entidade")
+    assert (r.loc["s360:7", "segmento"], r.loc["s360:7", "segmento_origem"]) == ("Grains", "inferido")
+
+
+def test_resumo_origem_mostra_todas_as_origens_e_sem_segmento():
+    tab = pd.DataFrame({"entidade": ["a", "b", "c"], "segmento_origem": ["zoho", "planilha", "zoho"]})
+    r = resumo_origem(tab, pd.Series({"a": 60.0, "b": 40.0, "c": 0.0})).set_index("segmento_origem")
+    assert list(r.index) == list(ORIGENS)
+    assert r.loc["sem_segmento", "clientes"] == 0 and r.loc["sem_segmento", "amostras"] == 0
+    assert r.loc["zoho", "clientes"] == 2 and r.loc["zoho", "pct_amostras"] == pytest.approx(0.6)
+    assert r["pct_amostras"].sum() == pytest.approx(1.0)

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +30,7 @@ import pandas as pd
 from src.backtest.comparacao import SEM_SEGMENTO, rotular_segmento
 from src.features.base import mapa_zoho
 from src.models.potencial import normalizar_segmento
+from src.serving.contrato import ORIGENS_SEGMENTO as ORIGENS
 
 CAUSAS = ("C1", "C2", "C3", "C4", "C5")
 DESCRICAO = {
@@ -161,6 +163,162 @@ def concordancia(zoho: pd.Series, planilha: pd.Series) -> dict:
              .to_dict(orient="records"))
     return {"ambos": int(len(j)), "iguais": int(iguais.sum()),
             "pct": float(iguais.mean()) if len(j) else float("nan"), "divergencias_mais_comuns": pares}
+
+
+# ---------------------------------------------------------------- T50: segmento final com origem
+@dataclass(frozen=True)
+class ParametrosSegmento:
+    """Regra do segmento final (T50, doc 20 §4). As heranças (grupo e frota) precisam de aval do negócio (13 §5) e
+    ficam **desligadas** por padrão. `inferido_no_potencial` falso: o cliente inferido mantém o benchmark de
+    `sem_segmento` no potencial até a validação."""
+    usar_grupo: bool = False
+    usar_inferido: bool = False
+    limiar_inferido: float = 0.6     # participação mínima do segmento mais provável na frota do cliente
+    min_equip_inferido: int = 3      # equipamentos ativos mínimos para inferir
+    inferido_no_potencial: bool = False
+
+
+_SEM_VALOR = {"n/a", "na", "n.a", "none", "null", "nan", "sem segmento", SEM_SEGMENTO}
+CADASTRO = ("zoho", "outro_campo_zoho", "planilha", "s360")   # origens de cadastro (base das heranças)
+
+
+def _rotulos(s: pd.Series, lista: set[str] | None) -> pd.Series:
+    """Rótulo limpo; "N/A" e afins viram NA; com `lista`, só o que está nela (na grafia da lista)."""
+    t = limpar_rotulo(s)
+    t = t.where(~t.str.casefold().isin(_SEM_VALOR).fillna(False))
+    if lista:
+        t = t.str.casefold().map(_canon(lista)).astype("string")
+    return t
+
+
+def _moda(df: pd.DataFrame, chave: str = "entidade", col: str = "segmento") -> pd.Series:
+    """chave → valor mais frequente (empate: o que aparece primeiro)."""
+    if df.empty:
+        return pd.Series(dtype=object)
+    return df.groupby(chave, sort=False)[col].agg(lambda s: s.value_counts(sort=True).index[0])
+
+
+def segmento_zoho(accounts: pd.DataFrame) -> pd.Series:
+    """entidade → segmento do Zoho (moda das contas, como `dev.series_mensais` fazia), com o traço tratado como vazio
+    **antes** da moda (C4 da T48: o traço não ganha de um segmento válido). Só entidades com segmento."""
+    z = mapa_zoho(accounts)
+    t = z["segmento"].astype("string").str.strip().str.rstrip(".").str.strip()   # mesma limpeza de rotular_segmento
+    z = z.assign(segmento=t.where(~t.str.fullmatch(r"-*").fillna(True)).to_numpy()).dropna(subset=["segmento"])
+    return _moda(z).astype(str)
+
+
+def herdar_grupo(entidades: pd.Series, grupos: pd.DataFrame, conhecidos: pd.DataFrame) -> pd.DataFrame:
+    """[entidade, segmento] herdado do grupo (`grupos`: entidade, grupo): moda dos segmentos **de cadastro**
+    (`conhecidos`: entidade, segmento, segmento_origem) dos outros clientes do mesmo grupo."""
+    g = grupos.dropna(subset=["grupo"])
+    g = pd.DataFrame({"entidade": g["entidade"].astype(str).to_numpy(), "grupo": g["grupo"].astype(str).to_numpy()})
+    k = conhecidos[conhecidos["segmento_origem"].isin(CADASTRO)][["entidade", "segmento"]]
+    seg_grupo = _moda(g.merge(k, on="entidade"), "grupo")
+    alvo = g[g["entidade"].isin(set(entidades.astype(str))) & ~g["entidade"].isin(set(k["entidade"]))]
+    alvo = alvo.assign(segmento=alvo["grupo"].map(seg_grupo)).dropna(subset=["segmento"])
+    return alvo.drop_duplicates("entidade")[["entidade", "segmento"]].reset_index(drop=True)
+
+
+def inferir_pela_frota(entidades: pd.Series, frota: pd.DataFrame, conhecidos: pd.DataFrame,
+                       p: ParametrosSegmento = ParametrosSegmento()) -> pd.DataFrame:
+    """[entidade, segmento, confianca] inferido pela frota (última opção do doc 20 §4).
+
+    `frota`: entidade, familia, n_equip (equipamentos ativos). P(segmento | família) vem dos clientes com segmento
+    de cadastro, pesada pelo nº de equipamentos; o cliente sem segmento recebe a média dessas distribuições pela sua
+    frota. Só infere com ≥ `min_equip_inferido` equipamentos de famílias conhecidas e participação ≥
+    `limiar_inferido` do segmento mais provável. Família vazia, `todas` ou `sem_familia` não informa."""
+    vazio = pd.DataFrame({"entidade": pd.Series(dtype=object), "segmento": pd.Series(dtype=object),
+                          "confianca": pd.Series(dtype=float)})
+    f = frota.dropna(subset=["familia"])
+    f = pd.DataFrame({"entidade": f["entidade"].astype(str).to_numpy(), "familia": f["familia"].astype(str).to_numpy(),
+                      "n_equip": pd.to_numeric(f["n_equip"]).to_numpy(dtype=float)})
+    f = f[~f["familia"].isin({"todas", "sem_familia", ""})]
+    f = f.groupby(["entidade", "familia"], as_index=False)["n_equip"].sum()
+    k = conhecidos[conhecidos["segmento_origem"].isin(CADASTRO)][["entidade", "segmento"]]
+    treino = f.merge(k, on="entidade")
+    if treino.empty:
+        return vazio
+    dist = treino.groupby(["familia", "segmento"])["n_equip"].sum()
+    dist = (dist / dist.groupby(level="familia").transform("sum")).rename("p").reset_index()
+    alvo = f[f["entidade"].isin(set(entidades.astype(str))) & ~f["entidade"].isin(set(k["entidade"]))]
+    alvo = alvo[alvo["familia"].isin(set(dist["familia"]))]
+    if alvo.empty:
+        return vazio
+    n = alvo.groupby("entidade")["n_equip"].sum()
+    sc = alvo.merge(dist, on="familia").assign(w=lambda d: d["n_equip"] * d["p"])
+    sc = sc.groupby(["entidade", "segmento"], as_index=False)["w"].sum()
+    sc["confianca"] = sc["w"] / sc["entidade"].map(n)
+    sc = sc.sort_values(["entidade", "confianca", "segmento"], ascending=[True, False, True]).drop_duplicates("entidade")
+    ok = (sc["confianca"] >= p.limiar_inferido) & (sc["entidade"].map(n) >= p.min_equip_inferido)
+    return sc.loc[ok, ["entidade", "segmento", "confianca"]].reset_index(drop=True)
+
+
+def segmento_final(entidades: pd.Series, accounts: pd.DataFrame, fontes: pd.DataFrame | None = None,
+                   lista: set[str] | None = None, grupos: pd.DataFrame | None = None,
+                   frota: pd.DataFrame | None = None,
+                   p: ParametrosSegmento = ParametrosSegmento()) -> pd.DataFrame:
+    """[entidade, segmento, segmento_origem] por entidade, na ordem de confiança do doc 20 §4:
+
+    1. `zoho`: campo `segmento` do Zoho (moda das contas; traço = vazio);
+    2. `outro_campo_zoho`, 3. `planilha` (Customer Status), 4. `s360`: linhas de `fontes` [entidade, origem,
+       segmento] com essa origem (moda por entidade; "N/A" e, com `lista`, rótulo fora da lista não contam);
+    5. `grupo` (só com `p.usar_grupo`): moda do grupo entre os clientes com segmento de cadastro (`grupos`);
+    6. `inferido` (só com `p.usar_inferido`): pela frota (`frota`: entidade, familia, n_equip);
+    7. `sem_segmento`.
+
+    Só lê as entradas (nenhuma é alterada). Sem `fontes`, reproduz o segmento do Zoho do pipeline, exceto o traço
+    que ganhava a moda de um segmento válido (C4)."""
+    ents = pd.Index(pd.unique(entidades.astype(str)), name="entidade")
+    seg = pd.Series(pd.NA, index=ents, dtype=object)
+    ori = pd.Series(SEM_SEGMENTO, index=ents, dtype=object)
+
+    def aplicar(valores: pd.Series, origem: str) -> None:
+        if valores.empty:
+            return
+        v = valores[~valores.index.duplicated()].reindex(ents)
+        livre = seg.isna() & v.notna()
+        seg[livre], ori[livre] = v[livre].astype(str), origem
+
+    z = segmento_zoho(accounts)
+    if lista:   # grafia da lista quando bate; o que não bate fica como no Zoho (comportamento do pipeline)
+        canon = _canon(lista)
+        z = z.map(lambda s: canon.get(str(s).casefold(), s))
+    aplicar(z, "zoho")
+    if fontes is not None and len(fontes):
+        f = pd.DataFrame({"entidade": fontes["entidade"].astype(str).to_numpy(),
+                          "origem": fontes["origem"].astype(str).to_numpy(),
+                          "segmento": _rotulos(fontes["segmento"], lista).to_numpy()}).dropna(subset=["segmento"])
+        for origem in ("outro_campo_zoho", "planilha", "s360"):
+            aplicar(_moda(f[f["origem"] == origem]), origem)
+    conhecidos = pd.DataFrame({"entidade": ents, "segmento": seg.to_numpy(), "segmento_origem": ori.to_numpy()})
+    conhecidos = conhecidos.dropna(subset=["segmento"])
+    if p.usar_grupo and grupos is not None and len(grupos):
+        aplicar(herdar_grupo(pd.Series(ents), grupos, conhecidos).set_index("entidade")["segmento"], "grupo")
+    if p.usar_inferido and frota is not None and len(frota):
+        aplicar(inferir_pela_frota(pd.Series(ents), frota, conhecidos, p).set_index("entidade")["segmento"], "inferido")
+    return pd.DataFrame({"entidade": ents.to_numpy(), "segmento": seg.fillna(SEM_SEGMENTO).to_numpy(),
+                         "segmento_origem": ori.to_numpy()})
+
+
+def resumo_origem(tab: pd.DataFrame, amostras: pd.Series | None = None) -> pd.DataFrame:
+    """De onde vem o segmento: [segmento_origem, clientes, amostras, pct_clientes, pct_amostras], uma linha por
+    origem na ordem de `ORIGENS` (todas aparecem, `sem_segmento` inclusive, mesmo com zero).
+    `tab`: entidade, segmento_origem; `amostras`: entidade → volume (sem ela, 1 por cliente)."""
+    t = tab.drop_duplicates("entidade")
+    ent = t["entidade"].astype(str)
+    vol = ent.map(amostras.rename(index=str)) if amostras is not None else pd.Series(1.0, index=t.index)
+    t = pd.DataFrame({"entidade": ent.to_numpy(),
+                      "segmento_origem": t["segmento_origem"].astype(object).where(t["segmento_origem"].notna(),
+                                                                                    SEM_SEGMENTO).to_numpy(),
+                      "amostras": pd.to_numeric(vol, errors="coerce").fillna(0.0).to_numpy(dtype=float)})
+    g = t.groupby("segmento_origem").agg(clientes=("entidade", "size"), amostras=("amostras", "sum"))
+    g = g.reindex(list(ORIGENS), fill_value=0)
+    g["clientes"] = g["clientes"].astype(int)
+    g["amostras"] = g["amostras"].astype(float)
+    g["pct_clientes"] = g["clientes"] / max(int(g["clientes"].sum()), 1)
+    tot = float(g["amostras"].sum())
+    g["pct_amostras"] = g["amostras"] / tot if tot else 0.0
+    return g.rename_axis("segmento_origem").reset_index()
 
 
 # ---------------------------------------------------------------- execução local (data/, fora do git)

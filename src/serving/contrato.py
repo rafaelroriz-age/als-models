@@ -20,6 +20,8 @@ from src.gates.checks import Resultado
 
 PASTA_SAIDA = "Files/als_oilmodel/saida"
 NIVEIS_CONSUMO = ("segmento", "cliente", "equipamento")
+# T50 (doc 20 §4): de onde vem o segmento do cliente, na ordem de confiança (src/pipeline/segmento.py)
+ORIGENS_SEGMENTO = ("zoho", "outro_campo_zoho", "planilha", "s360", "grupo", "inferido", "sem_segmento")
 NIVEIS_VENDAS = ("total", "segmento", "cliente")
 GRANULARIDADES = ("mes", "semana")
 TIPOS_ALERTA = ("queda", "sem_envio", "churn")
@@ -77,6 +79,7 @@ _IDENT = (
     _c("entidade_nome", "str", descricao="rótulo exibido"),
     _c("cliente_id", "str", True, "cliente dono (vazio no nível segmento)"),
     _c("segmento", "str", descricao="segmento do cliente"),
+    _c("segmento_origem", "str", True, "T50: de onde vem o segmento (zoho, outro_campo_zoho, planilha, s360, grupo, inferido = estimado pela frota, sem_segmento); vazio no nível segmento", dominio=ORIGENS_SEGMENTO),
 )
 
 FORECAST_CONSUMO = Contrato(
@@ -114,6 +117,7 @@ PCT_ACHIEVED = Contrato(
         _c("entidade_id", "str", descricao="id no nível (raiz do CNPJ no cliente)"),
         _c("entidade_nome", "str", descricao="rótulo exibido"),
         _c("segmento", "str", descricao="segmento do cliente"),
+        _c("segmento_origem", "str", True, "T50: de onde vem o segmento (zoho, outro_campo_zoho, planilha, s360, grupo, inferido = estimado pela frota, sem_segmento); vazio no nível segmento", dominio=ORIGENS_SEGMENTO),
         _c("porte", "str", True, "faixa de porte por nº de equipamentos (potencial.porte)"),
         _c("n_equip", "int", True, "equipamentos com coleta nos 12 meses antes do corte"),
         _c("data_corte", "date", descricao="data de corte da rodada"),
@@ -138,6 +142,7 @@ ALERTAS = Contrato(
         _c("entidade_nome", "str", descricao="rótulo exibido"),
         _c("cliente_id", "str", True, "cliente dono"),
         _c("segmento", "str", descricao="segmento do cliente"),
+        _c("segmento_origem", "str", True, "T50: de onde vem o segmento (zoho, outro_campo_zoho, planilha, s360, grupo, inferido = estimado pela frota, sem_segmento); vazio no nível segmento", dominio=ORIGENS_SEGMENTO),
         _c("periodo", "date", descricao="mês do alerta (queda) ou mês de corte (churn)"),
         _c("valor_atual", "float", descricao="queda: amostras do mês; churn: horas sem coleta"),
         _c("valor_base", "float", descricao="queda: base de comparação; churn: intervalo esperado (h)"),

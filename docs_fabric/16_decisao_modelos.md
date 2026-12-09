@@ -232,6 +232,53 @@ Esses números entram nesta seção quando a execução terminar.
 
 Pergunta ao Bahia: o potencial é o que um cliente similar *típico* (q50), *bom* (q75) ou *excelente* (q90) coleta por equipamento? A ordem dos clientes não muda; muda o nível absoluto (de 0,65 mi a 1,58 mi). Registrar a resposta no [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §1.
 
+### T50 · Segmento final com origem (`segmento_origem`): antes e depois (09/12/2026)
+
+**O que mudou.** `src/pipeline/segmento.py::segmento_final` escolhe o segmento de cada cliente na ordem de confiança do [20](20_plano_checklist_caio_labs_e_sem_segmento.md) §4 (Zoho → outro campo do Zoho → planilha Customer Status → S360 → grupo → frota) e grava de onde ele veio em `segmento_origem` nas séries, no `forecast_consumo`, no `pct_achieved` e nos `alertas`. Grupo e frota ficam **desligados** até o aval do negócio ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) §5); o cliente `inferido` não muda o benchmark do potencial. Nenhuma fonte é alterada. Código e parâmetros no [10](10_estrutura_do_projeto.md) (T50).
+
+**Como foi medido.** Base local (`data/`, fora do git), corte 01/10/2026, 12 meses (o mesmo da T48); `python scripts/medir_segmento_t50.py` (agregados em `data/segmento/t50_*`). Localmente só existem o Zoho e a planilha Customer Status (ligada pela ponte ERP ID → cliente S360 ou raiz do CNPJ): **S360, grupo e frota não estão em `data/`** e ficam para a rodada no Fabric. No backtest e no % Achieved, "depois" só troca o rótulo de quem era `sem_segmento` (efeito isolado da regra); backtest = 6 origens, h1–h6, desde 2022-10, os modelos adotados no backtest local (segmento: média dos últimos 12 meses; cliente: LightGBM).
+
+**1. Amostras em `sem_segmento` (12 meses, 1.996 clientes, 907,0 mil amostras)**
+
+| Origem do segmento | Antes (pipeline) | Só Zoho, traço = vazio | Zoho + planilha (T50) |
+|---|---|---|---|
+| `zoho` | 82,9% | 84,0% (1.090 clientes) | 84,0% (1.090) |
+| `planilha` | — | — | 9,2% (173 clientes, 83,8 mil) |
+| `sem_segmento` | **17,1%** (908 clientes) | 16,0% (906) | **6,8%** (733 clientes, 61,7 mil) |
+
+O traço tratado como vazio antes da moda (conflito C4 da T48) devolve 2 clientes e 9,4 mil amostras ao Zoho; a planilha leva o `sem_segmento` a 6,8%. **A meta proposta de 5% ainda não é atingida com as fontes locais**: faltam 1,8 ponto (≈ 16 mil amostras), a buscar no S360/outro campo do Zoho (T49, Fabric), no cadastro dos maiores C1/C2 (T51) ou nas heranças, se aprovadas.
+
+**2. WAPE por segmento no backtest local (h1–h6, 6 origens; 216 dos 3.375 clientes do backtest saem de `sem_segmento`)**
+
+| Segmento | Nível segmento antes | depois | Nível cliente antes | depois (mesmas previsões, rótulo novo) | depois (LightGBM retreinado) |
+|---|---|---|---|---|---|
+| `sem_segmento` | 6,8% (459,8 mil) | 9,9% (182,5 mil) | 35,0% (1.497 clientes) | 43,0% (1.315) | 43,2% |
+| Services and Consulting | 106,5% (0,4 mil) | **8,8%** (122,7 mil) | 100,7% (4) | **44,3%** (151) | 44,0% |
+| Forestry | 90,4% (0,3 mil) | **17,5%** (120,1 mil) | 96,6% (1) | **18,1%** (19) | 19,1% |
+| Construction | 10,0% | 10,0% | 33,0% | 31,7% | 31,7% |
+| Steel | 35,2% | 30,7% | 42,3% | 45,5% | 45,6% |
+| Pulp and Paper | 19,0% | 17,4% | 56,1% | 56,4% | 57,6% |
+| demais segmentos | iguais (±0,5 ponto) | | iguais | | ±1 ponto (Sugar cane 52,6% → 54,2%) |
+| **Soma dos segmentos (WAPE ponderado)** | **22,8%** | **23,6%** | **42,8%** (cliente, todos) | 42,8% | 43,2% |
+
+Leitura: Services and Consulting e Forestry deixam de ser segmentos de poucas amostras com erro acima de 90% e passam a ter erro de 9% a 18%. O `sem_segmento` que sobra é menor e mais irregular (o erro sobe de 6,8% para 9,9% no nível segmento e de 35% para 43% no cliente), porque os clientes grandes e estáveis saíram dele. A soma do erro dos segmentos piora 0,9 ponto (22,8% → 23,6%) só por partir uma série grande e lisa em três; o total da empresa não muda (a média de 12 meses é linear: soma das previsões = previsão da soma). Com o LightGBM do cliente **retreinado** com o rótulo novo (o segmento é variável do modelo), o erro geral do nível cliente vai de 42,8% para 43,2% (+0,4 ponto) e o dos segmentos que ganharam clientes fica igual ao das mesmas previsões reagrupadas: o ganho da T50 é de leitura (segmentos com volume e erro compreensíveis), não de acurácia. Nenhum adotado muda.
+
+**3. % Achieved por segmento (realizado 12m ÷ potencial anual, `dev.potencial` sobre a frota ativa)**
+
+| Segmento | Antes | Depois |
+|---|---|---|
+| `sem_segmento` | 70,4% (154,9 mil ÷ 219,9 mil) | 56,0% (61,7 mil ÷ 110,1 mil) |
+| Services and Consulting | 25,3% (0,1 mil) | **92,0%** (40,8 mil ÷ 44,4 mil) |
+| Forestry | 87,1% (0,1 mil) | 85,5% (40,8 mil ÷ 47,7 mil) |
+| Sugar cane | 67,6% | 68,8% |
+| Construction | 84,7% | 84,2% |
+| demais | iguais (±4 pontos nos segmentos pequenos) | |
+| **Total** | **78,8%** | **79,3%** |
+
+O potencial total quase não muda (o benchmark é por segmento × porte; os clientes movidos levam a frota junto). O `sem_segmento` que sobra tem % Achieved menor (56%): são clientes menores, com frota cadastrada maior que o volume.
+
+**Fabric.** O pacote passa a gravar `segmento_origem` (só `zoho`/`sem_segmento` com o padrão). Para ligar a planilha e o S360 no Fabric: parâmetro `segmento_extra = 1` nos notebooks e o arquivo `Files/als_oilmodel/entrada/segmento_fontes.parquet` (ou `.csv`) com `entidade, origem, segmento` (a planilha não vai para o git) e/ou a saída do `als_58` (T142). A seção "De onde vem o segmento" do relatório técnico mostra a divisão por origem a cada rodada.
+
 ## 7. M4 · Risco de churn por cliente (T76, 24/11/2026)
 
 Código: `src/models/churn.py` (rótulo, atributos, régua logística, LightGBM, calibração, métricas, `prever`, `backtest`), testes em `tests/test_churn.py`, backtest real em `scripts/backtest_churn.py` (grava em `data/churn/`, fora do git). Ligado em `dev.gerar` (`churn_modelo`, padrão `lightgbm`): `prob_churn_3m`, `faixa_risco_churn` e `fatores_churn` do `als_fc_resumo_cliente` passam a vir preenchidas.

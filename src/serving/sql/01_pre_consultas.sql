@@ -2,13 +2,13 @@
 -- Dialeto comum a Spark SQL e T-SQL; troque o prefixo com consultas(prefixo=...). Só SELECT.
 
 -- dashboard_forecast
-SELECT nivel, entidade_id, entidade_nome, cliente_id, segmento, granularidade, periodo, realizado, prev_p10, prev_p50, prev_p90, potencial, potencial_p10, potencial_p90, data_corte, versao_modelo
+SELECT nivel, entidade_id, entidade_nome, cliente_id, segmento, segmento_origem, granularidade, periodo, realizado, prev_p10, prev_p50, prev_p90, potencial, potencial_p10, potencial_p90, data_corte, versao_modelo
 FROM v_als_forecast_consumo
 WHERE data_corte = (SELECT MAX(data_corte) FROM v_als_forecast_consumo)
 ORDER BY nivel, entidade_id, granularidade, periodo;
 
 -- dashboard_alertas
-SELECT tipo, nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, valor_atual, valor_base, variacao_pct, detalhe, data_corte
+SELECT tipo, nivel, entidade_id, entidade_nome, cliente_id, segmento, segmento_origem, periodo, valor_atual, valor_base, variacao_pct, detalhe, data_corte
 FROM v_als_alertas
 ORDER BY tipo, entidade_id, periodo;
 

@@ -63,7 +63,7 @@ def _serie(rng, gran, nivel, ent_id, nome, c, ideal, real, pot, meses) -> pd.Dat
     ampl = (0.18 if gran == "mes" else 0.35) * (1 + np.arange(len(per)) % 7 / 20)
     return pd.DataFrame({
         "nivel": nivel, "entidade_id": ent_id, "entidade_nome": nome, "cliente_id": c["id"], "segmento": c["segmento"],
-        "granularidade": gran, "periodo": per.strftime("%Y-%m-%d"), "realizado": realizado,
+        "segmento_origem": "zoho", "granularidade": gran, "periodo": per.strftime("%Y-%m-%d"), "realizado": realizado,
         "prev_p10": np.round(p50 * (1 - 1.28 * ampl), 2), "prev_p50": np.round(p50, 2),
         "prev_p90": np.round(p50 * (1 + 1.28 * ampl), 2), "potencial": np.round(pot[idx] * fator, 2),
         "potencial_p10": np.round(pot[idx] * fator * 0.85, 2), "potencial_p90": np.round(pot[idx] * fator * 1.15, 2),
@@ -96,7 +96,7 @@ def gerar_sintetico(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame]:
     forecast = pd.concat(linhas, ignore_index=True)
     seg = (forecast[forecast.nivel == "cliente"].groupby(["segmento", "granularidade", "periodo"], as_index=False)
            [_VALORES].sum(min_count=1))
-    seg = seg.assign(nivel="segmento", entidade_id=seg.segmento, entidade_nome=seg.segmento, cliente_id="",
+    seg = seg.assign(nivel="segmento", entidade_id=seg.segmento, entidade_nome=seg.segmento, cliente_id="", segmento_origem=None,
                      data_corte=CORTE.date().isoformat(), versao_modelo="sintetico-v0")
     forecast = pd.concat([forecast, seg[forecast.columns]], ignore_index=True)
 
@@ -104,7 +104,7 @@ def gerar_sintetico(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame]:
     q = alertar_queda(pd.concat(mensal_cli), base="ano_anterior")
     q = q[(q.periodo == meses[MESES_HIST - 1]) & q.alerta_queda]
     alertas = [{"tipo": "queda", "nivel": "cliente", "entidade_id": r.cliente, "entidade_nome": por_id[r.cliente]["nome"],
-                "cliente_id": r.cliente, "segmento": por_id[r.cliente]["segmento"],
+                "cliente_id": r.cliente, "segmento": por_id[r.cliente]["segmento"], "segmento_origem": "zoho",
                 "periodo": r.periodo.date().isoformat(), "valor_atual": r.valor, "valor_base": r.base_valor,
                 "variacao_pct": r.queda, "detalhe": "base: mesmo mês do ano anterior",
                 "data_corte": CORTE.date().isoformat()} for r in q.itertuples()]
@@ -119,7 +119,7 @@ def gerar_sintetico(seed: int = 7) -> tuple[pd.DataFrame, pd.DataFrame]:
     for r in ch[ch.compartimento_churn].itertuples():
         cid, nome = info[r.equipamento]
         alertas.append({"tipo": "churn", "nivel": "equipamento", "entidade_id": r.equipamento, "entidade_nome": nome,
-                        "cliente_id": cid, "segmento": por_id[cid]["segmento"], "periodo": CORTE.date().isoformat(),
+                        "cliente_id": cid, "segmento": por_id[cid]["segmento"], "segmento_origem": "zoho", "periodo": CORTE.date().isoformat(),
                         "valor_atual": r.horas_sem_coleta, "valor_base": r.intervalo_h, "variacao_pct": np.nan,
                         "detalhe": f"compartimento {r.compartimento}", "data_corte": CORTE.date().isoformat()})
     return forecast, pd.DataFrame(alertas, columns=list(COLUNAS_ALERTAS))

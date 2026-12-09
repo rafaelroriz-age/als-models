@@ -37,6 +37,11 @@ DIFERENCA = "diferença"                              # gap
 ERRO_MEDIO = "erro médio"                            # WAPE, no executivo
 MODELO_ML = "modelo de aprendizado de máquina"       # LightGBM
 SEM_SEGMENTO = "Sem segmento"                        # sem_segmento (cliente sem segmento no Zoho)
+# T50: de onde vem o segmento do cliente (contrato.ORIGENS_SEGMENTO), na ordem de confiança
+ORIGEM_SEGMENTO = {"zoho": "cadastro do Zoho (campo segmento)", "outro_campo_zoho": "outro campo do Zoho",
+                   "planilha": "planilha Customer Status", "s360": "cadastro do S360",
+                   "grupo": "herdado do grupo do cliente", "inferido": "estimado pela frota (a confirmar)",
+                   "sem_segmento": SEM_SEGMENTO}
 PLANILHA = "planilha comercial"                      # Forecast 27 (regra de vendas)
 PLANILHA_NOME = "planilha comercial (Forecast 27)"   # 1ª menção em cada relatório
 

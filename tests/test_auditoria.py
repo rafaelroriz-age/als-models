@@ -15,7 +15,7 @@ def _forecast(versao="cliente=media_movel_3,segmento=theta+abc"):
     per = ["2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01"]
     return pd.DataFrame({
         "nivel": "cliente", "entidade_id": "00012345", "entidade_nome": "Cliente Um", "cliente_id": "00012345",
-        "segmento": "Mining", "granularidade": "mes", "periodo": per,
+        "segmento": "Mining", "segmento_origem": "zoho", "granularidade": "mes", "periodo": per,
         "realizado": [10.0, 12.0, np.nan, np.nan], "prev_p10": [np.nan, np.nan, 8.0, 9.0],
         "prev_p50": [np.nan, np.nan, 10.0, 11.0], "prev_p90": [np.nan, np.nan, 13.0, 14.0],
         "potencial": 12.0, "potencial_p10": 10.0, "potencial_p90": 14.0, "data_corte": "2026-11-01",
@@ -117,7 +117,7 @@ def _forecast_completo():
     cli["entidade_id"] = np.repeat([f"{i:08d}" for i in range(249)], 4)
     cli["cliente_id"] = cli["entidade_id"]
     seg = cli.groupby(["segmento", "periodo"], as_index=False)["realizado"].sum(min_count=1)
-    seg = seg.assign(nivel="segmento", entidade_id="Mining", entidade_nome="Mining", cliente_id=None,
+    seg = seg.assign(nivel="segmento", entidade_id="Mining", entidade_nome="Mining", cliente_id=None, segmento_origem=None,
                      granularidade="mes", data_corte="2026-11-01", versao_modelo=cli["versao_modelo"].iat[0])
     seg = seg.merge(cli.drop_duplicates("periodo")[["periodo", "prev_p10", "prev_p50", "prev_p90", "potencial",
                                                     "potencial_p10", "potencial_p90"]], on="periodo")
@@ -134,7 +134,7 @@ def _saida_parquet(tmp_path):
     fc = _forecast_completo()
     fc.to_parquet(saida / "forecast_consumo.parquet", index=False)
     alertas = pd.DataFrame({"tipo": ["queda"], "nivel": "cliente", "entidade_id": ["00000001"],
-                            "entidade_nome": "Cliente Um", "cliente_id": ["00000001"], "segmento": "Mining",
+                            "entidade_nome": "Cliente Um", "cliente_id": ["00000001"], "segmento": "Mining", "segmento_origem": "zoho",
                             "periodo": pd.Timestamp("2026-10-01"), "valor_atual": 5.0, "valor_base": 10.0,
                             "variacao_pct": 0.5, "detalhe": "base=ano_anterior"})
     alertas.to_parquet(saida / "alertas.parquet", index=False)

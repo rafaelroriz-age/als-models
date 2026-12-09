@@ -140,7 +140,7 @@ Antes do C5 (só pelo Zoho), as causas são: C1 571, C2 108, **C3 227 (84,4 mil 
 **Passos**
 1. **T48 (local, sem Fabric):** montar o funil C1–C5 sobre `data/base` e `data/planilhas`, com a tabela por faixa de volume e a lista (só local, fora do git) dos maiores. Criar `src/pipeline/segmento.py` com testes.
 2. **T49 (Fabric):** ler as colunas candidatas do S360 e do Zoho, cruzar com laboratório e país (testa S1) e trazer os números por colagem.
-3. **T50 (código):** `segmento_final` + `segmento_origem` aplicados em `series_mensais`, potencial e alertas, medindo antes e depois (% sem segmento, WAPE por segmento, % Achieved).
+3. **T50 (código):** `segmento_final` + `segmento_origem` aplicados em `series_mensais`, potencial e alertas, medindo antes e depois (% sem segmento, WAPE por segmento, % Achieved). **Feito em 09/12/2026:** com Zoho + planilha, `sem_segmento` cai de 17,1% para **6,8%** das amostras de 12 meses (local); grupo e frota desligados até o aval; números em [16](16_decisao_modelos.md) §6 (T50).
 4. **T51 (negócio):** lista dos maiores sem segmento para o Zoho e pauta com o time (qual regra de herança aceitam).
 
 **Meta proposta (a validar com o time):** `sem_segmento` ≤ 5% das amostras de 12 meses (hoje 17,1%), com origem registrada para todo cliente. **Pronto quando:** funil medido e registrado, regra de herança decidida, números antes/depois no [16](16_decisao_modelos.md) §6 e lista entregue ao negócio.
