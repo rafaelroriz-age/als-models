@@ -9,6 +9,8 @@ Uso: python scripts/fabric_colar.py [--saida dist/colar] [--producao | --schema-
   --todos: também os notebooks antigos e de diagnóstico (als_kpi_completo, als_kpi_vendas, als_49, als_53 ...);
   --producao = --schema-gold ds_forecast --gravar-gold: grava esses valores na célula de parâmetros (a execução
   agendada usa a célula salva); sem a opção, os notebooks não gravam tabela.
+  --arquivo: em vez de embutir src/ em dezenas de células, gera dist/colar/als_oilmodel_src.zip (subir em
+  Files/als_oilmodel/codigo/) e notebooks curtos (parâmetros, carregador, etapas); o modo de células é o padrão (T62).
 Saída:
   dist/colar/<notebook>/NN_<tipo>.py   uma célula por arquivo (cole na ordem do nome)
   dist/colar/<notebook>/MANIFESTO.md   ordem, tamanho e o que cada célula faz
@@ -160,9 +162,103 @@ def parametros_producao(nb: dict, schema_gold: str | None, gravar: bool) -> dict
     return {**nb, "cells": cels}
 
 
+ZIP_NOME = "als_oilmodel_src.zip"
+PASTA_CODIGO = "/lakehouse/default/Files/als_oilmodel/codigo"   # onde o Rafael/Caio sobe o zip (T62)
+RAIZES_ARQUIVO = (fabric_bundle.FONTES_KPI1 + fabric_bundle.FONTES_KPI2 + fabric_bundle.FONTES_DIARIO
+                  + ["src.pipeline.backtest_fabric", "src.serving.relatorio_backtest"])
+NOTEBOOKS_ARQUIVO = (fabric_bundle.NB50, fabric_bundle.NB51, fabric_bundle.NB52, fabric_bundle.NB53,
+                     fabric_bundle.NB_VENDAS, fabric_bundle.NB_DIARIO, fabric_bundle.NB_BT)
+
+
+def fontes_arquivo() -> dict[str, str]:
+    """Fecho de `src/` dos 3 notebooks da operação (o mesmo código que as células embutem, com o logo)."""
+    fontes = fabric_bundle.fecho(RAIZES_ARQUIVO, NOTEBOOKS_ARQUIVO)
+    for caminho, txt in fontes.items():
+        achados = violacoes(txt)
+        if achados:
+            sys.exit(f"{caminho} bloqueado pela barreira do Fabric ({', '.join(achados)})")
+    return fontes
+
+
+def _hash_fontes(fontes: dict[str, str]) -> str:
+    import hashlib  # noqa: PLC0415
+    h = hashlib.sha256()
+    for rel in sorted(fontes):
+        h.update(rel.encode() + b"\0" + fontes[rel].replace("\r\n", "\n").encode("utf-8") + b"\0")
+    return h.hexdigest()
+
+
+def _commit() -> str:
+    import subprocess  # noqa: PLC0415
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=RAIZ, capture_output=True, text=True,
+                              check=True, timeout=10).stdout.strip() or "desconhecido"
+    except Exception:  # noqa: BLE001
+        return "desconhecido"
+
+
+def gerar_zip(destino: Path) -> dict:
+    """Grava `destino/als_oilmodel_src.zip` (fecho de `src/` + VERSAO.json) de forma determinística; devolve a versão."""
+    import zipfile  # noqa: PLC0415
+    fontes = fontes_arquivo()
+    versao = {"commit": _commit(), "hash": _hash_fontes(fontes), "arquivos": len(fontes)}
+    destino.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(destino / ZIP_NOME, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in sorted(fontes):
+            zi = zipfile.ZipInfo(rel, date_time=(2020, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(zi, fontes[rel].replace("\r\n", "\n").encode("utf-8"))
+        zi = zipfile.ZipInfo("VERSAO.json", date_time=(2020, 1, 1, 0, 0, 0))
+        zi.compress_type = zipfile.ZIP_DEFLATED
+        z.writestr(zi, json.dumps(versao, indent=1))
+    return versao
+
+
+CARREGADOR = f'''# carregador: extrai o código de src/ do Files (subido pelo passo de upload, docs_fabric/18) e confere a versão
+import hashlib
+import json
+import os
+import sys
+import zipfile
+from pathlib import Path
+
+_ZIP = Path(os.environ.get("ALS_ZIP_CODIGO", "{PASTA_CODIGO}")) / "{ZIP_NOME}"
+_B = Path("{fabric_bundle.PASTA}")
+if not _ZIP.exists():
+    raise FileNotFoundError(f"{{_ZIP}} não existe: suba o {ZIP_NOME} em Files/als_oilmodel/codigo/ (docs_fabric/18)")
+_B.mkdir(parents=True, exist_ok=True)
+with zipfile.ZipFile(_ZIP) as _z:
+    _z.extractall(_B)
+_v = json.loads((_B / "VERSAO.json").read_text(encoding="utf-8"))
+_h = hashlib.sha256()
+for _rel in sorted(p.relative_to(_B).as_posix() for p in (_B / "src").rglob("*.py")):
+    _h.update(_rel.encode() + b"\\0" + (_B / _rel).read_text(encoding="utf-8").encode("utf-8") + b"\\0")
+if _h.hexdigest() != _v["hash"]:
+    raise RuntimeError("o código extraído não bate com VERSAO.json: suba o zip de novo")
+sys.path.insert(0, str(_B))
+os.chdir(str(_B))  # RAIZ = cwd nas células dos notebooks
+print("código carregado:", _v["commit"], _v["hash"][:12], _v["arquivos"], "arquivos")
+'''
+
+
+def modo_arquivo(nb: dict) -> dict:
+    """Troca as células de fontes embutidas (`_gravar(`) por UMA célula carregadora; parâmetros e etapas ficam."""
+    cels, posto = [], False
+    for c in nb["cells"]:
+        if c["cell_type"] == "code" and "_gravar(" in _texto(c):
+            if not posto:
+                cels.append(fabric_bundle._celula("code", CARREGADOR))
+                posto = True
+            continue
+        cels.append(c)
+    return {**nb, "cells": cels}
+
+
 def main(argv: list[str] | None = None) -> dict[str, list]:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--saida", default=str(RAIZ / "dist/colar"))
+    ap.add_argument("--arquivo", action="store_true",
+                    help=f"código como arquivo: gera {ZIP_NOME} (subir em Files/als_oilmodel/codigo/) e notebooks curtos")
     ap.add_argument("--todos", action="store_true", help="inclui os notebooks antigos e de diagnóstico")
     ap.add_argument("--producao", action="store_true", help=f"= --schema-gold {SCHEMA_PRODUCAO} --gravar-gold")
     ap.add_argument("--schema-gold", dest="schema_gold", help="valor padrão de schema_gold na célula de parâmetros")
@@ -189,8 +285,12 @@ def main(argv: list[str] | None = None) -> dict[str, list]:
             shutil.rmtree(destino / nome, ignore_errors=True)
             (destino / f"{nome}.ipynb").unlink(missing_ok=True)
     res = {}
+    if a.arquivo:
+        v = gerar_zip(destino)
+        print(f"{ZIP_NOME}: {v['arquivos']} arquivos, commit {v['commit']}, hash {v['hash'][:12]} -> {destino / ZIP_NOME}")
     for nome, construir in pacotes.items():
-        res[nome] = escrever(nome, parametros_producao(construir(), schema, gravar), destino)
+        nb = parametros_producao(construir(), schema, gravar)
+        res[nome] = escrever(nome, modo_arquivo(nb) if a.arquivo else nb, destino)
         print(f"{nome}: {len(res[nome])} células -> {destino / nome}")
     if schema:
         print(f"parâmetros: schema_gold = {schema!r}, gravar_gold = {'1' if gravar else '0'} (célula 01)")
