@@ -2246,7 +2246,7 @@ Tarefa T154 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3.1, docs_fabric/14 
 ```
 
 ### T155 · Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira
-- **Status:** doing
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** offline
