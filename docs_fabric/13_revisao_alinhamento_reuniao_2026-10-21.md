@@ -452,6 +452,12 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 - **Testes citados nas tarefas:** falhas conhecidas e fora do escopo (`test_serving[real]` ×2, `test_backlog::test_toca_sem_espaco_dentro_do_caminho`, `test_layout_als`).
 - **Para o Gestor/usuário:** o §5 não teve pergunta respondida por este lote; BACKLOG e PROGRESSO não foram alterados aqui.
 
+### Fechamento do lote T151 (09/12/2026)
+- **T151 (feita):** churn por segmento nos relatórios técnico e executivo de consumo, com a mesma conta nos dois (`src/serving/churn_segmento.py`; [26](26_entrega_final_relatorios.md) §3). Colunas: clientes perdidos (classe parado), em risco alto (M4 ≥ 0,5), amostras por ano perdidas (realizado dos 12 meses anteriores aos últimos 12, dos perdidos) e % do segmento (só quem tem 24 meses de histórico). No executivo o bloco é recalculado no navegador com os filtros.
+- **Descoberta/limite:** `sem_primeiro_envio` e `pausa_sazonal` (37 R3/R4, D54) ficam fora de perdidos e de risco alto, mas `regras.classificar_clientes` ainda não grava essas classes; até a T141 gravá-las, esses casos entram como perdidos. Entidade só do Protheus não está no `resumo_cliente`, logo nunca entra.
+- **Testes:** 11 novos (`tests/test_churn_segmento.py`, com antes/depois). Suíte do commit: resta 1 falha conhecida (`test_backlog`, espaço no caminho do backlog), fora do escopo.
+- **Para o Gestor/usuário:** o §5 não teve pergunta respondida por este lote; BACKLOG e PROGRESSO não foram alterados aqui.
+
 ### Alinhamento de segmento Zoho × S360 (T142, 02/12/2026; [37](37_reuniao_churn_aderencia_2026-12-02.md) §7)
 - Base local (corte 01/10/2026, 12 meses), só o lado do Zoho, porque a base bruta não tem o segmento do S360. 1.996 clientes; 1.088 têm segmento do Zoho (54,5% dos clientes, 82,9% das amostras). Os 908 sem segmento somam 154,9 mil amostras, o mesmo número do 15 §10.
 - **568 dos 908 sem segmento não têm ponte com o Zoho** (`s360:`). Para eles, o segmento do S360 é a única fonte possível.
