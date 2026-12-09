@@ -452,6 +452,13 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 - **Testes citados nas tarefas:** falhas conhecidas e fora do escopo (`test_serving[real]` ×2, `test_backlog::test_toca_sem_espaco_dentro_do_caminho`, `test_layout_als`).
 - **Para o Gestor/usuário:** o §5 não teve pergunta respondida por este lote; BACKLOG e PROGRESSO não foram alterados aqui.
 
+### Fechamento do lote T153 (09/12/2026)
+- **T153 (feita em código, falta rodar no Fabric):** notebook `als_60_frequencia_real` e módulo `src/pipeline/frequencia_real.py` medem `horas_oleo`, salto entre coletas e horas por ano por tipo de compartimento e família, a partir de um SELECT em `bronze_s360` (janelas `12m` e `36m_ant`). Pacote de colagem `als_kpi_frequencia_real` (`fabric_colar.py --todos`). Detalhe em [38](38_calculadora_v9_bianca.md) §4.1 e [04](04_notas_dados.md).
+- **Regra de qualidade do horímetro (hipótese de trabalho, a validar com dados reais):** leituras negativas fora; acima do P99 das leituras positivas fora; salto ≤ 0 não conta como intervalo. O P99 do dia e a cobertura por família só existem depois da rodada.
+- **Decisão de nome:** `als_60_aderencia_hierarquica` (T143) e `als_60_frequencia_real` (T153) coexistem; sem colisão de pacote.
+- **Testes:** 11 novos (`tests/test_frequencia_real.py`, dados sintéticos); `test_fabric_colar` e `test_fabric_run` ajustados à contagem de pacotes.
+- **Próximo:** T154 (de-para de família) depende desta rodada. Para o Gestor/usuário: o §5 não teve pergunta respondida por este lote; BACKLOG e PROGRESSO não foram alterados aqui.
+
 ### Fechamento do lote T151 (09/12/2026)
 - **T151 (feita):** churn por segmento nos relatórios técnico e executivo de consumo, com a mesma conta nos dois (`src/serving/churn_segmento.py`; [26](26_entrega_final_relatorios.md) §3). Colunas: clientes perdidos (classe parado), em risco alto (M4 ≥ 0,5), amostras por ano perdidas (realizado dos 12 meses anteriores aos últimos 12, dos perdidos) e % do segmento (só quem tem 24 meses de histórico). No executivo o bloco é recalculado no navegador com os filtros.
 - **Descoberta/limite:** `sem_primeiro_envio` e `pausa_sazonal` (37 R3/R4, D54) ficam fora de perdidos e de risco alto, mas `regras.classificar_clientes` ainda não grava essas classes; até a T141 gravá-las, esses casos entram como perdidos. Entidade só do Protheus não está no `resumo_cliente`, logo nunca entra.
