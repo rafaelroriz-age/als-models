@@ -305,7 +305,7 @@ Plano e linguagem simples em [20](20_plano_checklist_caio_labs_e_sem_segmento.md
 - [x] **T48** (24/11) Funil de causas do `sem_segmento` na base local (17,1% das amostras; 50 maiores = 78% do grupo).
 - [ ] **T49** Diagnóstico de segmento no Fabric (campos S360/Zoho, cruzamento com laboratório). Código do `als_53` e teste prontos (08/12); falta rodar no Fabric e ler o resultado (o BACKLOG já marca done).
 - [ ] **T46** Potencial com família de equipamento e quantil para o Bahia. Tabela de sensibilidade ao quantil pronta; comparação com a rodada de 11/11 **bloqueada** até haver saída do Fabric com a família ([16](16_decisao_modelos.md) §6; o BACKLOG já marca done).
-- [ ] **T50** `segmento_final` + `segmento_origem`, com antes e depois (meta proposta ≤ 5%).
+- [x] **T50** `segmento_final` + `segmento_origem`, com antes e depois (meta proposta ≤ 5%). Feita em 09/12: com Zoho + planilha, `sem_segmento` cai de 17,1% para **6,8%** das amostras de 12 meses (local); grupo e frota desligados até o aval do negócio; números em [16](16_decisao_modelos.md) §6 (T50). Meta de 5% não atingida sem a herança por grupo/frota.
 - [x] **T51** Lista dos maiores sem segmento ao comercial e pauta com o negócio (02/12/2026: pauta em rascunho, sem nomes, no [15](15_pauta_decisoes_time.md); a resposta do negócio segue no §5 do 13).
 - [x] **T52** Mapear laboratórios e países (Chile, México, Tchéquia, Turquia, 4 do Brasil). 25/11: H6, país por `operacao_id` ([27](27_investigacao_paises.md) §5).
 - [x] **T53** Campos de laboratório e país no contrato, relatório, dashboard e semântico (25/11).
@@ -330,7 +330,7 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [x] **T141** Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade (08/12; `src/features/churn_janela.py`, [37](37_reuniao_churn_aderencia_2026-12-02.md) §8; regra proposta, opção `sazonal` do M4 desligada até o Caio e o Icaro validarem, D54).
 - [x] **T142** Alinhar setor/segmento Zoho × S360 (Diego). `als_58_alinhamento_segmento` + `segmento_alinhamento` (D53); cobertura depois do S360 sai da execução no Fabric.
 - [x] **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados) (09/12; `src/features/aderencia.py`, contrato `als_fc_aderencia_hierarquica`, notebook `als_60_aderencia_hierarquica`; proxy local: geral 51,6%, piloto de 10 clientes 48,8%; [37](37_reuniao_churn_aderencia_2026-12-02.md) §9). Falta rodar no Fabric com o cadastro real e gravar a tabela na Gold (T152).
-- [ ] **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360.
+- [x] **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360. Código e testes prontos em 09/12 (`src/features/alertas_crm.py`, teto de 70 por rodada, ROI rotulado como estimativa; [37](37_reuniao_churn_aderencia_2026-12-02.md) §10). Pendentes: tabela `als_fc_alertas` (T152) e envio ao CRM (decisão do Caio).
 - [ ] **T151** Consumo: churn por segmento nos relatórios técnico e executivo (hoje só contagem de risco alto e classe por cliente).
 - [ ] **T152** Consumo: churn por equipamento/família/compartimento nos relatórios (depende de T141, T143 e do de-para de família da T154).
 - [x] **T145** Onboarding de clientes que compraram e não enviaram (Max). HTML com XLSX e PDF (`als_59_sem_primeiro_envio`; [37](37_reuniao_churn_aderencia_2026-12-02.md) §6).

@@ -63,6 +63,7 @@
 | D54 | **Churn por segmento e sazonalidade (T141), proposta a validar com o Caio e o Icaro.** Sem amostra só é churn acima da janela do segmento (percentil 75 do maior intervalo que o cliente retomou, 4 a 12 meses) e se não for pausa que o cliente já fez nos anos anteriores; "sem primeiro envio" fica à parte e nunca é churn. No M4 é a opção `sazonal`, **desligada por padrão** (não muda a rodada oficial). ([37](37_reuniao_churn_aderencia_2026-12-02.md) §8) |
 | D55 | **Aderência hierárquica (T143, 09/12): compartimentos coletados nos 12 meses ÷ cadastrados, por equipamento, cliente, família e tipo de compartimento; piloto nos 10 clientes de maior volume com corte parcial possível (proposta a Icaro e Diego confirmarem).** Faixas `parou`/`parcial`/`pleno`; razão do recorte pela soma dos compartimentos. Proxy local: geral 51,6%, piloto 48,8%, a maior parte do que falta é equipamento parado. Tabela `als_fc_aderencia_hierarquica` (contrato pronto; gravação na T152). ([37](37_reuniao_churn_aderencia_2026-12-02.md) §9) |
 | D56 | **Relatórios com carimbo de data e hora (T157, 09/12): 4 nomes fixos (sobem ao SharePoint) e 4 cópias `_AAAA-MM-DD_HHMM` (hora de São Paulo) no Lakehouse.** Só o nome fixo mantém o link estável; as carimbadas servem para conferir de quando é a cópia manual; as de dias anteriores são apagadas só depois de gravar as novas. `<title>` e `<meta als-gerado-em>` levam "gerado em". ([29](29_plano_vigente_entrega_03-12.md) §D.4) |
+| D57 | **Alertas por exceção (T144, 09/12), proposta a validar com Icaro e Caio.** Queda (3 meses × mesmo período do ano anterior, ≥ 30%, volume mínimo 12), compartimento não monitorado (≥ 3 equipamentos com corte parcial) e recuperação; até 70 por rodada; destino CRM na abertura da conta; ROI sempre rotulado como estimativa (a probabilidade de 2% é suposição, não dado). Código e testes prontos; `als_fc_alertas` (T152) e envio ao CRM pendentes. [37](37_reuniao_churn_aderencia_2026-12-02.md) §10. |
 
 ## 2. Hipóteses a testar por protótipo
 
@@ -443,6 +444,13 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 - **T62 (parcial, BACKLOG diz done):** só o lado local (`fabric_colar.py --arquivo`, [18](18_passo_a_passo_rafael.md) Passo 3b). Falta o passo 0 (teste de upload em `Files/`) e a validação numa cópia do diário; a pergunta do §5 sobre subir arquivo pelo portal segue aberta.
 - **Conflito de nome a resolver:** o notebook `als_60` aparece na T143 (`als_60_aderencia_hierarquica`) e na T153 (`als_60_frequencia_real`, ainda a fazer). Um dos dois precisa de outro número antes da T153.
 - **Para o Gestor/usuário:** decidir se T62 volta a `doing` no BACKLOG (esta consolidação não o altera, conforme o pedido). O §5 não tinha pergunta respondida por este lote.
+
+### Fechamento do lote T50, T144, T150 (09/12/2026)
+- **T50 (feita):** `segmento_final` com `segmento_origem` aplicado em séries, `forecast_consumo`, `pct_achieved` e `alertas`; `sem_segmento` cai de 17,1% para **6,8%** das amostras de 12 meses (base local, Zoho + planilha). A meta proposta de ≤ 5% **não** foi atingida sem herança por grupo e inferência pela frota, mantidas desligadas até o aval do negócio (pergunta segue no §5). Detalhe em [16](16_decisao_modelos.md) §6.
+- **T144 (feita no código, D57):** [37](37_reuniao_churn_aderencia_2026-12-02.md) §10. Não rodada em base real; limites (30%, 3 meses, 12 amostras, 3 equipamentos, teto 70) e canal do CRM a confirmar. Falha/intervenção ficou de fora (sem retorno de manutenção, R7).
+- **T150 (feita):** já consolidada no fechamento anterior (rascunho em [38](38_calculadora_v9_bianca.md) §4; envio é do usuário).
+- **Testes citados nas tarefas:** falhas conhecidas e fora do escopo (`test_serving[real]` ×2, `test_backlog::test_toca_sem_espaco_dentro_do_caminho`, `test_layout_als`).
+- **Para o Gestor/usuário:** o §5 não teve pergunta respondida por este lote; BACKLOG e PROGRESSO não foram alterados aqui.
 
 ### Alinhamento de segmento Zoho × S360 (T142, 02/12/2026; [37](37_reuniao_churn_aderencia_2026-12-02.md) §7)
 - Base local (corte 01/10/2026, 12 meses), só o lado do Zoho, porque a base bruta não tem o segmento do S360. 1.996 clientes; 1.088 têm segmento do Zoho (54,5% dos clientes, 82,9% das amostras). Os 908 sem segmento somam 154,9 mil amostras, o mesmo número do 15 §10.
