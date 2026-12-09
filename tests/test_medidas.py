@@ -24,7 +24,7 @@ def tab_vendas(dados):  # noqa: F811
 def test_catalogo_igual_ao_do_semantico():
     """Mesmos nomes, pastas e formatos das 70 medidas DAX (o semântico fica congelado; os nomes não mudam)."""
     dax = [(m.nome, m.pasta, m.formato) for m in gerar.MEDIDAS]
-    py = [(m.nome, m.pasta, m.formato) for m in medidas.CATALOGO]
+    py = [(m.nome, m.pasta, m.formato) for m in medidas.CATALOGO if m.nome not in medidas.SO_PYTHON]
     assert py == dax
     ocultas = {m.nome for m in gerar.MEDIDAS if m.oculta}
     assert ocultas <= {m.nome for m in medidas.CATALOGO if not m.materializada}

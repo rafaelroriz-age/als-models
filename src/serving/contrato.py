@@ -372,6 +372,42 @@ ACOMPANHAMENTO_DIARIO = Contrato(
     coluna_particao="data_leitura",
 )
 
+# T143 (37 R2): aderência hierárquica, fora de CONTRATOS (o G4 do pipeline mensal, o semântico e a conferência não
+# mudam). Gerada pelo notebook `als_60_aderencia_hierarquica` (`src/features/aderencia.py`); a Gold leva na T152.
+NIVEIS_ADERENCIA = ("geral", "cliente", "familia", "compartimento")
+ADERENCIA_HIERARQUICA = Contrato(
+    nome="aderencia_hierarquica",
+    pre_consulta="v_als_aderencia_hierarquica",
+    arquivo="aderencia_hierarquica.parquet",
+    colunas=(
+        _c("nivel", "str", dominio=NIVEIS_ADERENCIA, descricao="geral | cliente | familia | compartimento"),
+        _c("entidade_id", "str", descricao="cliente (entidade do pipeline) nos níveis cliente e família do piloto; "
+                                           "'todos' nos demais"),
+        _c("familia", "str", descricao="família do equipamento; 'todos' fora do nível família; 'sem_informacao' sem de-para"),
+        _c("tipo_compartimento", "str", descricao="nome do tipo de compartimento (nível compartimento); 'todos' nos demais"),
+        _c("equipamentos", "int", descricao="equipamentos do recorte (com compartimento cadastrado)"),
+        _c("equipamentos_multi", "int", descricao="equipamentos com 2+ compartimentos (onde há corte parcial)"),
+        _c("compartimentos_cadastrados", "int", descricao="denominador: compartimentos cadastrados (base cadastro) ou "
+                                                          "máximo coletado em 36 meses (base proxy)"),
+        _c("compartimentos_coletados", "int", descricao="numerador: compartimentos com amostra nos 12 meses antes do corte"),
+        _c("aderencia", "float", True, "coletados ÷ cadastrados (0 a 1); 6 cadastrados e 1 coletado = 17%"),
+        _c("equipamentos_parados", "int", descricao="equipamentos sem nenhum compartimento coletado (churn de equipamento)"),
+        _c("equipamentos_parciais", "int", descricao="equipamentos com corte parcial: 0 < coletados < cadastrados"),
+        _c("equipamentos_plenos", "int", descricao="equipamentos com todos os compartimentos coletados"),
+        _c("piloto", "bool", descricao="linha do grupo-piloto (clientes escolhidos por volume, 37 R2/T143)"),
+        _c("base", "str", dominio=("cadastro", "proxy"),
+           descricao="cadastro = compartimentos ativos do S360; proxy = máximo coletado em 36 meses (sem cadastro)"),
+        _c("data_corte", "date", descricao="data de corte da rodada"),
+    ),
+    chave=("nivel", "entidade_id", "familia", "tipo_compartimento", "data_corte"),
+    granularidade="geral, cliente do piloto (e sua família), família e tipo de compartimento, 12 meses antes do corte",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("equipamentos", "equipamentos_multi", "compartimentos_cadastrados", "compartimentos_coletados",
+                   "aderencia", "equipamentos_parados", "equipamentos_parciais", "equipamentos_plenos"),
+)
+CONTRATOS_ADERENCIA: dict[str, Contrato] = {ADERENCIA_HIERARQUICA.nome: ADERENCIA_HIERARQUICA}
+
+
 # T81: saídas do caminho diário, fora de CONTRATOS (o G4 do pipeline mensal, o semântico e a conferência não mudam)
 CONTRATOS_ACOMPANHAMENTO: dict[str, Contrato] = {ACOMPANHAMENTO_DIARIO.nome: ACOMPANHAMENTO_DIARIO}
 
@@ -489,6 +525,8 @@ def contrato(nome: str) -> Contrato:
         return CONTRATOS_DIM[nome]
     if nome in CONTRATOS_ACOMPANHAMENTO:
         return CONTRATOS_ACOMPANHAMENTO[nome]
+    if nome in CONTRATOS_ADERENCIA:
+        return CONTRATOS_ADERENCIA[nome]
     if nome in CONTRATOS_VENDAS:
         return CONTRATOS_VENDAS[nome]
     if nome in CONTRATOS_MEDIDAS:

@@ -160,3 +160,52 @@ Código em `src/features/churn_janela.py`; testes em `tests/test_churn_janela.py
 **Para o Organizador (13 §1), linha pronta:** *D54 · Churn por segmento e sazonalidade (T141): sem amostra só é churn acima da janela do segmento e se não for pausa que o cliente já fez nos anos anteriores; "sem primeiro envio" fica à parte. Proposta a validar com o Caio/Icaro; no M4 é opção (`sazonal`), desligada por padrão.* ([37](37_reuniao_churn_aderencia_2026-12-02.md) §8).
 
 **Testes (08/12, worktree, `ALS_PASTA_DADOS`):** `python -m pytest` = 850 passed, 2 failed, 10 skipped, 1 deselected. As falhas não vêm da T141: `test_serving[real]` (2, `alertas` real sem `data_corte`, já listadas no §6) e `test_layout_als` (logo `data/assets/logo_als.png` ausente no worktree, deselecionado). `tests/test_churn_janela.py` e `tests/test_churn.py` passam.
+
+## 9. T143: piloto de aderência hierárquica (09/12/2026, R2)
+
+**Medida.** Aderência = compartimentos coletados nos 12 meses antes do corte ÷ compartimentos cadastrados. Colheitadeira com 6 compartimentos e 1 coletado = 17%. Cada equipamento cai numa faixa: `parou` (0 coletado, churn de equipamento), `parcial` (0 < coletado < cadastrado, o corte de compartimento do churn progressivo, R1) ou `pleno`. A razão do recorte sai da soma dos compartimentos, nunca da média das linhas.
+
+| Peça | Caminho |
+|---|---|
+| Regra (pandas puro) | `src/features/aderencia.py`: `equipamentos_do_cadastro` (cadastro real), `equipamentos_proxy` (sem cadastro, a conta do §5), `atribuir_entidade`, `escolher_piloto`, `tabela`, `resumo_piloto`, `sql_cadastro`, `sql_coleta` |
+| Contrato e tabela | `ADERENCIA_HIERARQUICA` em `src/serving/contrato.py` (fora de `CONTRATOS`, como o diário): `aderencia_hierarquica` → tabela **`als_fc_aderencia_hierarquica`** (D27). Níveis `geral`, `cliente` (só o piloto), `familia` e `compartimento` (tipo). Passa no G4 (`validar`). **A tabela ainda não é gravada na Gold:** isso é a T152; hoje a saída é o parquet em `saida/aderencia/` |
+| Medidas | `src/serving/medidas.py`, pasta "Aderência" (só no Python, `SO_PYTHON`; o semântico está congelado, D40): Aderência hierárquica, Compartimentos cadastrados, Compartimentos coletados, Equipamentos com corte parcial, Equipamentos parados (aderência). Recortes: total, cliente, família (`cliente \| família` no piloto), compartimento. Entram em `als_fc_medidas_consumo` quando a tabela existir na rodada (`consumo(t)` lê `aderencia_hierarquica`; sem ela nada muda) |
+| Notebook do Fabric | `notebooks/50_dev/als_60_aderencia_hierarquica.py`; pacote `als_60_aderencia_hierarquica` (`python scripts/fabric_colar.py --todos`). Só leitura (`bronze_s360.compartimento` ativos, `equipamento.familia_equipamento_id`, nome do tipo em `tipo_compartimento_traducao`, amostras de 36 meses agregadas no Spark); grava só `saida/aderencia/` e imprime clientes como C01..C10 |
+| Testes | `tests/test_aderencia.py` (11, sintéticos): 6 cadastrados e 1 coletado = 17%, coleta fora da janela não conta, equipamento parado segue no cliente, níveis somam o geral, escolha do piloto estável, proxy, contrato G4, medidas, SQL só de leitura, pacote e barreira |
+
+**Grupo-piloto (escolha).** Os 10 clientes com mais compartimentos cadastrados em equipamentos de 2+ compartimentos (onde existe corte parcial), com ao menos 5 desses equipamentos; desempate pelo id, para a escolha não mudar entre rodadas. Por volume, não por segmento: a base local não tem família nem segmento por equipamento. A escolha é uma **proposta** para o Icaro e o Diego confirmarem (a ata diz "grupo de empresas/famílias com volume").
+
+**Medido na base local (proxy, corte 01/10/2026, histórico 36 meses; `data/base/base_equipamento_mes.parquet`).** O "cadastrado" é o máximo coletado num mês, então **subestima** o denominador (compartimento nunca coletado não aparece) e a aderência real tende a ser menor.
+
+| Recorte | Equipamentos | Compartimentos coletados ÷ cadastrados | Parados | Corte parcial | Plenos |
+|---|---|---|---|---|---|
+| Geral | 313.173 (110.699 com 2+) | 361.136 ÷ 700.512 = **51,6%** | 146.573 | 13.681 | 152.919 |
+| Piloto (10 clientes) | 27.850 | 56.170 ÷ 115.216 = **48,8%** | | | |
+
+| Cliente do piloto | Equipamentos | Aderência | Parados | Corte parcial | Plenos |
+|---|---|---|---|---|---|
+| C01 | 3.846 | 43,7% | 2.170 | 174 | 1.502 |
+| C02 | 2.897 | 53,7% | 1.272 | 149 | 1.476 |
+| C03 | 4.902 | 43,9% | 1.144 | **1.379** | 2.379 |
+| C04 | 2.610 | 29,1% | 1.749 | 23 | 838 |
+| C05 | 2.447 | 61,0% | 740 | 338 | 1.369 |
+| C06 | 2.334 | 32,4% | 1.488 | 133 | 713 |
+| C07 | 3.408 | 42,5% | 1.720 | 163 | 1.525 |
+| C08 | 1.769 | 74,3% | 468 | 137 | 1.164 |
+| C09 | 2.396 | 47,6% | 1.221 | 152 | 1.023 |
+| C10 | 1.241 | 80,4% | 245 | 78 | 918 |
+
+Leitura (fatos, sem opinião): a aderência do piloto (48,8%) fica perto da geral (51,6%), e a maior parte do que falta é equipamento que parou por inteiro (R1: churn de equipamento), não corte de compartimento. O C03 é a exceção: 1.379 equipamentos com corte parcial (28% dos seus equipamentos, contra 1% a 14% nos outros nove). Os códigos C01..C10 são ordem por volume nesta rodada, não identificam o cliente; a lista com as entidades fica em `data/` (fora do git, tem identificador de cliente).
+
+**Falta no Fabric (usuário/Icaro):**
+
+1. Colar e rodar o `als_60_aderencia_hierarquica` (pacote regerado com `python scripts/fabric_colar.py --todos`). Baixar `resumo.json`, `piloto_clientes.csv` e o parquet.
+2. Com o cadastro real: por família e por tipo de compartimento. **A família do equipamento é o id (`familia_equipamento_id`, 515 valores)**, sem nome; o de-para com as 22 famílias da Calculadora é a T154. Até lá a família sai como id.
+3. Confirmar o grupo-piloto (Icaro e Diego) e se o "cadastrado" é todo compartimento `ativo = 1` (aqui assumido) ou só os de equipamento ativo.
+4. T152: gravar `als_fc_aderencia_hierarquica` na Gold, ligar as medidas ao `als_fc_medidas_consumo` e levar ao relatório com o filtro de segmento.
+
+**Limites.** Não rodado no Fabric: o resultado com cadastro real (denominador completo) ainda não existe, só o proxy local. O ano de dados termina em set/2026. Sem segmento por equipamento, o piloto não abre por segmento. A janela de 12 meses não separa a sazonalidade (R3): equipamento de soja parado na entressafra aparece como `parou`; a regra da T141 (`pausa_sazonal`) ainda não está ligada aqui.
+
+**Para o Organizador (13 §1), linha pronta:** *D55 · Aderência hierárquica (T143): compartimentos coletados nos 12 meses ÷ cadastrados, por equipamento, cliente, família e tipo de compartimento; piloto nos 10 clientes de maior volume com corte parcial possível (proposta a confirmar). Proxy local: geral 51,6%, piloto 48,8%, a maior parte do que falta é equipamento parado. Tabela `als_fc_aderencia_hierarquica` (contrato pronto, gravação na T152).* ([37](37_reuniao_churn_aderencia_2026-12-02.md) §9).
+
+**Testes (09/12, worktree, `ALS_PASTA_DADOS`, `python -m pytest`, sem `test_layout_als`):** 872 passed, 3 failed, 10 skipped. As falhas não vêm da T143: `test_serving[real]` (2, já listadas no §6) e `test_backlog::test_toca_sem_espaco_dentro_do_caminho` (campo `Toca` de alguma tarefa do BACKLOG.md, que esta tarefa não editou). `tests/test_aderencia.py`, `test_medidas.py`, `test_contrato.py` e `test_fabric_colar.py` passam.
