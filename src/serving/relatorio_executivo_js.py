@@ -11,7 +11,7 @@ JS = r"""
 const A=window.ALS,C=A.C,G=A.G,esc=A.esc,fi=A.fmtInt,fp=A.fmtPct,ok=A.ok;
 let D,N,M,LAST,I_MANTER,I_SEM_AL,I_ALTA,I_INAT,PRI_COM;
 const sel={};
-const modo={serie:'mes',seg:'amostras',lab:'amostras',heat:'seg',lista:'pri',cen:'12'};
+const modo={serie:'mes',seg:'amostras',lab:'amostras',heat:'seg',lista:'pri',cen:'12',pp:'fam'};
 let ordem={k:'ord',desc:false};
 const val=(k,i)=>k==='cli'?i:D.cli[k][i];
 const rot=(k,v)=>k==='cli'?D.cli.nome[v]:D.dims[k][v];
@@ -324,13 +324,32 @@ function renderChurn(st){
   document.getElementById('g-churn-nota').textContent=D.churn.nota;
 }
 
+// T152: perda progressiva (família → equipamento → compartimento). As linhas vêm somadas por segmento; aqui só os
+// segmentos do filtro entram (os demais filtros não se aplicam: a tabela não tem cliente). Total pela linha do segmento
+// (um equipamento tem vários tipos de compartimento, então a soma das linhas de compartimento repetiria equipamentos).
+function renderPerdaProg(st){
+  if(!D.pp)return;const P=D.pp,R=P.rotulos,f=sel.seg,K=['eq','cad','col','cor','par','cc','red','cp','pau'];
+  const somar=(B,porSeg)=>{const ag=new Map();for(let i=0;i<B.s.length;i++){if(f.size&&!f.has(B.s[i]))continue;
+    const k=porSeg?D.dims.seg[B.s[i]]:B.k[i];let a=ag.get(k);if(!a){a={k};K.forEach(c=>a[c]=0);ag.set(k,a);}
+    K.forEach(c=>a[c]+=B[c][i]||0);}return [...ag.values()];};
+  const md=modo.pp,lin=somar(md==='comp'?P.comp:md==='seg'?P.seg:P.fam,md==='seg')
+    .sort((a,b)=>(b.par+b.cor)-(a.par+a.cor)||b.cc-a.cc||b.eq-a.eq||String(a.k).localeCompare(String(b.k),'pt-BR'));
+  const tot={k:'Total'};K.forEach(c=>tot[c]=0);somar(P.seg,true).forEach(a=>K.forEach(c=>tot[c]+=a[c]));
+  const pau=tot.pau>0,vis=md==='seg'?lin:lin.slice(0,P.top);
+  const cols=[md==='comp'?R.compartimento:md==='seg'?R.segmento:R.familia,R.equip,R.aderencia,R.equip_corte,R.equip_parados,R.comp_cortados,R.cli_reduzindo,R.cli_parados].concat(pau?[R.pausa]:[]);
+  const row=(a,b)=>`<tr${b?' class="tot"':''}><td>${esc(String(a.k))}</td><td class="r">${fi(a.eq)}</td><td class="r">${a.cad?fp(a.col/a.cad):''}</td><td class="r">${fi(a.cor)}</td><td class="r">${fi(a.par)}</td><td class="r">${fi(a.cc)}</td><td class="r">${fi(a.red)}</td><td class="r">${fi(a.cp)}</td>${pau?`<td class="r">${fi(a.pau)}</td>`:''}</tr>`;
+  const cab=cols.map((t,i)=>`<th class="${i?'r':''}">${esc(t)}</th>`).join('');
+  document.getElementById('g-pp').innerHTML=lin.length?`<div class="scroll"><table><thead><tr>${cab}</tr></thead><tbody>${vis.map(a=>row(a,false)).join('')}${row(tot,true)}</tbody></table></div>`:'<div class="empty-msg">Nenhum equipamento para o segmento selecionado.</div>';
+  document.getElementById('g-pp-nota').textContent=(md!=='seg'&&lin.length>P.top?`Os ${P.top} com mais equipamentos parados ou com compartimento cortado. `:'')+P.nota;
+}
+
 // ── ciclo de atualização ──
 function renderCharts(){const st=LAST,o=serie(st);
   renderKpis(st,o);renderSerie(st,o);renderDia(st);
   barras('g-seg',porCategoria(st,'seg'),'seg');barras('g-lab',porCategoria(st,'lab'),'lab');
   document.getElementById('g-seg-nota').textContent='Realizado nos últimos 12 meses e previsão para os próximos 12, por segmento. Em "'+G.pct_pot+'": realizado ÷ potencial dos clientes do segmento (linha tracejada = 100%).';
   document.getElementById('g-lab-nota').textContent='Mesmo gráfico por laboratório principal do cliente (o laboratório que mais processou amostras dele em 12 meses).';
-  renderChurn(st);renderHeat(st);renderPotencial(st);renderClientes(st);renderCen();
+  renderChurn(st);renderPerdaProg(st);renderHeat(st);renderPotencial(st);renderClientes(st);renderCen();
   document.querySelectorAll('.seg[data-seg]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.v===modo[s.dataset.seg])));}
 function renderPrint(){
   document.getElementById('pc-date').textContent=new Intl.DateTimeFormat('pt-BR',{dateStyle:'long'}).format(new Date());

@@ -350,9 +350,11 @@ def construir_aderencia() -> dict:
     doc = ("# als_60_aderencia_hierarquica\n\nPiloto de aderência hierárquica (T143, docs_fabric/37 R2): "
            "compartimentos coletados nos 12 meses ÷ compartimentos ativos do cadastro do S360, no geral, por família, "
            "por tipo de compartimento e nos 10 clientes de maior volume. Só leitura; grava só arquivos em "
-           "`Files/als_oilmodel/saida/aderencia/`; nenhuma tabela (a `als_fc_aderencia_hierarquica` entra na Gold na T152).")
-    return construir_simples(NB_ADERENCIA, ["src.features.aderencia", "src.pipeline.dev", "src.pipeline.fabric",
-                                            "src.serving.contrato"], doc)
+           "`Files/als_oilmodel/saida/aderencia/`. T152: também o churn progressivo (família → equipamento → "
+           "compartimento, `churn_progressivo.parquet`) e, com `gravar_gold` ligado e `schema_gold` informado, as Delta "
+           "`als_fc_aderencia_hierarquica` e `als_fc_churn_progressivo` (só as aprovadas no G4).")
+    return construir_simples(NB_ADERENCIA, ["src.features.aderencia", "src.models.churn", "src.pipeline.dev",
+                                            "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold"], doc)
 
 
 def construir_frequencia_real() -> dict:

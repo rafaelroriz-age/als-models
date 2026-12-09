@@ -138,6 +138,32 @@ def nota_churn(f: dict | None = None) -> str:
     return txt + " Não entram na contagem de perdidos, e têm coluna própria: " + "; ".join(fora) + "."
 
 
+def nota_perda_progressiva(f: dict | None = None) -> str:
+    """T152: como ler a seção de perda progressiva (família, equipamento e compartimento). Com os totais em `f`
+    (técnico) cita os números; sem eles (executivo, que muda com o filtro de segmento) fica só a regra."""
+    f = f or {}
+    com = "pp_equip" in f
+    txt = (f"{glossario.PERDA_PROGRESSIVA.capitalize()}: o cliente primeiro deixa de coletar alguns compartimentos, "
+           "depois para equipamentos inteiros e por fim para de enviar. ")
+    if com:
+        txt += (f"Nesta rodada: {_n(f['pp_equip_corte'])} {glossario.EQUIP_CORTE} ({_n(f['pp_comp_cortados'])} "
+                f"{glossario.COMP_CORTADOS}), {_n(f['pp_equip_parados'])} {glossario.EQUIP_PARADOS} de clientes que "
+                f"ainda enviam, {_n(f['pp_cli_reduzindo'])} {glossario.CLIENTES_REDUZINDO} e "
+                f"{_n(f['pp_cli_parados'])} clientes parados, em {_n(f['pp_equip'])} equipamentos; "
+                f"{glossario.ADERENCIA} de {_pct(f['pp_aderencia'], 1)}. ")
+    txt += (f"{glossario.ADERENCIA.capitalize()} = compartimentos coletados nos últimos 12 meses ÷ compartimentos "
+            "cadastrados. Um compartimento só conta como cortado depois da janela de silêncio da família do "
+            "equipamento (12 meses menos os meses de uso por ano da Calculadora de amostras, mais 3) ou, sem essa "
+            f"informação, de 6 meses; cliente {glossario.PAUSA_SAZONAL} e compartimento nunca coletado ficam fora.")
+    if com and f.get("pp_janela_familia", 0) < 0.5:
+        txt += (f" A janela da família vale para {_pct(f.get('pp_janela_familia', 0), 0)} dos compartimentos: a "
+                "ligação da família do S360 com a Calculadora ainda está pendente, e o resto usa 6 meses.")
+    if com and f.get("pp_base") == "proxy":
+        txt += (" Base aproximada: sem o cadastro de compartimentos, o cadastrado é o máximo coletado num mês em 36 "
+                "meses, e família e tipo de compartimento ficam sem informação.")
+    return txt
+
+
 def _alerta_conf(f: dict) -> int:
     return int(f.get("alerta_confirmar") or 1)
 

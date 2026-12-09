@@ -233,3 +233,50 @@ Falha/intervenção (4º tipo da ata) **fica de fora**: depende de retorno de ma
 **Para o Organizador (13 §1), linha pronta:** *D56 · Alertas por exceção (T144): queda (3m × mesmo período do ano anterior, ≥30%), compartimento não monitorado (≥3 equipamentos com corte parcial) e recuperação, até 70 por rodada, destino CRM na abertura da conta; ROI sempre rotulado como estimativa. Código e testes prontos; tabela `als_fc_alertas` e envio ao CRM pendentes (T152, decisão do Caio).* ([37](37_reuniao_churn_aderencia_2026-12-02.md) §10).
 
 **Testes (09/12, worktree, `ALS_PASTA_DADOS`, `python -m pytest`, sem `test_layout_als`):** 898 passed, 3 failed, 10 skipped. As falhas não vêm da T144: `test_serving[real]` (2, já listadas no §6) e `test_backlog::test_toca_sem_espaco_dentro_do_caminho` (já listada no §9). `tests/test_alertas_crm.py` (6) passa; `tests/test_alertas.py` (alerta do dev) segue intacto.
+
+## 11. T152: churn progressivo e aderência na Gold e nos relatórios de consumo (09/12/2026, R1–R3)
+
+**Regra (R1, R3).** Cada compartimento cadastrado e cada equipamento recebem a etapa da escada do churn progressivo no corte. A janela de silêncio vem da **família** (sazonalidade da Calculadora v9: 12 − meses de uso por ano + 3, entre 4 e 12; o bloco mais sazonal da família manda), senão do **segmento** (se informada), senão **6 meses** (régua do Forecast 27). Cliente em `pausa_sazonal` (T141) e compartimento nunca coletado ficam fora.
+
+| Compartimento | Quando | Equipamento | Quando |
+|---|---|---|---|
+| `ativo` | amostra dentro da janela | `ativo` | tem compartimento ativo e nenhum cortado |
+| `cortado` | fora da janela, com o equipamento ainda ativo (corte de compartimento) | `corte_compartimento` | ativo, com compartimento cortado |
+| `parado` | o equipamento todo parou | `equipamento_parado` | nenhum compartimento ativo; o cliente ainda envia de outro |
+| `pausa` | cliente em pausa sazonal | `cliente_parado` | o cliente não tem nenhum equipamento ativo |
+| `nunca_coletado` | sem amostra no histórico (só no denominador da aderência) | `pausa_sazonal` / `nunca_coletado` | cliente em pausa sazonal / sem amostra |
+
+A **aderência** (R2) vai junto: compartimentos com amostra nos 12 meses antes do corte ÷ cadastrados, pela soma (a mesma conta da T143).
+
+| Peça | Caminho |
+|---|---|
+| Regra (pandas puro) | `src/models/churn.py`, seção "churn progressivo": `classificar_progressivo`, `tabela_progressivo`, `janelas_familia` (lê `specs/frequencia_coleta_familias.csv`), `compartimentos_proxy` (sem cadastro: o k-ésimo compartimento conta como coletado no último mês com k ou mais), `meses_desde` |
+| Contrato e Gold | `CHURN_PROGRESSIVO` em `src/serving/contrato.py` (em `CONTRATOS_ADERENCIA`, fora do G4 mensal): arquivo `saida/aderencia/churn_progressivo.parquet`, tabela **`als_fc_churn_progressivo`** (D27). Níveis `total`, `segmento`, `familia` e `compartimento`; família e compartimento vêm por segmento (somáveis) e com `segmento = todos`. 22 colunas de contagem: clientes (reduzindo a coleta, com corte, com equipamento parado, parados), equipamentos por etapa, compartimentos por situação, cadastrados, coletados, `aderencia` e `compartimentos_janela_familia` (quanto usou a janela da família) |
+| Gravação na Gold | `als_60_aderencia_hierarquica`, etapas A6–A7: com `gravar_gold` ligado e `schema_gold` (padrão `ds_forecast`), grava `als_fc_aderencia_hierarquica` e `als_fc_churn_progressivo` pelo `src/serving/gold.py` (replaceWhere por `data_corte`, só as aprovadas no G4). Segmento e pausa sazonal vêm do `resumo_cliente` da última rodada (`saida/` ou Gold); a janela da família vem do parâmetro `janelas_familia` (JSON `{familia_equipamento_id: meses}`) ou de `specs/` |
+| Medidas | `src/serving/medidas.py`, pasta "Perda progressiva" (só no Python, `SO_PYTHON`): Equipamentos parados (perda progressiva), Equipamentos com compartimento cortado, Compartimentos cortados, Clientes reduzindo a coleta, Clientes parados (perda progressiva), nos recortes total, segmento, família e compartimento; e "Aderência hierárquica" por segmento. O `als_kpi_mensal` (als_50) lê `saida/aderencia/*.parquet` quando existem e as leva ao `als_fc_medidas_consumo`. O domínio `recorte` do contrato de medidas ganhou `cliente`, `familia` e `compartimento` (as medidas da T143 já usavam e o G4 as reprovaria) |
+| Relatórios | `src/serving/perda_progressiva.py` (mesmos números nos dois). **Técnico:** seção "Perda progressiva: família, equipamento e compartimento" com a nota (números da rodada), a tabela por segmento e as 10 maiores famílias e tipos de compartimento. **Executivo:** seção própria com botões Família / Compartimento / Segmento; soma as linhas por segmento que passam no **filtro de segmento** (os outros filtros não se aplicam, a tabela não tem cliente, e a nota diz isso); o total vem da linha do segmento. Sem a tabela, os relatórios não mudam (teste antes/depois). Rótulos no glossário: perda progressiva, aderência, equipamentos parados, equipamentos com compartimento cortado, compartimentos cortados, clientes reduzindo a coleta |
+| Testes | `tests/test_churn_progressivo.py` (18, sintéticos): escada compartimento → equipamento → cliente, janela da família salva o sazonal, janela do segmento, amostra no corte não conta, janelas da Calculadora, somas por segmento/família/compartimento, proxy, contrato e plano da Gold, medidas, glossário, técnico e executivo com e sem a tabela, `renderPerdaProg` no node (filtro de segmento), leitura da pasta e da Gold, notebook e pacote |
+
+**Medido na base local (proxy, corte 01/10/2026, 36 meses; segmento do `resumo_cliente` de `resultados_0112_1949`, casado em 99,9% dos compartimentos; 62 s).** Sem cadastro, sem família e sem tipo de compartimento; janela de 6 meses em tudo (nenhuma família com de-para).
+
+| Recorte | Resultado |
+|---|---|
+| Geral | 313.173 equipamentos, aderência 51,6% (361.136 ÷ 700.512, a mesma da T143) |
+| Equipamentos | 102.367 ativos; 13.922 com compartimento cortado; **170.419 parados com o cliente ainda enviando**; 26.465 de clientes parados |
+| Compartimentos | 248.969 ativos, 35.504 cortados, 416.039 parados |
+| Clientes (2.994 com equipamento) | 1.275 reduzindo a coleta; 1.388 parados |
+| Segmentos com mais corte de compartimento | Sugar cane 4.708 equipamentos (12.951 compartimentos), Construction 2.436, Grains 1.698, Mobile 1.145 |
+
+Leitura (fatos): a perda maior é de equipamento inteiro (R1), não de compartimento: 170 mil equipamentos parados contra 14 mil com corte. Com a janela de 6 meses (em vez dos 12 da aderência), o corte parcial (13.922) fica perto dos 13.681 da T143. Sugar cane lidera o corte de compartimento, mas é o segmento sazonal da T156 (dez–mar em 43–60% da média): sem a janela da família, parte desse corte é entressafra. Nenhum cliente saiu em pausa sazonal porque o `resumo_cliente` local não tem a classe `pausa_sazonal` (a opção da T141 está desligada).
+
+**Falta no Fabric (Rafael/Caio):**
+
+1. Regerar o pacote (`python scripts/fabric_colar.py --todos`), colar e rodar o `als_60_aderencia_hierarquica` com `gravar_gold = 1`, depois de uma rodada mensal (precisa do `resumo_cliente`).
+2. Conferir as duas tabelas novas na Gold e rodar o `als_kpi_mensal` e o relatório: as medidas e as seções aparecem sozinhas quando `saida/aderencia/` existe.
+3. Quando a T154 preencher o de-para (`familia_equipamento_id` em `specs/frequencia_coleta_familias.csv`), passar `janelas_familia` (ou deixar o arquivo em `specs/`) e ver `compartimentos_janela_familia` subir.
+
+**Limites.** Não rodado no Fabric. A família sai como id (sem nome) até a T154. A região (R3) não entra. A janela do segmento existe no código (`janelas_segmento`) mas o notebook não a calcula (a da T141 é um achado a validar). As medidas ficam no corte do `als_60`, que pode ser anterior ao da rodada mensal (o notebook imprime o corte).
+
+**Testes (09/12, worktree, `ALS_PASTA_DADOS`).** Suítes afetadas (`test_churn_progressivo`, `test_aderencia`, `test_fabric_colar`, `test_fabric_guard`, `test_relatorio_executivo`, `test_churn_segmento`, `test_churn`, `test_gold`, `test_t136_linguagem`, `test_qualidade_relatorios`): 192 passed, 2 failed, 2 skipped; as 2 falhas eram desta tarefa e foram corrigidas (o teste da T143 proibia `saveAsTable` no pacote do `als_60`, que agora grava a Gold pelo `gold.py`, conferido pela barreira; e o pacote mensal passou de 44 para 45 células com o `perda_progressiva.py`, teto do teste em 46); depois disso, os 2 testes e os 18 novos passam. `test_medidas` e `test_contrato` passaram (52). A suíte completa (`python -m pytest`) **não terminou**: o Claude Code a parou por falta de memória na máquina (ia em ~55%, com 2 falhas ainda sem nome, provavelmente as já conhecidas `test_serving[real]`); precisa ser rodada na integração. Pacote regerado com `python scripts/fabric_colar.py --todos` (`als_60_aderencia_hierarquica`: 38 células). JavaScript conferido com `node --check` e o `renderPerdaProg` executado no node.
+
+**Para o Organizador (13 §1), linha pronta:** *D58 · Churn progressivo (T152): cada compartimento e equipamento ganha a etapa da escada (ativo, compartimento cortado, equipamento parado, cliente parado; pausa sazonal e nunca coletado fora), com a janela da família (Calculadora v9) ou 6 meses; tabela `als_fc_churn_progressivo` e `als_fc_aderencia_hierarquica` gravadas pelo `als_60`, medidas "Perda progressiva" e seção nos relatórios técnico e executivo de consumo (executivo: filtro de segmento). Proxy local: 170 mil equipamentos parados × 14 mil com corte de compartimento.* ([37](37_reuniao_churn_aderencia_2026-12-02.md) §11).

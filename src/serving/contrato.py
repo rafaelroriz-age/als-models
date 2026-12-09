@@ -378,7 +378,8 @@ ACOMPANHAMENTO_DIARIO = Contrato(
 )
 
 # T143 (37 R2): aderência hierárquica, fora de CONTRATOS (o G4 do pipeline mensal, o semântico e a conferência não
-# mudam). Gerada pelo notebook `als_60_aderencia_hierarquica` (`src/features/aderencia.py`); a Gold leva na T152.
+# mudam). Gerada pelo notebook `als_60_aderencia_hierarquica` (`src/features/aderencia.py`), que também a grava na Gold
+# (`als_fc_aderencia_hierarquica`, com `gravar_gold`; T152).
 NIVEIS_ADERENCIA = ("geral", "cliente", "familia", "compartimento")
 ADERENCIA_HIERARQUICA = Contrato(
     nome="aderencia_hierarquica",
@@ -410,7 +411,57 @@ ADERENCIA_HIERARQUICA = Contrato(
     nao_negativas=("equipamentos", "equipamentos_multi", "compartimentos_cadastrados", "compartimentos_coletados",
                    "aderencia", "equipamentos_parados", "equipamentos_parciais", "equipamentos_plenos"),
 )
-CONTRATOS_ADERENCIA: dict[str, Contrato] = {ADERENCIA_HIERARQUICA.nome: ADERENCIA_HIERARQUICA}
+# T152 (37 R1–R3): churn progressivo (família → equipamento → compartimento) com a aderência por segmento. Gerado
+# pelo `als_60_aderencia_hierarquica` (`src/models/churn.py`, `tabela_progressivo`); Gold `als_fc_churn_progressivo`.
+NIVEIS_PROGRESSIVO = ("total", "segmento", "familia", "compartimento")
+_N_PROG = (
+    ("clientes", "clientes com equipamento no recorte (distintos)"),
+    ("clientes_reduzindo", "clientes que ainda enviam mas cortaram compartimento ou pararam um equipamento"),
+    ("clientes_corte_compartimento", "clientes com ao menos um equipamento com compartimento cortado"),
+    ("clientes_equipamento_parado", "clientes ainda ativos com ao menos um equipamento parado"),
+    ("clientes_parados", "clientes sem nenhum equipamento ativo (fora da pausa sazonal)"),
+    ("equipamentos", "equipamentos do recorte"),
+    ("equipamentos_ativos", "equipamentos com todos os compartimentos já coletados dentro da janela"),
+    ("equipamentos_corte_compartimento", "equipamentos ativos com compartimento cortado (fora da janela)"),
+    ("equipamentos_parados", "equipamentos sem amostra na janela, com o cliente ainda enviando de outro"),
+    ("equipamentos_cliente_parado", "equipamentos de cliente que parou de enviar"),
+    ("equipamentos_pausa_sazonal", "equipamentos parados de cliente em pausa sazonal (T141): não é churn"),
+    ("equipamentos_nunca_coletados", "equipamentos cadastrados sem nenhuma amostra no histórico: fora do churn"),
+    ("compartimentos_cadastrados", "denominador da aderência: compartimentos cadastrados (ou proxy)"),
+    ("compartimentos_coletados", "compartimentos com amostra nos 12 meses antes do corte"),
+)
+_N_PROG2 = (
+    ("compartimentos_ativos", "compartimentos com amostra dentro da janela"),
+    ("compartimentos_cortados", "compartimentos fora da janela num equipamento ainda ativo (corte de compartimento)"),
+    ("compartimentos_parados", "compartimentos de equipamento parado (inclui cliente parado)"),
+    ("compartimentos_pausa", "compartimentos parados de cliente em pausa sazonal"),
+    ("compartimentos_nunca_coletados", "compartimentos sem nenhuma amostra no histórico"),
+    ("compartimentos_janela_familia", "compartimentos cuja janela veio da família (de-para da T154); o resto usa a "
+                                      "janela do segmento ou a régua de 6 meses"),
+)
+CHURN_PROGRESSIVO = Contrato(
+    nome="churn_progressivo",
+    pre_consulta="v_als_churn_progressivo",
+    arquivo="aderencia/churn_progressivo.parquet",
+    colunas=(
+        _c("nivel", "str", dominio=NIVEIS_PROGRESSIVO, descricao="total | segmento | familia | compartimento"),
+        _c("segmento", "str", descricao="segmento do cliente; 'todos' no total e nas linhas de família e "
+                                        "compartimento sem segmento (as linhas por segmento somam o 'todos')"),
+        _c("familia", "str", descricao="família do equipamento (familia_equipamento_id); 'todos' fora do nível família"),
+        _c("tipo_compartimento", "str", descricao="nome do tipo de compartimento; 'todos' fora do nível compartimento"),
+        *(_c(n, "int", descricao=d) for n, d in _N_PROG),
+        _c("aderencia", "float", True, "compartimentos coletados ÷ cadastrados (0 a 1), aderência hierárquica (R2)"),
+        *(_c(n, "int", descricao=d) for n, d in _N_PROG2),
+        _c("base", "str", dominio=("cadastro", "proxy"),
+           descricao="cadastro = compartimentos ativos do S360; proxy = máximo coletado num mês em 36 meses"),
+        _c("data_corte", "date", descricao="data de corte da rodada"),
+    ),
+    chave=("nivel", "segmento", "familia", "tipo_compartimento", "data_corte"),
+    granularidade="total, segmento, segmento × família e segmento × tipo de compartimento (e 'todos'), no corte",
+    corte="uma data_corte por arquivo",
+    nao_negativas=tuple(n for n, _ in (*_N_PROG, *_N_PROG2)) + ("aderencia",),
+)
+CONTRATOS_ADERENCIA: dict[str, Contrato] = {c.nome: c for c in (ADERENCIA_HIERARQUICA, CHURN_PROGRESSIVO)}
 
 
 # T81: saídas do caminho diário, fora de CONTRATOS (o G4 do pipeline mensal, o semântico e a conferência não mudam)
@@ -487,13 +538,13 @@ CONTRATOS_VENDAS: dict[str, Contrato] = {c.nome: c for c in (VENDAS_MENSAL, VEND
 
 # D40: camada de medidas nos notebooks (substitui as medidas DAX dos semânticos, src/serving/medidas.py). Uma linha
 # por medida × recorte × período; gravadas pelo mensal (consumo, vendas) e pelo diário (mês corrente).
-RECORTES_MEDIDA = ("total", "segmento", "pais", "laboratorio", "classe")
+RECORTES_MEDIDA = ("total", "segmento", "pais", "laboratorio", "classe", "cliente", "familia", "compartimento")
 _MEDIDA_COLS = (
     _c("kpi", "str", dominio=("consumo", "vendas"), descricao="consumo (KPI 1) | vendas (KPI 2)"),
     _c("pasta", "str", descricao="grupo da medida (o mesmo displayFolder do semântico: Consumo Real, % Achieved, ...)"),
     _c("medida", "str", descricao="nome da medida (idêntico ao da medida DAX do semântico, D40)"),
     _c("formato", "str", descricao="formato de exibição (#,##0 | 0.0% | R$ #,##0 ...)"),
-    _c("recorte", "str", dominio=RECORTES_MEDIDA, descricao="total | segmento | pais | laboratorio | classe"),
+    _c("recorte", "str", dominio=RECORTES_MEDIDA, descricao="total | segmento | pais | laboratorio | classe | cliente | familia | compartimento (os 3 últimos: aderência e perda progressiva, T143/T152)"),
     _c("recorte_valor", "str", descricao="valor do recorte ('todos' no total)"),
     _c("periodo", "date", True, "mês (1º dia) quando a medida é por período; vazio = todos os períodos"),
     _c("valor", "float", True, "valor da medida (vazio = sem valor no recorte, como BLANK() no DAX)"),

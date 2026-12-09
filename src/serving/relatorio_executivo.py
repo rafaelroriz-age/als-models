@@ -36,14 +36,15 @@ import pandas as pd
 
 from src.models.calibracao import razoes_total
 from src.pipeline.laboratorio import ROTULO_SEM_LAB, unificar_rotulos_lab
-from src.serving import avisos, churn_segmento, glossario, layout_als, medidas, totais_relatorio, viz_als
+from src.serving import avisos, churn_segmento, glossario, layout_als, medidas, perda_progressiva, totais_relatorio, viz_als
 from src.serving.contrato import contrato
 from src.serving.relatorio_executivo_js import JS
-from src.serving.relatorio_texto import nota_churn
+from src.serving.relatorio_texto import nota_churn, nota_perda_progressiva
 
 ARQUIVO_HTML = "relatorio_executivo.html"
 OBRIGATORIAS = ("forecast_consumo",)
-OPCIONAIS = ("resumo_cliente", "pct_achieved", "alertas", "acompanhamento_diario", "cenarios")
+OPCIONAIS = ("resumo_cliente", "pct_achieved", "alertas", "acompanhamento_diario", "cenarios",
+             "churn_progressivo")   # T152: aderencia/churn_progressivo.parquet (als_60) ou als_fc_churn_progressivo
 COLUNAS_ENTRADA: dict[str, tuple[str, ...]] = {
     "forecast_consumo": ("nivel", "entidade_id", "entidade_nome", "segmento", "granularidade", "periodo", "realizado",
                          "prev_p10", "prev_p50", "prev_p90", "potencial", "data_corte", "versao_modelo"),
@@ -55,6 +56,8 @@ COLUNAS_ENTRADA: dict[str, tuple[str, ...]] = {
     "cenarios": ("nivel", "segmento", "horizonte_meses", "tipo_variacao", "variacao_pct", "consumo_base_p50",
                  "consumo_cenario_p50", "delta_amostras", "delta_faturamento"),
     "alertas": ("tipo", "nivel", "entidade_id", "cliente_id", "periodo"),
+    "churn_progressivo": ("nivel", "segmento", "familia", "tipo_compartimento", *perda_progressiva.CAMPOS_JS.values(),
+                          "base", "data_corte"),
 }
 MESES_HIST = 36          # meses de histórico no payload (mais o horizonte da previsão)
 MANTER = "Manter acompanhamento"
@@ -81,7 +84,7 @@ def sql_entrada(nome: str, tabela: str) -> str:
         cols = ", ".join(COLUNAS_ENTRADA["forecast_consumo"] + ("cliente_id",))
         return (f"SELECT {cols} FROM {tabela} WHERE nivel IN ('segmento', 'cliente') AND granularidade = 'mes' "
                 f"AND data_corte = (SELECT MAX(data_corte) FROM {tabela})")
-    if nome in ("resumo_cliente", "cenarios", "pct_achieved"):
+    if nome in ("resumo_cliente", "cenarios", "pct_achieved", "churn_progressivo"):
         return f"SELECT * FROM {tabela} WHERE data_corte = (SELECT MAX(data_corte) FROM {tabela})"
     if nome == "acompanhamento_diario":
         return f"SELECT * FROM {tabela} WHERE data_leitura = (SELECT MAX(data_leitura) FROM {tabela})"
@@ -95,7 +98,8 @@ def _filtrar(nome: str, df: pd.DataFrame) -> pd.DataFrame:
         if "granularidade" in df:
             df = df[df["granularidade"] == "mes"]
     col = {"forecast_consumo": "data_corte", "resumo_cliente": "data_corte", "cenarios": "data_corte",
-           "pct_achieved": "data_corte", "acompanhamento_diario": "data_leitura"}.get(nome)
+           "pct_achieved": "data_corte", "acompanhamento_diario": "data_leitura",
+           "churn_progressivo": "data_corte"}.get(nome)
     if col and col in df and len(df):
         d = pd.to_datetime(df[col])
         df = df[d == d.max()]
@@ -328,7 +332,8 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cl = cl.reset_index().sort_values(["r12", "cliente_id"], ascending=[False, True]).reset_index(drop=True)
     pos_cli = {c: i for i, c in enumerate(cl["cliente_id"])}
 
-    segs = sorted(set(cl["seg"]) | set(seg_s["segmento"].astype(str)), key=lambda x: x.lower())
+    segs = sorted(set(cl["seg"]) | set(seg_s["segmento"].astype(str))
+                  | perda_progressiva.segmentos(t.get("churn_progressivo")), key=lambda x: x.lower())   # T152
     dims: dict[str, list[str]] = {"seg": [glossario.segmento(s) for s in segs]}   # T136: "Sem segmento" no filtro
     cli_cols: dict[str, list] = {}
     for k in ("pais", "lab", "classe", "porte", "alerta", "pri", "acao"):
@@ -373,6 +378,10 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cen = _cenarios(t.get("cenarios"))
     if cen:
         out["cen"] = cen
+    pp = perda_progressiva.payload(t.get("churn_progressivo"), pos_seg)   # T152: só o filtro de segmento se aplica
+    if pp:
+        out["pp"] = {**pp, "nota": nota_perda_progressiva() + " Só o filtro de segmento muda esta tabela: ela vem "
+                                   "somada por segmento, sem o cliente."}
     return out
 
 
@@ -512,6 +521,12 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
                                                       ("todos", "Todos")])
         + "</div></div><p class='chart-sub' id='lista-nota'></p><div class='scroll' id='lista'></div></figure></section>",
     ]
+    if "pp" in p:   # T152
+        secoes.append(f"<section id='sec-pp' hidden><h2>{glossario.PERDA_PROGRESSIVA.capitalize()}: família, "
+                      "equipamento e compartimento</h2>"
+                      + _bloco("g-pp", "Onde o cliente está deixando de coletar", "",
+                               _seg("pp", [("fam", "Família"), ("comp", "Compartimento"), ("seg", "Segmento")]),
+                               120) + "</section>")
     if "cen" in p:
         secoes.append("<section id='sec-cen' hidden><h2>E se? Cenários</h2>"
                       + _bloco("g-cen", "Efeito de variações da frota e das coletas", "",

@@ -33,6 +33,7 @@ from src.serving.relatorio_texto import (
     cuidados,
     frases_resumo,
     nota_churn,
+    nota_perda_progressiva,
     nota_sem_sazonalidade,
 )
 
@@ -223,6 +224,13 @@ def render(t: dict) -> str:
         from src.serving.relatorio import origem_texto, tabela_origem
         corpo.append(_sec("De onde vem o segmento", f"<p>{_md_inline(origem_texto(f))}</p>"
                           + _tab_html(tabela_origem(t["origem_segmento"])), "sec-origem-segmento"))
+    if "perda_prog_segmento" in t:   # T152: perda progressiva (família → equipamento → compartimento)
+        corpo.append(_sec(f"{glossario.PERDA_PROGRESSIVA.capitalize()}: família, equipamento e compartimento",
+                          f"<p>{_md_inline(nota_perda_progressiva(f))}</p><h3>Por segmento</h3>"
+                          + _tab_html(t["perda_prog_segmento"])
+                          + f"<h3>Por família ({glossario.maiores(TOP)})</h3>" + _tab_html(t["perda_prog_familia"])
+                          + f"<h3>Por tipo de compartimento ({glossario.maiores(TOP)})</h3>"
+                          + _tab_html(t["perda_prog_compartimento"]), "sec-perda-progressiva"))
     if "pct_faixas" in t:
         corpo.append(_sec(f"5. Clientes: {glossario.PCT_POTENCIAL} e potencial não capturado",
                           _grafico_faixas(t["pct_faixas"]) + _tab_html(t["pct_faixas"])
