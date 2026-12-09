@@ -749,7 +749,7 @@ Tarefa T48 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, src/backtest/compa
 ```
 
 ### T49 · Diagnóstico de segmento no Fabric (campos candidatos e cruzamento com laboratório)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @analista-dados
 - **Depende:** T48
 - **Ambiente:** humano
