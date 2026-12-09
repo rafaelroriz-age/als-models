@@ -209,3 +209,27 @@ Leitura (fatos, sem opinião): a aderência do piloto (48,8%) fica perto da gera
 **Para o Organizador (13 §1), linha pronta:** *D55 · Aderência hierárquica (T143): compartimentos coletados nos 12 meses ÷ cadastrados, por equipamento, cliente, família e tipo de compartimento; piloto nos 10 clientes de maior volume com corte parcial possível (proposta a confirmar). Proxy local: geral 51,6%, piloto 48,8%, a maior parte do que falta é equipamento parado. Tabela `als_fc_aderencia_hierarquica` (contrato pronto, gravação na T152).* ([37](37_reuniao_churn_aderencia_2026-12-02.md) §9).
 
 **Testes (09/12, worktree, `ALS_PASTA_DADOS`, `python -m pytest`, sem `test_layout_als`):** 872 passed, 3 failed, 10 skipped. As falhas não vêm da T143: `test_serving[real]` (2, já listadas no §6) e `test_backlog::test_toca_sem_espaco_dentro_do_caminho` (campo `Toca` de alguma tarefa do BACKLOG.md, que esta tarefa não editou). `tests/test_aderencia.py`, `test_medidas.py`, `test_contrato.py` e `test_fabric_colar.py` passam.
+
+## 10. T144: alertas por exceção para CRM/S360 (09/12/2026, R5/R6)
+
+**Desenho.** Alerta só quando passa do limite, por entidade (cliente), no máximo **70 por rodada** (~5% dos ~1.400 CNPJs ativos; R5). Código em `src/features/alertas_crm.py` (pandas puro, sem Fabric; `alertas.py` já existia, é o alerta de queda do dev), testes em `tests/test_alertas_crm.py` (6, sintéticos).
+
+| Tipo | Dispara quando | Não dispara | Origem |
+|---|---|---|---|
+| `queda` | amostras dos últimos 3 meses caem ≥ 30% contra os **mesmos meses do ano anterior** (volume mínimo de 12 no ano anterior) | cliente sem ano anterior, volume baixo, `pausa_sazonal` (T141, entra como série `pausa`) | consumo mensal por entidade |
+| `compartimento` | ≥ 3 equipamentos com corte parcial (0 < coletado < cadastrado), lista quantos compartimentos faltam | equipamento parado por inteiro (é churn de equipamento, R1) e pleno | T143 (`equipamentos_do_cadastro`) |
+| `recuperacao` | cliente que estava em `queda` no corte anterior e voltou a ≥ 90% do patamar | — | corte anterior × atual |
+
+Falha/intervenção (4º tipo da ata) **fica de fora**: depende de retorno de manutenção sem digitação (R7), que não existe ([37](37_reuniao_churn_aderencia_2026-12-02.md) §1).
+
+**Prioridade e teto.** Prioridade = tamanho do desvio × volume do ano anterior (`queda`) ou compartimentos faltantes (`compartimento`); vira percentil dentro do tipo e os dois tipos concorrem pelos 70 lugares. Recuperação não conta no teto (é boa notícia, não fila de trabalho).
+
+**Destino.** CRM (Zoho), na abertura da conta: o vendedor vê uma frase (`mensagem`) e o tipo, sem virar operador de cobrança (R5). Saída prevista `als_fc_alertas` (D27: prefixo `als_fc_*`), colunas `entidade, tipo, prioridade, valor, referencia, mensagem, rotulo`. **Não gravada nem enviada ao CRM**: a tabela depende da T152 (Gold) e a integração com o Zoho precisa de decisão do Caio (quem escreve no CRM e com que credencial). Nada foi feito no Fabric.
+
+**ROI (R6), estimativa.** `roi_estimado(n)` = n × prob_evitar × R$ 30.000 (reparo de colhedora) contra n × R$ 50 (análise). Com a hipótese de 2% de reparo evitado por alerta de compartimento: 100 alertas = ganho R$ 60.000, custo R$ 5.000, ROI 11x. **A probabilidade de 2% é suposição minha para exercitar a conta, não dado**; o resultado sai sempre com o rótulo "ESTIMATIVA (benchmark, sem dado de falha/intervenção)" e as premissas ao lado. Público: gerente/diretoria, bloco no relatório executivo (fase futura).
+
+**Falta (Icaro/Caio):** confirmar limites (30%, 3 meses, 12 amostras, 3 equipamentos, teto 70) com uma rodada real; calibrar a probabilidade do ROI; decidir o canal do CRM; ligar a `pausa` da T141 (`classificar`) e o cadastro real da T143 (hoje só proxy local); não rodado em base real nesta tarefa.
+
+**Para o Organizador (13 §1), linha pronta:** *D56 · Alertas por exceção (T144): queda (3m × mesmo período do ano anterior, ≥30%), compartimento não monitorado (≥3 equipamentos com corte parcial) e recuperação, até 70 por rodada, destino CRM na abertura da conta; ROI sempre rotulado como estimativa. Código e testes prontos; tabela `als_fc_alertas` e envio ao CRM pendentes (T152, decisão do Caio).* ([37](37_reuniao_churn_aderencia_2026-12-02.md) §10).
+
+**Testes (09/12, worktree, `ALS_PASTA_DADOS`, `python -m pytest`, sem `test_layout_als`):** 898 passed, 3 failed, 10 skipped. As falhas não vêm da T144: `test_serving[real]` (2, já listadas no §6) e `test_backlog::test_toca_sem_espaco_dentro_do_caminho` (já listada no §9). `tests/test_alertas_crm.py` (6) passa; `tests/test_alertas.py` (alerta do dev) segue intacto.
