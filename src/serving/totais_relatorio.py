@@ -27,6 +27,19 @@ _TAG = re.compile(r'<script id="als-totais" type="application/json">(.*?)</scrip
 MESES = 3
 
 
+def resolver(pasta: str | Path, arq: str) -> Path | None:
+    """T157: o arquivo de nome fixo; se não existir, a cópia com carimbo (`nome_AAAA-MM-DD_HHMM.html`) mais
+    recente; senão None."""
+    pasta = Path(pasta)
+    f = pasta / arq
+    if f.exists():
+        return f
+    base, ext = arq.rsplit(".", 1)
+    rx = re.compile(rf"{re.escape(base)}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.{re.escape(ext)}")
+    achados = sorted(a for a in pasta.glob(f"{base}_*.{ext}") if rx.fullmatch(a.name))
+    return achados[-1] if achados else None
+
+
 def _data(v) -> str | None:
     return None if v is None or pd.isna(v) else f"{pd.Timestamp(v):%Y-%m-%d}"
 
@@ -148,8 +161,8 @@ def conferir(pasta: str | Path, esperado: dict | None = None, desde: float | Non
     for kpi, (arq_exec, arq_tec) in ARQUIVOS.items():
         tot = {}
         for arq in (arq_exec, arq_tec):
-            f = pasta / arq
-            if not f.exists():
+            f = resolver(pasta, arq)
+            if f is None:
                 problemas.append(f"{arq}: não existe")
                 continue
             if desde is not None and f.stat().st_mtime < desde - 1:
