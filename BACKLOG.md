@@ -2176,7 +2176,7 @@ Tarefa T149 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §2, docs_fabric/14 §
 ```
 
 ### T150 · Mensagem curta à Bianca e ao Caio sobre a Calculadora v9 (rascunho; não enviar)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** T155
 - **Ambiente:** humano
