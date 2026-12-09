@@ -763,7 +763,7 @@ Tarefa T49 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, os resultados da T
 ```
 
 ### T50 · Segmento final com origem (`segmento_origem`) e efeito medido
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** T48, T49
 - **Ambiente:** offline
@@ -940,7 +940,7 @@ Tarefa T61 do BACKLOG.md. Leia AGENTS.md, docs_fabric/06 §3, docs_fabric/17, do
 ```
 
 ### T62 · Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-software
 - **Depende:** T91
 - **Ambiente:** offline
@@ -2074,7 +2074,7 @@ Tarefa T142 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 §1–§3, docs_fabric
 ```
 
 ### T143 · Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** T141
 - **Ambiente:** fabric
@@ -2246,7 +2246,7 @@ Tarefa T154 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3.1, docs_fabric/14 
 ```
 
 ### T155 · Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** offline
@@ -2274,7 +2274,7 @@ Tarefa T156 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 R3, docs_fabric/38 §3
 ```
 
 ### T157 · Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
