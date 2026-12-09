@@ -2046,7 +2046,7 @@ Tarefa T140 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T141 · Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade
-- **Status:** doing
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T142
 - **Ambiente:** humano
