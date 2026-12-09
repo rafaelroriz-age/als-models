@@ -30,5 +30,8 @@ def test_referencia_local_confere_com_ela_mesma(tmp_path):
     if not (LOCAL / "forecast_consumo.parquet").exists():
         import pytest
         pytest.skip("data/serving ausente (fora do git)")
-    assert cs.main(["--fabric", str(LOCAL), "--local", str(LOCAL)]) == 0
-    assert (LOCAL / "conferencia.json").exists()
+    # T91: a pasta data/serving não tem relatorios/; a única pendência aceitável é essa (a saída do Fabric tem os 4 HTML)
+    assert cs.main(["--fabric", str(LOCAL), "--local", str(LOCAL)]) == 1
+    import json
+    rel = json.loads((LOCAL / "conferencia.json").read_text(encoding="utf-8"))["relatorios"]
+    assert rel["problemas"] == ["pasta relatorios/ não baixada: os 4 HTML não foram conferidos"]

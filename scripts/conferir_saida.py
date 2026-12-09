@@ -6,8 +6,9 @@ Roda 100% local, sem login. O que confere:
      (padrão data/serving, gerada pelo mesmo pipeline de dev sobre a tabela-base da T14).
 Diferença pequena é esperada (o Fabric lê o dado vivo, a referência é de uma extração anterior); acima de --tol
 (5% por padrão) o relatório marca REVISAR.
-  3. Os 4 relatórios finais em `relatorios/` (T96, docs_fabric/29 §H.2): existem, executivo e técnico de cada KPI têm
-     o mesmo corte e o mesmo total previsto, e os totais batem com os parquets (`forecast_consumo`, `forecast_vendas`).
+  3. Os 4 relatórios finais em `relatorios/` (T96, docs_fabric/29 §H.2; T91, docs_fabric/26 §7): existem (a pasta é
+     obrigatória), o executivo de cada KPI traz a data da leitura, executivo e técnico de cada KPI têm o mesmo corte e o
+     mesmo total previsto, e os totais batem com os parquets (`forecast_consumo`, `forecast_vendas`).
   3b. (T131) Cortes: todas as tabelas com `data_corte` da pasta (e o `backtest/cobertura_calibrada`) têm o mesmo corte
      do `forecast_consumo` e batem com `manifesto.json`; backtest de corte anterior reprova. A comparação com
      `--local` de outra rodada vira "outra rodada" (aviso), não REVISAR.
@@ -208,15 +209,22 @@ def _imprimir_cortes(r: dict, fab: dict, loc: dict) -> None:
               "\"outra rodada\" e não vale como conferência de valores")
 
 
-def conferir_relatorios(pasta: Path) -> dict | None:
-    """T96: os 4 HTML de `relatorios/` contra eles mesmos (executivo × técnico) e contra os parquets da pasta."""
+QUATRO_HTML = ("consumo_executivo.html", "consumo_tecnico.html", "vendas_executivo.html", "vendas_tecnico.html")
+
+
+def conferir_relatorios(pasta: Path) -> dict:
+    """T96/T91: os 4 HTML de `relatorios/` existem, têm a data da leitura no executivo, e batem entre si (executivo ×
+    técnico) e com os parquets da pasta (Gold)."""
     rp = pasta / "relatorios"
     if not rp.exists():
-        print("\nrelatórios: pasta relatorios/ não baixada (não conferidos)")
-        return None
+        msg = "pasta relatorios/ não baixada: os 4 HTML não foram conferidos"
+        print(f"\nrelatórios: REVISAR ({msg})")
+        return {"esperado": None, "problemas": [msg]}
+    faltam = [a for a in QUATRO_HTML if not (rp / a).exists()]
     esperado = totais_relatorio.esperado_pasta(pasta)
-    problemas = totais_relatorio.conferir(rp, esperado)
-    print(f"\nrelatórios: {'OK' if not problemas else 'REVISAR'} (esperado dos parquets: {esperado})")
+    problemas = totais_relatorio.conferir(rp, esperado, exige_leitura=True)
+    print(f"\nrelatórios: {'OK' if not problemas else 'REVISAR'} ({len(QUATRO_HTML) - len(faltam)}/4 HTML; "
+          f"esperado dos parquets: {esperado})")
     for p in problemas:
         print("  -", p)
     return {"esperado": esperado, "problemas": problemas}
