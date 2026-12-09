@@ -322,3 +322,54 @@ def test_efeito_sem_escavadeira_v8_v9():
     assert round(sem9 / sem8 - 1, 3) == -0.270
     # a Escavadeira responde por 78,5% da queda total (2.832 amostras/ano)
     assert round((esc["v8"] - esc["v9"]) / (tot["v8"] - tot["v9"]), 3) == 0.785
+
+
+# --- T154: de-para da família da Calculadora com familia_equipamento_id (docs_fabric/38 §3.1) ---
+
+def _modelos():
+    return pd.DataFrame([
+        dict(familia=10, modelo="ESCAVADEIRA 320D", fabricante="CAT", equipamentos=80),
+        dict(familia=10, modelo="PC200", fabricante="KOM", equipamentos=20),
+        dict(familia=11, modelo="RETROESCAVADEIRA 416", fabricante="CAT", equipamentos=50),
+        dict(familia=12, modelo="HARVESTER H8", fabricante="PONSSE", equipamentos=30),
+        dict(familia=12, modelo="FORWARDER ELEPHANT", fabricante="PONSSE", equipamentos=30),
+        dict(familia=13, modelo="MOTONIVELADORA 140K 6WD", fabricante="CAT", equipamentos=10),
+    ])
+
+
+def test_casar_modelo_palavra_inteira_e_acento():
+    from src.features.calculadora import casar_modelo
+    assert casar_modelo("Escavadeira 320D") == ["Escavadeira"]
+    assert casar_modelo("RETROESCAVADEIRA 416") == ["Retroescavadeira"]  # "ESCAVADEIRA" dentro de outra palavra não casa
+    assert casar_modelo("Pá Carregadeira 950") == ["Pá carregadeira"]
+    assert casar_modelo("MOTONIVELADORA 6WD") == ["Motoniveladora com 6WD"]
+    assert casar_modelo("PC200") == [] and casar_modelo(None) == []
+
+
+def test_propor_de_para_confianca_e_cobertura():
+    from src.features.calculadora import propor_de_para
+    d = propor_de_para(_modelos()).set_index("familia")
+    assert d.loc["Escavadeira", "familia_equipamento_ids"] == "10"
+    assert d.loc["Escavadeira", "equipamentos_cobertos"] == 80
+    assert d.loc["Escavadeira", "confianca"] == "média"       # 80 de 100 equipamentos do id 10 casaram por palavra
+    assert d.loc["Retroescavadeira", "confianca"] == "alta"
+    assert d.loc["HARVESTER", "familia_equipamento_ids"] == "12" and d.loc["FORWARDER", "familia_equipamento_ids"] == "12"
+    assert d.loc["HARVESTER", "confianca"] == "baixa"          # id 12 mistura duas famílias
+    assert d.loc["PULVERIZADOR", "confianca"] == "sem_correspondencia" and d.loc["PULVERIZADOR", "familia_equipamento_ids"] == ""
+
+
+def test_frequencia_coleta_preenche_de_para():
+    from src.features.calculadora import frequencia_coleta, propor_de_para
+    b, c = _blocos_comps()
+    dp = pd.DataFrame([dict(familia="TRATOR", familia_equipamento_ids="7;9", confianca="alta")])
+    f = frequencia_coleta(b, c, de_para=dp)
+    t = f[f["familia"] == "TRATOR"]
+    assert set(t["familia_equipamento_id"]) == {"7;9"} and set(t["de_para"]) == {"casado_alta"}
+    assert set(f[f["familia"] == "CAMINHAO"]["de_para"]) == {"sem_de_para"}
+
+
+def test_spec_familia_de_para_cobre_as_22_familias():
+    d = pd.read_csv(RAIZ / "specs" / "familia_de_para.csv", keep_default_na=False)
+    f = pd.read_csv(RAIZ / "specs" / "frequencia_coleta_familias.csv")
+    assert set(d["familia"]) == set(f["familia"]) and len(d) == f["familia"].nunique()
+    assert {"familia", "familia_equipamento_ids", "regra", "equipamentos_cobertos", "confianca"} <= set(d.columns)
