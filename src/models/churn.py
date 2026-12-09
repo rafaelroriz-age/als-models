@@ -445,3 +445,207 @@ def backtest(mensal: pd.DataFrame, cortes, p: ParametrosChurn = ParametrosChurn(
                       for mod, d in pd.concat(probs).groupby("modelo")], ignore_index=True)
            if probs else pd.DataFrame(columns=["modelo", "faixa_ini", "faixa_fim", "n", "prob_media", "taxa_observada"]))
     return met, cal
+
+
+# ------------------------------------------------------------------ churn progressivo (T152, docs_fabric/37 R1–R3)
+# O cliente corta compartimentos, depois equipamentos, depois para de enviar (R1). Aqui cada compartimento e cada
+# equipamento recebe a sua etapa nessa escada, com a janela de silêncio da família (sazonalidade da Calculadora v9,
+# R3) ou do segmento, e a aderência hierárquica (R2: compartimentos coletados em 12 meses ÷ cadastrados) vai junto.
+# Pandas puro; a tabela de saída é o contrato `churn_progressivo` (Gold `als_fc_churn_progressivo`).
+TODOS = "todos"
+SEM = "sem_informacao"
+SEM_SEGMENTO = "sem_segmento"
+NIVEIS_PROGRESSIVO = ("total", "segmento", "familia", "compartimento")
+SITUACOES_COMPARTIMENTO = ("ativo", "cortado", "parado", "pausa", "nunca_coletado")
+ETAPAS_EQUIPAMENTO = ("ativo", "corte_compartimento", "equipamento_parado", "cliente_parado", "pausa_sazonal",
+                      "nunca_coletado")
+ROTULOS_ETAPA = {"ativo": "em uso", "corte_compartimento": "com compartimento cortado",
+                 "equipamento_parado": "equipamento parado (cliente ainda envia)", "cliente_parado": "cliente parado",
+                 "pausa_sazonal": "em pausa sazonal", "nunca_coletado": "nunca coletado"}
+_COL_ETAPA = {"ativo": "equipamentos_ativos", "corte_compartimento": "equipamentos_corte_compartimento",
+              "equipamento_parado": "equipamentos_parados", "cliente_parado": "equipamentos_cliente_parado",
+              "pausa_sazonal": "equipamentos_pausa_sazonal", "nunca_coletado": "equipamentos_nunca_coletados"}
+_COL_SITUACAO = {"ativo": "compartimentos_ativos", "cortado": "compartimentos_cortados",
+                 "parado": "compartimentos_parados", "pausa": "compartimentos_pausa",
+                 "nunca_coletado": "compartimentos_nunca_coletados"}
+COLUNAS_PROGRESSIVO = [
+    "nivel", "segmento", "familia", "tipo_compartimento",
+    "clientes", "clientes_reduzindo", "clientes_corte_compartimento", "clientes_equipamento_parado", "clientes_parados",
+    "equipamentos", *_COL_ETAPA.values(),
+    "compartimentos_cadastrados", "compartimentos_coletados", "aderencia", *_COL_SITUACAO.values(),
+    "compartimentos_janela_familia", "base", "data_corte"]
+
+
+@dataclass(frozen=True)
+class ParametrosProgressivo:
+    janela_base: int = 6          # meses sem amostra sem janela de família nem de segmento (régua do Forecast 27)
+    janela_aderencia: int = 12    # "coletado" da aderência hierárquica (T143)
+    historico_meses: int = 36     # proxy: meses olhados para achar os compartimentos do equipamento
+    folga: int = 3                # janela da família = 12 − meses de uso + folga (churn_janela.janela_familia)
+    min_meses: int = 4
+    max_meses: int = 12
+
+
+def _texto(s: pd.Series, vazio: str) -> pd.Series:
+    t = s.astype("string").str.strip()
+    return t.where(t.notna() & (t != "") & (t.str.lower() != "<na>"), vazio).astype(object)
+
+
+def meses_desde(ultima: pd.Series, corte) -> pd.Series:
+    """Meses de calendário entre a última amostra e o corte (amostra no mês anterior ao corte = 1). Sem amostra, ou
+    amostra no corte ou depois (não pode ser vista no corte), = NaN."""
+    corte = pd.Timestamp(corte)
+    u = pd.to_datetime(ultima)
+    m = (corte.year * 12 + corte.month) - (u.dt.year * 12 + u.dt.month)
+    return m.where(u.notna() & (u < corte)).astype(float)
+
+
+def janela_meses_familia(meses_uso: float, p: ParametrosProgressivo = ParametrosProgressivo()) -> float:
+    """12 − meses de uso + folga, limitada a [min, max]; família contínua (12) ou sem dado de uso fica na base.
+    Mesma conta de `features.churn_janela.janela_familia` (repetida aqui para o pacote do Fabric não depender dela)."""
+    if meses_uso is None or not np.isfinite(meses_uso) or meses_uso <= 0 or meses_uso >= 12:
+        return float(p.janela_base)
+    return float(np.clip(12 - meses_uso + p.folga, p.min_meses, p.max_meses))
+
+
+def janelas_familia(freq: pd.DataFrame | None, p: ParametrosProgressivo = ParametrosProgressivo()) -> pd.Series:
+    """Janela em meses por `familia_equipamento_id` (índice texto), da tabela `specs/frequencia_coleta_familias.csv`
+    (T148/T154: `familia_equipamento_id` com ids separados por ';' e `meses_ano`). O bloco mais sazonal da família
+    manda (menor `meses_ano`, maior janela). Linha sem de-para fica de fora; sem tabela, série vazia."""
+    if freq is None or not len(freq) or "familia_equipamento_id" not in freq:
+        return pd.Series(dtype=float, name="janela_meses")
+    f = freq.assign(_id=freq["familia_equipamento_id"].astype("string").fillna("").str.split(";"),
+                    _m=pd.to_numeric(freq.get("meses_ano"), errors="coerce"))
+    f = f.explode("_id")
+    f["_id"] = f["_id"].astype(str).str.strip()
+    f = f[(f["_id"] != "") & (f["_id"].str.lower() != "<na>")]
+    m = f.assign(_m=f["_m"].where(f["_m"] > 0)).groupby("_id")["_m"].min()
+    return pd.Series({k: janela_meses_familia(v, p) for k, v in m.items()}, dtype=float, name="janela_meses")
+
+
+def compartimentos_proxy(base: pd.DataFrame, corte, p: ParametrosProgressivo = ParametrosProgressivo()) -> pd.DataFrame:
+    """Sem o cadastro (base local equipamento × mês [equipamento_id, periodo, compartimentos, entidade]): o equipamento
+    tem o máximo de compartimentos coletados num mês em `historico_meses`, e o k-ésimo compartimento conta como
+    coletado no último mês em que o equipamento teve k ou mais compartimentos. Família e tipo ficam sem informação.
+    Saída no formato de `classificar_progressivo` (sem `segmento`: quem chama põe)."""
+    corte = pd.Timestamp(corte)
+    b = base.assign(periodo=pd.to_datetime(base["periodo"]))
+    b = b[(b["periodo"] < corte) & (b["periodo"] >= corte - pd.DateOffset(months=p.historico_meses))
+          & (b["compartimentos"] > 0)]
+    cols = ["compartimento_id", "equipamento_id", "entidade", "familia", "tipo_compartimento", "ultima"]
+    if not len(b):
+        return pd.DataFrame(columns=cols)
+    ent = b.sort_values("periodo").groupby("equipamento_id")["entidade"].last()
+    g = (b.groupby(["equipamento_id", "compartimentos"])["periodo"].max().rename("ultima").reset_index()
+         .sort_values(["equipamento_id", "compartimentos"], ascending=[True, False]).reset_index(drop=True))
+    g["ultima"] = g.groupby("equipamento_id")["ultima"].cummax()
+    g["ate"] = g.groupby("equipamento_id")["compartimentos"].shift(-1).fillna(0).astype(int)
+    r = g.loc[g.index.repeat((g["compartimentos"] - g["ate"]).astype(int))].copy()
+    r["k"] = r.groupby(level=0).cumcount() + r["ate"] + 1
+    eq = r["equipamento_id"].astype(str)
+    return pd.DataFrame({"compartimento_id": eq + "#" + r["k"].astype(str), "equipamento_id": eq,
+                         "entidade": r["equipamento_id"].map(ent).values, "familia": SEM, "tipo_compartimento": SEM,
+                         "ultima": r["ultima"].values}).reset_index(drop=True)[cols]
+
+
+def classificar_progressivo(comp: pd.DataFrame, corte, janelas_familia: pd.Series | None = None,
+                            janelas_segmento: pd.Series | None = None, pausa=None,
+                            p: ParametrosProgressivo = ParametrosProgressivo()) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(compartimentos, equipamentos) com a etapa do churn progressivo no corte.
+
+    `comp`: uma linha por compartimento cadastrado [compartimento_id, equipamento_id, entidade, segmento, familia,
+    tipo_compartimento, ultima] (`ultima` = data da última amostra antes do corte; vazia se nunca coletado).
+    Janela de silêncio de cada compartimento: a da família (`janelas_familia`, por `familia`), senão a do segmento
+    (`janelas_segmento`), senão `janela_base`. `pausa`: entidades em pausa sazonal (classe `pausa_sazonal` da T141).
+
+    Compartimento: `ativo` (amostra dentro da janela), `cortado` (fora da janela com o equipamento ainda ativo, o
+    corte de compartimento da R1), `parado` (o equipamento todo parou), `pausa` (cliente em pausa sazonal) ou
+    `nunca_coletado` (fora do churn; entra só no denominador da aderência). Equipamento: `ativo`,
+    `corte_compartimento`, `equipamento_parado` (o cliente ainda envia de outro equipamento), `cliente_parado`,
+    `pausa_sazonal` ou `nunca_coletado`."""
+    corte = pd.Timestamp(corte)
+    c = comp.drop_duplicates("compartimento_id").copy()
+    for col, vazio in (("entidade", SEM), ("segmento", SEM_SEGMENTO), ("familia", SEM), ("tipo_compartimento", SEM)):
+        c[col] = _texto(c[col] if col in c else pd.Series(pd.NA, index=c.index), vazio)
+    c["compartimento_id"] = c["compartimento_id"].astype(str)
+    c["equipamento_id"] = c["equipamento_id"].astype(str)
+    c["meses_sem"] = meses_desde(c["ultima"], corte).values
+    jf = c["familia"].map(janelas_familia) if janelas_familia is not None and len(janelas_familia) else \
+        pd.Series(np.nan, index=c.index)
+    js = c["segmento"].map(janelas_segmento) if janelas_segmento is not None and len(janelas_segmento) else \
+        pd.Series(np.nan, index=c.index)
+    c["janela_meses"] = jf.fillna(js).fillna(float(p.janela_base)).astype(float)
+    c["origem_janela"] = np.where(jf.notna(), "familia", np.where(js.notna(), "segmento", "base"))
+    ativo = (c["meses_sem"] <= c["janela_meses"]).fillna(False).astype(bool)
+    c["coletado_12m"] = (c["meses_sem"] <= p.janela_aderencia).fillna(False).astype(bool)
+    eq_ativo = ativo.groupby(c["equipamento_id"]).transform("any").astype(bool)
+    em_pausa = c["entidade"].isin({str(x) for x in (pausa or ())}) & (c["entidade"] != SEM)
+    c["situacao"] = np.select([c["meses_sem"].isna(), ativo, em_pausa, eq_ativo],
+                              ["nunca_coletado", "ativo", "pausa", "cortado"], "parado")
+    g = c.groupby("equipamento_id", sort=True)
+    eq = g.agg(entidade=("entidade", "first"), segmento=("segmento", "first"), familia=("familia", "first"),
+               cadastrados=("compartimento_id", "size"), coletados=("coletado_12m", "sum")).reset_index()
+    for s in SITUACOES_COMPARTIMENTO:
+        eq[s] = (c["situacao"] == s).groupby(c["equipamento_id"], sort=True).sum().values
+    eq["visto"] = eq["nunca_coletado"] < eq["cadastrados"]
+    eq["ativo_eq"] = eq["ativo"] > 0
+    ent_ativa = eq[eq["ativo_eq"] & (eq["entidade"] != SEM)].groupby("entidade").size()
+    cliente_ativo = eq["entidade"].map(ent_ativa).fillna(0).gt(0) | (eq["entidade"] == SEM)
+    pausa_eq = eq["pausa"] > 0
+    eq["etapa"] = np.select(
+        [~eq["visto"], eq["ativo_eq"] & (eq["cortado"] > 0), eq["ativo_eq"], pausa_eq, cliente_ativo],
+        ["nunca_coletado", "corte_compartimento", "ativo", "pausa_sazonal", "equipamento_parado"], "cliente_parado")
+    eq = eq.rename(columns={s: f"compartimentos_{s}" for s in SITUACOES_COMPARTIMENTO})
+    eq = eq.drop(columns=["visto", "ativo_eq"])
+    cols = ["compartimento_id", "equipamento_id", "entidade", "segmento", "familia", "tipo_compartimento", "ultima",
+            "meses_sem", "janela_meses", "origem_janela", "coletado_12m", "situacao"]
+    return c[cols].reset_index(drop=True), eq
+
+
+def _agregar(c: pd.DataFrame, nivel: str) -> pd.DataFrame:
+    """Uma linha por (segmento, familia, tipo_compartimento) de `c` (compartimentos com a etapa do equipamento)."""
+    k = ["segmento", "familia", "tipo_compartimento"]
+    chaves = [c[x] for x in k]
+    g = c.groupby(chaves, sort=True)
+    out = pd.DataFrame({"equipamentos": g["equipamento_id"].nunique(),
+                        "compartimentos_cadastrados": g.size(),
+                        "compartimentos_coletados": g["coletado_12m"].sum(),
+                        "compartimentos_janela_familia": (c["origem_janela"] == "familia").groupby(chaves).sum()})
+    for etapa, col in _COL_ETAPA.items():
+        m = c["etapa"] == etapa
+        out[col] = c[m].groupby([x[m] for x in chaves])["equipamento_id"].nunique().reindex(out.index, fill_value=0)
+    for sit, col in _COL_SITUACAO.items():
+        out[col] = (c["situacao"] == sit).groupby(chaves).sum()
+    ent = c["entidade"] != SEM
+    for col, etapas in (("clientes", ETAPAS_EQUIPAMENTO), ("clientes_reduzindo", ("corte_compartimento",
+                                                                               "equipamento_parado")),
+                        ("clientes_corte_compartimento", ("corte_compartimento",)),
+                        ("clientes_equipamento_parado", ("equipamento_parado",)),
+                        ("clientes_parados", ("cliente_parado",))):
+        m = ent & c["etapa"].isin(etapas)
+        out[col] = c[m].groupby([x[m] for x in chaves])["entidade"].nunique().reindex(out.index, fill_value=0)
+    out = out.fillna(0).astype(int)
+    out["aderencia"] = (out["compartimentos_coletados"] / out["compartimentos_cadastrados"]).where(
+        out["compartimentos_cadastrados"] > 0)
+    out.index.names = k
+    return out.reset_index().assign(nivel=nivel)
+
+
+def tabela_progressivo(comp: pd.DataFrame, eq: pd.DataFrame, corte, base: str = "cadastro") -> pd.DataFrame:
+    """Saída no contrato `churn_progressivo`: total, segmento, família e tipo de compartimento. Família e
+    compartimento vêm por segmento (somáveis: o filtro de segmento dos relatórios soma estas linhas) e também com
+    `segmento = todos`. Contagens de equipamento e cliente são distintas dentro da linha."""
+    c = comp.merge(eq[["equipamento_id", "etapa"]], on="equipamento_id", how="left")
+    partes = [_agregar(c.assign(segmento=TODOS, familia=TODOS, tipo_compartimento=TODOS), "total"),
+              _agregar(c.assign(familia=TODOS, tipo_compartimento=TODOS), "segmento")]
+    for seg in (None, TODOS):
+        x = c if seg is None else c.assign(segmento=TODOS)
+        partes.append(_agregar(x.assign(tipo_compartimento=TODOS), "familia"))
+        partes.append(_agregar(x.assign(familia=TODOS), "compartimento"))
+    out = pd.concat(partes, ignore_index=True)
+    out["base"] = base
+    out["data_corte"] = pd.Timestamp(corte)
+    ordem = {n: i for i, n in enumerate(NIVEIS_PROGRESSIVO)}
+    out = out.sort_values(["nivel", "segmento", "familia", "tipo_compartimento"],
+                          key=lambda s: s.map(ordem) if s.name == "nivel" else s).reset_index(drop=True)
+    return out[COLUNAS_PROGRESSIVO]

@@ -27,7 +27,7 @@ import pandas as pd
 from src.models.calibracao import razoes_total
 from src.serving import avisos, glossario, medidas, pendencias_cadastro, relatorio_html, totais_relatorio
 from src.serving import resumo_cliente as rcm
-from src.serving import churn_segmento
+from src.serving import churn_segmento, perda_progressiva
 from src.serving.contrato import ORIGENS_SEGMENTO, aprovado, validar_todas
 from src.serving.relatorio_texto import (
     MESES_PREV,
@@ -41,6 +41,7 @@ from src.serving.relatorio_texto import (
     cuidados,
     frases_resumo,
     nota_churn,
+    nota_perda_progressiva,
     nota_sem_sazonalidade,
     sem_sazonalidade,
 )
@@ -322,6 +323,11 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
                 for c in cols:   # segmento sem cliente no resumo: sem perdido, em vez de vazio
                     if c != churn_segmento.COL_PCT:
                         out["segmentos"][c] = out["segmentos"][c].fillna(0).astype(int if c != churn_segmento.COL_PERDIDAS else float)
+    # T152: perda progressiva por segmento, família e compartimento (tabela churn_progressivo, fora do contrato
+    # mensal: vem em `extras` ou nas saídas; sem ela, nada muda)
+    pp, fpp = perda_progressiva.tabelas(ex.get("churn_progressivo", saidas.get("churn_progressivo")))
+    out.update(pp)
+    f.update(fpp)
     # T114: pendências de cadastro (CSV da rodada, gravado no als_51; sem ele, calculadas das próprias saídas)
     pend = ex.get("pendencias_cadastro")
     if pend is None:
@@ -528,6 +534,11 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
         p += [f"### 4. Previsão dos próximos {MESES_PREV} meses por segmento", "", _md(t["prev_por_segmento"].head(15)), ""]
     if "origem_segmento" in t:   # T50
         p += ["#### De onde vem o segmento", "", origem_texto(f), "", _md(tabela_origem(t["origem_segmento"])), ""]
+    if "perda_prog_segmento" in t:   # T152
+        p += [f"#### {glossario.PERDA_PROGRESSIVA.capitalize()}: família, equipamento e compartimento", "",
+              nota_perda_progressiva(f), "", "Por segmento:", "", _md(t["perda_prog_segmento"]), "",
+              f"Por família ({glossario.maiores(TOP)}):", "", _md(t["perda_prog_familia"]), "",
+              f"Por tipo de compartimento ({glossario.maiores(TOP)}):", "", _md(t["perda_prog_compartimento"]), ""]
     if "pct_faixas" in t:
         p += [f"### 5. Clientes: {PCT} e potencial não capturado", "", _md(t["pct_faixas"]), "",
               _md(t["maior_gap_potencial"]), ""]

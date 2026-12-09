@@ -185,12 +185,20 @@ CATALOGO: tuple[Medida, ...] = (
     Medida("Compartimentos coletados", "Aderência", _N, "consumo"),
     Medida("Equipamentos com corte parcial", "Aderência", _N, "consumo"),
     Medida("Equipamentos parados (aderência)", "Aderência", _N, "consumo"),
+    # T152 (37 R1–R3): perda progressiva (família → equipamento → compartimento), também só no Python
+    Medida("Equipamentos parados (perda progressiva)", "Perda progressiva", _N, "consumo"),
+    Medida("Equipamentos com compartimento cortado", "Perda progressiva", _N, "consumo"),
+    Medida("Compartimentos cortados", "Perda progressiva", _N, "consumo"),
+    Medida("Clientes reduzindo a coleta", "Perda progressiva", _N, "consumo"),
+    Medida("Clientes parados (perda progressiva)", "Perda progressiva", _N, "consumo"),
     Medida("WAPE do faturamento (backtest)", "Backtest", _P, "vendas"),
     Medida("Viés do faturamento (backtest)", "Backtest", _P, "vendas"),
     Medida("Cobertura p10-p90 do faturamento (backtest)", "Backtest", _P, "vendas"),
 )
 SO_PYTHON = ("Aderência hierárquica", "Compartimentos cadastrados", "Compartimentos coletados",
-             "Equipamentos com corte parcial", "Equipamentos parados (aderência)")
+             "Equipamentos com corte parcial", "Equipamentos parados (aderência)",
+             "Equipamentos parados (perda progressiva)", "Equipamentos com compartimento cortado",
+             "Compartimentos cortados", "Clientes reduzindo a coleta", "Clientes parados (perda progressiva)")
 _POR_NOME = {m.nome: m for m in CATALOGO}
 
 
@@ -375,6 +383,32 @@ def _aderencia(L: _Linhas, ad: pd.DataFrame) -> None:
         L.add("Equipamentos parados (aderência)", recorte, v, r["equipamentos_parados"] or np.nan)
 
 
+def _perda_progressiva(L: _Linhas, cp: pd.DataFrame) -> None:
+    """Perda progressiva (T152): total, cada segmento, cada família e cada tipo de compartimento (linhas com
+    `segmento = todos`). A aderência entra aqui só por segmento: o total, a família e o compartimento já vêm da
+    `aderencia_hierarquica` (T143), e as duas tabelas não podem repetir a mesma medida × recorte."""
+    if not len(cp):
+        return
+    for _, r in cp.iterrows():
+        if r["nivel"] == "total":
+            recorte, v = "total", TODOS
+        elif r["nivel"] == "segmento":
+            recorte, v = "segmento", r["segmento"]
+            L.add("Aderência hierárquica", recorte, v, dividir(r["compartimentos_coletados"],
+                                                                r["compartimentos_cadastrados"]))
+        elif r["segmento"] != TODOS:
+            continue                                   # segmento × família/compartimento: fica só na tabela
+        elif r["nivel"] == "familia":
+            recorte, v = "familia", r["familia"]
+        else:
+            recorte, v = "compartimento", r["tipo_compartimento"]
+        L.add("Equipamentos parados (perda progressiva)", recorte, v, r["equipamentos_parados"] or np.nan)
+        L.add("Equipamentos com compartimento cortado", recorte, v, r["equipamentos_corte_compartimento"] or np.nan)
+        L.add("Compartimentos cortados", recorte, v, r["compartimentos_cortados"] or np.nan)
+        L.add("Clientes reduzindo a coleta", recorte, v, r["clientes_reduzindo"] or np.nan)
+        L.add("Clientes parados (perda progressiva)", recorte, v, r["clientes_parados"] or np.nan)
+
+
 def consumo(t: dict) -> pd.DataFrame:
     """Medidas do KPI 1 (rodada mensal) a partir das saídas de consumo: forecast_consumo, pct_achieved, alertas,
     backtest_metricas, resumo_cliente, mix_laboratorio (as ausentes ficam sem linhas)."""
@@ -389,7 +423,11 @@ def consumo(t: dict) -> pd.DataFrame:
     _resumo(L, _ultima(t.get("resumo_cliente")))
     _mix(L, _ultima(t.get("mix_laboratorio")))
     _aderencia(L, _ultima(t.get("aderencia_hierarquica")))
-    corte = _data(fc) if len(fc) else _data(_ultima(t.get("resumo_cliente")))
+    _perda_progressiva(L, _ultima(t.get("churn_progressivo")))
+    corte = _data(fc)
+    for nome in ("resumo_cliente", "churn_progressivo", "aderencia_hierarquica"):   # sem forecast: a 1ª que houver
+        if pd.isna(corte):
+            corte = _data(_ultima(t.get(nome)))
     return L.frame("consumo", data_corte=corte)
 
 

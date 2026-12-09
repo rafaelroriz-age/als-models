@@ -30,7 +30,8 @@ def test_celulas_de_fonte_reproduzem_src_exatamente(tmp_path):
     # arquivo maior que a célula vai em pedaços (`_gravar(..., anexar=True)`): nenhuma célula passa de 25 KB
     # 02/12: o fecho inclui os imports `src.*` das células dos notebooks (manifesto e cia.) -> 39 células
     # 09/12 (T151): churn_segmento.py entra no pacote -> 43 células
-    assert 2 <= len(cel) <= 44 and all(len(c) < 25_000 for c in cel)
+    # 09/12 (T152): perda_progressiva.py (seção dos relatórios) entra no pacote -> 45 células
+    assert 2 <= len(cel) <= 46 and all(len(c) < 25_000 for c in cel)
     ns = {}
     for txt in cel:  # as células rodam em sequência, na mesma sessão; só trocamos o destino e o chdir
         exec(txt.replace("/tmp/als_bundle", base.as_posix()).replace("os.chdir(str(_B))", "pass"), ns)  # noqa: S102

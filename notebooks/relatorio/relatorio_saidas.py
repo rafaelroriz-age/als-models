@@ -26,7 +26,8 @@ saidas_rel, _fora_rel = relatorio.da_rodada(saidas_rel)   # T105: sem o forecast
 _EXTRAS = {"vencedores": _PASTA_REL / "backtest" / "vencedores.parquet",
            "cobertura_calibrada": _PASTA_REL / "backtest" / "cobertura_calibrada.parquet",
            "calibracao": _PASTA_REL / "backtest" / "calibracao.parquet",
-           "erro_snapshots": _PASTA_REL / "erro_snapshots.parquet", "completude": _PASTA_REL / "completude.parquet"}
+           "erro_snapshots": _PASTA_REL / "erro_snapshots.parquet", "completude": _PASTA_REL / "completude.parquet",
+           "churn_progressivo": _PASTA_REL / "aderencia" / "churn_progressivo.parquet"}   # T152 (als_60)
 extras_rel = {k: pd.read_parquet(v) for k, v in _EXTRAS.items() if v.exists()}
 extras_rel["fora_da_rodada"] = _fora_rel
 from src.serving import pendencias_cadastro as _pc  # noqa: E402
@@ -41,7 +42,8 @@ html_rel = relatorio.html(saidas_rel, res_rel, extras=extras_rel)
 (_PASTA_REL / relatorio_html.ARQUIVO_HTML).write_text(html_rel, encoding="utf-8")
 _exec = relatorio_executivo.gerar(_PASTA_REL / relatorio_executivo.ARQUIVO_HTML, tabelas=relatorio_executivo.de_saidas(
     {**saidas_rel, "calibracao": extras_rel.get("calibracao"), "completude": extras_rel.get("completude"),
-     "cobertura_calibrada": extras_rel.get("cobertura_calibrada")}))   # T128: mesma janela e faixa do técnico
+     "cobertura_calibrada": extras_rel.get("cobertura_calibrada"),
+     "churn_progressivo": extras_rel.get("churn_progressivo")}))   # T128: mesma janela e faixa do técnico; T152
 # os 4 relatórios da entrega (D35) ficam juntos em saida/relatorios/ (o diário regrava os executivos)
 _PASTA_4 = _PASTA_REL / "relatorios"
 _PASTA_4.mkdir(parents=True, exist_ok=True)

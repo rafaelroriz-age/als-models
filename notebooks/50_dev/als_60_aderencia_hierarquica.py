@@ -7,7 +7,14 @@ nos 12 meses antes do corte. O cliente do equipamento vem da coleta de 36 meses 
 cliente) e da ponte da T14. Escolhe o grupo-piloto (clientes de maior volume com corte parcial possível), imprime só
 agregados e códigos C01..Cnn (nenhum nome de cliente) e grava só arquivos em
 Files/als_oilmodel/saida/aderencia/ (`aderencia_hierarquica.parquet` no contrato da T143, `piloto_clientes.csv`,
-`resumo.json`). Nenhuma tabela permanente nesta etapa: a tabela `als_fc_aderencia_hierarquica` entra na Gold na T152.
+`resumo.json`).
+
+T152 (37 R1–R3): no mesmo notebook, o churn progressivo (família → equipamento → compartimento; `src/models/churn.py`,
+`classificar_progressivo` e `tabela_progressivo`), com a janela de silêncio da família (sazonalidade da Calculadora,
+parâmetro `janelas_familia`, vazio enquanto o de-para da T154 não existir) e o segmento e a pausa sazonal do
+`resumo_cliente` da última rodada mensal. Grava `saida/aderencia/churn_progressivo.parquet` e, com `gravar_gold`
+ligado e `schema_gold` informado, as Delta `als_fc_aderencia_hierarquica` e `als_fc_churn_progressivo`
+(replaceWhere por `data_corte`, só as aprovadas no G4; src/serving/gold.py). Fora isso, nenhuma tabela.
 """
 # %% [parameters]
 import os
@@ -17,6 +24,9 @@ data_corte = os.environ.get("ALS_DATA_CORTE", "")            # vazio = 1º dia d
 janela_meses = int(os.environ.get("ALS_ADERENCIA_JANELA", "12"))
 historico_meses = int(os.environ.get("ALS_ADERENCIA_HISTORICO", "36"))   # só para achar o cliente do equipamento
 n_piloto = int(os.environ.get("ALS_ADERENCIA_PILOTO", "10"))
+janelas_familia = os.environ.get("ALS_JANELAS_FAMILIA", "")   # T152: JSON {familia_equipamento_id: meses}; vazio = specs/
+gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava als_fc_aderencia_hierarquica e als_fc_churn_progressivo
+schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
 
 # %%
 # Etapa A1: sessão, código embutido e janela
@@ -39,6 +49,7 @@ import pandas as pd  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
 
 from src.features import aderencia as ad  # noqa: E402
+from src.models import churn as ch  # noqa: E402
 from src.features.base import mapa_zoho, mapear_s360  # noqa: E402
 from src.pipeline import dev  # noqa: E402
 from src.pipeline.fabric import pasta_dados  # noqa: E402
@@ -108,4 +119,58 @@ resumo = {"data_corte": str(CORTE.date()), "base": "cadastro", "janela_meses": P
                                                    "equipamentos_parciais", "equipamentos_plenos")},
           "piloto": codigos, "g4_aprovado": bool(aprovado(res)), "linhas": int(len(tab))}
 (SAIDA / "resumo.json").write_text(json.dumps(resumo, indent=2, ensure_ascii=False), encoding="utf-8")
-print("gravados: aderencia_hierarquica.parquet, piloto_clientes.csv, resumo.json", f"tempo total {round(time.perf_counter() - T0)} s")
+print("gravados: aderencia_hierarquica.parquet, piloto_clientes.csv, resumo.json", f"tempo {round(time.perf_counter() - T0)} s")
+
+# %%
+# Etapa A6 (T152): churn progressivo. Segmento e pausa sazonal vêm do resumo_cliente da última rodada mensal
+# (saida/resumo_cliente.parquet; sem ele, a Gold); a janela da família vem do parâmetro ou de specs/ (T148/T154)
+_rc_arq = pasta_dados(RAIZ) / "saida" / "resumo_cliente.parquet"
+if _rc_arq.exists():
+    rc = pd.read_parquet(_rc_arq)
+elif spark.catalog.tableExists(f"{schema_gold}.als_fc_resumo_cliente"):
+    rc = spark.sql(f"SELECT * FROM {schema_gold}.als_fc_resumo_cliente").toPandas()
+else:
+    rc = pd.DataFrame(columns=["cliente_id", "segmento", "classe", "data_corte"])
+    print("aviso: sem resumo_cliente; todos os clientes ficam 'sem_segmento' e nenhum em pausa sazonal")
+if len(rc) and "data_corte" in rc:
+    rc = rc[pd.to_datetime(rc["data_corte"]) == pd.to_datetime(rc["data_corte"]).max()]
+rc = rc.assign(cliente_id=rc["cliente_id"].astype(str))
+SEG = rc.drop_duplicates("cliente_id").set_index("cliente_id")["segmento"]
+PAUSA = set(rc.loc[rc["classe"].astype(str) == "pausa_sazonal", "cliente_id"]) if "classe" in rc else set()
+if str(janelas_familia).strip():
+    JF = pd.Series(json.loads(janelas_familia), dtype=float)
+    JF.index = JF.index.astype(str)
+elif (RAIZ / "specs" / "frequencia_coleta_familias.csv").exists():
+    JF = ch.janelas_familia(pd.read_csv(RAIZ / "specs" / "frequencia_coleta_familias.csv", dtype={"familia_equipamento_id": str}))
+else:
+    JF = pd.Series(dtype=float)
+ult = coleta.assign(data=pd.to_datetime(coleta["data"])).groupby("compartimento_id")["data"].max().rename("ultima")
+comp_pp = cadastro.merge(ult, left_on="compartimento_id", right_index=True, how="left")
+comp_pp["segmento"] = comp_pp["entidade"].astype(str).map(SEG)
+comp_c, eq_c = ch.classificar_progressivo(comp_pp, CORTE, janelas_familia=JF, pausa=PAUSA)
+cp = ch.tabela_progressivo(comp_c, eq_c, CORTE, base="cadastro")
+res_cp = validar("churn_progressivo", cp)
+print("contrato churn_progressivo (G4):", "aprovado" if aprovado(res_cp) else [r for r in res_cp if not r["ok"]])
+print(f"janela da família em {len(JF)} famílias; segmento em {comp_pp['segmento'].notna().mean():.1%} dos compartimentos; "
+      f"{len(PAUSA)} clientes em pausa sazonal")
+print(eq_c["etapa"].value_counts().to_string())
+print(cp[cp["nivel"] == "segmento"][["segmento", "equipamentos", "aderencia", "equipamentos_corte_compartimento",
+                                      "equipamentos_parados", "compartimentos_cortados", "clientes_reduzindo",
+                                      "clientes_parados"]].round(3).to_string(index=False))
+_arq_cp = pasta_dados(RAIZ) / "saida" / "aderencia" / "churn_progressivo.parquet"
+cp.to_parquet(_arq_cp, index=False)
+resumo["churn_progressivo"] = {"g4_aprovado": bool(aprovado(res_cp)), "linhas": int(len(cp)),
+                               "etapas": {k: int(v) for k, v in eq_c["etapa"].value_counts().items()},
+                               "familias_com_janela": int(len(JF)), "clientes_pausa": int(len(PAUSA))}
+(SAIDA / "resumo.json").write_text(json.dumps(resumo, indent=2, ensure_ascii=False), encoding="utf-8")
+
+# %%
+# Etapa A7 (T152): Gold. Só com gravar_gold ligado e o schema informado; só as tabelas aprovadas no G4
+if str(gravar_gold).strip().lower() in ("1", "true", "sim"):
+    from src.serving import gold  # noqa: E402
+    _aprov = [n for n, r in (("aderencia_hierarquica", res), ("churn_progressivo", res_cp)) if aprovado(r)]
+    print("gold:", gold.gravar(spark, {"aderencia_hierarquica": tab, "churn_progressivo": cp}, schema_gold,
+                               aprovadas=_aprov))
+else:
+    print("gold: não gravado (gravar_gold desligado)")
+print(f"tempo total {round(time.perf_counter() - T0)} s")

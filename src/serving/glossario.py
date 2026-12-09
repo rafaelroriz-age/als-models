@@ -41,6 +41,12 @@ PERDIDAS_ANO = "amostras por ano perdidas"           # T151: realizado do ano an
 PCT_SEGMENTO = "% do segmento"                       # T151: perdidas ÷ realizado do ano anterior do segmento
 SEM_PRIMEIRO_ENVIO = "sem primeiro envio"            # T145: comprou e nunca enviou amostra (onboarding, não perda)
 PAUSA_SAZONAL = "em pausa sazonal"                   # T141: silêncio que o cliente já fez nos anos anteriores
+PERDA_PROGRESSIVA = "perda progressiva"              # T152: churn progressivo (37 R1): compartimento → equipamento → cliente
+ADERENCIA = "aderência"                              # T143/T152: compartimentos coletados em 12 meses ÷ cadastrados (37 R2)
+EQUIP_PARADOS = "equipamentos parados"               # T152: sem amostra na janela, com o cliente ainda enviando
+EQUIP_CORTE = "equipamentos com compartimento cortado"   # T152: equipamento ativo que deixou de coletar parte
+COMP_CORTADOS = "compartimentos cortados"            # T152: compartimento fora da janela num equipamento ativo
+CLIENTES_REDUZINDO = "clientes reduzindo a coleta"   # T152: ainda enviam, mas cortaram compartimento ou equipamento
 SEM_SEGMENTO = "Sem segmento"                        # sem_segmento (cliente sem segmento no Zoho)
 # T50: de onde vem o segmento do cliente (contrato.ORIGENS_SEGMENTO), na ordem de confiança
 ORIGEM_SEGMENTO = {"zoho": "cadastro do Zoho (campo segmento)", "outro_campo_zoho": "outro campo do Zoho",

@@ -120,7 +120,7 @@ def test_saida_passa_no_contrato_e_vira_medidas():
     assert v("Compartimentos cadastrados", "compartimento", "motor") == 4
     assert v("Equipamentos parados (aderência)") == 1
     assert np.isnan(v("Equipamentos com corte parcial", "cliente", "B"))   # zero vira vazio, como nos alertas
-    assert {x.nome for x in medidas.CATALOGO if x.pasta == "Aderência"} == set(medidas.SO_PYTHON)
+    assert {x.nome for x in medidas.CATALOGO if x.pasta in ("Aderência", "Perda progressiva")} == set(medidas.SO_PYTHON)
 
 
 def test_sem_tabela_de_aderencia_a_rodada_nao_muda():
@@ -142,7 +142,9 @@ def test_notebook_als60_empacota_com_o_modulo_e_passa_na_barreira():
     from fabric_guard import violacoes
     nb = fabric_bundle.construir_aderencia()
     texto = "\n".join("".join(c["source"]) if isinstance(c["source"], list) else c["source"] for c in nb["cells"])
-    assert "def escolher_piloto(" in texto and "def mapear_s360(" in texto and "saveAsTable" not in texto
+    assert "def escolher_piloto(" in texto and "def mapear_s360(" in texto
+    # T152: a escrita na Gold (als_fc_aderencia_hierarquica, als_fc_churn_progressivo) só pelo src/serving/gold.py
+    assert violacoes(texto) == [] and "def gravar(spark" in texto
     fonte = (raiz / "notebooks/50_dev/als_60_aderencia_hierarquica.py").read_text(encoding="utf-8")
     assert violacoes(fonte) == []
     assert "aderencia_hierarquica" in fonte and "saveAsTable" not in fonte

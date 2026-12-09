@@ -141,6 +141,14 @@ if rel["reprovadas"]:
 from src.serving import medidas  # noqa: E402
 
 _aprov = {g["saida"]: saidas[g["saida"]] for g in rel["gravadas"]}
+# T143/T152: aderência e perda progressiva do als_60 (saida/aderencia/), quando existirem; sem elas nada muda
+from src.serving.contrato import CONTRATOS_ADERENCIA  # noqa: E402
+
+for _k in CONTRATOS_ADERENCIA.values():
+    _arq = SAIDA / ("aderencia/" + _k.arquivo.split("/")[-1])
+    if _arq.exists():
+        _aprov[_k.nome] = pd.read_parquet(_arq)
+        print(f"medidas: {_k.nome} do corte {pd.to_datetime(_aprov[_k.nome]['data_corte']).max():%Y-%m-%d} (als_60)")
 med_consumo = medidas.consumo(_aprov)
 rel_med = medidas.gravar({"medidas_consumo": med_consumo}, SAIDA)
 if rel_med["reprovadas"]:
