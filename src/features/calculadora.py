@@ -220,7 +220,86 @@ def diff_versoes(comps: pd.DataFrame, antiga: str = "v8", nova: str = "v9") -> p
     return saida.sort_values(["aba", "familia", "variante", "ordem", "compartimento"], kind="stable").reset_index(drop=True)
 
 
-def frequencia_coleta(blocos: pd.DataFrame, comps: pd.DataFrame, versao: str | None = None) -> pd.DataFrame:
+# --- T154: de-para da família da Calculadora com familia_equipamento_id do S360 ---
+# Palavras (sem acento, palavra inteira) buscadas no `modelo` do equipamento; chaves = `familia` do spec da Calculadora.
+REGRAS_FAMILIA: dict[str, dict[str, tuple[str, ...]]] = {
+    "Retroescavadeira": {"palavras": ("RETROESCAVADEIRA", "BACKHOE")},
+    "Pá carregadeira": {"palavras": ("CARREGADEIRA", "WHEEL LOADER")},
+    "Escavadeira": {"palavras": ("ESCAVADEIRA", "EXCAVATOR")},
+    "Tratores de esteira": {"palavras": ("TRATOR DE ESTEIRA", "TRATOR ESTEIRA", "DOZER")},
+    "Motoniveladora": {"palavras": ("MOTONIVELADORA", "MOTOGRADER"), "excluir": ("6WD",)},
+    "Motoniveladora com 6WD": {"palavras": ("6WD",), "exigir": ("MOTONIVELADORA", "MOTOGRADER")},
+    "TRATOR DE PNEU": {"palavras": ("TRATOR", "TRACTOR"), "excluir": ("ESTEIRA", "5000")},
+    "TRATOR DE PNEU (5000)": {"palavras": ("5000",), "exigir": ("TRATOR", "TRACTOR")},
+    "COLHEITADEIRA": {"palavras": ("COLHEITADEIRA", "COMBINE")},
+    "COLHEDORA DE CANA": {"palavras": ("COLHEDORA", "CANE HARVESTER")},
+    "COTTON PICKER": {"palavras": ("COTTON", "ALGODAO")},
+    "PULVERIZADOR": {"palavras": ("PULVERIZADOR", "SPRAYER")},
+    "MOTO-BOMBA": {"palavras": ("MOTOBOMBA", "MOTO BOMBA", "BOMBA")},
+    "UTILITÁRIO": {"palavras": ("UTILITARIO", "UTV")},
+    "Manipulador": {"palavras": ("MANIPULADOR", "TELEHANDLER", "TELESCOPIC")},
+    "FORWARDER": {"palavras": ("FORWARDER",)},
+    "HARVESTER": {"palavras": ("HARVESTER",), "excluir": ("CANE",)},
+    "SKIDDER": {"palavras": ("SKIDDER",)},
+    "FELLER": {"palavras": ("FELLER", "BUNCHER")},
+    "CAMINHÕES": {"palavras": ("CAMINHAO", "TRUCK"), "excluir": ("CANA",)},
+    "CAMINHÕES CANA": {"palavras": ("CANA",), "exigir": ("CAMINHAO", "TRUCK", "TRANSBORDO")},
+    "PLATAFORMAS?": {"palavras": ("PLATAFORMA", "MANLIFT")},
+}
+
+
+def _norm(txt) -> str:
+    import re
+    import unicodedata
+    if txt is None or (isinstance(txt, float) and pd.isna(txt)):
+        return ""
+    t = unicodedata.normalize("NFKD", str(txt)).encode("ascii", "ignore").decode().upper()
+    return re.sub(r"[^A-Z0-9]+", " ", t).strip()
+
+
+def _tem(txt: str, palavras) -> bool:
+    import re
+    return any(re.search(rf"(?<![A-Z0-9]){re.escape(_norm(p))}(?![A-Z0-9])", txt) for p in palavras)
+
+
+def casar_modelo(modelo) -> list[str]:
+    """Famílias da Calculadora cujas palavras aparecem (inteiras, sem acento) no modelo; vazio se nenhuma."""
+    t = _norm(modelo)
+    if not t:
+        return []
+    return [f for f, r in REGRAS_FAMILIA.items()
+            if _tem(t, r["palavras"]) and not _tem(t, r.get("excluir", ())) and (not r.get("exigir") or _tem(t, r["exigir"]))]
+
+
+def propor_de_para(modelos: pd.DataFrame) -> pd.DataFrame:
+    """Proposta de de-para. `modelos`: familia (= familia_equipamento_id), modelo, fabricante, equipamentos
+    (saída `modelos_familia` da T153). Por família da Calculadora: ids que têm modelo casado, equipamentos
+    cobertos e confiança. Pureza = equipamentos casados ÷ equipamentos de todos os ids da família: alta ≥ 0,9,
+    média ≥ 0,6, baixa abaixo disso ou quando o id também casa outra família (id misto)."""
+    m = modelos.copy()
+    m["eq"] = pd.to_numeric(m["equipamentos"], errors="coerce").fillna(0)
+    total_id = m.groupby("familia")["eq"].sum()
+    casos = [(fam, r["familia"], r["eq"]) for _, r in m.iterrows() for fam in (casar_modelo(r["modelo"]) if len(casar_modelo(r["modelo"])) == 1 else [])]
+    c = pd.DataFrame(casos, columns=["calc", "id", "eq"])
+    por = c.groupby(["calc", "id"])["eq"].sum() if len(c) else pd.Series(dtype=float)
+    n_calc_por_id = c.groupby("id")["calc"].nunique() if len(c) else pd.Series(dtype=int)
+    linhas = []
+    for fam in REGRAS_FAMILIA:
+        ids = por[fam] if fam in por.index.get_level_values(0) else pd.Series(dtype=float)
+        if ids.empty:
+            linhas.append(dict(familia=fam, familia_equipamento_ids="", regra="; ".join(REGRAS_FAMILIA[fam]["palavras"]),
+                               equipamentos_cobertos=0, confianca="sem_correspondencia"))
+            continue
+        pureza = ids.sum() / total_id[ids.index].sum()
+        misto = bool((n_calc_por_id[ids.index] > 1).any())
+        conf = "baixa" if misto or pureza < 0.6 else "alta" if pureza >= 0.9 else "média"
+        linhas.append(dict(familia=fam, familia_equipamento_ids=";".join(str(i) for i in sorted(ids.index)),
+                           regra="; ".join(REGRAS_FAMILIA[fam]["palavras"]), equipamentos_cobertos=int(ids.sum()), confianca=conf))
+    return pd.DataFrame(linhas)
+
+
+def frequencia_coleta(blocos: pd.DataFrame, comps: pd.DataFrame, versao: str | None = None,
+                      de_para: pd.DataFrame | None = None) -> pd.DataFrame:
     """Uma linha por compartimento de cada bloco (família × detalhe × variante): intervalo, coletas/ano por máquina,
     uso anual (h ou km), meses de uso e nº de compartimentos cadastrados (denominador da aderência, 37 R2).
 
@@ -254,4 +333,10 @@ def frequencia_coleta(blocos: pd.DataFrame, comps: pd.DataFrame, versao: str | N
                 "sazonal": bool(pd.notna(meses) and 0 < meses < 12), "coletas_ano": cp["coletas_python"],
                 "n_compartimentos": n, "familia_equipamento_id": None, "de_para": "sem_de_para",
             })
-    return pd.DataFrame(linhas)
+    saida = pd.DataFrame(linhas)
+    if de_para is not None and len(de_para):
+        mp = de_para[de_para["familia_equipamento_ids"].astype(str) != ""].set_index("familia")
+        ok = saida["familia"].isin(mp.index)
+        saida.loc[ok, "familia_equipamento_id"] = saida.loc[ok, "familia"].map(mp["familia_equipamento_ids"])
+        saida.loc[ok, "de_para"] = "casado_" + saida.loc[ok, "familia"].map(mp["confianca"]).astype(str)
+    return saida

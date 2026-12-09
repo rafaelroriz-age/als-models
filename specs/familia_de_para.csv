@@ -1,0 +1,23 @@
+familia,familia_equipamento_ids,regra,equipamentos_cobertos,confianca
+Retroescavadeira,,RETROESCAVADEIRA; BACKHOE,0,aguarda_saida_t153
+Pá carregadeira,,CARREGADEIRA; WHEEL LOADER,0,aguarda_saida_t153
+Escavadeira,,ESCAVADEIRA; EXCAVATOR,0,aguarda_saida_t153
+Tratores de esteira,,TRATOR DE ESTEIRA; TRATOR ESTEIRA; DOZER,0,aguarda_saida_t153
+Motoniveladora,,MOTONIVELADORA; MOTOGRADER,0,aguarda_saida_t153
+Motoniveladora com 6WD,,6WD,0,aguarda_saida_t153
+TRATOR DE PNEU,,TRATOR; TRACTOR,0,aguarda_saida_t153
+TRATOR DE PNEU (5000),,5000,0,aguarda_saida_t153
+COLHEITADEIRA,,COLHEITADEIRA; COMBINE,0,aguarda_saida_t153
+COLHEDORA DE CANA,,COLHEDORA; CANE HARVESTER,0,aguarda_saida_t153
+COTTON PICKER,,COTTON; ALGODAO,0,aguarda_saida_t153
+PULVERIZADOR,,PULVERIZADOR; SPRAYER,0,aguarda_saida_t153
+MOTO-BOMBA,,MOTOBOMBA; MOTO BOMBA; BOMBA,0,aguarda_saida_t153
+UTILITÁRIO,,UTILITARIO; UTV,0,aguarda_saida_t153
+Manipulador,,MANIPULADOR; TELEHANDLER; TELESCOPIC,0,aguarda_saida_t153
+FORWARDER,,FORWARDER,0,aguarda_saida_t153
+HARVESTER,,HARVESTER,0,aguarda_saida_t153
+SKIDDER,,SKIDDER,0,aguarda_saida_t153
+FELLER,,FELLER; BUNCHER,0,aguarda_saida_t153
+CAMINHÕES,,CAMINHAO; TRUCK,0,aguarda_saida_t153
+CAMINHÕES CANA,,CANA,0,aguarda_saida_t153
+PLATAFORMAS?,,PLATAFORMA; MANLIFT,0,aguarda_saida_t153
