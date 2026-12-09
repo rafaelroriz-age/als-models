@@ -940,7 +940,7 @@ Tarefa T61 do BACKLOG.md. Leia AGENTS.md, docs_fabric/06 §3, docs_fabric/17, do
 ```
 
 ### T62 · Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** T91
 - **Ambiente:** offline
