@@ -2088,7 +2088,7 @@ Tarefa T143 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T144 · Alertas automáticos de queda e compartimento não monitorado para CRM/S360
-- **Status:** doing
+- **Status:** done
 - **Papel:** @engenheiro-ia
 - **Depende:** T141, T143
 - **Ambiente:** humano
