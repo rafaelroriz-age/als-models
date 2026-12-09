@@ -117,6 +117,27 @@ def nota_sem_sazonalidade(f: dict) -> str:
             "fechados).")
 
 
+def nota_churn(f: dict | None = None) -> str:
+    """T151: como ler as colunas de clientes perdidos e em risco alto da tabela de segmentos. Com os totais em `f`
+    (técnico) a nota os cita; sem eles (executivo, cujos números mudam com os filtros) fica só a regra."""
+    f = f or {}
+    com = "churn_perdidos" in f
+    tot = (f" ({_n(f['churn_perdidos'])} clientes, {_n(f['churn_perdidas'])} amostras por ano perdidas)" if com else "")
+    risco = f" ({_n(f['churn_risco_alto'])} clientes ainda ativos)" if com else ""
+    txt = (f"{glossario.CLIENTES_PERDIDOS.capitalize()}: classe parado, sem amostra há mais de 6 meses{tot}. "
+           f"{glossario.EM_RISCO_ALTO.capitalize()}: chance de 50% ou mais de parar de enviar amostra em 3 meses{risco}. "
+           f"{glossario.PERDIDAS_ANO.capitalize()}: realizado dos 12 meses anteriores aos últimos 12, dos clientes "
+           f"perdidos; {glossario.PCT_SEGMENTO}: essas amostras ÷ o realizado desses mesmos 12 meses no segmento.")
+    fora = []
+    if not com or f.get("churn_sem_envio"):
+        n = f" ({_n(f['churn_sem_envio'])})" if com else ""
+        fora.append(f"{glossario.SEM_PRIMEIRO_ENVIO}{n}, que comprou e nunca enviou e é início de relacionamento")
+    if not com or f.get("churn_sazonal"):
+        n = f" ({_n(f['churn_sazonal'])})" if com else ""
+        fora.append(f"{glossario.PAUSA_SAZONAL}{n}, que já parou nesta época em anos anteriores")
+    return txt + " Não entram na contagem de perdidos, e têm coluna própria: " + "; ".join(fora) + "."
+
+
 def _alerta_conf(f: dict) -> int:
     return int(f.get("alerta_confirmar") or 1)
 

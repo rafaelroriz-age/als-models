@@ -36,9 +36,10 @@ import pandas as pd
 
 from src.models.calibracao import razoes_total
 from src.pipeline.laboratorio import ROTULO_SEM_LAB, unificar_rotulos_lab
-from src.serving import avisos, glossario, layout_als, medidas, totais_relatorio, viz_als
+from src.serving import avisos, churn_segmento, glossario, layout_als, medidas, totais_relatorio, viz_als
 from src.serving.contrato import contrato
 from src.serving.relatorio_executivo_js import JS
+from src.serving.relatorio_texto import nota_churn
 
 ARQUIVO_HTML = "relatorio_executivo.html"
 OBRIGATORIAS = ("forecast_consumo",)
@@ -304,6 +305,11 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cl["acao"] = (rc["acao_sugerida"].reindex(ids) if "acao_sugerida" in rc else pd.Series(None, ids)).fillna(MANTER)
     cl["expl"] = (rc["explicacao"].reindex(ids) if "explicacao" in rc else pd.Series(None, ids)).fillna("")
     cl["pot"] = pd.to_numeric(rc["potencial_12m"].reindex(ids), errors="coerce") if "potencial_12m" in rc else np.nan
+    ch = churn_segmento.marcar(rc.reindex(ids))   # T151: mesmo cálculo do técnico, sobre o resumo
+    cl["ch"] = ch["status"].map({k: i for i, k in enumerate(churn_segmento.CODIGOS)}).fillna(0).astype(int)
+    cl["ch_perd"] = ch["perdidas"]
+    cl["ch_ant"] = (pd.to_numeric(rc["realizado_12m_anterior"], errors="coerce").reindex(ids).fillna(0.0)
+                    if "realizado_12m_anterior" in rc else 0.0)
     pr = _prioridade(rc)
     cl["pri"] = pr["prioridade"].reindex(ids).fillna("manter").map(PRIORIDADES)
     cl["ord"] = pr["ordem_prioridade"].reindex(ids)
@@ -336,7 +342,8 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cli = {"id": list(cl["cliente_id"]), "nome": [str(v) for v in cl["nome"]], **cli_cols,
            "r12": _col(cl["r12"], 0), "r12a": _col(cl["r12a"], 0), "p3": _col(cl["p3"]), "aa3": _col(cl["aa3"], 0),
            "p12": _col(cl["p12"]), "pot": _col(cl["pot"]), "expl": [str(v) for v in cl["expl"]],
-           "ord": [None if pd.isna(v) else int(v) for v in cl["ord"]], "jogo": _col(cl["jogo"], 0)}
+           "ord": [None if pd.isna(v) else int(v) for v in cl["ord"]], "jogo": _col(cl["jogo"], 0),
+           "ch": [int(v) for v in cl["ch"]], "ch_perd": _col(cl["ch_perd"], 0), "ch_ant": _col(cl["ch_ant"], 0)}
 
     def serie(df: pd.DataFrame, chave: str, pos: dict) -> dict:
         v = df[["realizado", "prev_p10", "prev_p50", "prev_p90", "potencial"]]
@@ -353,7 +360,7 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
 
     out = {"corte": f"{corte:%Y-%m-%d}", "ic": ic, "j12": j12, "cmp3": medidas.comparacao_3m(versao),
            "rot3": medidas.ROTULO_3M, "versao": versao, "meses": [f"{pd.Timestamp(m):%Y-%m-%d}" for m in meses],
-           "dims": dims, "cli": cli, "ss": ss, "sc": sc,
+           "dims": dims, "cli": cli, "ss": ss, "sc": sc, "churn": _churn_meta(),
            "filtros": [{"key": k, "label": r} for k, r in FILTROS if k == "cli" or len(dims[k]) > 1],
            "manter": MANTER, "sem_alerta": SEM_ALERTA, "pri_alta": PRIORIDADES["alta"],
            "pri_com": [PRIORIDADES[k] for k in ("alta", "media", "baixa")], "inativo": PRIORIDADES["inativo"]}
@@ -367,6 +374,12 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     if cen:
         out["cen"] = cen
     return out
+
+
+def _churn_meta() -> dict:
+    """T151: códigos de `cli.ch`, rótulos do glossário e a nota da tabela (só a regra: os números seguem os filtros)."""
+    return {"codigos": {k: i for i, k in enumerate(churn_segmento.CODIGOS) if k}, "rotulos": churn_segmento.ROTULOS_JS,
+            "nota": nota_churn()}
 
 
 def faixa_total(cal: pd.DataFrame | None) -> list[list[float]] | None:
@@ -486,6 +499,7 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
         "<section id='sec-seg' hidden><h2>Segmentos e laboratórios</h2>"
         + _bloco("g-seg", "Por segmento", "", _seg("seg", [("amostras", "Amostras"), ("pa", PCT)]))
         + _bloco("g-lab", "Por laboratório", "", _seg("lab", [("amostras", "Amostras"), ("pa", PCT)]))
+        + _bloco("g-churn", f"Clientes perdidos e em risco alto por segmento", "", "", 120, scroll=False)
         + _bloco("g-heat", "Consumo por mês", "", _seg("heat", [("seg", "Segmento"), ("lab", "Laboratório"),
                                                                  ("cli", "Cliente")]), 420) + "</section>",
         "<section id='sec-pot' hidden><h2>Potencial da frota</h2>"

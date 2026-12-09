@@ -32,6 +32,7 @@ from src.serving.relatorio_texto import (
     como_ler,
     cuidados,
     frases_resumo,
+    nota_churn,
     nota_sem_sazonalidade,
 )
 
@@ -213,7 +214,8 @@ def render(t: dict) -> str:
                           + (f"<p class='nota'><i>{_md_inline(nota)}</i></p>" if nota else "")))
     if "segmentos" in t:
         corpo.append(_sec("4. Segmentos: volume e espaço para crescer",
-                          _grafico_segmentos(t["segmentos"]) + _tab_html(t["segmentos"].head(15))))
+                          _grafico_segmentos(t["segmentos"]) + _tab_html(t["segmentos"].head(15))
+                          + (f"<p class='nota'><i>{_md_inline(nota_churn(f))}</i></p>" if "churn_perdidos" in f else "")))
     elif "prev_por_segmento" in t:
         corpo.append(_sec(f"4. Previsão dos próximos {MESES_PREV} meses por segmento",
                           _tab_html(t["prev_por_segmento"].head(15))))

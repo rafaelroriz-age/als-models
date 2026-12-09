@@ -304,13 +304,33 @@ function renderCen(){
   document.getElementById('g-cen-nota').textContent=`Mostrando ${um==='total'?'o total':'o segmento '+um} em ${h} meses. Os cenários existem para o total e por segmento: selecione um único segmento para vê-lo; filtros de país, laboratório e cliente não se aplicam aqui.`;
 }
 
+// T151: clientes perdidos e em risco alto por segmento, só dos clientes que passam nos filtros (mesma conta do técnico:
+// perdidas = realizado do ano anterior dos perdidos; % = perdidas ÷ realizado do ano anterior de todos do segmento)
+function renderChurn(st){
+  const K=D.churn.codigos,R=D.churn.rotulos,n=D.dims.seg.length,z=()=>new Float64Array(n);
+  const cli=z(),per=z(),risco=z(),perd=z(),ant=z(),sem=z(),saz=z();
+  for(let i=0;i<N;i++){if(!st.mask[i])continue;const s=D.cli.seg[i],c=D.cli.ch[i];cli[s]++;ant[s]+=D.cli.ch_ant[i]||0;
+    if(c===K.perdido){per[s]++;perd[s]+=D.cli.ch_perd[i]||0;}else if(c===K.risco_alto)risco[s]++;
+    else if(c===K.sem_primeiro_envio)sem[s]++;else if(c===K.sazonal)saz[s]++;}
+  const lin=[];for(let s=0;s<n;s++)if(cli[s])lin.push({nome:D.dims.seg[s],cli:cli[s],per:per[s],risco:risco[s],perd:perd[s],pct:div(perd[s],ant[s]),sem:sem[s],saz:saz[s]});
+  lin.sort((a,b)=>b.perd-a.perd||b.per-a.per||a.nome.localeCompare(b.nome,'pt-BR'));
+  const tot=lin.reduce((t,l)=>({cli:t.cli+l.cli,per:t.per+l.per,risco:t.risco+l.risco,perd:t.perd+l.perd,sem:t.sem+l.sem,saz:t.saz+l.saz}),{cli:0,per:0,risco:0,perd:0,sem:0,saz:0});
+  const ate=[...Array(n).keys()].reduce((t,s)=>t+(cli[s]?ant[s]:0),0);
+  const row=(a,b,c,d,e,f,g,h)=>`<tr><td>${esc(a)}</td><td class="r">${b}</td><td class="r">${c}</td><td class="r">${d}</td><td class="r">${e}</td><td class="r">${f}</td><td class="r">${g}</td><td class="r">${h}</td></tr>`;
+  const cab=['Segmento','Clientes',R.perdidos,R.risco_alto,R.perdidas_ano,R.pct_seg,R.sem_envio,R.sazonal].map((t,i)=>`<th class="${i?'r':''}">${esc(t)}</th>`).join('');
+  const corpo=lin.map(l=>row(l.nome,fi(l.cli),fi(l.per),fi(l.risco),fi(l.perd),l.pct==null?'':fp(l.pct),fi(l.sem),fi(l.saz))).join('')
+    +(lin.length>1?row('Total',fi(tot.cli),fi(tot.per),fi(tot.risco),fi(tot.perd),div(tot.perd,ate)==null?'':fp(tot.perd/ate),fi(tot.sem),fi(tot.saz)):'');
+  document.getElementById('g-churn').innerHTML=lin.length?`<div class="scroll"><table><thead><tr>${cab}</tr></thead><tbody>${corpo}</tbody></table></div>`:'<div class="empty-msg">Nenhum cliente para os filtros selecionados.</div>';
+  document.getElementById('g-churn-nota').textContent=D.churn.nota;
+}
+
 // ── ciclo de atualização ──
 function renderCharts(){const st=LAST,o=serie(st);
   renderKpis(st,o);renderSerie(st,o);renderDia(st);
   barras('g-seg',porCategoria(st,'seg'),'seg');barras('g-lab',porCategoria(st,'lab'),'lab');
   document.getElementById('g-seg-nota').textContent='Realizado nos últimos 12 meses e previsão para os próximos 12, por segmento. Em "'+G.pct_pot+'": realizado ÷ potencial dos clientes do segmento (linha tracejada = 100%).';
   document.getElementById('g-lab-nota').textContent='Mesmo gráfico por laboratório principal do cliente (o laboratório que mais processou amostras dele em 12 meses).';
-  renderHeat(st);renderPotencial(st);renderClientes(st);renderCen();
+  renderChurn(st);renderHeat(st);renderPotencial(st);renderClientes(st);renderCen();
   document.querySelectorAll('.seg[data-seg]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.v===modo[s.dataset.seg])));}
 function renderPrint(){
   document.getElementById('pc-date').textContent=new Intl.DateTimeFormat('pt-BR',{dateStyle:'long'}).format(new Date());
