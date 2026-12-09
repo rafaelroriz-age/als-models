@@ -2190,7 +2190,7 @@ Tarefa T150 do BACKLOG.md. Leia AGENTS.md e docs_fabric/38 §4 (tabela "pergunta
 ```
 
 ### T151 · Consumo: churn por segmento nos relatórios técnico e executivo
-- **Status:** doing
+- **Status:** done
 - **Papel:** @cientista-dados
 - **Depende:** —
 - **Ambiente:** offline
