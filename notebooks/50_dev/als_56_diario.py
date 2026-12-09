@@ -149,6 +149,12 @@ try:
         print("relatório:", _arq)
 except relatorio_vendas.EntradaInvalida as e:
     print(f"aviso: R3/R4 não gerados ({e})")
+# T157: data e hora no título e cópias com carimbo no nome (os 4 nomes fixos seguem para o link do SharePoint);
+# as carimbadas de dias anteriores só somem depois de gravadas as 4 novas
+from src.serving import arquivar_relatorios  # noqa: E402
+
+for _c in arquivar_relatorios.arquivar_relatorios(PASTA_4):
+    print("carimbado:", _c.name)
 print("relatórios em", PASTA_4, ":", sorted(p.name for p in PASTA_4.glob("*.html")))
 
 # %%

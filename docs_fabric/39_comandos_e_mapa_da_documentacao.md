@@ -60,6 +60,8 @@ Depois de rodar no Fabric (ordem fixa: backtest → mensal → diário). Sinais 
 |---|---|
 | `python scripts/conferir_saida.py --fabric data/saida --local data/serving [--tol 0.05]` | Contrato G4, cortes, medidas, qualidade do texto dos HTML (baixe `Files/als_oilmodel/saida/` para `data/saida/`) |
 | `python scripts/conferir_saida.py --html PASTA` | Só a qualidade dos HTML de uma pasta |
+
+T157: `saida/relatorios/` traz os 4 HTML de nome fixo (sobem ao SharePoint) e 4 cópias com o carimbo `_AAAA-MM-DD_HHMM` (hora de São Paulo) para conferir de quando são; `src/serving/arquivar_relatorios.py` grava as cópias e apaga as de dias anteriores só depois de gravar as novas. Os conferidores aceitam o nome fixo ou o carimbado. Passo a passo em [29](29_plano_vigente_entrega_03-12.md) §D.4.
 | `python scripts/extrair_relatorio.py [entrada.html] [saida.html]` | Extrai só o relatório de um notebook exportado como HTML |
 | `python scripts/relatorio_rodada.py [pasta_resultados] [pasta_saida]` | Relatórios técnico e executivo da rodada a partir de `data/resultados/` |
 | `python scripts/auditar_resultados.py [--pasta ...] [--anonimizar]` | `auditoria.html` para o engenheiro de dados (gates G4) |

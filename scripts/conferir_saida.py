@@ -220,7 +220,7 @@ def conferir_relatorios(pasta: Path) -> dict:
         msg = "pasta relatorios/ não baixada: os 4 HTML não foram conferidos"
         print(f"\nrelatórios: REVISAR ({msg})")
         return {"esperado": None, "problemas": [msg]}
-    faltam = [a for a in QUATRO_HTML if not (rp / a).exists()]
+    faltam = [a for a in QUATRO_HTML if totais_relatorio.resolver(rp, a) is None]   # T157: aceita nome com carimbo
     esperado = totais_relatorio.esperado_pasta(pasta)
     problemas = totais_relatorio.conferir(rp, esperado, exige_leitura=True)
     print(f"\nrelatórios: {'OK' if not problemas else 'REVISAR'} ({len(QUATRO_HTML) - len(faltam)}/4 HTML; "
@@ -319,8 +319,8 @@ def _conferir_com_relatorios(pasta: Path, meds: dict[str, pd.DataFrame]) -> list
     out = []
 
     def tag(arq):
-        f = rp / arq
-        return totais_relatorio.ler(f.read_text(encoding="utf-8")) if f.exists() else None
+        f = totais_relatorio.resolver(rp, arq)
+        return totais_relatorio.ler(f.read_text(encoding="utf-8")) if f else None
 
     mc, tc = meds.get("medidas_consumo"), tag("consumo_tecnico.html")
     if mc is not None and tc and tc.get("prev_3m_p50") is not None and tc.get("data_corte"):
@@ -724,10 +724,10 @@ def qualidade_relatorios(pasta: Path, auditoria: Path | None = None) -> list[dic
     `pasta` ou na pasta de cima). Lista vazia = aprovado. Arquivo ausente não conta aqui (é do T96)."""
     pasta = Path(pasta)
     out: list[dict] = []
-    tem_vendas = any((pasta / a).exists() for a in RELATORIOS[2:])
+    tem_vendas = any(totais_relatorio.resolver(pasta, a) for a in RELATORIOS[2:])
     for arq in RELATORIOS:
-        f = pasta / arq
-        if not f.exists():
+        f = totais_relatorio.resolver(pasta, arq)   # T157: aceita nome com carimbo
+        if f is None:
             continue
         h = f.read_text(encoding="utf-8")
         out += _regra_linguagem(h, arq)
