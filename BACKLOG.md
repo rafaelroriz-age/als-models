@@ -2232,7 +2232,7 @@ Tarefa T153 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §3 e §4, docs_fabric
 ```
 
 ### T154 · De-para da família da Calculadora com `familia_equipamento_id` do S360
-- **Status:** doing
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T153
 - **Ambiente:** offline
