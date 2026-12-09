@@ -1,0 +1,373 @@
+segmento,mes,indice,indice_ajustado,n_clientes,amostras,sazonal_real,confiavel
+Aviation,1,0.9335,1.1118,2,76.0,True,False
+Aviation,2,1.2897,1.4162,2,105.0,True,False
+Aviation,3,0.7492,0.7556,2,61.0,True,False
+Aviation,4,0.8229,0.7872,1,67.0,True,False
+Aviation,5,1.6704,1.6821,2,136.0,True,False
+Aviation,6,0.9826,0.9193,2,80.0,True,False
+Aviation,7,0.7369,0.6747,2,60.0,True,False
+Aviation,8,1.216,0.9965,2,99.0,True,False
+Aviation,9,1.1546,0.8706,2,94.0,True,False
+Aviation,10,0.5896,0.6532,2,48.0,True,False
+Aviation,11,0.8598,0.9869,2,70.0,True,False
+Aviation,12,0.9949,1.1458,2,81.0,True,False
+Cement and Aggregates,1,0.9427,0.9477,9,995.0,False,True
+Cement and Aggregates,2,0.9323,0.9408,8,984.0,False,True
+Cement and Aggregates,3,1.154,1.1517,7,1218.0,False,True
+Cement and Aggregates,4,1.1606,1.1599,10,1225.0,False,True
+Cement and Aggregates,5,1.0365,1.0302,8,1094.0,False,True
+Cement and Aggregates,6,0.9739,0.9696,7,1028.0,False,True
+Cement and Aggregates,7,1.0677,1.0516,7,1127.0,False,True
+Cement and Aggregates,8,1.1028,1.0811,6,1164.0,False,True
+Cement and Aggregates,9,0.8906,0.8729,5,940.0,False,True
+Cement and Aggregates,10,0.8887,0.9093,7,938.0,False,True
+Cement and Aggregates,11,0.9711,0.9879,9,1025.0,False,True
+Cement and Aggregates,12,0.8792,0.8973,7,928.0,False,True
+Chemicals,1,0.8922,0.9053,28,948.0,False,True
+Chemicals,2,0.9393,0.9522,26,998.0,False,True
+Chemicals,3,1.1115,1.1058,27,1181.0,False,True
+Chemicals,4,1.0682,1.0656,31,1135.0,False,True
+Chemicals,5,1.0118,1.0038,24,1075.0,False,True
+Chemicals,6,0.9685,0.9514,27,1029.0,False,True
+Chemicals,7,1.0278,1.0116,30,1092.0,False,True
+Chemicals,8,0.9995,0.9816,32,1062.0,False,True
+Chemicals,9,0.9609,0.9217,28,1021.0,False,True
+Chemicals,10,1.0889,1.1131,33,1157.0,False,True
+Chemicals,11,1.0249,1.0603,29,1089.0,False,True
+Chemicals,12,0.9064,0.9275,24,963.0,False,True
+Construction,1,0.8272,0.8722,131,21677.0,False,True
+Construction,2,0.8111,0.835,136,21256.0,False,True
+Construction,3,0.941,0.9474,132,24659.0,False,True
+Construction,4,0.9526,0.9496,145,24962.0,False,True
+Construction,5,1.0474,1.0264,137,27448.0,False,True
+Construction,6,1.0736,1.0267,129,28133.0,False,True
+Construction,7,1.1989,1.1359,139,31416.0,False,True
+Construction,8,1.1986,1.1138,139,31410.0,False,True
+Construction,9,1.1976,1.1,140,31383.0,False,True
+Construction,10,1.0465,1.1482,135,27423.0,False,True
+Construction,11,0.932,1.0189,136,24423.0,False,True
+Construction,12,0.7735,0.826,132,20269.0,False,True
+Consumer products,1,0.946,1.0613,28,457.0,True,True
+Consumer products,2,0.5817,0.5795,26,281.0,True,True
+Consumer products,3,1.0247,1.0139,28,495.0,True,True
+Consumer products,4,1.2089,1.2918,34,584.0,True,True
+Consumer products,5,1.1675,1.1492,34,564.0,True,True
+Consumer products,6,0.9874,0.897,32,477.0,True,True
+Consumer products,7,0.9978,0.9216,24,482.0,True,True
+Consumer products,8,1.3145,1.1596,34,635.0,True,True
+Consumer products,9,1.1033,0.9308,34,533.0,True,True
+Consumer products,10,0.9895,1.1767,33,478.0,True,True
+Consumer products,11,0.8197,0.9278,26,396.0,True,True
+Consumer products,12,0.8591,0.8907,29,415.0,True,True
+Cotton,1,0.6187,0.0,2,109.0,True,False
+Cotton,2,0.2952,0.0,3,52.0,True,False
+Cotton,3,0.8231,12.0,5,145.0,True,False
+Cotton,4,2.0946,0.0,5,369.0,True,False
+Cotton,5,0.6755,0.0,5,119.0,True,False
+Cotton,6,0.948,0.0,5,167.0,True,False
+Cotton,7,1.7654,0.0,8,311.0,True,False
+Cotton,8,1.0558,0.0,8,186.0,True,False
+Cotton,9,1.4361,0.0,6,253.0,True,False
+Cotton,10,0.3917,0.0,4,69.0,True,False
+Cotton,11,1.0388,0.0,4,183.0,True,False
+Cotton,12,0.8571,0.0,5,151.0,True,False
+Cranes,1,0.9153,0.9169,4,434.0,True,False
+Cranes,2,1.5206,1.5223,6,721.0,True,False
+Cranes,3,0.8562,0.8564,4,406.0,True,False
+Cranes,4,1.162,1.1611,4,551.0,True,False
+Cranes,5,0.8752,0.8735,4,415.0,True,False
+Cranes,6,1.0819,1.0795,5,513.0,True,False
+Cranes,7,1.0882,1.0852,4,516.0,True,False
+Cranes,8,1.0946,1.0935,5,519.0,True,False
+Cranes,9,0.7677,0.7654,4,364.0,True,False
+Cranes,10,0.9575,0.961,5,454.0,True,False
+Cranes,11,1.2401,1.2434,5,588.0,True,False
+Cranes,12,0.4408,0.4417,3,209.0,True,False
+Extraction Up Stream,1,1.0945,1.0544,5,194.0,True,False
+Extraction Up Stream,2,1.3709,1.393,5,243.0,True,False
+Extraction Up Stream,3,1.2468,1.188,4,221.0,True,False
+Extraction Up Stream,4,0.6827,0.6944,5,121.0,True,False
+Extraction Up Stream,5,0.7729,0.8275,4,137.0,True,False
+Extraction Up Stream,6,1.0324,0.9956,6,183.0,True,False
+Extraction Up Stream,7,1.0324,1.0367,4,183.0,True,False
+Extraction Up Stream,8,1.0212,1.1144,5,181.0,True,False
+Extraction Up Stream,9,0.7391,0.8371,5,131.0,True,False
+Extraction Up Stream,10,1.0099,0.9276,5,179.0,True,False
+Extraction Up Stream,11,1.0437,1.0332,6,185.0,True,False
+Extraction Up Stream,12,0.9535,0.8982,6,169.0,True,False
+Fertilizers,1,4.96,5.2402,1,31.0,True,False
+Fertilizers,2,0.0,0.0,0,0.0,True,False
+Fertilizers,3,0.0,0.0,0,0.0,True,False
+Fertilizers,4,0.0,0.0,0,0.0,True,False
+Fertilizers,5,0.0,0.0,0,0.0,True,False
+Fertilizers,6,0.0,0.0,0,0.0,True,False
+Fertilizers,7,0.0,0.0,0,0.0,True,False
+Fertilizers,8,0.0,0.0,0,0.0,True,False
+Fertilizers,9,0.0,0.0,0,0.0,True,False
+Fertilizers,10,4.16,3.8533,1,26.0,True,False
+Fertilizers,11,0.0,0.0,0,0.0,True,False
+Fertilizers,12,2.88,2.9065,1,18.0,True,False
+Fixed Plant,1,1.0314,1.0946,28,4263.0,True,True
+Fixed Plant,2,0.8952,0.9489,28,3700.0,True,True
+Fixed Plant,3,1.014,1.0037,29,4191.0,True,True
+Fixed Plant,4,1.0372,1.0482,30,4287.0,True,True
+Fixed Plant,5,0.9743,0.962,27,4027.0,True,True
+Fixed Plant,6,1.0989,1.0567,30,4542.0,True,True
+Fixed Plant,7,1.1865,1.0977,27,4904.0,True,True
+Fixed Plant,8,1.1149,1.0071,29,4608.0,True,True
+Fixed Plant,9,1.1599,1.0247,29,4794.0,True,True
+Fixed Plant,10,0.9492,1.0656,26,3923.0,True,True
+Fixed Plant,11,0.8531,0.9418,29,3526.0,True,True
+Fixed Plant,12,0.6854,0.749,28,2833.0,True,True
+Food and Beverages,1,1.2023,1.6289,8,207.0,True,False
+Food and Beverages,2,0.7318,0.8803,6,126.0,True,False
+Food and Beverages,3,0.97,1.0259,7,167.0,True,False
+Food and Beverages,4,0.7435,0.8554,8,128.0,True,False
+Food and Beverages,5,0.9235,0.8308,6,159.0,True,False
+Food and Beverages,6,1.0745,0.9864,6,185.0,True,False
+Food and Beverages,7,1.3998,1.1288,8,241.0,True,False
+Food and Beverages,8,1.7425,1.4993,8,300.0,True,False
+Food and Beverages,9,1.8238,1.2354,11,314.0,True,False
+Food and Beverages,10,0.4298,0.6777,9,74.0,True,False
+Food and Beverages,11,0.6331,0.7871,8,109.0,True,False
+Food and Beverages,12,0.3253,0.464,9,56.0,True,False
+Forestry,1,0.48,0.2303,1,18.0,True,False
+Forestry,2,0.7733,0.7835,1,29.0,True,False
+Forestry,3,1.4667,1.9809,1,55.0,True,False
+Forestry,4,1.8667,2.7769,1,70.0,True,False
+Forestry,5,1.1733,1.3339,1,44.0,True,False
+Forestry,6,1.12,0.6415,1,42.0,True,False
+Forestry,7,1.6267,1.4454,1,61.0,True,False
+Forestry,8,0.8267,0.5973,1,31.0,True,False
+Forestry,9,0.0,0.0,0,0.0,True,False
+Forestry,10,0.6133,0.4108,1,23.0,True,False
+Forestry,11,0.64,0.4193,1,24.0,True,False
+Forestry,12,1.4133,1.3802,1,53.0,True,False
+Generators,1,1.1027,1.1227,32,3827.0,False,True
+Generators,2,0.9039,0.9147,30,3137.0,False,True
+Generators,3,0.9848,0.9826,30,3418.0,False,True
+Generators,4,1.0301,1.0283,37,3575.0,False,True
+Generators,5,1.0059,0.9968,35,3491.0,False,True
+Generators,6,0.973,0.9574,32,3377.0,False,True
+Generators,7,1.0857,1.0679,35,3768.0,False,True
+Generators,8,1.0606,1.0412,30,3681.0,False,True
+Generators,9,1.0036,0.9801,31,3483.0,False,True
+Generators,10,1.0128,1.0405,38,3515.0,False,True
+Generators,11,0.9284,0.9475,31,3222.0,False,True
+Generators,12,0.9088,0.9203,29,3154.0,False,True
+Grains,1,0.8571,0.8999,84,13594.0,False,True
+Grains,2,0.9912,1.0347,92,15721.0,False,True
+Grains,3,0.9999,1.0062,91,15859.0,False,True
+Grains,4,1.0612,1.0561,94,16832.0,False,True
+Grains,5,1.145,1.1247,90,18161.0,False,True
+Grains,6,0.9791,0.9461,93,15529.0,False,True
+Grains,7,1.0914,1.0202,94,17311.0,False,True
+Grains,8,1.165,1.0776,91,18478.0,False,True
+Grains,9,1.1442,1.0298,100,18149.0,False,True
+Grains,10,1.0075,1.1127,91,15980.0,False,True
+Grains,11,0.854,0.9416,84,13546.0,False,True
+Grains,12,0.7044,0.7505,89,11173.0,False,True
+Intermodal,1,0.7396,0.7431,2,241.0,True,False
+Intermodal,2,0.8624,0.7768,3,281.0,True,False
+Intermodal,3,0.7488,0.71,4,244.0,True,False
+Intermodal,4,0.6445,0.6307,4,210.0,True,False
+Intermodal,5,1.2215,1.2482,3,398.0,True,False
+Intermodal,6,1.0619,1.108,2,346.0,True,False
+Intermodal,7,1.2184,1.2547,2,397.0,True,False
+Intermodal,8,1.2399,1.3707,3,404.0,True,False
+Intermodal,9,0.9176,0.9629,2,299.0,True,False
+Intermodal,10,1.2859,1.1776,4,419.0,True,False
+Intermodal,11,1.4026,1.3734,4,457.0,True,False
+Intermodal,12,0.6568,0.6439,4,214.0,True,False
+Lubricants,1,1.0784,1.0994,51,16451.0,False,True
+Lubricants,2,1.1783,1.1869,58,17975.0,False,True
+Lubricants,3,1.2668,1.2655,54,19324.0,False,True
+Lubricants,4,1.0324,1.0948,55,15749.0,False,True
+Lubricants,5,1.0742,1.085,62,16386.0,False,True
+Lubricants,6,0.8742,0.8499,63,13336.0,False,True
+Lubricants,7,1.0071,0.9643,54,15363.0,False,True
+Lubricants,8,0.9408,0.8819,60,14352.0,False,True
+Lubricants,9,0.9612,0.8777,62,14663.0,False,True
+Lubricants,10,0.9306,0.9809,57,14196.0,False,True
+Lubricants,11,0.8034,0.845,54,12256.0,False,True
+Lubricants,12,0.8524,0.8688,50,13003.0,False,True
+Maritime and Waterway,1,0.8411,0.8615,28,1247.0,False,True
+Maritime and Waterway,2,0.8761,0.8995,25,1299.0,False,True
+Maritime and Waterway,3,1.1634,1.1908,28,1725.0,False,True
+Maritime and Waterway,4,1.0198,1.0335,29,1512.0,False,True
+Maritime and Waterway,5,1.0488,1.0268,29,1555.0,False,True
+Maritime and Waterway,6,1.0812,1.0298,28,1603.0,False,True
+Maritime and Waterway,7,1.0791,1.0301,31,1600.0,False,True
+Maritime and Waterway,8,1.0825,1.0158,29,1605.0,False,True
+Maritime and Waterway,9,1.1614,1.0784,34,1722.0,False,True
+Maritime and Waterway,10,0.9719,1.0671,27,1441.0,False,True
+Maritime and Waterway,11,0.9227,0.9823,28,1368.0,False,True
+Maritime and Waterway,12,0.752,0.7843,27,1115.0,False,True
+Mid Stream,1,1.1103,1.1153,7,266.0,True,False
+Mid Stream,2,1.3649,1.3699,7,327.0,True,False
+Mid Stream,3,0.9976,0.9952,7,239.0,True,False
+Mid Stream,4,0.6219,0.6245,5,149.0,True,False
+Mid Stream,5,0.8348,0.84,6,200.0,True,False
+Mid Stream,6,0.672,0.6637,7,161.0,True,False
+Mid Stream,7,1.3023,1.295,6,312.0,True,False
+Mid Stream,8,1.0226,1.0188,8,245.0,True,False
+Mid Stream,9,1.223,1.2102,6,293.0,True,False
+Mid Stream,10,0.8139,0.8207,9,195.0,True,False
+Mid Stream,11,1.0226,1.0277,6,245.0,True,False
+Mid Stream,12,1.0143,1.0192,5,243.0,True,False
+Mining,1,0.0,0.0,0,0.0,True,False
+Mining,2,1.0435,1.1766,1,4.0,True,False
+Mining,3,2.6087,2.7929,1,10.0,True,False
+Mining,4,2.087,2.1269,1,8.0,True,False
+Mining,5,4.6957,4.5658,1,18.0,True,False
+Mining,6,0.0,0.0,0,0.0,True,False
+Mining,7,0.0,0.0,0,0.0,True,False
+Mining,8,1.5652,1.3377,1,6.0,True,False
+Mining,9,0.0,0.0,0,0.0,True,False
+Mining,10,0.0,0.0,0,0.0,True,False
+Mining,11,0.0,0.0,0,0.0,True,False
+Mining,12,0.0,0.0,0,0.0,True,False
+Mobile,1,0.9536,0.9878,66,25421.0,False,True
+Mobile,2,0.9037,0.923,62,24091.0,False,True
+Mobile,3,1.019,1.0188,62,27164.0,False,True
+Mobile,4,1.0528,1.0443,66,28066.0,False,True
+Mobile,5,1.076,1.0536,60,28684.0,False,True
+Mobile,6,0.9958,0.963,64,26546.0,False,True
+Mobile,7,1.0688,1.0224,64,28492.0,False,True
+Mobile,8,1.0431,0.9908,69,27807.0,False,True
+Mobile,9,1.0413,0.9717,66,27760.0,False,True
+Mobile,10,0.9848,1.0602,61,26253.0,False,True
+Mobile,11,0.9388,0.9983,62,25028.0,False,True
+Mobile,12,0.9225,0.9661,57,24592.0,False,True
+Personal,1,0.9905,1.0051,13,602.0,False,True
+Personal,2,1.0136,1.0207,17,616.0,False,True
+Personal,3,0.8721,0.8751,15,530.0,False,True
+Personal,4,0.8194,0.8265,16,498.0,False,True
+Personal,5,0.9856,0.9807,16,599.0,False,True
+Personal,6,0.7931,0.7862,16,482.0,False,True
+Personal,7,1.1715,1.1591,23,712.0,False,True
+Personal,8,1.3114,1.2837,20,797.0,False,True
+Personal,9,1.1123,1.0843,19,676.0,False,True
+Personal,10,0.9494,0.964,19,577.0,False,True
+Personal,11,1.0448,1.0623,18,635.0,False,True
+Personal,12,0.9362,0.9524,14,569.0,False,True
+Power Plants,1,0.9425,0.9444,45,3054.0,False,True
+Power Plants,2,0.9608,0.9622,59,3113.0,False,True
+Power Plants,3,1.1296,1.1297,55,3660.0,False,True
+Power Plants,4,1.2833,1.283,55,4158.0,False,True
+Power Plants,5,1.4521,1.4503,54,4705.0,False,True
+Power Plants,6,1.1314,1.1281,48,3666.0,False,True
+Power Plants,7,0.8154,0.814,54,2642.0,False,True
+Power Plants,8,0.9833,0.9805,51,3186.0,False,True
+Power Plants,9,0.858,0.8552,44,2780.0,False,True
+Power Plants,10,0.9179,0.9212,49,2974.0,False,True
+Power Plants,11,0.8234,0.8268,43,2668.0,False,True
+Power Plants,12,0.7024,0.7046,45,2276.0,False,True
+Preparation,1,0.7892,0.8151,33,2878.0,False,True
+Preparation,2,0.8512,0.865,27,3104.0,False,True
+Preparation,3,0.8602,0.8549,30,3137.0,False,True
+Preparation,4,0.9875,0.9879,32,3601.0,False,True
+Preparation,5,1.1482,1.1306,32,4187.0,False,True
+Preparation,6,1.0028,0.9772,29,3657.0,False,True
+Preparation,7,1.1013,1.068,37,4016.0,False,True
+Preparation,8,1.109,1.0672,33,4044.0,False,True
+Preparation,9,1.0736,1.0158,33,3915.0,False,True
+Preparation,10,1.2384,1.2948,29,4516.0,False,True
+Preparation,11,1.1062,1.157,28,4034.0,False,True
+Preparation,12,0.7324,0.7665,28,2671.0,False,True
+Pulp and Paper,1,0.8657,0.8721,9,537.0,False,False
+Pulp and Paper,2,0.8076,0.8114,9,501.0,False,False
+Pulp and Paper,3,0.9334,0.9326,11,579.0,False,False
+Pulp and Paper,4,0.9205,0.9175,11,571.0,False,False
+Pulp and Paper,5,0.9366,0.9358,10,581.0,False,False
+Pulp and Paper,6,0.7012,0.6957,9,435.0,False,False
+Pulp and Paper,7,1.2123,1.2039,10,752.0,False,False
+Pulp and Paper,8,1.1945,1.1807,9,741.0,False,False
+Pulp and Paper,9,1.0204,1.0084,10,633.0,False,False
+Pulp and Paper,10,1.1913,1.2003,11,739.0,False,False
+Pulp and Paper,11,1.2687,1.2861,10,787.0,False,False
+Pulp and Paper,12,0.9479,0.9554,9,588.0,False,False
+Railway,1,0.8516,0.8922,17,9415.0,False,True
+Railway,2,0.9149,0.9523,17,10115.0,False,True
+Railway,3,1.0187,1.0421,16,11263.0,False,True
+Railway,4,1.029,1.0332,15,11377.0,False,True
+Railway,5,1.0087,0.9817,15,11152.0,False,True
+Railway,6,1.0338,0.9751,17,11429.0,False,True
+Railway,7,1.1469,1.0733,16,12680.0,False,True
+Railway,8,1.116,1.03,15,12338.0,False,True
+Railway,9,1.1023,1.0097,17,12187.0,False,True
+Railway,10,0.9807,1.0799,17,10843.0,False,True
+Railway,11,0.9254,1.0042,16,10231.0,False,True
+Railway,12,0.8719,0.9262,16,9640.0,False,True
+Road,1,1.013,1.039,53,3958.0,False,True
+Road,2,0.9298,0.9556,51,3633.0,False,True
+Road,3,0.971,0.9811,54,3794.0,False,True
+Road,4,0.926,0.9206,49,3618.0,False,True
+Road,5,0.9999,0.9889,47,3907.0,False,True
+Road,6,1.0424,1.0176,52,4073.0,False,True
+Road,7,1.1468,1.1128,55,4481.0,False,True
+Road,8,1.0508,1.0132,61,4106.0,False,True
+Road,9,1.1105,1.061,59,4339.0,False,True
+Road,10,0.984,1.0267,48,3845.0,False,True
+Road,11,0.9101,0.9416,49,3556.0,False,True
+Road,12,0.9157,0.942,44,3578.0,False,True
+Services and Consulting,1,0.898,0.7738,2,22.0,True,False
+Services and Consulting,2,1.9184,2.0367,1,47.0,True,False
+Services and Consulting,3,0.7755,0.7799,1,19.0,True,False
+Services and Consulting,4,1.4286,1.4744,3,35.0,True,False
+Services and Consulting,5,1.6327,1.2183,2,40.0,True,False
+Services and Consulting,6,1.551,2.074,2,38.0,True,False
+Services and Consulting,7,1.8776,2.1377,1,46.0,True,False
+Services and Consulting,8,0.6122,0.4312,1,15.0,True,False
+Services and Consulting,9,0.7755,0.5806,6,19.0,True,False
+Services and Consulting,10,0.0,0.0,0,0.0,True,False
+Services and Consulting,11,0.2857,0.242,1,7.0,True,False
+Services and Consulting,12,0.2449,0.2513,1,6.0,True,False
+Steel,1,0.8603,0.8525,15,945.0,False,True
+Steel,2,0.8895,0.8858,11,977.0,False,True
+Steel,3,0.793,0.7912,15,871.0,False,True
+Steel,4,1.2063,1.2042,14,1325.0,False,True
+Steel,5,0.965,0.9672,15,1060.0,False,True
+Steel,6,1.1289,1.1366,21,1240.0,False,True
+Steel,7,1.1298,1.1394,20,1241.0,False,True
+Steel,8,1.0806,1.0908,16,1187.0,False,True
+Steel,9,1.1644,1.1775,19,1279.0,False,True
+Steel,10,1.0861,1.074,15,1193.0,False,True
+Steel,11,0.8949,0.8856,13,983.0,False,True
+Steel,12,0.8012,0.7951,7,880.0,False,True
+Sugar cane,1,0.4261,0.4102,122,30667.0,True,True
+Sugar cane,2,0.4433,0.432,127,31906.0,True,True
+Sugar cane,3,0.5579,0.551,126,40156.0,True,True
+Sugar cane,4,0.8644,0.8603,133,62212.0,True,True
+Sugar cane,5,1.3473,1.3633,137,96970.0,True,True
+Sugar cane,6,1.3103,1.3646,137,94303.0,True,True
+Sugar cane,7,1.3499,1.417,144,97154.0,True,True
+Sugar cane,8,1.2932,1.3856,142,93072.0,True,True
+Sugar cane,9,1.1833,1.2934,142,85162.0,True,True
+Sugar cane,10,1.4712,1.3295,146,105886.0,True,True
+Sugar cane,11,1.1526,1.0375,141,82957.0,True,True
+Sugar cane,12,0.6005,0.5554,127,43222.0,True,True
+Transformers,1,1.3984,1.4388,5,172.0,True,False
+Transformers,2,0.4715,0.3702,2,58.0,True,False
+Transformers,3,0.4634,0.3451,2,57.0,True,False
+Transformers,4,0.4634,0.3586,3,57.0,True,False
+Transformers,5,1.4065,1.2129,4,173.0,True,False
+Transformers,6,0.8455,0.6203,3,104.0,True,False
+Transformers,7,0.7073,0.6412,4,87.0,True,False
+Transformers,8,1.6504,1.601,4,203.0,True,False
+Transformers,9,1.7642,1.857,1,217.0,True,False
+Transformers,10,1.0488,1.5692,4,129.0,True,False
+Transformers,11,0.878,1.0215,4,108.0,True,False
+Transformers,12,0.9024,0.9641,1,111.0,True,False
+sem_segmento,1,0.9208,0.9151,530,36837.0,False,True
+sem_segmento,2,0.8727,0.8694,548,34914.0,False,True
+sem_segmento,3,0.9875,0.9871,565,39505.0,False,True
+sem_segmento,4,0.9573,0.958,581,38297.0,False,True
+sem_segmento,5,1.0291,1.0316,565,41170.0,False,True
+sem_segmento,6,1.0448,1.0507,558,41798.0,False,True
+sem_segmento,7,1.0972,1.1052,585,43892.0,False,True
+sem_segmento,8,1.035,1.0445,594,41407.0,False,True
+sem_segmento,9,1.0258,1.0385,585,41037.0,False,True
+sem_segmento,10,1.0762,1.0645,543,43054.0,False,True
+sem_segmento,11,1.0557,1.0447,557,42235.0,False,True
+sem_segmento,12,0.8979,0.8909,513,35919.0,False,True
