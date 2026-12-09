@@ -179,10 +179,18 @@ CATALOGO: tuple[Medida, ...] = (
     Medida("Receita 12m por classe", "Classes de cliente", _R, "vendas"),
     Medida("Clientes por classe", "Classes de cliente", _N, "vendas"),
     Medida("% da receita 12m", "Classes de cliente", _P, "vendas"),
+    # T143 (37 R2): só no Python (o semântico está congelado, D40); `SO_PYTHON` tira estas da conferência com o DAX
+    Medida("Aderência hierárquica", "Aderência", _P, "consumo"),
+    Medida("Compartimentos cadastrados", "Aderência", _N, "consumo"),
+    Medida("Compartimentos coletados", "Aderência", _N, "consumo"),
+    Medida("Equipamentos com corte parcial", "Aderência", _N, "consumo"),
+    Medida("Equipamentos parados (aderência)", "Aderência", _N, "consumo"),
     Medida("WAPE do faturamento (backtest)", "Backtest", _P, "vendas"),
     Medida("Viés do faturamento (backtest)", "Backtest", _P, "vendas"),
     Medida("Cobertura p10-p90 do faturamento (backtest)", "Backtest", _P, "vendas"),
 )
+SO_PYTHON = ("Aderência hierárquica", "Compartimentos cadastrados", "Compartimentos coletados",
+             "Equipamentos com corte parcial", "Equipamentos parados (aderência)")
 _POR_NOME = {m.nome: m for m in CATALOGO}
 
 
@@ -346,6 +354,27 @@ def _mix(L: _Linhas, mx: pd.DataFrame) -> None:
         L.add("Clientes no laboratório", recorte, v, g["cliente_id"].nunique() or np.nan)
 
 
+def _aderencia(L: _Linhas, ad: pd.DataFrame) -> None:
+    """Aderência hierárquica (T143): uma linha da tabela vira um recorte (geral = total; cliente, família, compartimento).
+    A razão é recalculada da soma dos compartimentos, não da média das linhas."""
+    if not len(ad):
+        return
+    for _, r in ad.iterrows():
+        if r["nivel"] == "geral":
+            recorte, v = "total", TODOS
+        elif r["nivel"] == "cliente":
+            recorte, v = "cliente", r["entidade_id"]
+        elif r["nivel"] == "familia":
+            recorte, v = "familia", r["familia"] if r["entidade_id"] == TODOS else f"{r['entidade_id']} | {r['familia']}"
+        else:
+            recorte, v = "compartimento", r["tipo_compartimento"]
+        L.add("Aderência hierárquica", recorte, v, dividir(r["compartimentos_coletados"], r["compartimentos_cadastrados"]))
+        L.add("Compartimentos cadastrados", recorte, v, r["compartimentos_cadastrados"])
+        L.add("Compartimentos coletados", recorte, v, r["compartimentos_coletados"])
+        L.add("Equipamentos com corte parcial", recorte, v, r["equipamentos_parciais"] or np.nan)
+        L.add("Equipamentos parados (aderência)", recorte, v, r["equipamentos_parados"] or np.nan)
+
+
 def consumo(t: dict) -> pd.DataFrame:
     """Medidas do KPI 1 (rodada mensal) a partir das saídas de consumo: forecast_consumo, pct_achieved, alertas,
     backtest_metricas, resumo_cliente, mix_laboratorio (as ausentes ficam sem linhas)."""
@@ -359,6 +388,7 @@ def consumo(t: dict) -> pd.DataFrame:
     L.add("Cobertura declarada", "total", TODOS, COBERTURA_DECLARADA)
     _resumo(L, _ultima(t.get("resumo_cliente")))
     _mix(L, _ultima(t.get("mix_laboratorio")))
+    _aderencia(L, _ultima(t.get("aderencia_hierarquica")))
     corte = _data(fc) if len(fc) else _data(_ultima(t.get("resumo_cliente")))
     return L.frame("consumo", data_corte=corte)
 

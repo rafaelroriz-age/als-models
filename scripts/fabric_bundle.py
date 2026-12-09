@@ -34,6 +34,7 @@ NB53 = RAIZ / "notebooks/relatorio/auditoria_saidas.py"
 NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
 NB_SPE = RAIZ / "notebooks/50_dev/als_59_sem_primeiro_envio.py"
 NB_SEGMENTO = RAIZ / "notebooks/50_dev/als_58_alinhamento_segmento.py"
+NB_ADERENCIA = RAIZ / "notebooks/50_dev/als_60_aderencia_hierarquica.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -341,6 +342,16 @@ def construir_alinhamento_segmento() -> dict:
            "`Files/als_oilmodel/saida/segmento_alinhamento/`; nenhuma tabela.")
     return construir_simples(NB_SEGMENTO, ["src.pipeline.segmento_alinhamento", "src.pipeline.dev",
                                            "src.pipeline.fabric"], doc)
+
+
+def construir_aderencia() -> dict:
+    """Notebook `als_60_aderencia_hierarquica` (T143): compartimentos coletados ÷ cadastrados, piloto por volume."""
+    doc = ("# als_60_aderencia_hierarquica\n\nPiloto de aderência hierárquica (T143, docs_fabric/37 R2): "
+           "compartimentos coletados nos 12 meses ÷ compartimentos ativos do cadastro do S360, no geral, por família, "
+           "por tipo de compartimento e nos 10 clientes de maior volume. Só leitura; grava só arquivos em "
+           "`Files/als_oilmodel/saida/aderencia/`; nenhuma tabela (a `als_fc_aderencia_hierarquica` entra na Gold na T152).")
+    return construir_simples(NB_ADERENCIA, ["src.features.aderencia", "src.pipeline.dev", "src.pipeline.fabric",
+                                            "src.serving.contrato"], doc)
 
 
 def publicar(nb: dict, workspace: str | None, lakehouse: str, pasta: str) -> None:

@@ -181,7 +181,8 @@ def main(argv: list[str] | None = None) -> dict[str, list]:
               "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente,
               "als_kpi_registro_cenario": fabric_bundle.construir_registro_cenario,
               "als_kpi_sem_primeiro_envio": fabric_bundle.construir_sem_primeiro_envio,
-              "als_58_alinhamento_segmento": fabric_bundle.construir_alinhamento_segmento}
+              "als_58_alinhamento_segmento": fabric_bundle.construir_alinhamento_segmento,
+              "als_60_aderencia_hierarquica": fabric_bundle.construir_aderencia}
     if a.todos:
         pacotes.update(extras)
     else:   # pacote antigo esquecido na pasta confunde a colagem: só ficam os 3 da operação
