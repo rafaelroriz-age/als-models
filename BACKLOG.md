@@ -2260,7 +2260,7 @@ Tarefa T155 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §1 e §4, src/feature
 ```
 
 ### T156 · Sazonalidade por segmento no consumo real, cruzada com os meses de uso da Calculadora (insumo da T141)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** T148
 - **Ambiente:** offline
