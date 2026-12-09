@@ -2,7 +2,7 @@
 
 > Gerado por `python scripts/run_backlog.py status` a partir do [BACKLOG.md](BACKLOG.md). Não edite à mão.
 
-Atualizado em 09/12/2026 10:05 · **136/155 concluídas** · 5 em andamento · 7 a fazer · 7 bloqueadas
+Atualizado em 09/12/2026 10:38 · **141/155 concluídas** · 2 em andamento · 5 a fazer · 7 bloqueadas
 
 ## Próximo lote (pode rodar em paralelo)
 
@@ -30,11 +30,8 @@ Atualizado em 09/12/2026 10:05 · **136/155 concluídas** · 5 em andamento · 7
 - backlog-GT183: ?
 - backlog-GT184: ?
 - backlog-T49: ?
-- backlog-T50: busy
-- backlog-T157: idle
-- backlog-T155: idle
-- backlog-T62: idle
-- backlog-T143: idle
+- backlog-T144: idle
+- backlog-T150: busy
 
 ## Bloco A — Acesso e Fase 0 (dados reais) (6/6)
 
@@ -118,13 +115,13 @@ Atualizado em 09/12/2026 10:05 · **136/155 concluídas** · 5 em andamento · 7
 | ✅ | **T46** Potencial com família de equipamento e critério validado com o negócio | @especialista-dados | humano | media | T47 |
 | ✅ | **T47** Rodar o pipeline mensal com o modelo escolhido e conferir as metas | @engenheiro-software | humano | baixa | T41 |
 
-## Bloco H — Checklist do Caio, laboratórios fora do Brasil e `sem_segmento` (8/10)
+## Bloco H — Checklist do Caio, laboratórios fora do Brasil e `sem_segmento` (9/10)
 
 | | Tarefa | Papel | Ambiente | Dificuldade | Depende |
 |---|---|---|---|---|---|
 | ✅ | **T48** Investigar o `sem_segmento` na base local (funil de causas) | @especialista-dados | offline | media | — |
 | ✅ | **T49** Diagnóstico de segmento no Fabric (campos candidatos e cruzamento com laboratório) | @analista-dados | humano | media | T48 |
-| 🔄 | **T50** Segmento final com origem (`segmento_origem`) e efeito medido | @especialista-dados | offline | alta | T48, T49 |
+| ✅ | **T50** Segmento final com origem (`segmento_origem`) e efeito medido | @especialista-dados | offline | alta | T48, T49 |
 | ✅ | **T51** Lista dos maiores clientes sem segmento e pauta com o negócio | @gestor-projetos | humano | baixa | T48 |
 | ✅ | **T52** Mapear os laboratórios e os países | @analista-dados | humano | media | T40 |
 | ✅ | **T53** Campos de laboratório e país nas saídas, no relatório e no semântico | @engenheiro-software | offline | alta | T52 |
@@ -133,7 +130,7 @@ Atualizado em 09/12/2026 10:05 · **136/155 concluídas** · 5 em andamento · 7
 | ✅ | **T56** Gravar as saídas como tabelas Gold Delta `als_fc_*` (D27) | @engenheiro-software | offline | media | T71 |
 | ✅ | **T57** Guia didático para o time e caixa "Como ler" no relatório | @organizador | offline | baixa | — |
 
-## Bloco I — KPI 2 e operação no plano reformulado (4/5)
+## Bloco I — KPI 2 e operação no plano reformulado (5/5)
 
 | | Tarefa | Papel | Ambiente | Dificuldade | Depende |
 |---|---|---|---|---|---|
@@ -141,7 +138,7 @@ Atualizado em 09/12/2026 10:05 · **136/155 concluídas** · 5 em andamento · 7
 | ✅ | **T59** Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2 | @cientista-dados | humano | media | T58 |
 | ✅ | **T60** Forecast de faturamento mensal por componente (`forecast_vendas`) | @cientista-dados | offline | alta | T59 |
 | ✅ | **T61** Rotina mensal de operação e agendamento com o Caio | @gestor-projetos | humano | baixa | T47 |
-| 🔄 | **T62** Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12) | @engenheiro-software | offline | media | T91 |
+| ✅ | **T62** Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12) | @engenheiro-software | offline | media | T91 |
 
 ## Bloco J — Ajustes do modelo depois da Rodada 2 (5/6)
 
@@ -224,7 +221,7 @@ Atualizado em 09/12/2026 10:05 · **136/155 concluídas** · 5 em andamento · 7
 | ✅ | **T124** Texto dos fatores de churn sem "fator" que reduz o risco | @cientista-dados | offline | baixa | T123 |
 | ✅ | **T125** Consumo: aviso de sazonalidade e "recorrente" com o universo explícito | @cientista-dados | offline | baixa | T107, T120 |
 
-## Bloco N — Auditoria da rodada de 01/12 19:49 (`data/resultados/resultados_0112_1949`) (19/21)
+## Bloco N — Auditoria da rodada de 01/12 19:49 (`data/resultados/resultados_0112_1949`) (20/21)
 
 | | Tarefa | Papel | Ambiente | Dificuldade | Depende |
 |---|---|---|---|---|---|
@@ -245,23 +242,23 @@ Atualizado em 09/12/2026 10:05 · **136/155 concluídas** · 5 em andamento · 7
 | ✅ | **T140** Planilha de frequência de coleta da Bianca (Caio solicita) | @analista-dados | humano | média | — |
 | ✅ | **T141** Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade | @especialista-dados | humano | média | T142 |
 | ✅ | **T142** Alinhar setor/segmento Zoho × S360 (Diego) | @analista-dados | offline | alta | — |
-| 🔄 | **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados) | @especialista-dados | fabric | média | T141 |
-| ⬜ | **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360 | @engenheiro-ia | humano | média | T141, T143 |
+| ✅ | **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados) | @especialista-dados | fabric | média | T141 |
+| 🔄 | **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360 | @engenheiro-ia | humano | média | T141, T143 |
 | ✅ | **T145** Onboarding de clientes que compraram e não enviaram (Max) | @gestor-projetos | offline | alta | — |
 | ✅ | **T146** Célula do manifesto (T131) falhando no `als_kpi_mensal` do Fabric | @engenheiro-software | offline | baixa | — |
 
-## Bloco O — Calculadora v9 da Bianca (05/12/2026) (3/11)
+## Bloco O — Calculadora v9 da Bianca (05/12/2026) (5/11)
 
 | | Tarefa | Papel | Ambiente | Dificuldade | Depende |
 |---|---|---|---|---|---|
 | ✅ | **T147** Calculadora v9: ler, regenerar os specs e travar a diferença contra a v8 | @analista-dados | offline | baixa | — |
 | ✅ | **T148** Frequência de coleta e meses de uso por família, em tabela de apoio para o churn (insumo da T141) | @especialista-dados | offline | média | T147 |
 | ✅ | **T149** Potencial: medir o efeito da v9 (−19,5% no total) antes de mudar qualquer número | @cientista-dados | offline | média | T147 |
-| ⬜ | **T150** Mensagem curta à Bianca e ao Caio sobre a Calculadora v9 (rascunho; não enviar) | @gestor-projetos | humano | baixa | T155 |
+| 🔄 | **T150** Mensagem curta à Bianca e ao Caio sobre a Calculadora v9 (rascunho; não enviar) | @gestor-projetos | humano | baixa | T155 |
 | ⬜ | **T151** Consumo: churn por segmento nos relatórios técnico e executivo | @cientista-dados | offline | média | — |
 | ⬜ | **T152** Consumo: churn por equipamento/família/compartimento nos relatórios | @especialista-dados | fabric | alta | T141, T143, T154 |
 | ⬜ | **T153** Frequência real de coleta no S360: horas de troca por tipo de compartimento e família (notebook `als_60`) | @analista-dados | fabric | média | — |
 | ⬜ | **T154** De-para da família da Calculadora com `familia_equipamento_id` do S360 | @especialista-dados | offline | média | T153 |
-| 🔄 | **T155** Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira | @analista-dados | offline | baixa | — |
+| ✅ | **T155** Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira | @analista-dados | offline | baixa | — |
 | ⬜ | **T156** Sazonalidade por segmento no consumo real, cruzada com os meses de uso da Calculadora (insumo da T141) | @especialista-dados | offline | média | T148 |
-| 🔄 | **T157** Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint) | @engenheiro-software | offline | média | — |
+| ✅ | **T157** Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint) | @engenheiro-software | offline | média | — |
