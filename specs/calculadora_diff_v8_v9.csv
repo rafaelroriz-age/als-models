@@ -1,0 +1,87 @@
+aba,setor,familia,variante,compartimento,ordem,intervalo_v8,intervalo_v9,motivo
+AGRO-Calc Real base preventiva,Agro,CAMINHÕES,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,CAMINHÕES,com_diesel,TRANSMISSÃO,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,CAMINHÕES CANA,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,CAMINHÕES CANA,com_diesel,TRANSMISSÃO,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,CAMINHÕES CANA,sem_diesel,DIFERENCIAL Dianteiro,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,CAMINHÕES CANA,sem_diesel,DIFERENCIAL Traseiro,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,CAMINHÕES CANA,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,CAMINHÕES CANA,sem_diesel,TRANSMISSÃO,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COLHEDORA DE CANA,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COLHEDORA DE CANA,com_diesel,REDUÇÃO FINAL DIREITA,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COLHEDORA DE CANA,com_diesel,REDUÇÃO FINAL ESQUERDA,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COLHEDORA DE CANA,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COLHEDORA DE CANA,sem_diesel,REDUÇÃO FINAL DIREITA,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COLHEDORA DE CANA,sem_diesel,REDUÇÃO FINAL ESQUERDA,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COLHEITADEIRA,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COLHEITADEIRA,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COTTON PICKER,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COTTON PICKER,com_diesel,TRANSMISSÃO / HIDRÁULICO,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COTTON PICKER,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,COTTON PICKER,sem_diesel,TRANSMISSÃO / HIDRÁULICO,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,MOTO-BOMBA,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,MOTO-BOMBA,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,Manipulador,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,Manipulador,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,PULVERIZADOR,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,PULVERIZADOR,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,TRATOR DE PNEU,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,TRATOR DE PNEU,com_diesel,MOTOR,1,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,TRATOR DE PNEU,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,TRATOR DE PNEU (5000),sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,UTILITÁRIO,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+AGRO-Calc Real base preventiva,Agro,UTILITÁRIO,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,CAMINHÕES,sem_diesel,COMANDOS,0,,,vazio_nas_duas
+CONST-MIN-Calc Real base prevt,Construção/Mineração,CAMINHÕES,sem_diesel,DIESEL,0,,,vazio_nas_duas
+CONST-MIN-Calc Real base prevt,Construção/Mineração,CAMINHÕES,sem_diesel,TRANSMISSÃO,0,,,vazio_nas_duas
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Escavadeira,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Escavadeira,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Motoniveladora,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Motoniveladora,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Motoniveladora com 6WD,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Motoniveladora com 6WD,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,PLATAFORMAS?,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,PLATAFORMAS?,sem_diesel,DIESEL,0,,,vazio_nas_duas
+CONST-MIN-Calc Real base prevt,Construção/Mineração,PLATAFORMAS?,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Pá carregadeira,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Pá carregadeira,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Retroescavadeira,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Retroescavadeira,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Tratores de esteira,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+CONST-MIN-Calc Real base prevt,Construção/Mineração,Tratores de esteira,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FELLER,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FELLER,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,com_diesel,BOOGIE DIANT. DIREITO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,com_diesel,BOOGIE DIANT. ESQUERDO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,com_diesel,BOOGIE TRAS. DIREITO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,com_diesel,BOOGIE TRAS. ESQUERDO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,com_diesel,DIESEL,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,com_diesel,DIFERENCIAL DIANTEIRO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,com_diesel,DIFERENCIAL TRASEIRO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,com_diesel,RADIADOR,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,sem_diesel,BOOGIE DIANT. DIREITO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,sem_diesel,BOOGIE DIANT. ESQUERDO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,sem_diesel,BOOGIE TRAS. DIREITO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,sem_diesel,BOOGIE TRAS. ESQUERDO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,sem_diesel,DIFERENCIAL DIANTEIRO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,sem_diesel,DIFERENCIAL TRASEIRO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,FORWARDER,sem_diesel,RADIADOR,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,BOOGIE DIANT. DIREITO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,BOOGIE DIANT. ESQUERDO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,BOOGIE TRAS. DIREITO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,BOOGIE TRAS. ESQUERDO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,CAIXA DIVISORA DAS BOMBAS,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,DIESEL,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,DIFERENCIAL DIANTEIRO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,DIFERENCIAL TRASEIRO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,com_diesel,RADIADOR,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,sem_diesel,BOOGIE DIANT. DIREITO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,sem_diesel,BOOGIE DIANT. ESQUERDO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,sem_diesel,BOOGIE TRAS. DIREITO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,sem_diesel,BOOGIE TRAS. ESQUERDO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,sem_diesel,CAIXA DIVISORA DAS BOMBAS,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,sem_diesel,DIFERENCIAL DIANTEIRO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,sem_diesel,DIFERENCIAL TRASEIRO,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,HARVESTER,sem_diesel,RADIADOR,0,1250.0,1500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,SKIDDER,com_diesel,MOTOR,0,250.0,500.0,intervalo_mudou
+FLORESTA-Calc Real base prevent,Florestal,SKIDDER,sem_diesel,MOTOR,0,250.0,500.0,intervalo_mudou

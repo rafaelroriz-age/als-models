@@ -180,6 +180,46 @@ def ler_calculadora(path: str | Path, versao: str | None = None) -> tuple[pd.Dat
     return b, c
 
 
+_CHAVE_DIFF = ["aba", "familia", "variante", "compartimento"]
+
+
+def diff_versoes(comps: pd.DataFrame, antiga: str = "v8", nova: str = "v9") -> pd.DataFrame:
+    """Compara o intervalo de cada compartimento entre duas versões da Calculadora (docs_fabric/38 §1).
+
+    Chave: aba + família + variante + compartimento + `ordem`, a posição da ocorrência desse compartimento
+    dentro da chave na ordem do arquivo. A `ordem` separa famílias repetidas na aba (Trator de pneu, Forwarder,
+    Harvester), em que o mesmo MOTOR aparece em mais de um bloco.
+
+    Motivos (só linhas que diferem): `intervalo_mudou`; `vazio_<versao>` (célula vazia numa versão só);
+    `so_<versao>` (compartimento que existe em uma versão e não na outra); `vazio_nas_duas` (sem diferença, marcado
+    para conferir). Iguais não entram."""
+    for v in (antiga, nova):
+        if not (comps["versao"] == v).any():
+            raise ValueError(f"sem compartimentos da versão {v}")
+    lados = {}
+    for v in (antiga, nova):
+        c = comps[comps["versao"] == v].copy()
+        c["ordem"] = c.groupby(_CHAVE_DIFF).cumcount()
+        lados[v] = c[_CHAVE_DIFF + ["ordem", "setor", "intervalo"]].rename(
+            columns={"intervalo": f"intervalo_{v}", "setor": f"setor_{v}"})
+    m = lados[antiga].merge(lados[nova], on=_CHAVE_DIFF + ["ordem"], how="outer", indicator=True)
+    m["setor"] = m[f"setor_{antiga}"].fillna(m[f"setor_{nova}"])
+    a, n = m[f"intervalo_{antiga}"], m[f"intervalo_{nova}"]
+    motivo = pd.Series(None, index=m.index, dtype=object)
+    motivo[m["_merge"] == "left_only"] = f"so_{antiga}"
+    motivo[m["_merge"] == "right_only"] = f"so_{nova}"
+    ambos = m["_merge"] == "both"
+    motivo[ambos & a.isna() & n.notna()] = f"vazio_{antiga}"
+    motivo[ambos & a.notna() & n.isna()] = f"vazio_{nova}"
+    motivo[ambos & a.notna() & n.notna() & (a != n)] = "intervalo_mudou"
+    m["motivo"] = motivo
+    # vazio nas duas versões: não mudou, mas é célula a verificar (marcada, não some do arquivo)
+    m.loc[ambos & a.isna() & n.isna(), "motivo"] = "vazio_nas_duas"
+    saida = m[m["motivo"].notna()][["aba", "setor", "familia", "variante", "compartimento", "ordem",
+                                    f"intervalo_{antiga}", f"intervalo_{nova}", "motivo"]]
+    return saida.sort_values(["aba", "familia", "variante", "ordem", "compartimento"], kind="stable").reset_index(drop=True)
+
+
 def frequencia_coleta(blocos: pd.DataFrame, comps: pd.DataFrame, versao: str | None = None) -> pd.DataFrame:
     """Uma linha por compartimento de cada bloco (família × detalhe × variante): intervalo, coletas/ano por máquina,
     uso anual (h ou km), meses de uso e nº de compartimentos cadastrados (denominador da aderência, 37 R2).

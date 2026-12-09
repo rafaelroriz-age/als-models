@@ -238,3 +238,87 @@ def test_frequencia_caminhao_sem_km_infere_unidade_pelo_intervalo():
     f = frequencia_coleta(b, c)
     cam = f[f["familia"] == "CAMINHAO"].iloc[0]
     assert cam["unidade"] == "km" and cam["sem_uso_informado"] and cam["coletas_ano"] == 0
+
+
+# --- T155: diff v8 × v9 por compartimento (docs_fabric/38 §1) ---
+
+def _comps_diff(linhas: list[tuple]) -> pd.DataFrame:
+    """linhas: (versao, aba, familia, variante, compartimento, intervalo)."""
+    return pd.DataFrame([dict(versao=v, aba=a, setor="Agro", familia=f, variante=var, linha=1,
+                              compartimento=c, intervalo=i, coletas_planilha=None, coletas_python=None)
+                         for v, a, f, var, c, i in linhas])
+
+
+def test_diff_alinha_familia_repetida_pela_ordem():
+    from src.features.calculadora import diff_versoes
+    # TRATOR de pneu aparece duas vezes na aba, com MOTOR em cada bloco: o 2º MOTOR da v8 vai com o 2º da v9
+    comps = _comps_diff([
+        ("v8", "A", "TRATOR", "sem_diesel", "MOTOR", 250.0),
+        ("v8", "A", "TRATOR", "sem_diesel", "MOTOR", 250.0),
+        ("v9", "A", "TRATOR", "sem_diesel", "MOTOR", 500.0),
+        ("v9", "A", "TRATOR", "sem_diesel", "MOTOR", 250.0),
+    ])
+    d = diff_versoes(comps)
+    assert d["ordem"].tolist() == [0]
+    assert d["intervalo_v8"].tolist() == [250.0] and d["intervalo_v9"].tolist() == [500.0]
+    assert d["motivo"].tolist() == ["intervalo_mudou"]
+
+
+def test_diff_nao_lista_compartimento_igual():
+    from src.features.calculadora import diff_versoes
+    comps = _comps_diff([
+        ("v8", "A", "TRATOR", "sem_diesel", "ARREFECIMENTO", 1000.0),
+        ("v9", "A", "TRATOR", "sem_diesel", "ARREFECIMENTO", 1000.0),
+    ])
+    assert diff_versoes(comps).empty
+
+
+def test_diff_marca_celula_vazia_e_compartimento_so_numa_versao():
+    from src.features.calculadora import diff_versoes
+    comps = _comps_diff([
+        ("v8", "A", "CAMINHAO", "sem_diesel", "DIESEL", None),
+        ("v9", "A", "CAMINHAO", "sem_diesel", "DIESEL", 15000.0),
+        ("v8", "A", "CAMINHAO", "sem_diesel", "COMANDOS", 30000.0),
+        ("v9", "A", "CAMINHAO", "sem_diesel", "TRANSMISSAO", 15000.0),
+        ("v8", "A", "CAMINHAO", "sem_diesel", "PARADO", None),
+        ("v9", "A", "CAMINHAO", "sem_diesel", "PARADO", None),
+    ])
+    d = diff_versoes(comps).set_index("compartimento")["motivo"].to_dict()
+    assert d == {"DIESEL": "vazio_v8", "COMANDOS": "so_v8", "TRANSMISSAO": "so_v9", "PARADO": "vazio_nas_duas"}
+
+
+def test_diff_exige_versoes_presentes():
+    from src.features.calculadora import diff_versoes
+    comps = _comps_diff([("v9", "A", "TRATOR", "sem_diesel", "MOTOR", 500.0)])
+    with pytest.raises(ValueError):
+        diff_versoes(comps)
+
+
+def test_spec_diff_v8_v9_bate_com_a_funcao():
+    from src.features.calculadora import diff_versoes
+    comps = pd.read_csv(RAIZ / "specs" / "calculadora_compartimentos.csv")
+    gravado = pd.read_csv(RAIZ / "specs" / "calculadora_diff_v8_v9.csv")
+    refeito = diff_versoes(comps).reset_index(drop=True)
+    pd.testing.assert_frame_equal(gravado, refeito, check_dtype=False)
+    # números do 38 §1: 4 células vazias nas duas versões (não mudam), o resto é diferença de intervalo
+    assert gravado["motivo"].value_counts().to_dict()["vazio_nas_duas"] == 4
+    assert set(gravado["motivo"]) <= {"intervalo_mudou", "vazio_nas_duas"}
+    # sem diesel (a variante da tabela do 38 §1): 40 linhas, 25 de 250 → 500 h e 15 de 1.250 → 1.500 h
+    mudou = gravado[(gravado["motivo"] == "intervalo_mudou") & (gravado["variante"] == "sem_diesel")]
+    assert len(mudou) == 40
+    assert mudou.groupby("setor").size().to_dict() == {"Agro": 16, "Construção/Mineração": 7, "Florestal": 17}
+    assert mudou[["intervalo_v8", "intervalo_v9"]].value_counts().to_dict() == {(250.0, 500.0): 25, (1250.0, 1500.0): 15}
+
+
+def test_efeito_sem_escavadeira_v8_v9():
+    """docs_fabric/38 §1: sem a Escavadeira (556 máquinas), o sem diesel vai de 2.255 para 1.647 (−27,0%)."""
+    fam = pd.read_csv(RAIZ / "specs" / "calculadora_familias.csv")
+    sd = fam[fam["variante"] == "sem_diesel"]
+    tot = sd.groupby("versao")["amostras_ano_planilha"].sum()
+    esc = sd[sd["familia"] == "Escavadeira"].groupby("versao")["amostras_ano_planilha"].sum()
+    assert (tot["v8"], tot["v9"]) == (14487, 11655)
+    sem8, sem9 = tot["v8"] - esc["v8"], tot["v9"] - esc["v9"]
+    assert (sem8, sem9) == (2255, 1647)
+    assert round(sem9 / sem8 - 1, 3) == -0.270
+    # a Escavadeira responde por 78,5% da queda total (2.832 amostras/ano)
+    assert round((esc["v8"] - esc["v9"]) / (tot["v8"] - tot["v9"]), 3) == 0.785

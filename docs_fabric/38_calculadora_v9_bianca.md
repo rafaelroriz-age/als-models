@@ -6,23 +6,28 @@ Recebida em 05/12/2026 (`Calculadora de amostras v9 - horimetros preventiva - ma
 
 - **Arquivo:** `achar_calculadora()` em `src/features/calculadora.py` escolhe a **versão mais nova** `Calculadora de amostras v*.xlsx` da pasta (`ALS_PASTA_PLANILHAS`; padrão: raiz do repositório). A comparação é pelo **número** da versão (v10 > v9). `ALS_CALCULADORA` (caminho completo) tem prioridade. Duas planilhas da mesma versão na pasta dão erro.
 - **Coluna `versao`:** `ler_calculadora()` põe `v8`/`v9` como primeira coluna de blocos e compartimentos. `specs/calculadora_familias.csv` (50 + 50 blocos) e `specs/calculadora_compartimentos.csv` trazem as duas versões. Regerar: `python notebooks/00_validacao/02_engenharia_reversa_planilhas.py --so-calculadora`.
+- **Testes T155 (08/12/2026, Python da base Anaconda, `ALS_PASTA_DADOS` e `ALS_PASTA_PLANILHAS` no checkout principal):** `python -m pytest`: **875 passed, 4 skipped, 4 failed** em 22 min. Falhas: `test_backlog::test_toca_sem_espaco_dentro_do_caminho` (campo Toca do BACKLOG, fora do escopo da T155), `test_layout_als::test_pagina_padrao_als` e 2 em `test_serving` `[real]`, as mesmas de relatório/Gold já registradas acima. Os testes da Calculadora (28) passam.
+- **Diff v8 × v9 por compartimento (T155, 08/12/2026):** `diff_versoes(comps)` alinha as duas versões por aba + família + variante + compartimento + `ordem` (a ocorrência do compartimento dentro da chave, para famílias repetidas como Trator de pneu, Forwarder e Harvester). Gera `specs/calculadora_diff_v8_v9.csv` (86 linhas: 82 com intervalo diferente e 4 `vazio_nas_duas`). Regerar (raiz do repositório): `python -c "import pandas as pd; from src.features.calculadora import diff_versoes; diff_versoes(pd.read_csv('specs/calculadora_compartimentos.csv')).to_csv('specs/calculadora_diff_v8_v9.csv', index=False, encoding='utf-8')"`. `tests/test_calculadora.py::test_spec_diff_v8_v9_bate_com_a_funcao` confere o arquivo com a função.
 - **Resultado dos testes (08/12/2026, Python da base Anaconda):** `python -m pytest`: **793 passed, 4 skipped, 8 failed** em 16 min. Os 8 que falham (`test_layout_als::test_pagina_padrao_als`, 2 em `test_serving`, 5 em `test_t135_backtest_segmentos`) **já falham no commit base** (`9658c7fc`), sem nenhuma mudança da T147; são de relatório/Gold e ficam para o dono de cada um. Todos os testes da Calculadora passam, com as planilhas reais lidas. A planilha v9 fica fora do git (`*.xlsx` no `.gitignore`); em worktree, `ALS_PASTA_PLANILHAS` aponta para o checkout principal.
 - **Reprodução:** v9 reproduz 48 de 50 blocos (as mesmas 2 divergências da v8, causa no §4 item 4).
 
 ## 1. O que mudou da v8 para a v9
 
-Mesma estrutura: 4 abas (Construção/Mineração, Agro, Florestal e MSC), 50 blocos de família, mesma regra por compartimento: coletas/ano = ⌊horas de uso no ano ÷ intervalo de coleta⌋ × máquinas. **Mudaram só os intervalos e dois parâmetros da Florestal** (194 células de valor diferentes, quase todas efeito dos intervalos):
+Mesma estrutura: 4 abas (Construção/Mineração, Agro, Florestal e MSC), 50 blocos de família, mesma regra por compartimento: coletas/ano = ⌊horas de uso no ano ÷ intervalo de coleta⌋ × máquinas. **Mudaram só os intervalos de coleta e um parâmetro**: os meses de uso do primeiro Forwarder Ponsse (12 → 9, 2 linhas, sem e com diesel). Máquinas, horas e km não mudam em nenhum bloco. A comparação compartimento a compartimento (T155) está em `specs/calculadora_diff_v8_v9.csv`, gerada por `diff_versoes()` (`src/features/calculadora.py`).
 
-> **Correção de 08/12 (T150 refeita, §4 pergunta 1):** a linha de 250 h → 500 h da tabela abaixo vale para o **motor** (e para 6 compartimentos do Agro). Em Construção/Mineração, hidráulico, transmissão e eixos já eram 500 h na v8. A T155 refaz esta tabela por compartimento.
+**Intervalos que mudaram (sem diesel; 40 compartimentos: 25 de 250 → 500 h e 15 de 1.250 → 1.500 h):**
 
-| O que | v8 | v9 |
-|---|---|---|
-| Intervalo de coleta, Construção/Mineração e Agro (motor, hidráulico, transmissão, eixos, reduções etc.) | 250 h | **500 h** |
-| Intervalo de coleta, Florestal (motor Skidder e Feller) | 250 h | **500 h** |
-| Intervalo de coleta, Florestal (diferenciais, boogies, radiador, divisora do Forwarder e Harvester Ponsse) | 1.250 h | **1.500 h** |
-| Meses trabalhados/ano, Florestal (primeiro Forwarder Ponsse) | 12 | **9** |
-| Ticket médio (dealer) e conversão em serviço | R$ 1.950 e 5% | iguais |
-| Regra "3 amostras por compartimento/ano" | 3 | igual (os totais não mudam) |
+| Setor | Compartimentos (famílias) | v8 | v9 | Linhas |
+|---|---|---:|---:|---:|
+| Construção/Mineração | **MOTOR** (Escavadeira, Motoniveladora, Motoniveladora 6WD, Plataformas, Pá carregadeira, Retroescavadeira, Tratores de esteira) | 250 h | **500 h** | 7 |
+| Agro | **MOTOR** (10 famílias: Caminhões cana, Colhedora de cana, Colheitadeira, Cotton picker, Moto-bomba, Manipulador, Pulverizador, Trator de pneu e Trator de pneu 5000, Utilitário) | 250 h | **500 h** | 10 |
+| Agro | Diferenciais, reduções finais e transmissão (Caminhões cana: diferenciais dianteiro e traseiro e transmissão; Colhedora de cana: reduções finais direita e esquerda; Cotton picker: transmissão/hidráulico) | 250 h | **500 h** | 6 |
+| Florestal | **MOTOR** (Feller e Skidder) | 250 h | **500 h** | 2 |
+| Florestal | Boogies, diferenciais, radiador e caixa divisora das bombas (Forwarder: 7 linhas; Harvester Ponsse: 8 linhas) | 1.250 h | **1.500 h** | 15 |
+
+Em Construção/Mineração só o **motor** mudou: hidráulico, transmissão e eixos já eram 500 h na v8 e não aparecem no diff. Com diesel, somam-se 2 linhas de DIESEL (Forwarder e Harvester, 1.250 → 1.500 h): 42 compartimentos com intervalo diferente.
+
+Quatro células de intervalo estão **vazias nas duas versões**, então não mudaram e não são erro de leitura: CAMINHÕES (transmissão, comandos e diesel) e PLATAFORMAS (diesel). Elas aparecem no diff com o motivo `vazio_nas_duas`, para conferência. Os três compartimentos de caminhão já têm 0 coletas digitadas.
 
 Efeito nos totais (amostras/ano **sem** contar o diesel da máquina, e faturamento do dealer = amostras × 5% × R$ 1.950):
 
@@ -34,6 +39,10 @@ Efeito nos totais (amostras/ano **sem** contar o diesel da máquina, e faturamen
 | **Total** | **14.487** | **11.655** | **−19,5%** (R$ 1,41 mi → R$ 1,14 mi) |
 
 Com o diesel: 12.656 (v9). Pela regra de 3 por compartimento: 10.095 + 1.062 + 168 = 11.325, igual à v8 (não depende do intervalo).
+
+**Efeito sem a Escavadeira (T155, travado em `tests/test_calculadora.py::test_efeito_sem_escavadeira_v8_v9`):** a Escavadeira (556 máquinas × 2.000 h/ano) vai de 12.232 para 10.008 amostras/ano sem diesel. Sem ela, o total vai de **2.255 para 1.647 (−27,0%)**. Ela responde por **78,5% da queda** (−2.224 de −2.832). Por isso a queda de −19,5% depende de uma única linha de planilha (§4, pergunta 2).
+
+**Datas dos arquivos (metadados, não o nome):** o nome da v8 diz "out.2022", mas a última gravação dela é de 28/08/2026 (pelo Bahia). A v9 ("maio.2026") foi gravada em 03/12/2026 (Excel Online). Logo, os valores da v8 não estão garantidos como de 2022: a comparação é entre as duas planilhas como estão hoje.
 
 **Efeito colateral do piso (⌊ ⌋):** com intervalo de 500 h, máquina que roda menos que isso por ano deixa de gerar coleta. Agro COLHEITADEIRA (3 máquinas, 300 h/ano) foi de 3 para **0** amostras; Pá carregadeira (500 h) foi de 6 para 5. O resultado "zero" é da regra, não de erro de leitura.
 
@@ -90,7 +99,7 @@ A T150 nasceu com 8 perguntas para a Bianca e o Caio. Antes de enviar qualquer c
 
 | # | Pergunta | Resposta achada | Fonte | O que sobra |
 |---|---|---|---|---|
-| 1 | 250 h → 500 h: nova regra ou cadastro? | O §1 acima **exagerava**. Blocos alinhados, v8 × v9, sem diesel: em Construção/Mineração só o **MOTOR** mudou (7 linhas; hidráulico, transmissão e eixos já eram 500 h na v8); no Agro, MOTOR (10) e 6 linhas (diferenciais, reduções, transmissão); na Florestal, MOTOR (2) e 15 linhas de 1.250 → 1.500 h (bogies, diferenciais, radiador, caixa divisora). Mais 4 linhas com célula vazia numa das versões, a verificar (T155) | `specs/calculadora_compartimentos.csv` | O **porquê** é só da Bianca. Evidência para a conversa: `amostra.horas_oleo` (41% preenchido) e `horimetro_equipado` (58%) dão as horas reais entre coletas por compartimento (T153) |
+| 1 | 250 h → 500 h: nova regra ou cadastro? | Corrigido no §1 (T155, 08/12): o primeiro texto exagerava. Blocos alinhados, v8 × v9, sem diesel: em Construção/Mineração só o **MOTOR** mudou (7 linhas; hidráulico, transmissão e eixos já eram 500 h na v8); no Agro, MOTOR (10) e 6 linhas (diferenciais, reduções, transmissão); na Florestal, MOTOR (2) e 15 linhas de 1.250 → 1.500 h (bogies, diferenciais, radiador, caixa divisora). As 4 células de intervalo vazias estão vazias nas **duas** versões (sem mudança; motivo `vazio_nas_duas` no diff, T155) | `specs/calculadora_compartimentos.csv` | O **porquê** é só da Bianca. Evidência para a conversa: `amostra.horas_oleo` (41% preenchido) e `horimetro_equipado` (58%) dão as horas reais entre coletas por compartimento (T153) |
 | 2 | Escavadeira de 556 máquinas × 2.000 h é frota real? | Os dados não identificam: 20 clientes têm de 540 a 620 equipamentos com coleta em 12 meses. O que pesa: essa **única célula** é 99,6% de Construção/Mineração e **78,5% de toda a queda** (−2.224 de −2.832). **Sem a Escavadeira a queda é −27,0%** (2.255 → 1.647), não −19,5%. A planilha dá 18 amostras por máquina por ano; o real é 5,44 por equipamento ativo (mediana 2; 166.600 equipamentos, 907 mil amostras em 12 meses até set/26) | `calculadora_familias.csv`; `base_equipamento_mes.parquet` | Pergunta à Bianca, agora com o número que pesa. A T153 mede as horas por ano reais |
 | 3 | Células vazias e `#DIV/0!` | Os `#DIV/0!` são só "amostras por mês trabalhado" (Escavadeira sem meses); nenhum total os usa (`C2` soma as colunas de amostras por ano). O que importa é a falta de meses, horas ou km em 70 linhas (§3.1) | fórmulas da aba CONST-MIN | **Regra padrão no código** (meses vazios = 12, contínuo; `sem_uso_informado` nunca vira "não coleta", T156). Pedir à Bianca só as famílias com volume (Escavadeira, caminhões) |
 | 4 | Caminhões em km e 315 × 495 | Causa provada em quatro células da própria planilha (item 4 abaixo) | `test_causa_das_divergencias_agro_v9` | Vira **pedido** de correção, não pergunta |
@@ -114,7 +123,7 @@ Aba **MSC:** tabela simples de parque de máquinas (100 a 1.000) × amostras (12
 
 | Tarefa | O que faz | Ambiente |
 |---|---|---|
-| T155 | Corrige o §1 (só o motor e poucos compartimentos mudaram), gera `specs/calculadora_diff_v8_v9.csv` e trava o efeito sem a Escavadeira (−27,0%) | offline |
+| T155 (feita 08/12) | Corrigiu o §1 (só o motor e poucos compartimentos mudaram), gerou `specs/calculadora_diff_v8_v9.csv` e travou o efeito sem a Escavadeira (−27,0%) | offline |
 | T156 | Índice de sazonalidade por segmento no consumo real, cruzado com os meses de uso da Calculadora; regra para meses vazios (insumo da T141) | offline |
 | T150 | Mensagem curta à Bianca e ao Caio: motor 250 → 500 h, Escavadeira, pedido de correção de 4 células, confirmação da recomendação sobre o Potencial (rascunho; o agente não envia) | humano, depois da T155 |
 | T153 | Notebook `als_60`, somente leitura: horas reais entre coletas e horas por ano por tipo de compartimento e família no S360 | fabric (o Rafael cola e roda) |
