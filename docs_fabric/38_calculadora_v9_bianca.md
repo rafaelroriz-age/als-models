@@ -133,6 +133,18 @@ Aba **MSC:** tabela simples de parque de máquinas (100 a 1.000) × amostras (12
 >
 > Opcional, uma linha: existe outro estudo de frequência além desta planilha?
 
+### 4.1 Medição da frequência real no S360 (T153, 09/12/2026): código pronto, falta rodar no Fabric
+
+Notebook `notebooks/50_dev/als_60_frequencia_real.py` (módulo `src/pipeline/frequencia_real.py`, testes sintéticos em `tests/test_frequencia_real.py`, 11 passam). Só leitura: um SELECT em `bronze_s360` (`amostra` × `compartimento` × `equipamento` × `tipo_compartimento_traducao`), janela de 12 meses antes do corte (`12m`) mais os 36 anteriores (`36m_ant`). Pacote: `python scripts/fabric_colar.py --todos` gera `als_kpi_frequencia_real`; o Rafael cola e roda (docs 17/18) e traz `Files/als_oilmodel/saida/frequencia_real/`. Sem tabela e sem cliente nem equipamento individual nos arquivos.
+
+| Pergunta | Arquivo que responde |
+|---|---|
+| 1 (a prática real é 250 h ou 500 h?) | `horas_oleo_{tipo,familia,tipo_familia}.csv` e `salto_horimetro_*.csv`: `n`, mediana, `q1`, `q3`, `p90`, `perto_250h`, `perto_500h` (perto = ±10%: 225–275 h e 450–550 h) |
+| 2 (Escavadeira de 2.000 h/ano e 70 linhas sem uso) | `horas_ano_familia.csv`: Δ horímetro ÷ Δ dias × 365 por equipamento (≥ 2 leituras, ≥ 90 dias, Δ > 0), mediana e quartis por família |
+| 3 (556 máquinas) | `equipamentos_ativos_familia.csv` (equipamentos e amostras por equipamento) e `modelos_familia.csv` (10 pares modelo × fabricante mais frequentes por família, entrada da T154); `cobertura_familia.csv` traz o % com `horimetro_equipado` e `horas_oleo` |
+
+Regras de qualidade: negativo é descartado; leitura acima do P99 (das positivas) é ignorada; `horas_oleo` 0 não conta como frequência; salto ≤ 0 (regressão, zeragem, coleta repetida) não vale como intervalo e o P99 dos saltos corta o resto; `amostra.id` duplicado entra uma vez. O limite P99 usado vai em `resumo.json`. A família sai como `familia_equipamento_id` (não há tabela com o nome, 13 §4); o tipo de compartimento sai em português de `tipo_compartimento_traducao`. **Resultado (números) entra aqui quando o Rafael trouxer a saída.**
+
 ## 5. Próximos passos
 
 | Tarefa | O que faz | Ambiente |

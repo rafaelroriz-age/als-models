@@ -46,7 +46,7 @@ def test_pacote_gera_arquivos_manifesto_e_ipynb(tmp_path):
     assert set(res) == {"als_49_diagnostico", "als_53_diagnostico_segmento_lab", "als_kpi_completo", "als_kpi_backtest", "als_kpi_diario",
                         "als_kpi_avaliacao_agente", "als_kpi_vendas",
                         "als_kpi_registro_cenario", "als_kpi_mensal", "als_kpi_sem_primeiro_envio",
-                        "als_58_alinhamento_segmento", "als_60_aderencia_hierarquica"}
+                        "als_58_alinhamento_segmento", "als_60_aderencia_hierarquica", "als_kpi_frequencia_real"}
     for nome, linhas in res.items():
         pasta = tmp_path / nome
         assert (pasta / "MANIFESTO.md").exists()

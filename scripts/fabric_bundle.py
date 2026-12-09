@@ -35,6 +35,7 @@ NB_VENDAS = RAIZ / "notebooks/50_dev/als_54_kpi_vendas.py"
 NB_SPE = RAIZ / "notebooks/50_dev/als_59_sem_primeiro_envio.py"
 NB_SEGMENTO = RAIZ / "notebooks/50_dev/als_58_alinhamento_segmento.py"
 NB_ADERENCIA = RAIZ / "notebooks/50_dev/als_60_aderencia_hierarquica.py"
+NB_FREQ = RAIZ / "notebooks/50_dev/als_60_frequencia_real.py"
 PASTA = "/tmp/als_bundle"
 
 
@@ -352,6 +353,16 @@ def construir_aderencia() -> dict:
            "`Files/als_oilmodel/saida/aderencia/`; nenhuma tabela (a `als_fc_aderencia_hierarquica` entra na Gold na T152).")
     return construir_simples(NB_ADERENCIA, ["src.features.aderencia", "src.pipeline.dev", "src.pipeline.fabric",
                                             "src.serving.contrato"], doc)
+
+
+def construir_frequencia_real() -> dict:
+    """Notebook `als_kpi_frequencia_real` (T153): horas reais entre coletas por tipo de compartimento e família."""
+    doc = ("# als_kpi_frequencia_real\n\nFrequência real de coleta no S360 (T153, docs_fabric/38 §3 e §4): horas_oleo e "
+           "salto do horímetro por tipo de compartimento e por família (mediana, quartis, P90, parcela perto de 250 h e "
+           "500 h), horas por ano por equipamento, equipamentos ativos e modelos mais frequentes. Só leitura; "
+           "negativos e valores acima do P99 saem; grava só CSV agregados em "
+           "`Files/als_oilmodel/saida/frequencia_real/`. Nenhuma tabela.")
+    return construir_simples(NB_FREQ, ["src.pipeline.frequencia_real", "src.pipeline.dev", "src.pipeline.fabric"], doc)
 
 
 def publicar(nb: dict, workspace: str | None, lakehouse: str, pasta: str) -> None:
