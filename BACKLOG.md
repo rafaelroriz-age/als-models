@@ -1776,7 +1776,7 @@ Tarefa T122 do BACKLOG.md. Contexto: auditoria de qualidade dos 5 HTML de 01/12 
 ```
 
 ### T91 · Aceite da entrega final (03/12)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** T90, T96, T103
 - **Ambiente:** humano
