@@ -2,7 +2,7 @@
 
 > Gerado por `python scripts/run_backlog.py status` a partir do [BACKLOG.md](BACKLOG.md). Não edite à mão.
 
-Atualizado em 09/12/2026 14:47 · **145/155 concluídas** · 1 em andamento · 2 a fazer · 7 bloqueadas
+Atualizado em 09/12/2026 16:16 · **146/155 concluídas** · 1 em andamento · 1 a fazer · 7 bloqueadas
 
 ## Próximo lote (pode rodar em paralelo)
 
@@ -30,7 +30,7 @@ Atualizado em 09/12/2026 14:47 · **145/155 concluídas** · 1 em andamento · 2
 - backlog-GT183: ?
 - backlog-GT184: ?
 - backlog-T49: ?
-- backlog-T154: busy
+- backlog-T152: idle
 
 ## Bloco A — Acesso e Fase 0 (dados reais) (6/6)
 
@@ -246,7 +246,7 @@ Atualizado em 09/12/2026 14:47 · **145/155 concluídas** · 1 em andamento · 2
 | ✅ | **T145** Onboarding de clientes que compraram e não enviaram (Max) | @gestor-projetos | offline | alta | — |
 | ✅ | **T146** Célula do manifesto (T131) falhando no `als_kpi_mensal` do Fabric | @engenheiro-software | offline | baixa | — |
 
-## Bloco O — Calculadora v9 da Bianca (05/12/2026) (8/11)
+## Bloco O — Calculadora v9 da Bianca (05/12/2026) (9/11)
 
 | | Tarefa | Papel | Ambiente | Dificuldade | Depende |
 |---|---|---|---|---|---|
@@ -255,9 +255,9 @@ Atualizado em 09/12/2026 14:47 · **145/155 concluídas** · 1 em andamento · 2
 | ✅ | **T149** Potencial: medir o efeito da v9 (−19,5% no total) antes de mudar qualquer número | @cientista-dados | offline | média | T147 |
 | ✅ | **T150** Mensagem curta à Bianca e ao Caio sobre a Calculadora v9 (rascunho; não enviar) | @gestor-projetos | humano | baixa | T155 |
 | ✅ | **T151** Consumo: churn por segmento nos relatórios técnico e executivo | @cientista-dados | offline | média | — |
-| ⬜ | **T152** Consumo: churn por equipamento/família/compartimento nos relatórios | @especialista-dados | fabric | alta | T141, T143, T154 |
+| 🔄 | **T152** Consumo: churn por equipamento/família/compartimento nos relatórios | @especialista-dados | fabric | alta | T141, T143, T154 |
 | ✅ | **T153** Frequência real de coleta no S360: horas de troca por tipo de compartimento e família (notebook `als_60`) | @analista-dados | fabric | média | — |
-| 🔄 | **T154** De-para da família da Calculadora com `familia_equipamento_id` do S360 | @especialista-dados | offline | média | T153 |
+| ✅ | **T154** De-para da família da Calculadora com `familia_equipamento_id` do S360 | @especialista-dados | offline | média | T153 |
 | ✅ | **T155** Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira | @analista-dados | offline | baixa | — |
 | ⬜ | **T156** Sazonalidade por segmento no consumo real, cruzada com os meses de uso da Calculadora (insumo da T141) | @especialista-dados | offline | média | T148 |
 | ✅ | **T157** Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint) | @engenheiro-software | offline | média | — |
