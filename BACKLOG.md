@@ -2274,7 +2274,7 @@ Tarefa T156 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 R3, docs_fabric/38 §3
 ```
 
 ### T157 · Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint)
-- **Status:** doing
+- **Status:** done
 - **Papel:** @engenheiro-software
 - **Depende:** —
 - **Ambiente:** offline
