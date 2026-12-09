@@ -2088,7 +2088,7 @@ Tarefa T143 do BACKLOG.md. Leia AGENTS.md e docs_fabric/37 §1–§3, docs_fabri
 ```
 
 ### T144 · Alertas automáticos de queda e compartimento não monitorado para CRM/S360
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @engenheiro-ia
 - **Depende:** T141, T143
 - **Ambiente:** humano
@@ -2176,7 +2176,7 @@ Tarefa T149 do BACKLOG.md. Leia AGENTS.md, docs_fabric/38 §2, docs_fabric/14 §
 ```
 
 ### T150 · Mensagem curta à Bianca e ao Caio sobre a Calculadora v9 (rascunho; não enviar)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @gestor-projetos
 - **Depende:** T155
 - **Ambiente:** humano
