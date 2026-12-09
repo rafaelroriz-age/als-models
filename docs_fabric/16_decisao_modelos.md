@@ -211,6 +211,27 @@ Esses números entram nesta seção quando a execução terminar.
 
 `src/models/potencial.py`: `min_clientes` padrão 5 → 10, `sem_segmento` fora da população de similares e grafias de segmento normalizadas (`normalizar_segmento`). Detalhes e pendência de medir o efeito nos dados reais: [23 §8 J6](23_resultados_rodada_2.md).
 
+### T46 · Potencial com família × execução de 11/11 e quantil para o Bahia (08/12/2026)
+
+**Status: comparação bloqueada; tabela do quantil pronta.** Conferido no checkout local em 08/12:
+
+- Não existe saída do Fabric pós-T47 com a família no potencial. `data/resultados/resultados_*/pct_achieved.parquet` (24/11 e 01/12) tem só `segmento`, `porte`, `n_equip`; não traz coluna de família nem o nível de similaridade usado.
+- A execução de 11/11 não está completa localmente: `potencial_alcancado_v2.csv` é uma amostra de 1.000 linhas (potencial 603.743 contra realizado 514.364), sem base para comparar com o total da rodada atual.
+- `data/potencial/bruto/equipamento_familia.parquet` não existe, então a família não pôde ser testada fora do Fabric.
+- Totais de `potencial_12m` por rodada, só como referência (sem relação causal com a família): 24/11 = 3.045.505; 01/12 = 3.245.508 (inclui todos os níveis do arquivo, não só cliente).
+
+**Para fechar (humano):** o Rafael traz do Fabric o `pct_achieved`/`dev.potencial` da rodada com `familia_equipamento_id` e a tabela de nomes das famílias (pedir ao time de dados). Aí comparar: potencial total, mediana do % Achieved, clientes que mudam de nível de similaridade e Spearman contra a rodada de 11/11, e registrar aqui.
+
+**Tabela de sensibilidade ao quantil para o Bahia** (dados locais de 28/10, T14; refazer com a rodada do Fabric quando houver):
+
+| Quantil do benchmark | Potencial anual | Mediana do % Achieved | Spearman contra q75 |
+|---|---|---|---|
+| q50 | 653.612 | 1,000 | 0,997 |
+| q75 (padrão) | 1.080.580 | 0,578 | 1,000 |
+| q90 | 1.577.120 | 0,323 | 0,995 |
+
+Pergunta ao Bahia: o potencial é o que um cliente similar *típico* (q50), *bom* (q75) ou *excelente* (q90) coleta por equipamento? A ordem dos clientes não muda; muda o nível absoluto (de 0,65 mi a 1,58 mi). Registrar a resposta no [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §1.
+
 ## 7. M4 · Risco de churn por cliente (T76, 24/11/2026)
 
 Código: `src/models/churn.py` (rótulo, atributos, régua logística, LightGBM, calibração, métricas, `prever`, `backtest`), testes em `tests/test_churn.py`, backtest real em `scripts/backtest_churn.py` (grava em `data/churn/`, fora do git). Ligado em `dev.gerar` (`churn_modelo`, padrão `lightgbm`): `prob_churn_3m`, `faixa_risco_churn` e `fatores_churn` do `als_fc_resumo_cliente` passam a vir preenchidas.
