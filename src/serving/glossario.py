@@ -36,6 +36,11 @@ REFERENCIA = "referência"                            # benchmark do potencial (
 DIFERENCA = "diferença"                              # gap
 ERRO_MEDIO = "erro médio"                            # WAPE, no executivo
 MODELO_ML = "modelo de aprendizado de máquina"       # LightGBM
+EM_RISCO_ALTO = "em risco alto"                      # T151: M4 com chance de 50% ou mais de parar em 3 meses
+PERDIDAS_ANO = "amostras por ano perdidas"           # T151: realizado do ano anterior dos clientes perdidos
+PCT_SEGMENTO = "% do segmento"                       # T151: perdidas ÷ realizado do ano anterior do segmento
+SEM_PRIMEIRO_ENVIO = "sem primeiro envio"            # T145: comprou e nunca enviou amostra (onboarding, não perda)
+PAUSA_SAZONAL = "em pausa sazonal"                   # T141: silêncio que o cliente já fez nos anos anteriores
 SEM_SEGMENTO = "Sem segmento"                        # sem_segmento (cliente sem segmento no Zoho)
 # T50: de onde vem o segmento do cliente (contrato.ORIGENS_SEGMENTO), na ordem de confiança
 ORIGEM_SEGMENTO = {"zoho": "cadastro do Zoho (campo segmento)", "outro_campo_zoho": "outro campo do Zoho",
@@ -93,7 +98,9 @@ SIGLAS = {
 # rótulos que o JavaScript dos executivos usa (window.ALS.G, em viz_als.JS_BASE)
 ROTULOS_JS = {"pct_pot": "% do potencial", "pct_pot_longo": PCT_POTENCIAL, "nao_cap": NAO_CAPTURADO, "faixa": FAIXA,
               "baixo": CENARIO_BAIXO, "provavel": CENARIO_PROVAVEL, "alto": CENARIO_ALTO,
-              "perda": PERDA_CLIENTES, "teste": TESTE_PASSADO, "referencia": REFERENCIA}
+              "perda": PERDA_CLIENTES, "perdidos": CLIENTES_PERDIDOS, "risco_alto": EM_RISCO_ALTO,
+              "perdidas_ano": PERDIDAS_ANO, "pct_seg": PCT_SEGMENTO, "sem_envio": SEM_PRIMEIRO_ENVIO,
+              "sazonal": PAUSA_SAZONAL, "teste": TESTE_PASSADO, "referencia": REFERENCIA}
 
 # ---------------------------------------------------------------- termos proibidos
 NOMES_PROPRIOS = ("Forecast 27",)    # nome oficial: uma vez só, entre parênteses

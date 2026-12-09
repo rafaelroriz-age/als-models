@@ -27,6 +27,7 @@ import pandas as pd
 from src.models.calibracao import razoes_total
 from src.serving import avisos, glossario, medidas, pendencias_cadastro, relatorio_html, totais_relatorio
 from src.serving import resumo_cliente as rcm
+from src.serving import churn_segmento
 from src.serving.contrato import ORIGENS_SEGMENTO, aprovado, validar_todas
 from src.serving.relatorio_texto import (
     MESES_PREV,
@@ -39,6 +40,7 @@ from src.serving.relatorio_texto import (
     como_ler,
     cuidados,
     frases_resumo,
+    nota_churn,
     nota_sem_sazonalidade,
     sem_sazonalidade,
 )
@@ -304,6 +306,22 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
         if "faixa_risco_churn" in rc:
             f["rc_risco_alto"] = int((rc["faixa_risco_churn"].astype(str) == "alto").sum())
         f["rc_labs"] = int(rc["laboratorio_principal"].dropna().nunique()) if "laboratorio_principal" in rc else 0
+        ch = churn_segmento.por_segmento(rc)   # T151: clientes perdidos e em risco alto por segmento
+        if ch is not None:
+            ch["segmento"] = ch["segmento"].map(glossario.segmento)
+            out["churn_segmento"] = ch
+            f["churn_perdidos"] = int(ch[glossario.CLIENTES_PERDIDOS].sum())
+            f["churn_risco_alto"] = int(ch[churn_segmento.COL_RISCO].sum())
+            f["churn_perdidas"] = float(ch[churn_segmento.COL_PERDIDAS].sum())
+            f["churn_sem_envio"] = int(ch[churn_segmento.COL_SEM_ENVIO].sum())
+            f["churn_sazonal"] = int(ch[churn_segmento.COL_SAZONAL].sum())
+            if "segmentos" in out:
+                cols = list(churn_segmento.COLUNAS)
+                cols += [c for c in (churn_segmento.COL_SEM_ENVIO, churn_segmento.COL_SAZONAL) if ch[c].sum() > 0]
+                out["segmentos"] = out["segmentos"].merge(ch[["segmento", *cols]], on="segmento", how="left")
+                for c in cols:   # segmento sem cliente no resumo: sem perdido, em vez de vazio
+                    if c != churn_segmento.COL_PCT:
+                        out["segmentos"][c] = out["segmentos"][c].fillna(0).astype(int if c != churn_segmento.COL_PERDIDAS else float)
     # T114: pendências de cadastro (CSV da rodada, gravado no als_51; sem ele, calculadas das próprias saídas)
     pend = ex.get("pendencias_cadastro")
     if pend is None:
@@ -356,6 +374,11 @@ def origem_segmento(saidas: dict[str, pd.DataFrame]) -> pd.DataFrame | None:
     return pd.DataFrame({"chave": g["chave"], "origem": g["chave"].map(glossario.ORIGEM_SEGMENTO),
                          "clientes": g["clientes"].astype(int), "amostras 12m": g["amostras"].astype(float),
                          "% das amostras": g["pct_amostras"] * 100, "pct_amostras": g["pct_amostras"]})
+
+
+def churn_texto(f: dict) -> str:
+    """T151: nota sob a tabela de segmentos (mesmo texto no executivo, `relatorio_texto.nota_churn`)."""
+    return nota_churn(f)
 
 
 def tabela_origem(og: pd.DataFrame) -> pd.DataFrame:
@@ -499,6 +522,8 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
               "", _md(tab), ""] + ([f"_{nota}_", ""] if nota else [])
     if "segmentos" in t:
         p += ["### 4. Segmentos: volume e espaço para crescer", "", _md(t["segmentos"].head(15)), ""]
+        if "churn_perdidos" in f:   # T151
+            p += [churn_texto(f), ""]
     elif "prev_por_segmento" in t:
         p += [f"### 4. Previsão dos próximos {MESES_PREV} meses por segmento", "", _md(t["prev_por_segmento"].head(15)), ""]
     if "origem_segmento" in t:   # T50
