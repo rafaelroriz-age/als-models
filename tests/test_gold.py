@@ -9,7 +9,7 @@ from src.serving.contrato import ALERTAS, FORECAST_CONSUMO, PCT_ACHIEVED
 def _forecast(corte="2026-11-01"):
     return pd.DataFrame([{
         "nivel": "cliente", "entidade_id": "123", "entidade_nome": "X", "cliente_id": "123", "segmento": "Mineração",
-        "granularidade": "mes", "periodo": pd.Timestamp("2026-12-01"), "realizado": None, "prev_p10": 1.0,
+        "segmento_origem": "zoho", "granularidade": "mes", "periodo": pd.Timestamp("2026-12-01"), "realizado": None, "prev_p10": 1.0,
         "prev_p50": 2.0, "prev_p90": 3.0, "potencial": None, "potencial_p10": None, "potencial_p90": None,
         "data_corte": pd.Timestamp(corte), "versao_modelo": "m-abc"}])
 
@@ -58,7 +58,7 @@ def test_registros_tipos_nativos_e_nulos():
 
 
 def test_pct_achieved_n_equip_int():
-    df = pd.DataFrame([{"nivel": "cliente", "entidade_id": "1", "entidade_nome": "a", "segmento": "s", "porte": None,
+    df = pd.DataFrame([{"nivel": "cliente", "entidade_id": "1", "entidade_nome": "a", "segmento": "s", "segmento_origem": "planilha", "porte": None,
                         "n_equip": 3.0, "data_corte": pd.Timestamp("2026-11-01"), "realizado_12m": 10.0,
                         "potencial_12m": None, "pct_achieved": None}])
     p = gold.especificar("pct_achieved", df, "gold")

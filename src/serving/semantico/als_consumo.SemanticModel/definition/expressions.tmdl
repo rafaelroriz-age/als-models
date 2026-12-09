@@ -37,8 +37,8 @@ expression LerSaida =
 expression base_forecast_consumo =
 		let
 		    origem = LerSaida("forecast_consumo.parquet"),
-		    colunas = Table.SelectColumns(origem, {"nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento", "granularidade", "periodo", "realizado", "prev_p10", "prev_p50", "prev_p90", "potencial", "potencial_p10", "potencial_p90", "data_corte", "versao_modelo"}),
-		    tipos = Table.TransformColumnTypes(colunas, {{"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"cliente_id", type text}, {"segmento", type text}, {"granularidade", type text}, {"periodo", type date}, {"realizado", type number}, {"prev_p10", type number}, {"prev_p50", type number}, {"prev_p90", type number}, {"potencial", type number}, {"potencial_p10", type number}, {"potencial_p90", type number}, {"data_corte", type date}, {"versao_modelo", type text}}),
+		    colunas = Table.SelectColumns(origem, {"nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento", "segmento_origem", "granularidade", "periodo", "realizado", "prev_p10", "prev_p50", "prev_p90", "potencial", "potencial_p10", "potencial_p90", "data_corte", "versao_modelo"}),
+		    tipos = Table.TransformColumnTypes(colunas, {{"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"cliente_id", type text}, {"segmento", type text}, {"segmento_origem", type text}, {"granularidade", type text}, {"periodo", type date}, {"realizado", type number}, {"prev_p10", type number}, {"prev_p50", type number}, {"prev_p90", type number}, {"potencial", type number}, {"potencial_p10", type number}, {"potencial_p90", type number}, {"data_corte", type date}, {"versao_modelo", type text}}),
 		    entidade_chave = Table.AddColumn(tipos, "entidade_chave", each [nivel] & "|" & [entidade_id], type text),
 		    cliente_chave = Table.AddColumn(entidade_chave, "cliente_chave", each if [nivel] = "cliente" then [entidade_id] else [cliente_id], type text)
 		in
@@ -50,8 +50,8 @@ expression base_forecast_consumo =
 expression base_pct_achieved =
 		let
 		    origem = LerSaida("pct_achieved.parquet"),
-		    colunas = Table.SelectColumns(origem, {"nivel", "entidade_id", "entidade_nome", "segmento", "porte", "n_equip", "data_corte", "realizado_12m", "potencial_12m", "pct_achieved"}),
-		    tipos = Table.TransformColumnTypes(colunas, {{"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"segmento", type text}, {"porte", type text}, {"n_equip", Int64.Type}, {"data_corte", type date}, {"realizado_12m", type number}, {"potencial_12m", type number}, {"pct_achieved", type number}}),
+		    colunas = Table.SelectColumns(origem, {"nivel", "entidade_id", "entidade_nome", "segmento", "segmento_origem", "porte", "n_equip", "data_corte", "realizado_12m", "potencial_12m", "pct_achieved"}),
+		    tipos = Table.TransformColumnTypes(colunas, {{"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"segmento", type text}, {"segmento_origem", type text}, {"porte", type text}, {"n_equip", Int64.Type}, {"data_corte", type date}, {"realizado_12m", type number}, {"potencial_12m", type number}, {"pct_achieved", type number}}),
 		    entidade_chave = Table.AddColumn(tipos, "entidade_chave", each [nivel] & "|" & [entidade_id], type text),
 		    cliente_chave = Table.AddColumn(entidade_chave, "cliente_chave", each if [nivel] = "cliente" then [entidade_id] else null, type text)
 		in
@@ -63,8 +63,8 @@ expression base_pct_achieved =
 expression base_alertas =
 		let
 		    origem = LerSaida("alertas.parquet"),
-		    colunas = Table.SelectColumns(origem, {"tipo", "nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento", "periodo", "valor_atual", "valor_base", "variacao_pct", "detalhe", "data_corte"}),
-		    tipos = Table.TransformColumnTypes(colunas, {{"tipo", type text}, {"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"cliente_id", type text}, {"segmento", type text}, {"periodo", type date}, {"valor_atual", type number}, {"valor_base", type number}, {"variacao_pct", type number}, {"detalhe", type text}, {"data_corte", type date}}),
+		    colunas = Table.SelectColumns(origem, {"tipo", "nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento", "segmento_origem", "periodo", "valor_atual", "valor_base", "variacao_pct", "detalhe", "data_corte"}),
+		    tipos = Table.TransformColumnTypes(colunas, {{"tipo", type text}, {"nivel", type text}, {"entidade_id", type text}, {"entidade_nome", type text}, {"cliente_id", type text}, {"segmento", type text}, {"segmento_origem", type text}, {"periodo", type date}, {"valor_atual", type number}, {"valor_base", type number}, {"variacao_pct", type number}, {"detalhe", type text}, {"data_corte", type date}}),
 		    entidade_chave = Table.AddColumn(tipos, "entidade_chave", each [nivel] & "|" & [entidade_id], type text),
 		    cliente_chave = Table.AddColumn(entidade_chave, "cliente_chave", each if [nivel] = "cliente" then [entidade_id] else [cliente_id], type text)
 		in

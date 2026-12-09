@@ -58,11 +58,20 @@ def _ident(nivel: str, ids: pd.Series, atributos: pd.DataFrame) -> pd.DataFrame:
     ids = ids.astype(str).to_numpy()
     a = atributos.reindex(ids)
     nome, cli, seg = (a[c].astype(object).to_numpy() for c in ("entidade_nome", "cliente_id", "segmento"))
+    seg = np.where(pd.isna(seg), "sem_segmento", seg).astype(str)
+    # T50: origem do segmento; sem a coluna nos atributos, o segmento da base local é a moda do Zoho
+    if "segmento_origem" in a:
+        ori = a["segmento_origem"].astype(object).to_numpy()
+        ori = np.where(pd.isna(ori), np.where(seg == "sem_segmento", "sem_segmento", "zoho"), ori)
+    else:
+        ori = np.where(seg == "sem_segmento", "sem_segmento", "zoho")
+    ori = np.full(len(ids), None, dtype=object) if nivel == "segmento" else ori.astype(object)
     return pd.DataFrame({
         "nivel": nivel, "entidade_id": ids,
         "entidade_nome": np.where(pd.isna(nome), ids, nome).astype(str),
         "cliente_id": np.where(pd.isna(cli), None, cli),
-        "segmento": np.where(pd.isna(seg), "sem_segmento", seg).astype(str),
+        "segmento": seg,
+        "segmento_origem": ori,
     })
 
 

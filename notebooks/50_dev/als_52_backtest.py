@@ -17,6 +17,7 @@ niveis = os.environ.get("ALS_NIVEIS", "segmento,cliente")    # depois: "equipame
 n_origens = int(os.environ.get("ALS_ORIGENS", "6"))
 horizonte_bt = int(os.environ.get("ALS_HORIZONTE_BT", "6"))
 amostra_equip = int(os.environ.get("ALS_AMOSTRA_EQUIP", "20000"))
+segmento_extra = os.environ.get("ALS_SEGMENTO_EXTRA", "0")   # T50: "1" completa o segmento com entrada/segmento_fontes e o S360 do als_58 (padrão: só o Zoho)
 
 # %%
 # Etapa B1: sessão, lakehouse e janela (36 meses de histórico + o horizonte do backtest)
@@ -69,7 +70,8 @@ amostras = spark.sql("SELECT * FROM v_als_amostras_mes").toPandas()
 clientes = spark.sql("SELECT * FROM v_als_src_cliente").toPandas()
 accounts = spark.sql("SELECT * FROM v_als_src_zoho_accounts").toPandas()
 defasagem = spark.sql(acompanhamento.sql_defasagem(DESDE, CORTE)).toPandas()
-serie = dev.series_mensais(amostras, clientes, accounts, DESDE, CORTE)
+serie = dev.series_mensais(amostras, clientes, accounts, DESDE, CORTE,
+                           segmentos=dev.fontes_segmento(pasta_dados(RAIZ)) if dev.ligado(segmento_extra) else None)
 ORIGENS = bf.origens_padrao(CORTE, int(n_origens), int(horizonte_bt))
 SERIES = bf.series_por_nivel(serie, NIVEIS, amostra_equip=int(amostra_equip), ate=ORIGENS[0])
 print({k: (v["id"].nunique(), len(v)) for k, v in SERIES.items()}, "origens:", [o.date() for o in ORIGENS])

@@ -5,7 +5,8 @@ módulo conta o resultado como uma história curta, para quem não acompanhou o 
   1. Em resumo           — 4 a 6 frases com os números que importam (previsão, potencial, alertas)
   2. Como chegamos aqui  — dados lidos, regras e modelos, em linguagem de negócio
   3. Total mensal        — o que esperar mês a mês, comparado ao mesmo mês do ano anterior
-  4. Segmentos           — onde está o volume e o espaço para crescer (% Achieved, potencial não capturado)
+  4. Segmentos           — onde está o volume e o espaço para crescer (% Achieved, potencial não capturado) e
+                           de onde vem o segmento de cada cliente (T50, `segmento_origem`)
   5. Clientes            — maior potencial não capturado e distribuição do % Achieved
   6. Alertas             — quedas > 20% no mês do alerta (periodo de `alertas`), confirmadas em meses seguidos
   7. Cuidados de leitura — limitações calculadas a partir das próprias saídas
@@ -26,7 +27,7 @@ import pandas as pd
 from src.models.calibracao import razoes_total
 from src.serving import avisos, glossario, medidas, pendencias_cadastro, relatorio_html, totais_relatorio
 from src.serving import resumo_cliente as rcm
-from src.serving.contrato import aprovado, validar_todas
+from src.serving.contrato import ORIGENS_SEGMENTO, aprovado, validar_todas
 from src.serving.relatorio_texto import (
     MESES_PREV,
     TOP,
@@ -257,6 +258,14 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
             f["real_12m_pa"] = s["realizado_12m"].sum()
             f["pot_12m_pa"] = s["potencial_12m"].sum(min_count=1)
 
+    og = origem_segmento(saidas)   # T50: de onde vem o segmento (sem_segmento sempre visível)
+    if og is not None:
+        out["origem_segmento"] = og
+        pct = og.set_index("chave")["pct_amostras"]
+        f["seg_sem_segmento_pct"] = float(pct.get("sem_segmento", 0.0))
+        f["seg_inferido_pct"] = float(pct.get("inferido", 0.0))
+        f["seg_cadastro_pct"] = float(pct.drop(["sem_segmento", "inferido", "grupo"], errors="ignore").sum())
+
     al = saidas.get("alertas")
     if al is not None:
         f["alertas"] = int((al["tipo"] == "queda").sum())
@@ -316,6 +325,53 @@ def resumo(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None
     _extras(f, ex if bm is None or "backtest_metricas" in ex else {**ex, "backtest_metricas": bm}, hoje)
     out["fatos"] = f
     return out
+
+
+def origem_segmento(saidas: dict[str, pd.DataFrame]) -> pd.DataFrame | None:
+    """T50: clientes e amostras de 12 meses por origem do segmento, uma linha por origem na ordem de confiança
+    (`ORIGENS_SEGMENTO`), `sem_segmento` sempre presente. Lê `pct_achieved` (nível cliente, realizado dos 12 meses
+    maduros); sem ela, os 12 últimos meses de realizado do `forecast_consumo`. Sem a coluna (rodada anterior à
+    T50), None."""
+    pa = saidas.get("pct_achieved")
+    if pa is not None and len(pa) and "segmento_origem" in pa:
+        c = pa[pa["nivel"] == "cliente"][["entidade_id", "segmento_origem", "realizado_12m"]]
+    else:
+        fc = saidas.get("forecast_consumo")
+        if fc is None or not len(fc) or "segmento_origem" not in fc:
+            return None
+        cli = fc[(fc["nivel"] == "cliente") & fc["realizado"].notna()]
+        per = pd.to_datetime(cli["periodo"])
+        cli = cli[per > per.max() - pd.DateOffset(months=12)] if len(cli) else cli
+        c = cli.groupby(["entidade_id", "segmento_origem"], dropna=False, as_index=False)["realizado"].sum()
+        c = c.rename(columns={"realizado": "realizado_12m"})
+    if c["segmento_origem"].isna().all():
+        return None
+    c = c.assign(segmento_origem=c["segmento_origem"].astype(object).where(c["segmento_origem"].notna(),
+                                                                           "sem_segmento"))
+    g = c.groupby("segmento_origem").agg(clientes=("entidade_id", "nunique"), amostras=("realizado_12m", "sum"))
+    g = g.reindex(list(ORIGENS_SEGMENTO), fill_value=0)
+    tot = float(g["amostras"].sum())
+    g["pct_amostras"] = g["amostras"] / tot if tot else 0.0
+    g = g.rename_axis("chave").reset_index()
+    return pd.DataFrame({"chave": g["chave"], "origem": g["chave"].map(glossario.ORIGEM_SEGMENTO),
+                         "clientes": g["clientes"].astype(int), "amostras 12m": g["amostras"].astype(float),
+                         "% das amostras": g["pct_amostras"] * 100, "pct_amostras": g["pct_amostras"]})
+
+
+def tabela_origem(og: pd.DataFrame) -> pd.DataFrame:
+    """Tabela exibida (sem as colunas internas)."""
+    return og.drop(columns=["chave", "pct_amostras"])
+
+
+def origem_texto(f: dict) -> str:
+    """Frase da seção "De onde vem o segmento" (T50)."""
+    txt = (f"{_pct(f.get('seg_cadastro_pct', 0), 1)} das amostras de 12 meses têm o segmento de um cadastro (Zoho, "
+           f"planilha Customer Status ou S360) e {_pct(f.get('seg_sem_segmento_pct', 0), 1)} seguem em "
+           f"\"{glossario.SEM_SEGMENTO}\" (meta proposta: até 5%).")
+    if f.get("seg_inferido_pct", 0) > 0:
+        txt += (f" {_pct(f['seg_inferido_pct'], 1)} têm segmento **estimado pela frota**, a confirmar com o "
+                "comercial; esse segmento não entra no cálculo do potencial.")
+    return txt + " O segmento de cada cliente vem da primeira fonte preenchida, na ordem da tabela; nenhum cadastro é alterado."
 
 
 def _rotulo(nome):
@@ -445,6 +501,8 @@ def markdown(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = No
         p += ["### 4. Segmentos: volume e espaço para crescer", "", _md(t["segmentos"].head(15)), ""]
     elif "prev_por_segmento" in t:
         p += [f"### 4. Previsão dos próximos {MESES_PREV} meses por segmento", "", _md(t["prev_por_segmento"].head(15)), ""]
+    if "origem_segmento" in t:   # T50
+        p += ["#### De onde vem o segmento", "", origem_texto(f), "", _md(tabela_origem(t["origem_segmento"])), ""]
     if "pct_faixas" in t:
         p += [f"### 5. Clientes: {PCT} e potencial não capturado", "", _md(t["pct_faixas"]), "",
               _md(t["maior_gap_potencial"]), ""]

@@ -15,7 +15,7 @@ def forecast():
     per = ["2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01"]
     return pd.DataFrame({
         "nivel": "cliente", "entidade_id": "12345678", "entidade_nome": "Cli", "cliente_id": "12345678",
-        "segmento": "Mineração", "granularidade": "mes", "periodo": pd.to_datetime(per),
+        "segmento": "Mineração", "segmento_origem": "zoho", "granularidade": "mes", "periodo": pd.to_datetime(per),
         "realizado": [10.0, 12.0, np.nan, np.nan], "prev_p10": [np.nan, np.nan, 8.0, 9.0],
         "prev_p50": [np.nan, np.nan, 10.0, 11.0], "prev_p90": [np.nan, np.nan, 13.0, 14.0],
         "potencial": 20.0, "potencial_p10": 15.0, "potencial_p90": 25.0,
@@ -26,7 +26,7 @@ def forecast():
 def pct():
     return pd.DataFrame({
         "nivel": ["cliente", "cliente"], "entidade_id": ["a", "b"], "entidade_nome": ["A", "B"],
-        "segmento": "Agro", "porte": ["P", None], "n_equip": [3, np.nan], "data_corte": pd.Timestamp(CORTE),
+        "segmento": "Agro", "segmento_origem": "planilha", "porte": ["P", None], "n_equip": [3, np.nan], "data_corte": pd.Timestamp(CORTE),
         "realizado_12m": [50.0, 5.0], "potencial_12m": [100.0, 0.0], "pct_achieved": [0.5, np.nan],
     })
 
@@ -34,7 +34,7 @@ def pct():
 def alertas():
     return pd.DataFrame({
         "tipo": ["queda", "churn"], "nivel": ["cliente", "equipamento"], "entidade_id": ["a", "e1"],
-        "entidade_nome": ["A", "E1"], "cliente_id": ["a", "a"], "segmento": "Agro",
+        "entidade_nome": ["A", "E1"], "cliente_id": ["a", "a"], "segmento": "Agro", "segmento_origem": "zoho",
         "periodo": pd.to_datetime(["2026-09-01", "2026-09-01"]), "valor_atual": [5.0, 600.0],
         "valor_base": [10.0, 500.0], "variacao_pct": [0.5, np.nan], "detalhe": ["base", "compartimento motor"],
         "data_corte": pd.Timestamp(CORTE),
@@ -208,3 +208,11 @@ def test_esquema_markdown_lista_todas_as_saidas():
     md = ct.esquema_markdown()
     for c in ct.CONTRATOS.values():
         assert c.pre_consulta in md and c.caminho in md
+
+
+def test_t50_segmento_origem_no_contrato_e_dominio():
+    from src.serving.contrato import CONTRATOS, ORIGENS_SEGMENTO
+    for nome in ("forecast_consumo", "pct_achieved", "alertas"):
+        col = {c.nome: c for c in CONTRATOS[nome].colunas}["segmento_origem"]
+        assert col.anulavel and col.dominio == ORIGENS_SEGMENTO
+    assert "inferido" in ORIGENS_SEGMENTO and "sem_segmento" in ORIGENS_SEGMENTO

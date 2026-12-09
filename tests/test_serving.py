@@ -156,6 +156,11 @@ def pasta(request, tmp_path_factory):
         p = _pasta_real()
         if p is None:
             pytest.skip("saídas reais não geradas (python -m src.serving.dashboard --base ...)")
+        import pyarrow.parquet as pq
+        falta = set(FORECAST_CONSUMO.nomes()) - set(pq.read_schema(p / "forecast_consumo.parquet").names)
+        if falta:   # data/ fica fora do git: a saída real pode ser de um contrato anterior (ex.: sem segmento_origem, T50)
+            pytest.skip(f"saídas reais de um contrato anterior (faltam {sorted(falta)}); regere com "
+                        "python -m src.serving.dashboard --base ...")
         return p
     return _saidas_locais(tmp_path_factory.mktemp("saidas"))
 

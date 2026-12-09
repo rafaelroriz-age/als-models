@@ -25,6 +25,7 @@ base_alerta = os.environ.get("ALS_BASE_ALERTA", "ano_anterior")
 confirmar_alerta = os.environ.get("ALS_CONFIRMAR_ALERTA", "")   # meses seguidos em queda (T67); vazio = padrão (3)
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava as tabelas als_fc_* (T56, D27); padrão: não grava
 schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
+segmento_extra = os.environ.get("ALS_SEGMENTO_EXTRA", "0")   # T50: "1" completa o segmento com entrada/segmento_fontes e o S360 do als_58 (padrão: só o Zoho)
 
 # %%
 import sys  # noqa: E402
@@ -83,7 +84,9 @@ defasagem = spark.sql(acompanhamento.sql_defasagem(DESDE, CORTE)).toPandas()
 print(f"amostras_mes: {len(amostras)} linhas, {int(amostras['amostras'].sum())} amostras")
 
 # %%
-serie = dev.series_mensais(amostras, clientes, accounts, DESDE, CORTE)
+serie = dev.series_mensais(amostras, clientes, accounts, DESDE, CORTE,
+                           segmentos=dev.fontes_segmento(pasta_dados(RAIZ)) if dev.ligado(segmento_extra) else None)
+print("segmento por origem (clientes):", serie.loc[serie["nivel"] == "cliente"].drop_duplicates("entidade_id")["segmento_origem"].value_counts().to_dict())   # T50
 SAIDA = pasta_dados(RAIZ) / PASTA_FABRIC
 # modelo por nível e faixa calibrada da última rodada do backtest (als_52); sem ela, ingênuo sazonal
 MODELOS, CALIB, BT = backtest_fabric.ler_escolha(SAIDA / "backtest")

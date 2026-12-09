@@ -430,3 +430,96 @@ def test_t137_nome_s360_so_entra_no_cliente_sem_ponte_e_nao_muda_numeros():
     pd.testing.assert_frame_equal(s[cols].reset_index(drop=True), sem[cols].reset_index(drop=True))  # chave e números iguais
     vazio = dev.series_mensais(a, c.assign(nome_s360=["", None, "  "]), z, DESDE, CORTE)
     assert vazio.loc[vazio["entidade_id"] == "s360:3", "entidade_nome"].iat[0] == "s360:3"
+
+
+# ---------------------------------------------------------------- T50: segmento final com origem
+def test_t50_serie_tem_segmento_origem_padrao_zoho(serie):
+    cli = serie[serie["nivel"] == "cliente"].drop_duplicates("entidade_id").set_index("entidade_id")
+    assert cli.loc["s360:3", "segmento"] == "sem_segmento" and cli.loc["s360:3", "segmento_origem"] == "sem_segmento"
+    assert set(cli.drop(index="s360:3")["segmento_origem"]) == {"zoho"}
+    eq = serie[serie["nivel"] == "equipamento"]
+    assert eq["segmento_origem"].notna().all()
+    assert serie.loc[serie["nivel"] == "segmento", "segmento_origem"].isna().all()
+
+
+def _serie_com_planilha():
+    fontes = pd.DataFrame({"entidade": ["s360:3"], "origem": ["planilha"], "segmento": ["Grains"]})
+    return dev.series_mensais(*entradas(), DESDE, CORTE, segmentos=fontes)
+
+
+def test_t50_planilha_completa_o_sem_segmento_e_reabre_o_nivel_segmento(serie):
+    s = _serie_com_planilha()
+    c3 = s[(s["nivel"] == "cliente") & (s["entidade_id"] == "s360:3")]
+    assert set(c3["segmento"]) == {"Grains"} and set(c3["segmento_origem"]) == {"planilha"}
+    assert "Grains" in set(s.loc[s["nivel"] == "segmento", "entidade_id"])
+    assert "sem_segmento" not in set(s.loc[s["nivel"] == "segmento", "entidade_id"])
+    # só o rótulo muda: o volume total é o mesmo
+    assert s.loc[s["nivel"] == "segmento", "y"].sum() == serie.loc[serie["nivel"] == "segmento", "y"].sum()
+
+
+def test_t50_saidas_levam_segmento_origem_e_passam_no_g4():
+    s = _serie_com_planilha()
+    saidas = dev.gerar(s, CORTE, h=3, n_boot=5, base_min_alerta=0, confirmar_alerta=1)
+    for nome in ("forecast_consumo", "pct_achieved", "alertas"):
+        df = saidas[nome]
+        assert "segmento_origem" in df, nome
+        assert aprovado(validar(nome, df)), [r for r in validar(nome, df) if not r["ok"]]
+    pa = saidas["pct_achieved"].set_index(["nivel", "entidade_id"])
+    assert pa.loc[("cliente", "s360:3"), "segmento_origem"] == "planilha"
+    assert pd.isna(pa.loc[("segmento", "Grains"), "segmento_origem"])
+
+
+def test_t50_inferido_fica_fora_do_benchmark_do_potencial():
+    a, c, z = entradas()
+    a = a.assign(familia=7)
+    base = dev.series_mensais(a, c, z, DESDE, CORTE)
+    inf = base.copy()
+    m = inf["cliente_id"].eq("s360:3") | inf["entidade_id"].eq("s360:3")
+    inf.loc[m & inf["nivel"].ne("segmento"), ["segmento", "segmento_origem"]] = ["Mineração", "inferido"]
+    p0 = dev.potencial(base, CORTE, n_boot=5).set_index(["nivel", "entidade_id"])
+    p1 = dev.potencial(inf, CORTE, n_boot=5).set_index(["nivel", "entidade_id"])
+    # o cliente inferido mantém o benchmark de sem_segmento (mesmo potencial de antes)
+    assert p1.loc[("cliente", "s360:3"), "potencial_12m"] == pytest.approx(p0.loc[("cliente", "s360:3"), "potencial_12m"])
+    # e a soma do segmento exibido inclui o cliente (consistente com o realizado do segmento)
+    assert p1.loc[("segmento", "Mineração"), "potencial_12m"] == pytest.approx(
+        p0.loc[("segmento", "Mineração"), "potencial_12m"] + p0.loc[("cliente", "s360:3"), "potencial_12m"])
+
+
+def test_t50_serie_sem_coluna_de_origem_ainda_gera(serie):
+    """Série antiga (sem `segmento_origem`, ex. snapshot de rodada anterior) continua gerando as saídas."""
+    saidas = dev.gerar(serie.drop(columns="segmento_origem"), CORTE, h=3, n_boot=5, base_min_alerta=0,
+                       confirmar_alerta=1)
+    assert saidas["forecast_consumo"]["segmento_origem"].isna().all()
+    assert aprovado(validar("forecast_consumo", saidas["forecast_consumo"]))
+
+
+def test_t50_relatorio_mostra_de_onde_vem_o_segmento_com_sem_segmento():
+    from src.serving import relatorio
+    saidas = dev.gerar(dev.series_mensais(*entradas(), DESDE, CORTE), CORTE, h=3, n_boot=5, base_min_alerta=0,
+                       confirmar_alerta=1)
+    t = relatorio.resumo(saidas)
+    og = t["origem_segmento"]
+    assert "Sem segmento" in set(og["origem"])                   # sempre visível, mesmo com 0
+    assert og["clientes"].sum() == saidas["pct_achieved"].query("nivel == 'cliente'").shape[0]
+    assert t["fatos"]["seg_sem_segmento_pct"] > 0
+    md = relatorio.markdown(saidas)
+    assert "De onde vem o segmento" in md
+    assert "De onde vem o segmento" in relatorio.html(saidas)
+
+
+def test_t50_fontes_segmento_dos_arquivos(tmp_path):
+    assert dev.fontes_segmento(tmp_path) is None                       # sem arquivo: só o Zoho
+    (tmp_path / "entrada").mkdir()
+    pd.DataFrame({"entidade": ["s360:3", "x"], "origem": ["planilha", "outra_coisa"],
+                  "segmento": ["Grains", "Road"]}).to_csv(tmp_path / "entrada/segmento_fontes.csv", index=False)
+    al = tmp_path / "saida/segmento_alinhamento"
+    al.mkdir(parents=True)
+    pd.DataFrame({"entidade": ["s360:3", "y"], "segmento_s360": ["Mining", None],
+                  "segmento_zoho": [None, None]}).to_parquet(al / "alinhamento.parquet")
+    f = dev.fontes_segmento(tmp_path)
+    assert sorted(map(tuple, f[["entidade", "origem", "segmento"]].to_numpy())) == [
+        ("s360:3", "planilha", "Grains"), ("s360:3", "s360", "Mining")]   # origem desconhecida e vazio fora
+    s = dev.series_mensais(*entradas(), DESDE, CORTE, segmentos=f)
+    c3 = s[(s["nivel"] == "cliente") & (s["entidade_id"] == "s360:3")]
+    assert set(c3["segmento_origem"]) == {"planilha"}                  # planilha vale mais que o S360
+    assert dev.ligado("1") and dev.ligado(" Sim ") and not dev.ligado("0")

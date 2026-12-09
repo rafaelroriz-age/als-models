@@ -33,6 +33,14 @@ table pct_achieved
 
 		annotation SummarizationSetBy = User
 
+	/// T50: de onde vem o segmento (zoho, outro_campo_zoho, planilha, s360, grupo, inferido = estimado pela frota, sem_segmento); vazio no nível segmento
+	column segmento_origem
+		dataType: string
+		summarizeBy: none
+		sourceColumn: segmento_origem
+
+		annotation SummarizationSetBy = User
+
 	/// faixa de porte por nº de equipamentos (potencial.porte)
 	column porte
 		dataType: string

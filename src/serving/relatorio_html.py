@@ -217,6 +217,10 @@ def render(t: dict) -> str:
     elif "prev_por_segmento" in t:
         corpo.append(_sec(f"4. Previsão dos próximos {MESES_PREV} meses por segmento",
                           _tab_html(t["prev_por_segmento"].head(15))))
+    if "origem_segmento" in t:   # T50: de onde vem o segmento, sem_segmento sempre visível
+        from src.serving.relatorio import origem_texto, tabela_origem
+        corpo.append(_sec("De onde vem o segmento", f"<p>{_md_inline(origem_texto(f))}</p>"
+                          + _tab_html(tabela_origem(t["origem_segmento"])), "sec-origem-segmento"))
     if "pct_faixas" in t:
         corpo.append(_sec(f"5. Clientes: {glossario.PCT_POTENCIAL} e potencial não capturado",
                           _grafico_faixas(t["pct_faixas"]) + _tab_html(t["pct_faixas"])

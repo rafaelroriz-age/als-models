@@ -130,12 +130,12 @@ def test_instrucoes_nao_misturam_os_kpis():
 def _saidas():
     fc = pd.DataFrame({"nivel": ["segmento", "cliente", "equipamento"], "entidade_id": ["Agro", "c1", "e1"],
                        "entidade_nome": ["Agro", "Cli 1", "equip e1"], "cliente_id": [None, "c1", "c1"],
-                       "segmento": "Agro", "granularidade": "mes", "periodo": pd.Timestamp("2026-10-01"),
-                       "realizado": 1.0, "prev_p10": None, "prev_p50": None, "prev_p90": None, "potencial": None,
+                       "segmento": "Agro", "segmento_origem": [None, "zoho", "zoho"], "granularidade": "mes",
+                       "periodo": pd.Timestamp("2026-10-01"), "realizado": 1.0, "prev_p10": None, "prev_p50": None, "prev_p90": None, "potencial": None,
                        "potencial_p10": None, "potencial_p90": None, "data_corte": pd.Timestamp("2026-11-01"),
                        "versao_modelo": "m"})
     al = pd.DataFrame({"tipo": ["churn"], "nivel": ["equipamento"], "entidade_id": ["e2"], "entidade_nome": ["E2"],
-                       "cliente_id": ["c2"], "segmento": ["Mineração"], "periodo": [pd.Timestamp("2026-10-01")],
+                       "cliente_id": ["c2"], "segmento": ["Mineração"], "segmento_origem": ["zoho"], "periodo": [pd.Timestamp("2026-10-01")],
                        "valor_atual": [9.0], "valor_base": [5.0], "variacao_pct": [None], "detalhe": ["x"]})
     return {"forecast_consumo": fc, "alertas": al}
 

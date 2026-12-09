@@ -165,6 +165,8 @@ Implementado em `src/serving/contrato.py` (`CONTRATOS`, `validar`, `validar_toda
 
 **Funil do `sem_segmento` (T48, 24/11/2026).** `src/pipeline/segmento.py`: `segmento_atual` (mesmo rótulo do `dev.series_mensais`), `classificar_causas` (uma causa por cliente sem segmento: C1 sem conta Zoho → C4 conflito entre contas → C3 texto fora da lista, ex. "N/A" → C2 vazio/traço; C5 sobrepõe quando outra fonte traz segmento da lista, com a causa do Zoho em `causa_zoho`), `funil` (por causa, top 10/50/100/144, classe, causa × fonte) e `concordancia` (Zoho × Customer Status). Rodar local: `python -m src.pipeline.segmento` (grava `data/segmento/`, fora do git). Números no [20](20_plano_checklist_caio_labs_e_sem_segmento.md) §4. Testes: `tests/test_segmento.py` (7).
 
+**Segmento final com origem (T50, 09/12/2026).** `src/pipeline/segmento.py::segmento_final` escolhe, por cliente, o primeiro segmento preenchido na ordem de confiança do [20](20_plano_checklist_caio_labs_e_sem_segmento.md) §4: `zoho` (moda das contas, traço tratado como vazio antes da moda) → `outro_campo_zoho` → `planilha` (Customer Status) → `s360` → `grupo` → `inferido` (frota) → `sem_segmento`; "N/A" nunca conta e, com `lista`, rótulo fora da lista do Customer Status é descartado. Herança pelo grupo e inferência pela frota ficam **desligadas** (`ParametrosSegmento.usar_grupo`, `usar_inferido`; pergunta no [13](13_revisao_alinhamento_reuniao_2026-10-21.md) §5). Nenhuma fonte é alterada. `dev.series_mensais(..., segmentos=, grupos=, p_seg=, lista_segmentos=)` aplica a regra e grava `segmento_origem` nas séries (vazio no nível segmento); `forecast_consumo`, `pct_achieved` e `alertas` levam a coluna (contrato, domínio `ORIGENS_SEGMENTO`). No potencial, o cliente `inferido` usa o benchmark de `sem_segmento` (`dev.potencial(..., inferido_no_potencial=False)`), mas soma no segmento exibido. Nos notebooks (`als_50`, `als_52`, `als_56`) o parâmetro `segmento_extra` (padrão `0`) liga as fontes em arquivo (`dev.fontes_segmento`: `Files/als_oilmodel/entrada/segmento_fontes.parquet|csv` [entidade, origem, segmento] e o `saida/segmento_alinhamento/alinhamento.parquet` da T142 como `s360`). O relatório técnico ganha "De onde vem o segmento" (clientes e amostras de 12 meses por origem, `sem_segmento` sempre visível; `relatorio.origem_segmento`). Medida antes/depois: `scripts/medir_segmento_t50.py`; números no [16](16_decisao_modelos.md) §6. Testes: `tests/test_segmento.py` (+11), `tests/test_dev.py` (+7), `tests/test_contrato.py` (+1). Junto: o SQL `src/serving/sql/01_pre_consultas.sql` (`dashboard_forecast`, `dashboard_alertas`) e o gerador sintético do `dashboard.py` levam a coluna; os testes `[real]` de `tests/test_serving.py` pulam com aviso quando `data/serving` é de um contrato anterior (regerar com `python -m src.serving.dashboard --base ...`). `src/serving/saidas.py` (caminho local da T29) preenche `segmento_origem` com `zoho`/`sem_segmento` (a base local só tem a moda do Zoho), e as definições versionadas do semântico foram regeradas (`python -m src.serving.semantico.gerar`: `forecast_consumo`, `pct_achieved`, `alertas` e `prep_ai/consumo/esquema_ia.json` ganham a coluna).
+
 **KPI 2 no Fabric (T58, 24/11/2026).** `src/pipeline/vendas.py`: `sql_fontes` (temp views `v_als_src_notassaida`, `v_als_src_contasreceber`, `v_als_src_zoho_deals` mais as do `dev.FONTES`), `sql_faturamento_mes`, `montar` (ponte T14 `mapear_s360`/`mapear_protheus`; `receita.receita_por_tipo` sem CFOP 554/557/922; `receita_por_amostra` 12m para faturamento e análise; `correlacao_defasada` centrada por cliente, lags 0–3; `decompor_receita` no último dia do mês anterior ao corte; `crosscheck.previsoes_corte` h = 3, limiar 80%), `relatorio_markdown` (só agregados) e `gravar` (`saida/vendas/`). Notebook `notebooks/50_dev/als_54_kpi_vendas.py` (etapas V1–V4), pacote `als_kpi_vendas`. Base local (corte out/26, 36 meses, ≈ 3 min): faturamento 12m R$ 84,2 mi para 907 mil amostras; 88% do faturamento casa com cliente da ponte; 83% do faturamento vem de quem também enviou amostras e 79% das amostras de quem faturou (872 clientes com os dois); R$ 127 por amostra (razão das somas; mediana por cliente R$ 280), só análise R$ 81,5; correlação amostras × faturamento dentro do cliente ≈ 0,2 em todos os lags 0–3; recorrentes 70% do faturamento e não recorrentes ativos 25%; previsão base out–dez/26 R$ 6,51 mi/mês, e somar as oportunidades > 80% sobe o trimestre em 13,0% (63% delas de clientes que a base já projeta). Testes: `tests/test_vendas.py` (5).
 
 **Divergência de nomes (doc 09 §1 × SQL da T20), resolvida:**
@@ -190,6 +192,7 @@ Decisão: `fct_*` e `backtest_metrics` são nomes de **tabela Delta do alvo de p
 | `entidade_nome` | str | não | rótulo exibido |
 | `cliente_id` | str | sim | cliente dono (vazio no nível segmento) |
 | `segmento` | str | não | segmento do cliente |
+| `segmento_origem` | str | sim | T50: de onde vem o segmento: zoho, outro_campo_zoho, planilha, s360, grupo, inferido (estimado pela frota), sem_segmento; vazio no nível segmento |
 | `granularidade` | str | não |  |
 | `periodo` | date | não | 1º dia do mês ou segunda-feira da semana |
 | `realizado` | float | sim | amostras coletadas (vazio em período futuro) |
@@ -210,6 +213,7 @@ Decisão: `fct_*` e `backtest_metrics` são nomes de **tabela Delta do alvo de p
 | `entidade_id` | str | não |  |
 | `entidade_nome` | str | não |  |
 | `segmento` | str | não |  |
+| `segmento_origem` | str | sim | T50: de onde vem o segmento: zoho, outro_campo_zoho, planilha, s360, grupo, inferido (estimado pela frota), sem_segmento; vazio no nível segmento |
 | `porte` | str | sim | faixa de porte por nº de equipamentos (potencial.porte) |
 | `n_equip` | int | sim |  |
 | `data_corte` | date | não |  |
@@ -227,6 +231,7 @@ Decisão: `fct_*` e `backtest_metrics` são nomes de **tabela Delta do alvo de p
 | `entidade_nome` | str | não |  |
 | `cliente_id` | str | sim |  |
 | `segmento` | str | não |  |
+| `segmento_origem` | str | sim | T50: de onde vem o segmento: zoho, outro_campo_zoho, planilha, s360, grupo, inferido (estimado pela frota), sem_segmento; vazio no nível segmento |
 | `periodo` | date | não | mês do alerta (queda) ou mês de corte (churn) |
 | `valor_atual` | float | não | queda: amostras do mês; churn: horas sem coleta |
 | `valor_base` | float | não | queda: base de comparação; churn: intervalo esperado (h) |

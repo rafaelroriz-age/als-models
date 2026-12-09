@@ -23,6 +23,7 @@ dias_defasagem = int(os.environ.get("ALS_DIAS_DEFASAGEM", "0"))  # dias de carga
 # lançamento do laboratório já sai da curva de atraso, T104)
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")       # "1"/"true" grava als_fc_acompanhamento_diario (D27)
 schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
+segmento_extra = os.environ.get("ALS_SEGMENTO_EXTRA", "0")   # T50: "1" completa o segmento com entrada/segmento_fontes e o S360 do als_58 (padrão: só o Zoho)
 
 # %%
 # Etapa D1: sessão, lakehouse e janela do mês da leitura
@@ -63,7 +64,8 @@ for nome, sql in dev.sql_fontes(LH).items():
 amostras = spark.sql(dev.sql_amostras_mes(MES, LIMITE_SQL)).toPandas()
 clientes = spark.sql("SELECT * FROM v_als_src_cliente").toPandas()
 accounts = spark.sql("SELECT * FROM v_als_src_zoho_accounts").toPandas()
-serie = dev.series_mensais(amostras, clientes, accounts, MES, CORTE_SERIE)
+serie = dev.series_mensais(amostras, clientes, accounts, MES, CORTE_SERIE,
+                           segmentos=dev.fontes_segmento(pasta_dados(RAIZ)) if dev.ligado(segmento_extra) else None)
 if GOLD:
     from src.serving import gold  # noqa: E402
     _tab = f"{gold.validar_schema(schema_gold)}.{gold.nome_tabela('forecast_consumo')}"

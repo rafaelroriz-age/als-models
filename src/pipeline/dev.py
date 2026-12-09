@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.backtest.comparacao import rotular_segmento
+from src.backtest.comparacao import SEM_SEGMENTO, rotular_segmento
 from src.backtest.snapshot import versao_dados
 from src.features.alertas import CONFIRMAR_MESES, alertar_queda, confirmar_queda
 from src.features.base import ParametrosBase, mapa_zoho, mapear_s360
@@ -30,6 +30,7 @@ from src.features.regras import inicio_mes
 from src.models import cenarios, churn, hierarquia
 from src.models.potencial import ParametrosPotencial, potencial_intervalo, taxas_cliente
 from src.pipeline import acompanhamento, backtest_fabric
+from src.pipeline.segmento import ParametrosSegmento, segmento_final
 from src.pipeline.laboratorio import (atributos_cliente, completar_laboratorio, fontes_laboratorio,  # noqa: F401
                                     mapa_entidade, mix_laboratorio, tabela_laboratorios)
 from src.pipeline.views import criar_view, tipos_spark  # noqa: F401  (usados como dev.criar_view nos notebooks)
@@ -122,14 +123,65 @@ def _nomes_s360(clientes: pd.DataFrame) -> pd.Series:
     return c.dropna(subset=["nome"]).drop_duplicates("k").set_index("k")["nome"].astype(object)
 
 
+ARQ_SEGMENTO_FONTES = "entrada/segmento_fontes"            # .parquet ou .csv: entidade, origem, segmento
+ARQ_SEGMENTO_S360 = "saida/segmento_alinhamento/alinhamento.parquet"   # T142: segmento_s360 por entidade
+
+
+def ligado(valor) -> bool:
+    """Parâmetro de notebook "1"/"true"/"sim" (texto, como o job injeta)."""
+    return str(valor).strip().lower() in ("1", "true", "sim")
+
+
+def fontes_segmento(pasta_als: Path) -> pd.DataFrame | None:
+    """T50: fontes extras do segmento em `Files/als_oilmodel/` (só leitura; sem os arquivos, None = só o Zoho).
+
+    - `entrada/segmento_fontes.parquet|csv` [entidade, origem, segmento], origem em outro_campo_zoho | planilha |
+      s360 (ex.: a planilha Customer Status já com a entidade, carregada à mão; nunca versionada);
+    - `saida/segmento_alinhamento/alinhamento.parquet` (T142, notebook als_58): `segmento_s360` vira origem `s360`."""
+    pasta_als = Path(pasta_als)
+    partes = []
+    for ext in (".parquet", ".csv"):
+        arq = pasta_als / (ARQ_SEGMENTO_FONTES + ext)
+        if arq.is_file():
+            f = pd.read_parquet(arq) if ext == ".parquet" else pd.read_csv(arq, dtype=str)
+            falta = {"entidade", "origem", "segmento"} - set(f.columns)
+            if falta:
+                raise ValueError(f"{arq.name}: faltam as colunas {sorted(falta)}")
+            partes.append(f[["entidade", "origem", "segmento"]])
+            break
+    arq = pasta_als / ARQ_SEGMENTO_S360
+    if arq.is_file():
+        s = pd.read_parquet(arq, columns=["entidade", "segmento_s360"]).dropna(subset=["segmento_s360"])
+        partes.append(s.rename(columns={"segmento_s360": "segmento"}).assign(origem="s360"))
+    if not partes:
+        return None
+    out = pd.concat(partes, ignore_index=True).astype({"entidade": str, "origem": str})
+    return out[out["origem"].isin(("outro_campo_zoho", "planilha", "s360"))].reset_index(drop=True)
+
+
+def frota_ativa(a: pd.DataFrame, corte: pd.Timestamp, meses: int = JANELA_POTENCIAL) -> pd.DataFrame:
+    """[entidade, familia, n_equip]: equipamentos com coleta nos `meses` meses antes do corte, por cliente e família
+    (entrada da inferência pela frota, T50). `a` = amostras com `cliente` (entidade), `equipamento_id`, `familia`."""
+    if "familia" not in a or a.empty:
+        return pd.DataFrame(columns=["entidade", "familia", "n_equip"])
+    j = a[(a["periodo"] >= corte - pd.DateOffset(months=meses)) & (a["amostras"] > 0)].dropna(subset=["familia"])
+    j = j.assign(familia=pd.to_numeric(j["familia"]).astype("int64").astype(str))
+    return (j.groupby(["cliente", "familia"])["equipamento_id"].nunique().rename("n_equip").reset_index()
+            .rename(columns={"cliente": "entidade"}))
+
+
 def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts: pd.DataFrame,
-                   desde: pd.Timestamp, corte: pd.Timestamp) -> pd.DataFrame:
-    """[nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, y] mensal contínuo (zeros) de
-    max(desde, 1ª coleta da entidade) até o mês anterior ao corte, nos níveis segmento, cliente e equipamento.
-    Cliente = entidade da ponte S360 → Zoho da T14 (raiz do CNPJ quando há)."""
+                   desde: pd.Timestamp, corte: pd.Timestamp, segmentos: pd.DataFrame | None = None,
+                   grupos: pd.DataFrame | None = None, p_seg: ParametrosSegmento = ParametrosSegmento(),
+                   lista_segmentos: set[str] | None = None) -> pd.DataFrame:
+    """[nivel, entidade_id, entidade_nome, cliente_id, segmento, periodo, y, segmento_origem] mensal contínuo (zeros)
+    de max(desde, 1ª coleta da entidade) até o mês anterior ao corte, nos níveis segmento, cliente e equipamento.
+    Cliente = entidade da ponte S360 → Zoho da T14 (raiz do CNPJ quando há).
+    Segmento (T50, `segmento.segmento_final`): Zoho, depois `segmentos` [entidade, origem, segmento] na ordem
+    outro_campo_zoho → planilha → s360, depois grupo (`grupos`) e frota só se ligados em `p_seg`; o resto fica
+    `sem_segmento`. `segmento_origem` diz de onde veio (vazio no nível segmento). Nenhuma fonte é alterada."""
     z = mapa_zoho(accounts)
     mapa = mapa_entidade(clientes, z)
-    seg = z.dropna(subset=["segmento"]).groupby("entidade")["segmento"].agg(lambda s: s.value_counts().idxmax())
     nome = z.dropna(subset=["nome"]).groupby("entidade")["nome"].agg(lambda s: s.value_counts().idxmax())
 
     a = amostras_mes.dropna(subset=["ano", "mes"]).copy()
@@ -147,6 +199,9 @@ def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts:
     dono = (a.groupby(["equipamento_id", "cliente"])["amostras"].sum().reset_index()
             .sort_values(["amostras", "cliente"], ascending=[False, True]).drop_duplicates("equipamento_id")
             .set_index("equipamento_id")["cliente"])
+    frota = frota_ativa(a, corte) if p_seg.usar_inferido else None
+    final = segmento_final(pd.Series(a["cliente"].unique()), accounts, segmentos, lista=lista_segmentos,
+                           grupos=grupos, frota=frota, p=p_seg).set_index("entidade")
 
     meses = pd.date_range(max(desde, a["periodo"].min()) if len(a) else desde, corte - pd.DateOffset(months=1),
                           freq="MS")
@@ -161,7 +216,9 @@ def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts:
         s["nivel"] = nivel
         partes.append(s)
     s = pd.concat(partes, ignore_index=True).rename(columns={"amostras": "y"})
-    s["segmento"] = rotular_segmento(s["cliente_id"].map(seg))
+    s["segmento"] = rotular_segmento(s["cliente_id"].map(final["segmento"]))
+    s["segmento_origem"] = s["cliente_id"].map(final["segmento_origem"]).fillna(SEM_SEGMENTO)
+    s.loc[s["segmento"] == SEM_SEGMENTO, "segmento_origem"] = SEM_SEGMENTO
     # T137: cliente sem ponte (`s360:<id>`) sem nome do Zoho usa o nome do S360; a chave continua o ID
     s["entidade_nome"] = np.where(s["nivel"] == "cliente",
                                   s["cliente_id"].map(nome).fillna(s["cliente_id"].map(_nomes_s360(clientes)))
@@ -176,6 +233,7 @@ def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts:
     out["entidade_nome"] = out["entidade_nome"].astype(str)
     cli = [None] * len(porseg) + [None if pd.isna(v) else str(v) for v in s["cliente_id"]]
     out.insert(3, "cliente_id", pd.Series(cli, dtype=object))
+    out["segmento_origem"] = pd.Series([None] * len(porseg) + list(s["segmento_origem"]), dtype=object)
     if familia is not None:   # família do equipamento (S360) para o potencial; vazio nos outros níveis
         out["familia"] = out["entidade_id"].map(familia).where(out["nivel"] == "equipamento")
     return out
@@ -183,7 +241,12 @@ def series_mensais(amostras_mes: pd.DataFrame, clientes: pd.DataFrame, accounts:
 
 # ---------------------------------------------------------------- saídas do contrato
 _CHAVE = ["nivel", "entidade_id"]
-_DIM = ["nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento"]
+_DIM = ["nivel", "entidade_id", "entidade_nome", "cliente_id", "segmento", "segmento_origem"]
+
+
+def _com_origem(serie: pd.DataFrame) -> pd.DataFrame:
+    """Série de antes da T50 (sem `segmento_origem`, ex. montada à mão ou de snapshot antigo): coluna vazia."""
+    return serie if "segmento_origem" in serie else serie.assign(segmento_origem=None)
 
 
 def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, modelo: str = MODELO,
@@ -202,7 +265,7 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
     do segmento (proporcional à previsão do cliente; p10/p90 pelo mesmo fator)."""
     if not 1 <= h <= 12:
         raise ValueError("h entre 1 e 12: o ingênuo sazonal só usa meses já observados")
-    real = serie.sort_values(_CHAVE + ["periodo"])
+    real = _com_origem(serie).sort_values(_CHAVE + ["periodo"])
     s = real if serie_modelo is None else serie_modelo.sort_values(_CHAVE + ["periodo"])
     dim = real.drop_duplicates(_CHAVE)[_DIM]
     ant = s[_CHAVE + ["periodo", "y"]].assign(periodo=lambda x: x["periodo"] + pd.DateOffset(months=12))
@@ -258,6 +321,7 @@ def pct_achieved(serie: pd.DataFrame, corte: pd.Timestamp, potencial: pd.DataFra
     chegando pela curva de `completude` fica fora; sem curva, os 12 meses antes do corte), a mesma dos relatórios.
     Sem `potencial` [nivel, entidade_id, potencial_12m] (T16), potencial e % saem vazios."""
     from src.serving.medidas import janela_12m
+    serie = _com_origem(serie)
     ini, fim = janela_12m(corte, completude, leitura)
     s = serie[(serie["periodo"] >= ini) & (serie["periodo"] <= fim)]
     out = s.groupby(_CHAVE, as_index=False).agg(realizado_12m=("y", "sum"))
@@ -283,13 +347,16 @@ def pct_achieved(serie: pd.DataFrame, corte: pd.Timestamp, potencial: pd.DataFra
 
 
 def potencial(serie: pd.DataFrame, corte: pd.Timestamp, n_boot: int = N_BOOT,
-              p: ParametrosPotencial = ParametrosPotencial()) -> pd.DataFrame:
+              p: ParametrosPotencial = ParametrosPotencial(),
+              inferido_no_potencial: bool = ParametrosSegmento.inferido_no_potencial) -> pd.DataFrame:
     """KPI 1 Potencial (T16) por nível: [nivel, entidade_id, potencial_12m, potencial_p10, potencial_p90, porte].
 
     Frota = equipamentos com coleta nos 12 meses antes do corte; família = `familia` da série (familia_equipamento_id
     do S360) quando houver, senão `todas` (similar = segmento × porte). Cliente: Σ frota × taxa de benchmark (quantil 0,75 dos
     similares), p10/p90 pelo bootstrap de clientes. Equipamento: a taxa de benchmark do seu cliente. Segmento:
-    Σ dos clientes (p10/p90 somados: faixa conservadora). Cliente sem frota ativa fica sem potencial."""
+    Σ dos clientes (p10/p90 somados: faixa conservadora). Cliente sem frota ativa fica sem potencial.
+    T50: cliente com `segmento_origem = inferido` entra no benchmark como `sem_segmento` (o segmento estimado pela
+    frota não muda o potencial até a validação; `inferido_no_potencial` liga), mas soma no segmento exibido."""
     ini = corte - pd.DateOffset(months=JANELA_POTENCIAL)
     eq = serie[(serie["nivel"] == "equipamento") & (serie["periodo"] >= ini) & (serie["periodo"] < corte)
                & (serie["y"] > 0) & serie["cliente_id"].notna()]
@@ -307,7 +374,11 @@ def potencial(serie: pd.DataFrame, corte: pd.Timestamp, n_boot: int = N_BOOT,
     frota = ativos.groupby(["entidade", "familia"], as_index=False).agg(n_equip=("entidade_id", "nunique"))
     real = ativos.groupby(["entidade", "familia"], as_index=False)["amostras_12m"].sum()
     seg = serie[serie["nivel"] == "cliente"].drop_duplicates("entidade_id")[["entidade_id", "segmento"]]
-    taxas = taxas_cliente(frota, real, seg.rename(columns={"entidade_id": "entidade"}), p)
+    bench = seg
+    if not inferido_no_potencial and "segmento_origem" in serie:
+        inf = set(serie.loc[(serie["nivel"] == "cliente") & (serie["segmento_origem"] == "inferido"), "entidade_id"])
+        bench = seg.assign(segmento=seg["segmento"].where(~seg["entidade_id"].isin(inf), SEM_SEGMENTO))
+    taxas = taxas_cliente(frota, real, bench.rename(columns={"entidade_id": "entidade"}), p)
     cli, linhas = potencial_intervalo(taxas, p, n_boot=n_boot)
     cli = cli.merge(linhas.drop_duplicates("entidade")[["entidade", "porte"]], on="entidade", how="left")
     cli = cli.rename(columns={"entidade": "entidade_id", "potencial": "potencial_12m"}).assign(nivel="cliente")
@@ -345,6 +416,7 @@ def alertas(serie: pd.DataFrame, corte: pd.Timestamp, base: str = "ano_anterior"
     meses anteriores (T67). `sem_envio`: mês com 0 ou 1 amostra (atraso de envio, troca de cadastro ou perda;
     checar antes de tratar como queda). Churn de compartimento (RN-06) depende de horímetro e fica fora."""
     mes = corte - pd.DateOffset(months=1) if mes is None else pd.Timestamp(mes)
+    serie = _com_origem(serie)
     cli = serie[serie["nivel"] == "cliente"]
     dim = serie.drop_duplicates(_CHAVE)[_DIM].query("nivel == 'cliente'")
     q = alertar_queda(cli, base=base, chave="entidade_id", valor="y")
