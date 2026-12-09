@@ -2204,7 +2204,7 @@ Tarefa T151 do BACKLOG.md. Leia AGENTS.md, docs_fabric/26 §1–§3, docs_fabric
 ```
 
 ### T152 · Consumo: churn por equipamento/família/compartimento nos relatórios
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @especialista-dados
 - **Depende:** T141, T143, T154
 - **Ambiente:** fabric
