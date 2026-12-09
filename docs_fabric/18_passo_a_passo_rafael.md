@@ -104,6 +104,29 @@ dist/colar/als_kpi_backtest.ipynb
 
 Regerar sempre que o código mudar; o `MANIFESTO.md` mostra a ordem e o tamanho de cada célula.
 
+### Passo 3b · Modo `--arquivo`: código como zip em `Files/` (T62, alternativa ao de células)
+
+O modo de células continua sendo o padrão. O `--arquivo` troca as dezenas de células que só gravam `src/` por **uma célula carregadora** e um zip:
+
+```powershell
+python scripts/fabric_colar.py --arquivo --producao
+```
+
+Gera, além de `dist/colar/<notebook>/` e `.ipynb` (agora só: parâmetros, carregador e etapas):
+
+```text
+dist/colar/als_oilmodel_src.zip   fecho de src/ dos 3 notebooks + VERSAO.json (commit, hash SHA-256, nº de arquivos)
+```
+
+**Passo de upload (1 minuto, a cada mudança de código):**
+
+1. *(Passo 0, só na 1ª vez)* teste: no portal, `LakehouseOel` > `Files` > `als_oilmodel` > crie a pasta `codigo` e suba qualquer arquivo pequeno. Se o portal não deixar, peça os uploads ao Caio.
+2. Suba `dist/colar/als_oilmodel_src.zip` em `Files/als_oilmodel/codigo/` (substitui o anterior).
+3. No notebook, a célula carregadora (a 2ª) extrai o zip em `/tmp/als_bundle`, confere o hash contra o `VERSAO.json` (falha se o zip estiver adulterado ou corrompido), coloca no `sys.path` e imprime `código carregado: <commit> <hash>`. Sem o zip, ela falha com a mensagem do caminho.
+4. Cole as 3 partes (parâmetros, carregador, etapas) **uma única vez** nos itens que as pipelines `als_pl_mensal`/`als_pl_diaria` já usam; depois, atualizar o código é só o passo 2. Colar de novo só se as **etapas** (`MANIFESTO.md`) mudarem.
+
+O zip tem o mesmo conteúdo de `src/` (só o logo do layout ALS entra no lugar do marcador, como no modo de células); `tests/test_fabric_colar.py` compara arquivo a arquivo e confere a barreira de escrita. Não há publicação por API. Antes de trocar nos itens das pipelines, validar numa cópia do diário (`conferir_saida.py` igual ao notebook atual).
+
 ---
 
 ## Passo 4 · Rodar o diagnóstico no Fabric (10 min)

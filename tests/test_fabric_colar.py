@@ -262,3 +262,56 @@ def test_todo_import_src_das_celulas_esta_embutido():
                 existe = (RAIZ / f"{rel}.py").exists() or (RAIZ / rel / "__init__.py").exists()
                 if existe:
                     assert f"'{rel}.py'" in embutidos or f"'{rel}/__init__.py'" in embutidos, (construir.__name__, m)
+
+
+# ---------------------------------------------------------------- T62: modo --arquivo (código como zip em Files/)
+def test_modo_arquivo_zip_identico_a_src_e_notebooks_curtos(tmp_path):
+    import hashlib
+    import zipfile
+    res = fabric_colar.main(["--saida", str(tmp_path), "--arquivo"])
+    assert set(res) == set(fabric_colar.PRINCIPAIS)
+    z = zipfile.ZipFile(tmp_path / fabric_colar.ZIP_NOME)
+    nomes = set(z.namelist())
+    versao = json.loads(z.read("VERSAO.json"))
+    arqs = nomes - {"VERSAO.json"}
+    assert {"src/__init__.py", "src/pipeline/dev.py", "src/serving/gold.py", "src/serving/medidas.py",
+            "src/pipeline/vendas.py", "src/pipeline/backtest_fabric.py", "src/serving/relatorio_backtest.py"} <= arqs
+    h = hashlib.sha256()
+    for rel in sorted(arqs):
+        txt = z.read(rel).decode("utf-8")
+        esperado = fabric_bundle._com_logo((RAIZ / rel).read_text(encoding="utf-8")).replace(chr(13) + chr(10), chr(10))
+        assert txt == esperado, rel                      # idêntico a src/ (só o logo é embutido, D35)
+        assert not violacoes(txt), rel
+        h.update(rel.encode() + b"\0" + txt.encode("utf-8") + b"\0")
+    assert versao["hash"] == h.hexdigest() and versao["arquivos"] == len(arqs)
+    # notebooks curtos: parâmetros + carregador + etapas, sem as células de fontes embutidas
+    for nome, linhas in res.items():
+        cods = _codigo_nb(json.loads((tmp_path / f"{nome}.ipynb").read_text(encoding="utf-8")))
+        assert not any("_gravar(" in c for c in cods)
+        assert sum("ZipFile" in c for c in cods) == 1
+        for c in cods:
+            ast.parse(c)
+            assert not violacoes(c)
+        assert len(linhas) < len(_codigo_nb(fabric_bundle.construir_mensal() if nome == "als_kpi_mensal"
+                                              else fabric_bundle.construir_diario() if nome == "als_kpi_diario"
+                                              else fabric_bundle.construir_backtest()))
+
+
+def test_carregador_extrai_confere_versao_e_falha_se_adulterado(tmp_path, monkeypatch):
+    fabric_colar.main(["--saida", str(tmp_path / "p"), "--arquivo"])
+    carregador = fabric_colar.CARREGADOR.replace("/tmp/als_bundle", (tmp_path / "b").as_posix()).replace(
+        "os.chdir(str(_B))", "pass")
+    monkeypatch.setenv("ALS_ZIP_CODIGO", str(tmp_path / "p"))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    exec(carregador, {})  # noqa: S102
+    assert (tmp_path / "b" / "src" / "pipeline" / "dev.py").exists()
+    (tmp_path / "p" / fabric_colar.ZIP_NOME).unlink()
+    with __import__("pytest").raises(FileNotFoundError):
+        exec(carregador, {})  # noqa: S102
+
+
+def test_modo_celulas_continua_padrao(tmp_path):
+    res = fabric_colar.main(["--saida", str(tmp_path)])
+    assert not (tmp_path / fabric_colar.ZIP_NOME).exists()
+    assert any("_gravar(" in c for c in _codigo_nb(json.loads((tmp_path / "als_kpi_diario.ipynb").read_text(encoding="utf-8"))))
+    assert set(res) == set(fabric_colar.PRINCIPAIS)

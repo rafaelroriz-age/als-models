@@ -79,6 +79,8 @@ O plano funciona nos três; o que muda é quantos pedidos ao Caio por rodada (A:
 
 Por que células pequenas: o `fabric_bundle.py` original embutia os 16 arquivos de `src/` num dicionário de 100 KB numa célula só, ruim de colar. Agora cada arquivo é uma célula legível (maior: 17 KB). O código é idêntico (testado: `tests/test_fabric_colar.py` regrava as células e compara byte a byte com `src/`).
 
+**T62 (09/12/2026):** o `fabric_colar.py --arquivo` gera `dist/colar/als_oilmodel_src.zip` (fecho de `src/` + `VERSAO.json`) e notebooks curtos (parâmetros, carregador que extrai o zip de `Files/als_oilmodel/codigo/` e confere o hash, etapas). O modo de células segue como padrão; passo de upload em [18](18_passo_a_passo_rafael.md) Passo 3b. Validação no Fabric (passo 0 e cópia do diário) pendente.
+
 ## 6. Tarefas (Bloco F do [BACKLOG](../BACKLOG.md))
 
 | Tarefa | Muda como | Quem | Status |

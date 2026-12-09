@@ -321,7 +321,7 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [x] **T59** Rodar o `als_kpi_vendas` no Fabric e fechar H1 e H2 com número (rodadas de 01/12, conferidas em 13 §3).
 - [x] **T60** `forecast_vendas` mensal por componente, com backtest, contrato, relatório e TMDL de vendas (25/11; rodar no Fabric com o `als_kpi_vendas`).
 - [x] **T61** Rotina mensal de operação: roteiro de uma página e agendamento com o Caio (02/12/2026: rotina mensal e registro da virada de 01/12 no [18](18_passo_a_passo_rafael.md); o agendamento é a T103).
-- [ ] **T62** Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12; passo 0 = teste de upload em `Files/`).
+- [x] **T62** Reduzir a colagem: código como arquivo em `Files/` (depois de 03/12; passo 0 = teste de upload em `Files/`). Lado local feito em 09/12: `fabric_colar.py --arquivo` ([18](18_passo_a_passo_rafael.md) Passo 3b); falta o passo 0 e a validação numa cópia do diário no Fabric.
 
 #### Bloco J: churn progressivo e aderência (reunião 02/12, pós-entrega; [37](37_reuniao_churn_aderencia_2026-12-02.md))
 
