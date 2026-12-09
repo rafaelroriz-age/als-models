@@ -2218,7 +2218,7 @@ Tarefa T152 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37, docs_fabric/38 §3, d
 ```
 
 ### T153 · Frequência real de coleta no S360: horas de troca por tipo de compartimento e família (notebook `als_60`)
-- **Status:** todo
+- **Status:** doing
 - **Papel:** @analista-dados
 - **Depende:** —
 - **Ambiente:** fabric
