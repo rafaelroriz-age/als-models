@@ -701,7 +701,7 @@ Tarefa T45 do BACKLOG.md (concluída em 11/11/2026). Ver dev.alertas e backtest_
 ```
 
 ### T46 · Potencial com família de equipamento e critério validado com o negócio
-- **Status:** doing
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T47
 - **Ambiente:** humano
