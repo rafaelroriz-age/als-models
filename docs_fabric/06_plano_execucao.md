@@ -329,7 +329,7 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [x] **T140** Planilha de frequência de coleta da Bianca (Caio solicita). Recebida em 05/12: Calculadora v9 (maio/2026), perfil e diferenças contra a v8 no [38](38_calculadora_v9_bianca.md); confirmar com a Bianca na T150.
 - [x] **T141** Regras de churn por compartimento/equipamento com frequência, segmento e sazonalidade (08/12; `src/features/churn_janela.py`, [37](37_reuniao_churn_aderencia_2026-12-02.md) §8; regra proposta, opção `sazonal` do M4 desligada até o Caio e o Icaro validarem, D54).
 - [x] **T142** Alinhar setor/segmento Zoho × S360 (Diego). `als_58_alinhamento_segmento` + `segmento_alinhamento` (D53); cobertura depois do S360 sai da execução no Fabric.
-- [ ] **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados).
+- [x] **T143** Piloto de aderência hierárquica (compartimentos coletados ÷ cadastrados) (09/12; `src/features/aderencia.py`, contrato `als_fc_aderencia_hierarquica`, notebook `als_60_aderencia_hierarquica`; proxy local: geral 51,6%, piloto de 10 clientes 48,8%; [37](37_reuniao_churn_aderencia_2026-12-02.md) §9). Falta rodar no Fabric com o cadastro real e gravar a tabela na Gold (T152).
 - [ ] **T144** Alertas automáticos de queda e compartimento não monitorado para CRM/S360.
 - [ ] **T151** Consumo: churn por segmento nos relatórios técnico e executivo (hoje só contagem de risco alto e classe por cliente).
 - [ ] **T152** Consumo: churn por equipamento/família/compartimento nos relatórios (depende de T141, T143 e do de-para de família da T154).
@@ -340,9 +340,9 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [ ] **T150** Mensagem curta à Bianca e ao Caio sobre a v9 (refeita em 08/12 depois de perguntar aos documentos e aos dados: 5 das 8 perguntas já respondidas, [38](38_calculadora_v9_bianca.md) §4; rascunho, não enviar; depende da T155).
 - [ ] **T153** Frequência real de coleta no S360: horas de troca por tipo de compartimento e família (`als_60`, somente leitura; o Rafael roda no Fabric).
 - [ ] **T154** De-para da família da Calculadora com `familia_equipamento_id` por modelo e nome do compartimento (depende da T153).
-- [ ] **T155** Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira (−27,0%).
+- [x] **T155** Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira (−27,0%) (08/12; `specs/calculadora_diff_v8_v9.csv`, `diff_versoes()`, `tests/test_calculadora.py`; [38](38_calculadora_v9_bianca.md) §1 e §4).
 - [ ] **T156** Sazonalidade por segmento no consumo real, cruzada com os meses de uso da Calculadora (insumo da T141).
-- [ ] **T157** Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint).
+- [x] **T157** Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint) (09/12; 4 nomes fixos + 4 cópias `_AAAA-MM-DD_HHMM`, `src/serving/arquivar_relatorios.py`; [29](29_plano_vigente_entrega_03-12.md) §D.4). Falta ver rodando no diário do Fabric.
 
 #### T33: pré-consultas, linha de base local (02/12/2026) — execução no Fabric pendente
 
