@@ -134,3 +134,29 @@ Decisão do usuário (02/12): o alinhamento é feito por queries nos notebooks, 
 O `segmento_alinhado` ainda não alimenta o pipeline (`dev.series_mensais` continua com o segmento do Zoho). Ligar isso é decisão posterior, depois dos números do Fabric. A T141 usa essa saída.
 
 Testes (02/12, worktree, com `ALS_PASTA_DADOS` no `data/` do checkout principal): `tests/test_segmento_alinhamento.py` + `tests/test_fabric_colar.py`: 31 passed. A suíte completa (`python -m pytest`) **não terminou**: o Claude Code a interrompeu por falta de memória na máquina (16 GB, jobs paralelos). Não foi repetida e precisa ser rodada na integração. As duas consultas SQL também foram executadas em DuckDB sobre tabelas sintéticas (sintaxe e resultado conferidos). No Spark, só rodam no Fabric.
+
+## 8. T141: regra de churn por segmento e sazonalidade (08/12/2026, R3/R4)
+
+**Regra (proposta, a validar com o Caio e o Icaro).** Intervalo sem amostra só é churn quando (a) passa da **janela do segmento** e (b) **não é pausa esperada** pelo histórico do próprio cliente. Sem amostra nenhuma, o cliente não entra na régua: é "sem primeiro envio" (§6).
+
+| Peça | Definição | Onde |
+|---|---|---|
+| Janela por segmento | percentil 75 do maior intervalo sem amostra que cada cliente do segmento teve **e retomou**, limitado a 4–12 meses; segmento com menos de 30 clientes (e "sem segmento") usa 6 (régua do Forecast 27) | `calibrar_janelas` |
+| Janela por família | `12 − meses de uso + 3`, limitada a 4–12 (da tabela da T148); família contínua (12 meses) usa 6. Ainda sem de-para com o `familia_equipamento_id` (pergunta aberta da T148) | `janela_familia` |
+| Pausa sazonal | todos os meses do silêncio atual (até 12) já foram silêncio, no mesmo mês do calendário, em **todos** os anos anteriores (até 3) em que o cliente estava ativo (amostra em ±6 meses); precisa de ao menos 1 ano comparável; só usa meses antes do corte | `pausa_atual_esperada`, `pausa_esperada` |
+| Classes | `ativo`, `pausa_sazonal` (não é churn), `churn`, `sem_primeiro_envio` (compra sem nenhuma amostra, nunca churn) | `classificar` |
+| M4 | `ParametrosChurn(sazonal=True)`: o rótulo "sem amostra nos 3 meses seguintes" vira 0 quando os 3 meses são pausa esperada. Padrão **desligado** (não muda a rodada oficial até o negócio validar) | `src/models/churn.py` (`rotulo`) |
+
+Código em `src/features/churn_janela.py`; testes em `tests/test_churn_janela.py` (6: sazonal na entressafra não vira churn, sazonal que não volta na safra vira churn, sem ano comparável não assume pausa, "sem primeiro envio" separado e nunca churn, janelas por segmento/família, rótulo do M4 sem olhar o futuro).
+
+**Medido na base local (7.424 clientes, até set/2026; corte 07/2026, leitura com `python` do Anaconda):**
+
+- Rótulo do M4 (clientes ativos no corte, churn = 0 amostra em 3 meses): com `sazonal=True` o churn cai de 562 para 439 (−123) em 07/2026; 552→407 em 04/2026; 611→457 em 01/2026; 524→397 em 10/2025. Ou seja, 22% a 26% dos "churns" do rótulo atual são pausa que o cliente já fez nos anos anteriores.
+- Classificação no corte 07/2026: 3.756 churn, 1.720 ativos, 26 pausa sazonal (a pausa de silêncio longo é rara: quase todos os casos de 3 meses são do rótulo, não do silêncio de 6+ meses). Pela régua fixa de 6 meses seriam 3.932 churn: a janela por segmento tira 176 do churn.
+- Janela por segmento: 12 meses em 14 segmentos (grains, sugarcane, construction, mobile, road, consumerproducts, powerplants, chemicals, lubricants, generators, fixedplant, preparation, personal, maritime) e 6 nos demais (mining, forestry, midstream e os de menos de 30 clientes). A janela de 12 em tantos segmentos vem de pausas longas que os clientes tiveram e retomaram (o percentil 75 do maior intervalo em 5 anos fica alto); **é um achado a validar, não uma régua para adotar sozinha**: sugestão de usar a janela por família da T148 onde houver de-para.
+
+**Limites.** O M4 só ganhou o rótulo (o modelo não recebe a pausa esperada como atributo, para não mudar `NUMERICOS` e a auditoria XAI do [33](33_auditoria_xai_churn.md)); o backtest com `sazonal=True` (AUC/Brier) não foi rodado nesta tarefa. A região (R3) não entra: não há coluna de região na base. A tabela da T148 não casa com os equipamentos até o de-para de família existir.
+
+**Para o Organizador (13 §1), linha pronta:** *D54 · Churn por segmento e sazonalidade (T141): sem amostra só é churn acima da janela do segmento e se não for pausa que o cliente já fez nos anos anteriores; "sem primeiro envio" fica à parte. Proposta a validar com o Caio/Icaro; no M4 é opção (`sazonal`), desligada por padrão.* ([37](37_reuniao_churn_aderencia_2026-12-02.md) §8).
+
+**Testes (08/12, worktree, `ALS_PASTA_DADOS`):** `python -m pytest` = 850 passed, 2 failed, 10 skipped, 1 deselected. As falhas não vêm da T141: `test_serving[real]` (2, `alertas` real sem `data_corte`, já listadas no §6) e `test_layout_als` (logo `data/assets/logo_als.png` ausente no worktree, deselecionado). `tests/test_churn_janela.py` e `tests/test_churn.py` passam.

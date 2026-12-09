@@ -46,6 +46,7 @@ class ParametrosChurn:
     min_segmento: int = 30      # linhas de treino para o segmento ter coeficiente próprio
     max_segmentos: int = 12
     l2: float = 1.0
+    sazonal: bool = False       # T141: pausa esperada pelo histórico do cliente não é churn (rótulo)
     lgbm: dict = field(default_factory=lambda: dict(
         n_estimators=300, learning_rate=0.03, num_leaves=15, min_child_samples=50, subsample=0.8,
         subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0, random_state=0, n_jobs=2, verbose=-1))
@@ -105,7 +106,11 @@ def rotulo(W: pd.DataFrame, corte, p: ParametrosChurn = ParametrosChurn()) -> pd
     if len(W.columns) == 0 or fim > W.columns.max():
         raise ValueError(f"rótulo de {corte:%Y-%m} precisa de dados até {fim:%Y-%m}")
     fut = W.loc[:, (W.columns >= corte) & (W.columns <= fim)].to_numpy()
-    return pd.Series((fut.sum(axis=1) <= 0).astype(int), index=W.index, name="churn")
+    y = (fut.sum(axis=1) <= 0).astype(int)
+    if p.sazonal:   # T141 (37 R3): sem amostra num período em que ele sempre parou não é churn (só olha < corte)
+        from src.features.churn_janela import pausa_esperada
+        y = np.where(pausa_esperada(W, corte, p.horizonte).to_numpy(), 0, y)
+    return pd.Series(y, index=W.index, name="churn")
 
 
 def atributos(W: pd.DataFrame, seg: pd.Series, corte, p: ParametrosChurn = ParametrosChurn()) -> pd.DataFrame:
