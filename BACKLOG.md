@@ -763,7 +763,7 @@ Tarefa T49 do BACKLOG.md. Leia AGENTS.md, docs_fabric/20 §4, os resultados da T
 ```
 
 ### T50 · Segmento final com origem (`segmento_origem`) e efeito medido
-- **Status:** doing
+- **Status:** done
 - **Papel:** @especialista-dados
 - **Depende:** T48, T49
 - **Ambiente:** offline
