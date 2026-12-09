@@ -119,13 +119,27 @@ Problemas de qualidade da planilha (para o pedido de correção):
 
 Aba **MSC:** tabela simples de parque de máquinas (100 a 1.000) × amostras (12 coletas a cada 1.000 h, 500 h/ano, 5% de críticas); inalterada. Não entra em nenhum modelo.
 
+### Mensagem pronta (rascunho de 09/12; o usuário envia, o agente não envia)
+
+> Oi, Bianca e Caio. Obrigado pela planilha da Calculadora v9. Estamos usando ela para medir a frequência de coleta. Tenho duas perguntas e um pedido.
+>
+> **Bianca, pergunta 1:** o intervalo do motor passou de 250 h para 500 h (Agro, Construção/Mineração e Florestal), e a Florestal de 1.250 h para 1.500 h. Isso vale para todos os clientes ou só para algum perfil (tipo de óleo, equipamento novo)?
+>
+> **Bianca, pergunta 2:** a Escavadeira (556 máquinas com 2.000 h por ano) é frota real ou um exemplo? Ela responde por 78,5% da queda da v9: sem ela, a queda é de −27,0% (de 2.255 para 1.647 amostras por ano), e não de −19,5%.
+>
+> **Bianca, pedido:** na aba AGRO, quatro células precisam de correção. AF34, AF38 e AF39 têm zero digitado no lugar da fórmula de arredondar para baixo (com a fórmula, as coletas de transmissão, comandos e diesel dão 33 coletas e 495 horas, e não 315). AJ29 copia o total do bloco sem diesel; a fórmula certa é a soma dos blocos com diesel, como em CAMINHÕES (AF29). Com a correção, o total com diesel vai de 12.656 para 12.881; o sem diesel (11.655) não muda. Também pedimos o preenchimento de meses, horas ou km das famílias com volume (Escavadeira e caminhões).
+>
+> **Caio, confirmação:** podemos usar a Calculadora como referência de frequência (churn e aderência)? O Potencial continuaria como está (Customer Status e benchmark da T16) até existir a tabela que liga a família da Calculadora ao cadastro do S360 (T154).
+>
+> Opcional, uma linha: existe outro estudo de frequência além desta planilha?
+
 ## 5. Próximos passos
 
 | Tarefa | O que faz | Ambiente |
 |---|---|---|
 | T155 (feita 08/12) | Corrigiu o §1 (só o motor e poucos compartimentos mudaram), gerou `specs/calculadora_diff_v8_v9.csv` e travou o efeito sem a Escavadeira (−27,0%) | offline |
 | T156 | Índice de sazonalidade por segmento no consumo real, cruzado com os meses de uso da Calculadora; regra para meses vazios (insumo da T141) | offline |
-| T150 | Mensagem curta à Bianca e ao Caio: motor 250 → 500 h, Escavadeira, pedido de correção de 4 células, confirmação da recomendação sobre o Potencial (rascunho; o agente não envia) | humano, depois da T155 |
+| T150 | Mensagem curta à Bianca e ao Caio: motor 250 → 500 h, Escavadeira, pedido de correção de 4 células, confirmação da recomendação sobre o Potencial (rascunho pronto em 09/12, acima; o agente não envia) | humano |
 | T153 | Notebook `als_60`, somente leitura: horas reais entre coletas e horas por ano por tipo de compartimento e família no S360 | fabric (o Rafael cola e roda) |
 | T154 | De-para família da Calculadora × `familia_equipamento_id` por `modelo` e nome do compartimento, com lista de validação para a Bianca | offline, depois da T153 |
 | T149 | Mede o efeito no Potencial (agora também sem a Escavadeira e contra o real por equipamento) | offline, em andamento |
