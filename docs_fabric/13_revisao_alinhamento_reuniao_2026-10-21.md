@@ -108,6 +108,8 @@ Base: protótipo (a) da T20 (`src/serving/dashboard.py`, dados sintéticos, sem 
 
 **Hipótese (02/12/2026, T138):** o laboratório/país que falta em 14–15% da previsão de vendas pode ser inferido por outras tabelas (recebimento da amostra, operação do cliente, país do Zoho, filial do Protheus), marcado como inferido. Não medido; depende do Caio para a tabela filial → laboratório. Roteiro: [36](36_roteiro_reuniao_caio.md) §3.
 
+**Hipótese testada (08/12/2026, T149, [38](38_calculadora_v9_bianca.md) §2.1):** "a Calculadora v9 poderia ser a fonte do Potencial". Medido sem mudar nenhum número publicado: se o Potencial adotasse a Calculadora, a v9 o reduziria em 138.539 amostras/ano na T16 (−12,8%; −R$ 13,5 mi pela regra de R$ 1.950 × 5%) e em 173.729 no Customer Status (−14,6%), quase tudo em Agro (−28,2%) e Construção/Mineração (−18,2%); 49% do Potencial da T16 está fora dos 3 setores da Calculadora e não muda. O Real por equipamento ativo (mediana 2 a 5 amostras/ano) fica muito abaixo das taxas da Calculadora (6 a 60), e a fatia de clientes com Real acima do Potencial sobe onde a queda é maior (Cana 25% → 36%, Grãos 24% → 48%). Real por família **não** foi possível: sem família no equipamento em `data/`. **Recomendação:** manter o Potencial atual e usar a Calculadora como referência de frequência (churn/aderência); a decisão é da pergunta 7 (T150, §5).
+
 ## 3. Descobertas por dados (engenharia reversa)
 
 Não dependem de resposta do negócio; saem das planilhas, artefatos e tabelas.

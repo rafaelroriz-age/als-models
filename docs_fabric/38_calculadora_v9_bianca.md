@@ -43,6 +43,31 @@ Com o diesel: 12.656 (v9). Pela regra de 3 por compartimento: 10.095 + 1.062 + 1
 - A Calculadora é o único lugar que diz **quantas coletas por compartimento por ano** cada família deveria ter. Isso serve de referência para a aderência hierárquica (coletados ÷ cadastrados, [37](37_reuniao_churn_aderencia_2026-12-02.md) R2) e para a janela de churn por família (R3).
 - A decisão de a Calculadora virar fonte do Potencial não foi tomada (pergunta 7 do §4). Até lá a T149 só mede o efeito.
 
+### 2.1 Medição do efeito (T149, 08/12/2026; `scripts/medir_potencial_v9.py`, testes em `tests/test_medir_potencial_v9.py`)
+
+Só medição; nenhum relatório, Gold ou medida mudou. Entradas: `specs/calculadora_familias.csv` (sem diesel, regra ⌊horas ÷ intervalo⌋), `data/potencial/` (T16: 1.996 clientes, 166.600 equipamentos ativos nos 12 meses antes do corte 01/10/2026) e o Customer Status (1.314 clientes com potencial, 1.188.298 amostras/ano). Saída em `data/potencial/medicao_v9/` (fora do git). Rodar: `ALS_PASTA_DADOS=<checkout>/data python scripts/medir_potencial_v9.py`.
+
+**Limite dos dados:** o equipamento em `data/` não traz a família (o de-para segue pendente, §3.1), então o **Real não sai por família, só por setor**. O setor vem do segmento do cliente (convenção da medição: Cana, Grãos e Algodão → Agro; Florestal e Celulose → Florestal; Construção, Mineração, Cimento/Agregados e Preparação → Construção/Mineração; o resto, inclusive Mobile e Road, fica "fora da Calculadora" e não muda). Cada família é comparada com o equipamento ativo do seu setor.
+
+**(1) Taxa por máquina e Real.** A queda se concentra em poucas famílias (amostras/ano por máquina, v8 → v9): Caminhões cana 54 → 30, Colhedora de cana 60 → 42, Moto-bomba 12 → 6, Trator de pneu 21 → 15 (5000) e 19 → 16 (4×4), Pulverizador 8 → 6, Escavadeira 22 → 18, Pá carregadeira 6 → 5, Feller 11 → 9, Skidder 15 → 13; Colheitadeira 1 → 0 (300 h/ano abaixo do intervalo de 500 h). Forwarder e Harvester não mudam (17, 15, 17, 16). O Real por equipamento ativo é **bem menor** que o esperado pela Calculadora: mediana 4 (Agro), 5 (Construção/Mineração) e 2 (Florestal); p75 de 7, 8 e 3. A fatia dos equipamentos ativos do setor com Real **acima** do esperado, v8 → v9: Colheitadeira 77% → 100%, Manipulador 53% → 63%, Pá carregadeira 34% → 42%, Moto-bomba 12% → 30%, Pulverizador 20% → 30%, Retroescavadeira e Plataformas 12% → 15%, Motoniveladora 9% → 12%; as demais ficam abaixo de 10% (Escavadeira 4% → 6%, Trator de pneu 5–6% → 8–9%). Leitura: nas famílias de taxa alta a Calculadora é um teto distante do Real (por isso a medição por setor não indica erro); a v9 só "fica abaixo do Real" onde a taxa já era baixa (Colheitadeira, Manipulador, Pá carregadeira). Sem a família no equipamento, isso é indício, não prova.
+
+**(2) Efeito da v9 sobre o Potencial, se ele adotasse a Calculadora.** Fatores v9 ÷ v8 por setor: Agro 0,718, Construção/Mineração 0,818, Florestal 0,956; total 0,8045 (−19,55%; R$ 97,50 por amostra = R$ 1.950 × 5%).
+
+| Base do Potencial | Total atual | Queda com o fator do setor | Queda uniforme de 19,55% |
+|---|---:|---:|---:|
+| T16 (benchmark, 1.996 clientes) | 1.080.580 | **−138.539 amostras/ano** (−12,8%; −R$ 13,5 mi) | −211.238 (−R$ 20,6 mi) |
+| Customer Status (1.314 clientes) | 1.188.298 | **−173.729** (−14,6%; −R$ 16,9 mi) | — |
+
+Por setor (T16, fator do setor): Agro −108.718 (de 385.523; −R$ 10,6 mi), Construção/Mineração −29.704 (de 163.487; −R$ 2,9 mi), Florestal −116 (de 2.642); **fora da Calculadora 528.929 amostras (49% do T16) não mudam**. Por segmento, os maiores efeitos: Cana −83.006 (de 294.345), Grãos −24.975, Construção −26.301, Preparação −2.736, Cimento −658. Customer Status: Agro −149.601, Construção/Mineração −21.134, Florestal −2.995. A tabela completa por segmento (efeitos em amostras e R$, e fatia de clientes) está em `efeito.csv`. O R$ é faturamento do dealer pela regra da planilha, não o KPI 2 dos relatórios.
+
+**Efeito no % Achieved:** hoje 22,6% dos clientes do T16 têm Real acima do Potencial (o Customer Status colado deixa cerca de 26%, §0 do 14). Com o Potencial reduzido pelo fator do setor, a fatia sobe em Cana (25% → 36%), Grãos (24% → 48%), Construção (26% → 39%), Preparação (21% → 48%) e Algodão (25% → 38%): onde a queda é maior, mais clientes passam de 100% do potencial.
+
+**(3) O que não muda.** O Potencial publicado continua vindo do Customer Status (valor colado) e do benchmark da T16 (`dev.py potencial`); a v9 **não altera** nenhum desses números, nem os relatórios. Os valores do item (2) só valem se houver decisão de adotar a Calculadora (T150, pergunta 7).
+
+**Recomendação.** Não adotar a Calculadora como fonte do Potencial agora: (a) o benchmark observado (T16) tem taxa por equipamento de 2 a 7 amostras/ano, bem abaixo das taxas da Calculadora (6 a 60), então os dois medem coisas diferentes (frequência de preventiva ideal × consumo real); (b) a Calculadora cobre só 3 setores e 22 famílias (51% do Potencial T16 está nesses setores); (c) o total de Construção/Mineração depende de uma Escavadeira de 556 máquinas que pode ser exemplo (pergunta 2), e 70 linhas não têm horas/km. Usá-la como referência de frequência por família/compartimento (churn e aderência, T141) é o uso seguro. Se a decisão for adotar, usar os fatores por setor, nunca o −19,5% uniforme. Depende também do de-para de família (pendência do §3.1) para comparar o Real por família.
+
+**Testes (08/12/2026):** `python -m pytest` (Python da base Anaconda, `ALS_PASTA_DADOS` e `ALS_PASTA_PLANILHAS` no checkout principal): **858 passed, 4 skipped, 3 failed** em 19 min 45 s. Os 3 que falham (`test_layout_als::test_pagina_padrao_als` e 2 em `test_serving`, `[real]`) são os mesmos de relatório/Gold já registrados no §0 como falhas do commit base, sem relação com a T149; os 8 testes novos (`tests/test_medir_potencial_v9.py`) passam.
+
 ## 3. Frequência e sazonalidade que a v9 traz (insumo da T141/T148)
 
 - **Intervalos de coleta por compartimento (h):** Construção/Mineração 500 e 1.000 (caminhões em km: 15.000, 30.000 e 60.000); Agro 500 e 1.000; Florestal 300 a 1.500 (varia por marca e família).
