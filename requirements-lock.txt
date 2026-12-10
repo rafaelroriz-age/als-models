@@ -1,0 +1,20 @@
+# Versões que passam nos testes na máquina de origem (Python 3.14.6, 10/12/2026). Instalar:
+#   pip install -r requirements-lock.txt && pip install -e . --no-deps
+azure-identity==1.26.0
+duckdb==2.0.0
+lightgbm==4.7.0
+lime==0.2.0.1
+matplotlib==3.11.0
+nbformat==5.10.4
+numpy==2.4.6
+openpyxl==3.1.5
+pandas==2.3.3
+plotly==6.7.0
+pyarrow==23.0.1
+pyodbc==5.3.0
+pytest==9.2.0
+pytest-timeout==2.4.0
+requests==2.34.2
+scikit-learn==1.9.0
+scipy==1.18.0
+statsmodels==0.14.6

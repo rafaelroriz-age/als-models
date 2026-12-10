@@ -7,7 +7,7 @@ name = "als-oilmodel"
 version = "0.1.0"
 description = "Forecast de consumo de amostras e vendas ALS/LS (Microsoft Fabric)"
 requires-python = ">=3.10"
-dependencies = ["pandas>=2.0", "numpy", "pyarrow", "openpyxl"]
+dependencies = ["pandas>=2.0,<3", "numpy", "pyarrow", "openpyxl"]
 
 [project.optional-dependencies]
 local = ["pyodbc", "azure-identity", "requests"]
