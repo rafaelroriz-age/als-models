@@ -106,7 +106,7 @@ Mudanças de código:
 
 Testes: `tests/test_totais_relatorio.py` e `tests/test_fabric_colar.py`. Suíte: 557 passed.
 
-**10/12:** `scripts/fabric_mesclar.py` passa a incluir o `als_60_aderencia_hierarquica` no padrão e aceita qualquer notebook de `fabric_colar.construtores()` (ex.: `als_kpi_frequencia_real`); se o pacote não está em `dist/colar/`, é montado na hora com os parâmetros de produção (`ds_forecast`, `gravar_gold = 1`). `tests/test_fabric_mesclar.py`.
+**10/12:** `scripts/fabric_mesclar.py` ganha `--em ALVO` (metadados e lakehouse do item ALVO, para colar o conteúdo num item que já existe, D60) e aceita qualquer notebook de `fabric_colar.construtores()` (ex.: `als_kpi_frequencia_real`); se o pacote não está em `dist/colar/`, é montado na hora com os parâmetros de produção (`ds_forecast`, `gravar_gold = 1`). `tests/test_fabric_mesclar.py`.
 
 **30/11 (D40, T98–T102, [31](31_notebooks_sem_semantico_e_pipelines.md)):** sem semânticos. Código novo: `src/serving/medidas.py` (as 70 medidas em pandas), `src/serving/verificar_gold.py` (Gold pronta e medidas × origem), contratos `medidas_*`; `leitor_semantico.py` → `leitor_gold.py` (sem `evaluate_dax`); diário sem `refresh_dataset`, com `medidas_diario` e D6 ampliada; mensal com etapa 1b (`medidas_consumo`), V3b (`medidas_vendas`) e V6 (verificação final que falha a execução). Pacote: mensal 48 células, diário 36, backtest 28; nenhum contém `sempy`. Testes novos: `test_medidas.py`, `test_verificar_gold.py` e um teste D40 em `test_fabric_colar.py`.
 

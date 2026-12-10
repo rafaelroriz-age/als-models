@@ -25,9 +25,9 @@ def test_mesclar_sem_referencia_usa_metadados_do_pacote():
     assert mesclar(pacote, None)["metadata"] == pacote["metadata"]
 
 
-def test_padrao_inclui_aderencia_e_construtor_existe():
+def test_aderencia_tem_construtor_para_o_mesclar():
     import fabric_colar
     from fabric_mesclar import PADRAO
     pacotes, extras = fabric_colar.construtores()
-    assert "als_60_aderencia_hierarquica" in PADRAO
-    assert set(PADRAO) <= {**pacotes, **extras}.keys()
+    assert "als_60_aderencia_hierarquica" in extras and "als_kpi_frequencia_real" in extras
+    assert set(PADRAO) == pacotes.keys()

@@ -19,9 +19,11 @@ python scripts/fabric_colar.py --producao        # --producao = schema ds_foreca
 python scripts/fabric_mesclar.py als_kpi_mensal --clipboard als_kpi_mensal   # copia o JSON para a área de transferência
 python scripts/fabric_mesclar.py als_kpi_diario --clipboard als_kpi_diario
 python scripts/fabric_mesclar.py als_kpi_backtest --clipboard als_kpi_backtest
-python scripts/fabric_mesclar.py als_60_aderencia_hierarquica --clipboard als_60_aderencia_hierarquica   # T152, grava als_fc_*
-python scripts/fabric_mesclar.py als_kpi_frequencia_real --clipboard als_kpi_frequencia_real             # T153, só CSV
-#    sem nomes = os 3 da operação + als_60_aderencia_hierarquica; notebook fora de dist/colar é montado na hora
+#    D60: sem item novo no Fabric, frequência real e aderência rodam por um momento DENTRO do item als_kpi_backtest:
+python scripts/fabric_mesclar.py als_kpi_frequencia_real --em als_kpi_backtest --clipboard als_kpi_frequencia_real            # T153, só CSV
+python scripts/fabric_mesclar.py als_60_aderencia_hierarquica --em als_kpi_backtest --clipboard als_60_aderencia_hierarquica  # T152, grava als_fc_*
+python scripts/fabric_mesclar.py als_kpi_backtest --clipboard als_kpi_backtest    # OBRIGATÓRIO ao terminar, antes do dia 1
+#    sem nomes = os 3 da operação; notebook fora de dist/colar é montado na hora
 #    (parâmetros de produção: ds_forecast, gravar_gold = 1); --local grava por cima da cópia da pasta local da extensão (então use Publish Notebook)
 
 # 4. No VS Code (extensão do Fabric): abrir
