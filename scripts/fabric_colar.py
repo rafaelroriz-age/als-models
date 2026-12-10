@@ -254,6 +254,22 @@ def modo_arquivo(nb: dict) -> dict:
     return {**nb, "cells": cels}
 
 
+def construtores() -> tuple[dict, dict]:
+    """(os 3 da operação, os demais) -> função que monta o notebook. Também usado por `fabric_mesclar.py`."""
+    pacotes = {"als_kpi_mensal": fabric_bundle.construir_mensal, "als_kpi_diario": fabric_bundle.construir_diario,
+               "als_kpi_backtest": fabric_bundle.construir_backtest}
+    extras = {"als_49_diagnostico": _nb_diagnostico, "als_53_diagnostico_segmento_lab": _nb_paises,
+              "als_kpi_completo": lambda: fabric_bundle.construir(dividir=True),
+              "als_kpi_vendas": fabric_bundle.construir_vendas,
+              "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente,
+              "als_kpi_registro_cenario": fabric_bundle.construir_registro_cenario,
+              "als_kpi_sem_primeiro_envio": fabric_bundle.construir_sem_primeiro_envio,
+              "als_58_alinhamento_segmento": fabric_bundle.construir_alinhamento_segmento,
+              "als_60_aderencia_hierarquica": fabric_bundle.construir_aderencia,
+              "als_kpi_frequencia_real": fabric_bundle.construir_frequencia_real}
+    return pacotes, extras
+
+
 def main(argv: list[str] | None = None) -> dict[str, list]:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--saida", default=str(RAIZ / "dist/colar"))
@@ -269,17 +285,7 @@ def main(argv: list[str] | None = None) -> dict[str, list]:
     if gravar and not schema:
         sys.exit("--gravar-gold exige --schema-gold (ou use --producao)")
     destino = Path(a.saida)
-    pacotes = {"als_kpi_mensal": fabric_bundle.construir_mensal, "als_kpi_diario": fabric_bundle.construir_diario,
-               "als_kpi_backtest": fabric_bundle.construir_backtest}
-    extras = {"als_49_diagnostico": _nb_diagnostico, "als_53_diagnostico_segmento_lab": _nb_paises,
-              "als_kpi_completo": lambda: fabric_bundle.construir(dividir=True),
-              "als_kpi_vendas": fabric_bundle.construir_vendas,
-              "als_kpi_avaliacao_agente": fabric_bundle.construir_avaliacao_agente,
-              "als_kpi_registro_cenario": fabric_bundle.construir_registro_cenario,
-              "als_kpi_sem_primeiro_envio": fabric_bundle.construir_sem_primeiro_envio,
-              "als_58_alinhamento_segmento": fabric_bundle.construir_alinhamento_segmento,
-              "als_60_aderencia_hierarquica": fabric_bundle.construir_aderencia,
-              "als_kpi_frequencia_real": fabric_bundle.construir_frequencia_real}
+    pacotes, extras = construtores()
     if a.todos:
         pacotes.update(extras)
     else:   # pacote antigo esquecido na pasta confunde a colagem: só ficam os 3 da operação

@@ -7,7 +7,9 @@ notebook do Fabric (lakehouse padrão, warehouses, sessão), lidos da cópia que
 Assim o lakehouse anexado e a referência das pipelines continuam os mesmos: só o conteúdo muda.
 
 Uso: python scripts/fabric_mesclar.py [als_kpi_diario als_kpi_mensal ...] [--local] [--clipboard NB]
-  sem nomes: os 3 da operação (D38);
+  sem nomes: os 3 da operação (D38) e o als_60_aderencia_hierarquica (T152);
+  qualquer notebook do `fabric_colar.py --todos` (ex.: als_kpi_frequencia_real): se o pacote não estiver em
+  dist/colar, é montado na hora com os parâmetros de produção (schema_gold = ds_forecast, gravar_gold = 1);
   --local: grava também por cima da cópia da pasta local da extensão (se existir) para usar *Publish Notebook*;
   --clipboard NB: põe o JSON do notebook NB na área de transferência (colar no editor de texto do fdefs: e salvar).
 Saída: dist/fabric/<nb>.ipynb. Quem publica é a pessoa, pela extensão; este script não fala com o Fabric.
@@ -28,7 +30,7 @@ from fabric_guard import violacoes  # noqa: E402
 RAIZ = Path(__file__).resolve().parents[1]
 WORKSPACE = "O&L Global - Prod - DA"
 WORKSPACE_ID = "8b09f0ab-e3de-4ce6-9089-03fee03f5a85"
-PADRAO = ["als_kpi_mensal", "als_kpi_diario", "als_kpi_backtest"]
+PADRAO = ["als_kpi_mensal", "als_kpi_diario", "als_kpi_backtest", "als_60_aderencia_hierarquica"]
 POWERSHELL = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe")
 CELULA_META = {"microsoft": {"language": "python", "language_group": "synapse_pyspark"}}
 
@@ -57,6 +59,18 @@ def mesclar(pacote: dict, referencia: dict | None) -> dict:
     return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
 
 
+def montar_pacote(nb: str, destino: Path) -> None:
+    """Gera dist/colar/<nb> como `fabric_colar.py --producao --todos` faria, só para este notebook."""
+    import fabric_colar  # noqa: PLC0415 (carrega src/ só quando precisa)
+    pacotes, extras = fabric_colar.construtores()
+    todos = {**pacotes, **extras}
+    if nb not in todos:
+        sys.exit(f"notebook desconhecido: {nb}. Disponíveis: {', '.join(todos)}")
+    pac = fabric_colar.parametros_producao(todos[nb](), fabric_colar.SCHEMA_PRODUCAO, True)
+    fabric_colar.escrever(nb, pac, destino)
+    print(f"{nb}: pacote montado em {destino / nb} (parâmetros de produção)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("notebooks", nargs="*", default=PADRAO)
@@ -68,7 +82,7 @@ def main() -> None:
     for nb in a.notebooks:
         origem = RAIZ / "dist" / "colar" / f"{nb}.ipynb"
         if not origem.exists():
-            sys.exit(f"{origem} não existe: rode antes `python scripts/fabric_colar.py --producao`")
+            montar_pacote(nb, origem.parent)
         pacote = json.loads(origem.read_text(encoding="utf-8"))
         achados = violacoes("\n".join(_texto(c) for c in pacote["cells"] if c["cell_type"] == "code"))
         if achados:

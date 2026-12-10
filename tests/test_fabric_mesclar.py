@@ -23,3 +23,11 @@ def test_mesclar_mantem_metadados_do_fabric_e_celulas_do_pacote():
 def test_mesclar_sem_referencia_usa_metadados_do_pacote():
     pacote = {"metadata": {"kernelspec": {"name": "x"}}, "cells": []}
     assert mesclar(pacote, None)["metadata"] == pacote["metadata"]
+
+
+def test_padrao_inclui_aderencia_e_construtor_existe():
+    import fabric_colar
+    from fabric_mesclar import PADRAO
+    pacotes, extras = fabric_colar.construtores()
+    assert "als_60_aderencia_hierarquica" in PADRAO
+    assert set(PADRAO) <= {**pacotes, **extras}.keys()
