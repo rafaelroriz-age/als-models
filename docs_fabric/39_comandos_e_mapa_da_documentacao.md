@@ -108,6 +108,7 @@ T157: `saida/relatorios/` traz os 4 HTML de nome fixo (sobem ao SharePoint) e 4 
 
 | Preciso de… | Vá para |
 |---|---|
+| O que fazer no Fabric agora (16/12 a 04/01: frequência, aderência, recolar o backtest, virada de 01/01, decisões) | [42](42_passo_a_passo_fabric_proxima_fase.md) |
 | Saber o que vale hoje (entrega, operação) | [31](31_notebooks_sem_semantico_e_pipelines.md) (vigente, D40) sobre [29](29_plano_vigente_entrega_03-12.md) (D38); entrega e aceite em [26](26_entrega_final_relatorios.md) §1–§3 e [32](32_finalizacao_das_entregas.md) |
 | Passo a passo de colar, rodar, baixar, conferir | [18](18_passo_a_passo_rafael.md) (rotina mensal no topo), [31](31_notebooks_sem_semantico_e_pipelines.md) §3, [30](30_guia_centralizado_entrega.md) §3–§4 |
 | Pipelines `als_pl_mensal` / `als_pl_diaria`, agendamento, quem é a identidade | [31](31_notebooks_sem_semantico_e_pipelines.md) §3.4–§3.7 |

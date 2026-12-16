@@ -146,13 +146,15 @@ Aba **MSC:** tabela simples de parque de máquinas (100 a 1.000) × amostras (12
 
 ### Mensagem pronta (rascunho de 09/12; o usuário envia, o agente não envia)
 
+> **Versão final para enviar (16/12):** [42](42_passo_a_passo_fabric_proxima_fase.md) §7, sem o parágrafo do Caio (D61), com as duas perguntas e o pedido das 4 células. O rascunho abaixo fica como histórico.
+
 > Oi, Bianca e Caio. Obrigado pela planilha da Calculadora v9. Estamos usando ela para medir a frequência de coleta. Tenho duas perguntas e um pedido.
 >
 > **Bianca, pergunta 1:** o intervalo do motor passou de 250 h para 500 h (Agro, Construção/Mineração e Florestal), e a Florestal de 1.250 h para 1.500 h. Isso vale para todos os clientes ou só para algum perfil (tipo de óleo, equipamento novo)?
 >
 > **Bianca, pergunta 2:** a Escavadeira (556 máquinas com 2.000 h por ano) é frota real ou um exemplo? Ela responde por 78,5% da queda da v9: sem ela, a queda é de −27,0% (de 2.255 para 1.647 amostras por ano), e não de −19,5%.
 >
-> **Bianca, pedido:** na aba AGRO, quatro células precisam de correção. AF34, AF38 e AF39 têm zero digitado no lugar da fórmula de arredondar para baixo (com a fórmula, as coletas de transmissão, comandos e diesel dão 33 coletas e 495 horas, e não 315). AJ29 copia o total do bloco sem diesel; a fórmula certa é a soma dos blocos com diesel, como em CAMINHÕES (AF29). Com a correção, o total com diesel vai de 12.656 para 12.881; o sem diesel (11.655) não muda. Também pedimos o preenchimento de meses, horas ou km das famílias com volume (Escavadeira e caminhões).
+> **Bianca, pedido:** na aba AGRO, quatro células precisam de correção. AF34, AF38 e AF39 têm zero digitado no lugar da fórmula de arredondar para baixo (com a fórmula, as coletas de transmissão, comandos e diesel dão 33 coletas e um total de 495, e não 315). AJ29 copia o total do bloco sem diesel; a fórmula certa é a soma dos blocos com diesel, como em CAMINHÕES (AF29). Com a correção, o total com diesel vai de 12.656 para 12.881; o sem diesel (11.655) não muda. Também pedimos o preenchimento de meses, horas ou km das famílias com volume (Escavadeira e caminhões).
 >
 > ~~**Caio, confirmação:** podemos usar a Calculadora como referência de frequência (churn e aderência)? O Potencial continuaria como está (Customer Status e benchmark da T16) até existir a tabela que liga a família da Calculadora ao cadastro do S360 (T154).~~
 >
