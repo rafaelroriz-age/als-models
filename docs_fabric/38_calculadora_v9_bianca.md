@@ -142,7 +142,9 @@ Aba **MSC:** tabela simples de parque de máquinas (100 a 1.000) × amostras (12
 >
 > **Bianca, pedido:** na aba AGRO, quatro células precisam de correção. AF34, AF38 e AF39 têm zero digitado no lugar da fórmula de arredondar para baixo (com a fórmula, as coletas de transmissão, comandos e diesel dão 33 coletas e 495 horas, e não 315). AJ29 copia o total do bloco sem diesel; a fórmula certa é a soma dos blocos com diesel, como em CAMINHÕES (AF29). Com a correção, o total com diesel vai de 12.656 para 12.881; o sem diesel (11.655) não muda. Também pedimos o preenchimento de meses, horas ou km das famílias com volume (Escavadeira e caminhões).
 >
-> **Caio, confirmação:** podemos usar a Calculadora como referência de frequência (churn e aderência)? O Potencial continuaria como está (Customer Status e benchmark da T16) até existir a tabela que liga a família da Calculadora ao cadastro do S360 (T154).
+> ~~**Caio, confirmação:** podemos usar a Calculadora como referência de frequência (churn e aderência)? O Potencial continuaria como está (Customer Status e benchmark da T16) até existir a tabela que liga a família da Calculadora ao cadastro do S360 (T154).~~
+>
+> **Resolvida em 16/12/2026 (usuário, [13](13_revisao_alinhamento_reuniao_2026-10-21.md) D61):** a planilha é a referência (ground truth) de frequência para churn e aderência; o Potencial não muda. Retirar este parágrafo da mensagem antes de enviar; as perguntas à Bianca seguem, mas não bloqueiam.
 >
 > Opcional, uma linha: existe outro estudo de frequência além desta planilha?
 

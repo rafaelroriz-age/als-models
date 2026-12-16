@@ -48,6 +48,7 @@
 - Status em 25/11/2026 (noite): **T53, T60, T86–T90 done** (local, 548 testes verdes). Os notebooks finais (`als_kpi_completo`, `als_kpi_vendas`, `als_kpi_diario`) estão no pacote e geram os 4 HTML; falta rodar no Fabric (T59, T61, T83, T91).
 - Status em 24/11/2026 (T92, D37): relatórios de consumo no estilo da referência `relatorio_entrada_producao.html`: técnico (`relatorio_tecnico.html`) e executivo com filtros (`relatorio_executivo.html`), gerados pelo `als_kpi_completo` e pelo `als_kpi_diario`; `relatorio_forecast.py` substituído.
 - Status em 17/11/2026: Rodada 2 executada (T47 done, T41 parcial sem equipamento); resultados e Bloco J (T63–T68) em [23](23_resultados_rodada_2.md).
+- Status em 16/12/2026: **D61** ([13](13_revisao_alinhamento_reuniao_2026-10-21.md) §1): a Calculadora v9 é a referência de frequência de coleta para churn e aderência (confirmação do Caio na T150 resolvida pelo usuário); o Potencial não muda. Em 15/12 rodaram no Fabric `als_kpi_frequencia_real` (T153, 10 CSV) e `als_60_aderencia_hierarquica` (T152, grava `als_fc_aderencia_hierarquica` e `als_fc_churn_progressivo`, corte 01/12; aderência real 10,4%); falta o de-para T154 com a saída da T153, recolar o `als_kpi_backtest` antes de 01/01 e rodar mensal → diário.
 
 ---
 
