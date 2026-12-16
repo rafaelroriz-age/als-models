@@ -11,7 +11,7 @@ Files/als_oilmodel/saida/aderencia/ (`aderencia_hierarquica.parquet` no contrato
 
 T152 (37 R1–R3): no mesmo notebook, o churn progressivo (família → equipamento → compartimento; `src/models/churn.py`,
 `classificar_progressivo` e `tabela_progressivo`), com a janela de silêncio da família (sazonalidade da Calculadora,
-parâmetro `janelas_familia`, vazio enquanto o de-para da T154 não existir) e o segmento e a pausa sazonal do
+parâmetro `janelas_familia`; desde a T154, 16/12/2026, o pacote traz no padrão as janelas do de-para alto e médio) e o segmento e a pausa sazonal do
 `resumo_cliente` da última rodada mensal. Grava `saida/aderencia/churn_progressivo.parquet` e, com `gravar_gold`
 ligado e `schema_gold` informado, as Delta `als_fc_aderencia_hierarquica` e `als_fc_churn_progressivo`
 (replaceWhere por `data_corte`, só as aprovadas no G4; src/serving/gold.py). Fora isso, nenhuma tabela.
@@ -24,7 +24,7 @@ data_corte = os.environ.get("ALS_DATA_CORTE", "")            # vazio = 1º dia d
 janela_meses = int(os.environ.get("ALS_ADERENCIA_JANELA", "12"))
 historico_meses = int(os.environ.get("ALS_ADERENCIA_HISTORICO", "36"))   # só para achar o cliente do equipamento
 n_piloto = int(os.environ.get("ALS_ADERENCIA_PILOTO", "10"))
-janelas_familia = os.environ.get("ALS_JANELAS_FAMILIA", "")   # T152: JSON {familia_equipamento_id: meses}; vazio = specs/
+janelas_familia = os.environ.get("ALS_JANELAS_FAMILIA", "")   # T152/T154: JSON {familia_equipamento_id: meses}; o pacote preenche; vazio = specs/
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava als_fc_aderencia_hierarquica e als_fc_churn_progressivo
 schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
 

@@ -1,23 +1,23 @@
-familia,familia_equipamento_ids,regra,equipamentos_cobertos,confianca
-Retroescavadeira,,RETROESCAVADEIRA; BACKHOE,0,aguarda_saida_t153
-Pá carregadeira,,CARREGADEIRA; WHEEL LOADER,0,aguarda_saida_t153
-Escavadeira,,ESCAVADEIRA; EXCAVATOR,0,aguarda_saida_t153
-Tratores de esteira,,TRATOR DE ESTEIRA; TRATOR ESTEIRA; DOZER,0,aguarda_saida_t153
-Motoniveladora,,MOTONIVELADORA; MOTOGRADER,0,aguarda_saida_t153
-Motoniveladora com 6WD,,6WD,0,aguarda_saida_t153
-TRATOR DE PNEU,,TRATOR; TRACTOR,0,aguarda_saida_t153
-TRATOR DE PNEU (5000),,5000,0,aguarda_saida_t153
-COLHEITADEIRA,,COLHEITADEIRA; COMBINE,0,aguarda_saida_t153
-COLHEDORA DE CANA,,COLHEDORA; CANE HARVESTER,0,aguarda_saida_t153
-COTTON PICKER,,COTTON; ALGODAO,0,aguarda_saida_t153
-PULVERIZADOR,,PULVERIZADOR; SPRAYER,0,aguarda_saida_t153
-MOTO-BOMBA,,MOTOBOMBA; MOTO BOMBA; BOMBA,0,aguarda_saida_t153
-UTILITÁRIO,,UTILITARIO; UTV,0,aguarda_saida_t153
-Manipulador,,MANIPULADOR; TELEHANDLER; TELESCOPIC,0,aguarda_saida_t153
-FORWARDER,,FORWARDER,0,aguarda_saida_t153
-HARVESTER,,HARVESTER,0,aguarda_saida_t153
-SKIDDER,,SKIDDER,0,aguarda_saida_t153
-FELLER,,FELLER; BUNCHER,0,aguarda_saida_t153
-CAMINHÕES,,CAMINHAO; TRUCK,0,aguarda_saida_t153
-CAMINHÕES CANA,,CANA,0,aguarda_saida_t153
-PLATAFORMAS?,,PLATAFORMA; MANLIFT,0,aguarda_saida_t153
+familia,familia_equipamento_ids,regra,equipamentos_cobertos,equipamentos_casados,confianca,compartimentos,ids_detalhe,ids_a_validar
+Retroescavadeira,4442,RETROESCAVADEIRA; BACKHOE; códigos de modelo,3247,2351,alta,consistente,4442:alta:0.98,
+Pá carregadeira,4562;4577;4801,CARREGADEIRA; WHEEL LOADER; códigos de modelo,6197,2072,alta,consistente,4577:alta:1.00 4801:alta:0.99 4562:alta:0.93,
+Escavadeira,1881;1888;4535;4657;4693;4734;4802,ESCAVADEIRA; EXCAVATOR; códigos de modelo,6678,2395,alta,consistente,4535:alta:1.00 4802:alta:1.00 1888:alta:0.92 4693:alta:1.00 4734:alta:0.94 1881:média:0.81 4657:alta:1.00,4743:0.80 4746:0.46 1978:0.22 2281:0.40
+Tratores de esteira,2435;4696,TRATOR DE ESTEIRA; TRATOR ESTEIRA; DOZER; códigos de modelo,1744,812,média,consistente,2435:média:0.89 4696:alta:0.90,4754:0.29
+Motoniveladora,4218,MOTONIVELADORA; MOTOGRADER; códigos de modelo,1587,818,alta,consistente,4218:alta:0.95,
+Motoniveladora com 6WD,,6WD; códigos de modelo,0,0,sem_correspondencia,,,
+TRATOR DE PNEU,4576,TRATOR; TRACTOR; códigos de modelo,19292,2461,média,consistente,4576:média:0.47,2407:0.38 4718:0.55
+TRATOR DE PNEU (5000),4576,5000; códigos de modelo,19292,2730,alta,consistente,4576:alta:0.53,
+COLHEITADEIRA,4519,COLHEITADEIRA; COMBINE; códigos de modelo,2839,1536,alta,consistente,4519:alta:1.00,
+COLHEDORA DE CANA,4521;4613,COLHEDORA; CANE HARVESTER; códigos de modelo,3108,1957,alta,consistente,4521:alta:1.00 4613:alta:0.94,
+COTTON PICKER,4412,COTTON; ALGODAO; códigos de modelo,648,499,alta,consistente,4412:alta:0.94,
+PULVERIZADOR,2098,PULVERIZADOR; SPRAYER; códigos de modelo,1947,1024,alta,consistente,2098:alta:0.96,4644:0.43 4771:0.45
+MOTO-BOMBA,4389,MOTOBOMBA; MOTO BOMBA,598,231,alta,consistente,4389:alta:1.00,
+UTILITÁRIO,4704,UTILITARIO; UTV; códigos de modelo,13,13,alta,consistente,4704:alta:1.00,
+Manipulador,1979,MANIPULADOR; TELEHANDLER; TELESCOPIC; códigos de modelo,232,135,alta,consistente,1979:alta:0.91,4664:0.25
+FORWARDER,1867,FORWARDER; códigos de modelo,438,238,alta,consistente,1867:alta:0.97,
+HARVESTER,4661;4662,HARVESTER; códigos de modelo,181,107,média,consistente,4661:média:0.79 4662:média:0.65,4744:0.38 4743:0.20
+SKIDDER,2282,SKIDDER; códigos de modelo,126,74,alta,consistente,2282:alta:0.95,4746:0.54
+FELLER,1850,FELLER; BUNCHER; códigos de modelo,122,39,alta,consistente,1850:alta:0.93,4770:0.57
+CAMINHÕES,1564;2575;4527;4552;4671;4765;4856,CAMINHAO; TRUCK; CAVALO MEC; CAVALO MECANICO; códigos de modelo,17517,2379,alta,consistente,4552:alta:1.00 4527:alta:0.96 2575:alta:1.00 4765:alta:0.94 4671:média:0.64 1564:média:0.67 4856:média:0.70,4853:0.53 2407:0.50 1434:0.50 1559:0.53
+CAMINHÕES CANA,4654,CANA,398,362,alta,consistente,4654:alta:0.94,
+PLATAFORMAS?,1980;4819,PLATAFORMA; MANLIFT; códigos de modelo,536,89,baixa,consistente,1980:baixa:0.32 4819:baixa:0.55,

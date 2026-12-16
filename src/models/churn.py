@@ -511,9 +511,12 @@ def janela_meses_familia(meses_uso: float, p: ParametrosProgressivo = Parametros
 def janelas_familia(freq: pd.DataFrame | None, p: ParametrosProgressivo = ParametrosProgressivo()) -> pd.Series:
     """Janela em meses por `familia_equipamento_id` (índice texto), da tabela `specs/frequencia_coleta_familias.csv`
     (T148/T154: `familia_equipamento_id` com ids separados por ';' e `meses_ano`). O bloco mais sazonal da família
-    manda (menor `meses_ano`, maior janela). Linha sem de-para fica de fora; sem tabela, série vazia."""
+    manda (menor `meses_ano`, maior janela). Linha sem de-para fica de fora, e também a de de-para baixo
+    (`de_para = casado_baixa`, lista de validação da Bianca, docs_fabric/38 §3.1); sem tabela, série vazia."""
     if freq is None or not len(freq) or "familia_equipamento_id" not in freq:
         return pd.Series(dtype=float, name="janela_meses")
+    if "de_para" in freq:
+        freq = freq[freq["de_para"].astype(str) != "casado_baixa"]
     f = freq.assign(_id=freq["familia_equipamento_id"].astype("string").fillna("").str.split(";"),
                     _m=pd.to_numeric(freq.get("meses_ano"), errors="coerce"))
     f = f.explode("_id")

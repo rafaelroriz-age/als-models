@@ -3,6 +3,7 @@ import base64
 import gzip
 import json
 import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -91,6 +92,30 @@ def test_janelas_familia_da_tabela_da_calculadora():
     assert j["20"] == 6.0 and j["30"] == 6.0     # contínua e sem dado de uso: régua base
     assert "" not in j.index and len(j) == 4
     assert ch.janelas_familia(None).empty
+
+
+def test_janelas_familia_ignora_de_para_baixo():
+    """T154: só de-para alto ou médio dá janela; o baixo fica na lista de validação da Bianca (38 §3.1)."""
+    freq = pd.DataFrame({"familia": ["Cana", "Harvester", "Forwarder"], "meses_ano": [9.0, 9.0, 3.0],
+                         "familia_equipamento_id": ["10", "12", "12;13"],
+                         "de_para": ["casado_alta", "casado_média", "casado_baixa"]})
+    j = ch.janelas_familia(freq)
+    assert j.to_dict() == {"10": 6.0, "12": 6.0}       # o Forwarder (3 meses, baixa) não manda no id 12
+
+
+def test_pacote_leva_as_janelas_da_familia_no_parametro():
+    """No Fabric o pacote não leva specs/: as janelas vão no padrão do parâmetro `janelas_familia`."""
+    from scripts import fabric_bundle
+    freq = pd.read_csv(Path("specs/frequencia_coleta_familias.csv"), dtype={"familia_equipamento_id": str})
+    esperado = ch.janelas_familia(freq)
+    assert len(esperado) > 0
+    nb = fabric_bundle.construir_aderencia()
+    param = [c for c in nb["cells"] if c["metadata"].get("tags") == ["parameters"]][0]
+    fonte = "".join(param["source"]) if isinstance(param["source"], list) else param["source"]
+    linha = [x for x in fonte.splitlines() if x.startswith("janelas_familia")][0]
+    ns = {"os": __import__("os")}
+    exec(linha, ns)
+    assert {k: float(v) for k, v in json.loads(ns["janelas_familia"]).items()} == esperado.to_dict()
 
 
 def test_tabela_soma_e_aderencia_pela_soma():

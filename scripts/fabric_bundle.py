@@ -353,8 +353,37 @@ def construir_aderencia() -> dict:
            "`Files/als_oilmodel/saida/aderencia/`. T152: também o churn progressivo (família → equipamento → "
            "compartimento, `churn_progressivo.parquet`) e, com `gravar_gold` ligado e `schema_gold` informado, as Delta "
            "`als_fc_aderencia_hierarquica` e `als_fc_churn_progressivo` (só as aprovadas no G4).")
-    return construir_simples(NB_ADERENCIA, ["src.features.aderencia", "src.models.churn", "src.pipeline.dev",
-                                            "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold"], doc)
+    nb = construir_simples(NB_ADERENCIA, ["src.features.aderencia", "src.models.churn", "src.pipeline.dev",
+                                          "src.pipeline.fabric", "src.serving.contrato", "src.serving.gold"], doc)
+    return _com_janelas_familia(nb)
+
+
+def janelas_familia_json() -> str:
+    """T154: janelas de silêncio por `familia_equipamento_id` (de-para da Calculadora, `specs/`), em JSON. O pacote não
+    leva `specs/` ao Fabric; as janelas vão no padrão do parâmetro `janelas_familia` do als_60_aderencia_hierarquica."""
+    import pandas as pd
+    sys.path.insert(0, str(RAIZ))
+    from src.models.churn import janelas_familia
+    arq = RAIZ / "specs" / "frequencia_coleta_familias.csv"
+    if not arq.exists():
+        return ""
+    j = janelas_familia(pd.read_csv(arq, dtype={"familia_equipamento_id": str}))
+    return json.dumps({k: float(v) for k, v in sorted(j.items())}, separators=(",", ":")) if len(j) else ""
+
+
+def _com_janelas_familia(nb: dict) -> dict:
+    jf = janelas_familia_json()
+    if not jf:
+        return nb
+    velho = 'janelas_familia = os.environ.get("ALS_JANELAS_FAMILIA", "")'
+    for c in nb["cells"]:
+        if c["metadata"].get("tags") == ["parameters"]:
+            fonte = "".join(c["source"]) if isinstance(c["source"], list) else c["source"]
+            if velho not in fonte:
+                sys.exit("als_60_aderencia_hierarquica: parâmetro janelas_familia não achado")
+            novo = fonte.replace(velho, f"janelas_familia = os.environ.get(\"ALS_JANELAS_FAMILIA\", {jf!r})")
+            c["source"] = novo.splitlines(keepends=True) if isinstance(c["source"], list) else novo
+    return nb
 
 
 def construir_frequencia_real() -> dict:

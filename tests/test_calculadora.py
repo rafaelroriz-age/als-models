@@ -344,18 +344,121 @@ def test_casar_modelo_palavra_inteira_e_acento():
     assert casar_modelo("Pá Carregadeira 950") == ["Pá carregadeira"]
     assert casar_modelo("MOTONIVELADORA 6WD") == ["Motoniveladora com 6WD"]
     assert casar_modelo("PC200") == [] and casar_modelo(None) == []
+    assert casar_modelo("CAMINHÃO TRATOR AXOR") == ["CAMINHÕES"]           # cavalo mecânico não é trator de pneu
+    assert casar_modelo("BOMBA DE POLPA") == []                           # bomba industrial não é moto-bomba
 
 
 def test_propor_de_para_confianca_e_cobertura():
     from src.features.calculadora import propor_de_para
     d = propor_de_para(_modelos()).set_index("familia")
     assert d.loc["Escavadeira", "familia_equipamento_ids"] == "10"
-    assert d.loc["Escavadeira", "equipamentos_cobertos"] == 80
-    assert d.loc["Escavadeira", "confianca"] == "média"       # 80 de 100 equipamentos do id 10 casaram por palavra
+    assert d.loc["Escavadeira", "equipamentos_cobertos"] == 100     # PC200 agora casa pelo código do modelo
+    assert d.loc["Escavadeira", "confianca"] == "alta"
     assert d.loc["Retroescavadeira", "confianca"] == "alta"
+    assert d.loc["Motoniveladora com 6WD", "familia_equipamento_ids"] == "13"
     assert d.loc["HARVESTER", "familia_equipamento_ids"] == "12" and d.loc["FORWARDER", "familia_equipamento_ids"] == "12"
-    assert d.loc["HARVESTER", "confianca"] == "baixa"          # id 12 mistura duas famílias
+    assert d.loc["HARVESTER", "confianca"] == "baixa"          # id 12 mistura duas famílias que não são irmãs
     assert d.loc["PULVERIZADOR", "confianca"] == "sem_correspondencia" and d.loc["PULVERIZADOR", "familia_equipamento_ids"] == ""
+
+
+# T154 fechada (16/12/2026): o `modelo` do S360 é quase sempre o código comercial (5080E, CH570, 310P), não o tipo.
+@pytest.mark.parametrize("modelo,familia", [
+    ("5080E", "TRATOR DE PNEU (5000)"), ("5090 E", "TRATOR DE PNEU (5000)"), ("7230J", "TRATOR DE PNEU"),
+    ("8400R", "TRATOR DE PNEU"), ("6190J", "TRATOR DE PNEU"), ("TRATOR BH 180 4X4", "TRATOR DE PNEU"),
+    ("CH570", "COLHEDORA DE CANA"), ("CH 570", "COLHEDORA DE CANA"), ("C570", "COLHEDORA DE CANA"),
+    ("AUSTOFT 9900", "COLHEDORA DE CANA"), ("3520", "COLHEDORA DE CANA"), ("JOHN DEERE CH670 2L COLHE", "COLHEDORA DE CANA"),
+    ("S780", "COLHEITADEIRA"), ("CR8.90", "COLHEITADEIRA"),
+    ("CP770", "COTTON PICKER"), ("C690", "COTTON PICKER"), ("COLHEITADEIRA JOHN DEERE CP690", "COTTON PICKER"),
+    ("M4030", "PULVERIZADOR"), ("4730", "PULVERIZADOR"), ("UNIPORT 3030", "PULVERIZADOR"),
+    ("310P", "Retroescavadeira"), ("310 P", "Retroescavadeira"), ("3CX", "Retroescavadeira"), ("580N", "Retroescavadeira"),
+    ("B95C", "Retroescavadeira"), ("416F2", "Retroescavadeira"),
+    ("524K", "Pá carregadeira"), ("L60H", "Pá carregadeira"), ("624P", "Pá carregadeira"), ("621E", "Pá carregadeira"),
+    ("W130B", "Pá carregadeira"), ("WA200-6", "Pá carregadeira"), ("644 G", "Pá carregadeira"),
+    ("320", "Escavadeira"), ("210G", "Escavadeira"), ("EC140D", "Escavadeira"), ("PC210-10M0", "Escavadeira"),
+    ("DX225LL", "Escavadeira"),
+    ("D61EX-23M0", "Tratores de esteira"), ("D6T", "Tratores de esteira"), ("850J", "Tratores de esteira"),
+    ("2050M", "Tratores de esteira"),
+    ("140K", "Motoniveladora"), ("670G", "Motoniveladora"), ("RG170B", "Motoniveladora"), ("140", "Motoniveladora"),
+    ("672G", "Motoniveladora com 6WD"), ("MOTONIVELADORA 140K 6WD", "Motoniveladora com 6WD"),
+    ("895.2", "FORWARDER"), ("1910E", "FORWARDER"), ("ELEPHANT KING", "FORWARDER"),
+    ("HARVESTER ERGO", "HARVESTER"), ("1270G", "HARVESTER"),
+    ("SKIDDER 635H 6X6", "SKIDDER"), ("748H", "SKIDDER"), ("FELLER 643L", "FELLER"), ("903M", "FELLER"),
+    ("L855E", "FELLER"), ("870D", "FELLER"), ("859MH", "HARVESTER"), ("2144G", "HARVESTER"), ("H855E", "HARVESTER"),
+    ("540-170", "Manipulador"), ("MTX-1033", "Manipulador"),
+    ("450AJ", "PLATAFORMAS?"), ("Z-45/25", "PLATAFORMAS?"), ("HA16SPX", "PLATAFORMAS?"),
+    ("UTV POLARIS RANGER HD", "UTILITÁRIO"), ("MOTO BOMBA OM 447 - A", "MOTO-BOMBA"),
+    ("FH 540", "CAMINHÕES"), ("M.BENZ ATEGO 2730K 6X4", "CAMINHÕES"), ("VW 26.280 CRM 6X4", "CAMINHÕES"),
+    ("CAVALO MEC IVECO STRALIS 800S48TZ", "CAMINHÕES"), ("G540 A6X4 XT", "CAMINHÕES"), ("793D", "CAMINHÕES"),
+    ("1097 - CAMINHÃO TRATOR AXOR 3344 S/33 6X4", "CAMINHÕES"),
+    ("MB AXOR3131 8X4 TRANS.CCT", "CAMINHÕES CANA"),
+])
+def test_classificar_modelo_por_codigo(modelo, familia):
+    from src.features.calculadora import classificar_modelo
+    assert classificar_modelo(modelo) == familia
+
+
+@pytest.mark.parametrize("modelo", [
+    "-", "(vazio)", "SN", "MODELO", None, "D6", "X15", "DC13-72A", "S570", "L330", "BOMBA DE POLPA", "REDUTOR",
+    "MB OF-1721 E6 MARCOPOLO TORINO", "SD70 ACE", "R107", "959ML", "LS855E", "PLASSER - CAMINHAO DE LINHA OBW8 12 V", "CP11GC", "DX800", "G97", "LG1750", "CS54B", "GP050MX",
+])
+def test_classificar_modelo_nao_inventa(modelo):
+    from src.features.calculadora import classificar_modelo
+    assert classificar_modelo(modelo) is None
+
+
+def test_propor_de_para_parcela_irmas_e_minimo():
+    from src.features.calculadora import propor_de_para
+    m = pd.DataFrame([
+        dict(familia=20, modelo="7230J", fabricante=1, equipamentos=70),
+        dict(familia=20, modelo="5080E", fabricante=1, equipamentos=30),
+        dict(familia=20, modelo="-", fabricante=2, equipamentos=500),     # sem modelo: fora da pureza
+        dict(familia=21, modelo="PC200", fabricante=3, equipamentos=3),     # menos de 5 equipamentos casados: fora
+        dict(familia=21, modelo="REDUTOR", fabricante=3, equipamentos=40),
+        dict(familia=22, modelo="CH570", fabricante=1, equipamentos=40),
+        dict(familia=22, modelo="XYZ1", fabricante=1, equipamentos=10),     # não reconhecido: pureza 0,8
+    ])
+    d = propor_de_para(m).set_index("familia")
+    assert d.loc["TRATOR DE PNEU", "familia_equipamento_ids"] == "20" and d.loc["TRATOR DE PNEU", "confianca"] == "alta"
+    # irmã no mesmo id (Trator de pneu × 5000): não é "misto", mas o id não separa as duas → no máximo média
+    assert d.loc["TRATOR DE PNEU (5000)", "familia_equipamento_ids"] == "20"
+    assert d.loc["TRATOR DE PNEU (5000)", "confianca"] == "média"
+    assert d.loc["Escavadeira", "confianca"] == "sem_correspondencia"
+    assert d.loc["COLHEDORA DE CANA", "confianca"] == "média"
+    assert d.loc["COLHEDORA DE CANA", "ids_detalhe"] == "22:média:0.80"
+
+
+def test_propor_de_para_compartimentos_rebaixam_e_ativos_contam():
+    from src.features.calculadora import propor_de_para
+    m = pd.DataFrame([dict(familia=30, modelo="CH570", fabricante=1, equipamentos=50),
+                      dict(familia=31, modelo="S780", fabricante=1, equipamentos=50)])
+    tipos = pd.DataFrame([
+        dict(familia=30, tipo_compartimento="MOTOR DE COMBUSTÃO", n=100),
+        dict(familia=30, tipo_compartimento="ENGRENAGENS", n=150),
+        dict(familia=31, tipo_compartimento="ESPECIAL", n=900),          # não é máquina móvel: rebaixa
+        dict(familia=31, tipo_compartimento="MOTOR DE COMBUSTÃO", n=10),
+    ])
+    ativos = pd.DataFrame([dict(familia=30, periodo="12m", equipamentos=400),
+                           dict(familia=31, periodo="12m", equipamentos=70),
+                           dict(familia=30, periodo="36m_ant", equipamentos=999)])
+    d = propor_de_para(m, tipos=tipos, ativos=ativos).set_index("familia")
+    assert d.loc["COLHEDORA DE CANA", "confianca"] == "alta"
+    assert d.loc["COLHEDORA DE CANA", "compartimentos"] == "consistente"
+    assert d.loc["COLHEDORA DE CANA", "equipamentos_cobertos"] == 400      # ativos em 12 meses dos ids
+    assert d.loc["COLHEITADEIRA", "confianca"] == "média" and d.loc["COLHEITADEIRA", "compartimentos"] == "inconsistente"
+
+
+def test_spec_familia_de_para_fechada_sem_dado_de_cliente():
+    d = pd.read_csv(RAIZ / "specs" / "familia_de_para.csv", keep_default_na=False)
+    assert "aguarda_saida_t153" not in set(d["confianca"])
+    assert set(d["confianca"]) <= {"alta", "média", "baixa", "sem_correspondencia"}
+    assert (d["familia_equipamento_ids"] != "").sum() >= 15
+    assert not any(c in d.columns for c in ("cliente", "cliente_id", "equipamento_id", "modelo"))
+    f = pd.read_csv(RAIZ / "specs" / "frequencia_coleta_familias.csv", keep_default_na=False)
+    casadas = d[d["familia_equipamento_ids"] != ""].set_index("familia")
+    for fam, r in casadas.iterrows():
+        linhas = f[f["familia"] == fam]
+        assert set(linhas["familia_equipamento_id"]) == {r["familia_equipamento_ids"]}
+        assert set(linhas["de_para"]) == {f"casado_{r['confianca']}"}
 
 
 def test_frequencia_coleta_preenche_de_para():
