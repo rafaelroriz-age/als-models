@@ -110,6 +110,20 @@ def test_ativos_modelos_e_cobertura():
     assert c.loc[("8", fr.RECENTE), "com_horimetro"] == 0 and c.loc[("7", fr.RECENTE), "com_horas_oleo"] == 1
 
 
+def test_teto_de_horas_por_ano_e_tipo_especial():
+    linhas = []
+    linhas += serie(1, 10, 7, "motor", "2025-11-01", 60, 6, 0, 250, 250)            # ≈ 1.521 h/ano: fica
+    linhas += serie(2, 11, 7, "motor", "2025-11-01", 60, 6, 0, 5000, 250)           # ≈ 30 mil h/ano: acima de 8.760
+    linhas += serie(3, 12, 7, "especial", "2025-11-01", 60, 4, 0, 250, 148000)      # horas_oleo que não são horas
+    tab, res = fr.calcular(amostras(linhas), CORTE)
+    assert list(tab["horas_ano_familia"]["equipamentos"]) == [2]                      # equipamentos 10 e 12; o 11 sai
+    assert res["equipamentos_horas_ano_acima_teto"] == 1 and res["teto_horas_ano"] == 8760.0
+    assert res["qualidade"]["horas_oleo"]["descartadas_por_tipo"] == 4
+    h = tab["horas_oleo_tipo"]
+    assert h[h["tipo_compartimento"] == "ESPECIAL"]["n"].fillna(0).sum() == 0
+    assert tab["horas_ano_familia"]["q3"].max() <= 8760
+
+
 def test_calcular_devolve_tabelas_e_sem_identificador():
     linhas = []
     for eq in range(1, 4):

@@ -43,6 +43,8 @@ class ParametrosFrequencia:
     min_dias_horas_ano: int = 90      # leituras mais coladas que isso extrapolam ruído para o ano
     min_leituras_horas_ano: int = 2
     top_modelos: int = 10
+    max_horas_ano: float = 8760.0     # 24 h × 365 d: acima disso o horímetro está em outra unidade ou zerou (T153, 16/12)
+    tipos_sem_horas_oleo: tuple[str, ...] = ("ESPECIAL",)   # `horas_oleo` do tipo ESPECIAL não são horas (mediana 148 mil)
 
 
 # ---------------------------------------------------------------- limpeza
@@ -91,6 +93,9 @@ def limpar(df: pd.DataFrame, p: ParametrosFrequencia = ParametrosFrequencia()) -
         rel[col] = {"preenchido": int(v.notna().sum()), "negativos": int(neg.sum()), "acima_p99": int(alto.sum()),
                     "limite_p99": None if not np.isfinite(lim) else round(lim, 1)}
         out.loc[neg | alto, col] = np.nan
+    sem_horas = out["tipo_compartimento"].isin(p.tipos_sem_horas_oleo)
+    rel["horas_oleo"]["descartadas_por_tipo"] = int((sem_horas & out["horas_oleo"].notna()).sum())
+    out.loc[sem_horas, "horas_oleo"] = np.nan
     return out, rel
 
 
@@ -149,9 +154,10 @@ def tabelas_frequencia(df: pd.DataFrame, sal: pd.DataFrame, p: ParametrosFrequen
 
 # ---------------------------------------------------------------- horas por ano, ativos, modelos, cobertura
 def horas_por_ano_equipamento(df: pd.DataFrame, p: ParametrosFrequencia = ParametrosFrequencia(),
-                              periodo: str = RECENTE) -> pd.DataFrame:
+                              periodo: str = RECENTE, aplicar_teto: bool = True) -> pd.DataFrame:
     """Por equipamento: (último − primeiro horímetro) ÷ dias × 365 dentro do `periodo`. Precisa de pelo menos
     `min_leituras_horas_ano` leituras distintas e `min_dias_horas_ano` dias entre a primeira e a última, e Δ > 0.
+    Com `aplicar_teto`, horas por ano acima de `max_horas_ano` (8.760 h) também saem.
     Devolve uma linha por equipamento (uso interno: o resultado publicado é só a distribuição por família)."""
     d = df[(df["periodo"] == periodo) & df["horimetro"].notna() & df["equipamento_id"].notna() & df["data"].notna()]
     d = d.sort_values(["equipamento_id", "data", "horimetro"], kind="mergesort")
@@ -161,6 +167,8 @@ def horas_por_ano_equipamento(df: pd.DataFrame, p: ParametrosFrequencia = Parame
     r["dias"] = (r["d1"] - r["d0"]).dt.days
     r["horas_ano"] = (r["h1"] - r["h0"]) / r["dias"].where(r["dias"] > 0) * 365.0
     ok = (r["leituras"] >= p.min_leituras_horas_ano) & (r["dias"] >= p.min_dias_horas_ano) & (r["h1"] > r["h0"])
+    if aplicar_teto:
+        ok &= r["horas_ano"] <= p.max_horas_ano
     return r[ok][["familia", "leituras", "dias", "horas_ano"]].reset_index()
 
 
@@ -218,12 +226,14 @@ def calcular(amostras: pd.DataFrame, corte, p: ParametrosFrequencia = Parametros
     sal = saltos(limpo, p)
     tab = tabelas_frequencia(limpo, sal, p)
     por_eq = horas_por_ano_equipamento(limpo, p)
+    sem_teto = len(horas_por_ano_equipamento(limpo, p, aplicar_teto=False))
     tab["horas_ano_familia"] = horas_ano_familia(por_eq, p)
     tab["equipamentos_ativos_familia"] = equipamentos_ativos(limpo)
     tab["modelos_familia"] = modelos_frequentes(limpo, p)
     tab["cobertura_familia"] = cob
     resumo = {"corte": str(pd.Timestamp(corte).date()), "amostras_na_janela": int(len(bruto)), "qualidade": rel,
               "saltos_validos": int(len(sal)), "equipamentos_com_horas_ano": int(len(por_eq)),
+              "equipamentos_horas_ano_acima_teto": int(sem_teto - len(por_eq)), "teto_horas_ano": p.max_horas_ano,
               "alvos_h": list(p.alvos), "tolerancia": p.tolerancia}
     return tab, resumo
 
