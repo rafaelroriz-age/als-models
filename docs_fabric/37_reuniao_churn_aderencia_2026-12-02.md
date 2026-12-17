@@ -82,6 +82,10 @@ Na base local, 278 dos 348 estão sem segmento e 248 não têm conta no Zoho nem
 
 Testes (02/12, worktree, com `ALS_PASTA_DADOS`): `python -m pytest` deu 791 passed, 8 failed, 5 skipped. As 8 falhas não vêm desta tarefa: `test_t135_backtest_segmentos` (5: `relatorio_backtest.explicacao_niveis` ausente e rótulo "Mid Stream" × "Mid-stream"), `test_serving[real]` (2: `alertas` real sem `data_corte`) e `test_layout_als` (o logo `data/assets/logo_als.png` não existe no worktree). Depois de incluir a coluna Situação, os testes afetados foram rodados de novo: `test_sem_primeiro_envio`, `test_fabric_colar`, `test_fabric_run` e `test_fabric_guard`, com 124 passed. O JavaScript embutido passou no `node --check`. A página não foi aberta num navegador automatizado, porque não há Playwright na máquina.
 
+### 6.1 Rodada no Fabric (17/12/2026, célula temporária no `als_kpi_backtest`, D64)
+
+87 s, só leitura. **378 clientes compraram sem nenhuma amostra ligada, R$ 26,19 mi** (compras desde o início das notas). Por observação: 165 sem conta no Zoho e sem cadastro no S360 (conferir se enviam por outro código), 135 faturaram análise (falha de ponte Protheus × S360, não é onboarding), **62 com cadastro completo e sem o primeiro envio** e 13 sem cadastro no S360 (os 75 são a lista do Max), 3 sem conta no Zoho. O HTML ficou em `saida/sem_primeiro_envio/relatorios/sem_primeiro_envio.html` (local: `data/saida/sem_primeiro_envio/`, fora do git), **fora de `saida/relatorios/`** para a pipeline não levá-lo ao SharePoint (D66): tem nome de cliente e não é um dos 4 relatórios.
+
 ## 7. T142: alinhamento de setor/segmento Zoho × S360 (02/12/2026)
 
 Decisão do usuário (02/12): o alinhamento é feito por queries nos notebooks, sem esperar o saneamento do Diego. O código está pronto e testado offline. O usuário roda o notebook no Fabric (colagem).
@@ -134,6 +138,10 @@ Decisão do usuário (02/12): o alinhamento é feito por queries nos notebooks, 
 O `segmento_alinhado` ainda não alimenta o pipeline (`dev.series_mensais` continua com o segmento do Zoho). Ligar isso é decisão posterior, depois dos números do Fabric. A T141 usa essa saída.
 
 Testes (02/12, worktree, com `ALS_PASTA_DADOS` no `data/` do checkout principal): `tests/test_segmento_alinhamento.py` + `tests/test_fabric_colar.py`: 31 passed. A suíte completa (`python -m pytest`) **não terminou**: o Claude Code a interrompeu por falta de memória na máquina (16 GB, jobs paralelos). Não foi repetida e precisa ser rodada na integração. As duas consultas SQL também foram executadas em DuckDB sobre tabelas sintéticas (sintaxe e resultado conferidos). No Spark, só rodam no Fabric.
+
+### 7.1 Rodada no Fabric (17/12/2026, `als_58`, 114 s, D64)
+
+1.996 clientes com amostra em 12 meses (906.586 amostras), 1.422 antigos. **O Zoho dá segmento a 1.118 clientes (56,0%) e 91,1% das amostras; o S360 não acrescenta nenhum**: não há tabela de nomes do segmento (`dominio_s360` vazio) e o `equipamento.setor` é texto livre de área da planta (OFICINA CAMPO, MANUTENÇÃO, COLHEITA, MINERAÇÃO, nomes de cliente; 483 valores em `vocabulario_s360.csv`), que o filtro de vocabulário descarta. Por isso não há conflito. Sobram **878 clientes sem segmento (544 antigos), com 80.363 amostras (8,9%)**: é essa a lista que o Diego precisa saneiar no Zoho (`alinhamento.parquet`, coluna `acao`, ordem por prioridade). Um de-para do texto do S360 para o segmento (`ALS_SEG_DE_PARA`) só valeria para ~143 deles e com palavras ambíguas; não recomendado.
 
 ## 8. T141: regra de churn por segmento e sazonalidade (08/12/2026, R3/R4)
 

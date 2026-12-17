@@ -17,6 +17,24 @@
 - **SharePoint resolvido (D66):** a pipeline já copia os relatórios e atualiza o link oficial às 10:40; o Luiz já concede a permissão. Sem cópia à mão.
 - **Ainda falta:** mensagem à Bianca (§7) e conferência da virada (§6).
 
+## Balanço das tarefas do Raio X (reunião de 02/12, ata `Raio X.docx`) em 17/12/2026 [F]
+
+Todas viraram tarefa no BACKLOG e estão `done`, mas "done" quer dizer código testado; nem tudo rodou no Fabric ou foi validado.
+
+| Tarefa da ata | Dono | Tarefas | Situação em 17/12 |
+|---|---|---|---|
+| Rascunho de previsão e aderência | Icaro | T139, T143 | Rodado no Fabric; Gold `als_fc_aderencia_hierarquica` e `als_fc_churn_progressivo` (D64) |
+| Planilha da Bianca nas regras | Caio | T140, T147, T148, T154 | Feito: tabela por família, de-para com o S360 (21 de 22 famílias, D63) |
+| Regras de churn (frequência, segmento, sazonalidade) | Icaro, Caio | T141, T156 | Janela por família em uso na perda progressiva; janela por segmento e pausa da cana desligadas até validação (D54) |
+| Segmento Zoho × S360 | Diego | T142 | Rodado em 17/12 (114 s): o Zoho cobre 91,1% das amostras (56% dos clientes); o S360 não acrescenta nada ([37](37_reuniao_churn_aderencia_2026-12-02.md) §7.1) |
+| Piloto de aderência | Icaro, Diego | T143 | Rodado (C01–C10); falta apresentar ao grupo |
+| Alertas automáticos | Icaro, Caio | T144 | Só desenho e código; não rodado em base real, não gravado, sem envio ao CRM (limites e canal: Caio/Icaro) |
+| Onboarding sem primeiro envio | Max | T145 | Rodado em 17/12 (87 s): 378 clientes, R$ 26,19 mi; 75 são onboarding de fato ([37](37_reuniao_churn_aderencia_2026-12-02.md) §6.1) |
+
+Fora de qualquer tarefa: região na regra de churn (sem coluna na base), falha/intervenção/máquina parada (R7, depende de retorno sem digitação), ROI no relatório executivo (conta pronta em `alertas_crm.roi_estimado`, não exibida) e conteúdo para marketing/CS.
+
+**A Calculadora v9 responde?** Em parte: dá frequência e sazonalidade para 22 famílias (40% dos equipamentos ativos; o resto usa 6 meses), com 70 linhas sem uso informado e 4 células erradas. Não responde região, consumo real nem Potencial. As duas perguntas à Bianca (§7) não bloqueiam (D61).
+
 ## 0. Onde estamos hoje (16/12, conferido pela pasta do OneLake) [F]
 
 | O quê | Situação |
