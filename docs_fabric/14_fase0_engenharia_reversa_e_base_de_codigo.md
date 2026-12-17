@@ -186,6 +186,8 @@ Testes: `tests/test_totais_relatorio.py` e `tests/test_fabric_colar.py`. Suíte:
     - 2ª rodada inteira (sem `-x`): encerrada pelo sistema por falta de memória.
     - Arquivos afetados que ficaram depois da falha (`test_ml_global`, `test_serving`, `test_t111_backtest_escopo`, `test_t127_sazonal`, `test_backtest_fabric`): 61 passed, 3 skipped.
 
+
+**Célula temporária (17/12/2026).** `scripts/celula_temporaria.py NB.py [--param nome=valor] [--clipboard]` gera `dist/colar/<nb>_celula.py`: uma célula única com o fecho de imports de `src/` (zlib + base64, extraído em `/tmp/als_bundle`), checagem do guard e o corpo do notebook com os parâmetros trocados. Cola-se no fim do `als_kpi_backtest`, roda-se só ela (Ctrl+Enter) e apaga-se em seguida (D64). Usada no `als_61_reuniao_validacao` ([43](43_reuniao_validacao_2026-12-14.md)). Cuidados: soma `1.0/n` no Spark SQL vira DECIMAL e quebra o parquet (usar `CAST(1 AS DOUBLE)`); `groupby().apply(include_groups=...)` não existe no pandas do Fabric.
 ## 4. Bloqueios e pendências
 - **Conectividade (T01, 2026-10-27, 13:23, rede atual):** `Test-NetConnection` ao endpoint `j2qfysdun5iebf3ezw2l7ke4eu-vpyatc664ptezeejap7oap22qu.datawarehouse.fabric.microsoft.com` (IP 191.235.225.198) retornou `TcpTestSucceeded: True` nas portas **1433** e **443**. A 1433 não está bloqueada nesta rede; o perfil de T02 pode rodar daqui com `scripts/fabric_probe.py` ou `src/pipeline/fabric.py`. A ressalva anterior ("1433 bloqueada, timeout") não se confirmou hoje: se voltar a ocorrer em outra rede, as alternativas são VPN/outra rede, pedido de liberação ao TI ou execução dentro do Fabric via `scripts/fabric_deploy.py` sem `--aplicar`.
 - **Testes:** `python -m pytest` com 24 testes passando (2026-10-27). A tarefa não tem código novo.

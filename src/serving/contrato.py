@@ -464,6 +464,111 @@ CHURN_PROGRESSIVO = Contrato(
 CONTRATOS_ADERENCIA: dict[str, Contrato] = {c.nome: c for c in (ADERENCIA_HIERARQUICA, CHURN_PROGRESSIVO)}
 
 
+# T159, T161–T163 (reunião de validação de 14/12/2026, docs_fabric/43): análises gravadas pelo `als_61_reuniao_validacao`
+# na Gold `als_fc_*` (autorizado pelo usuário em 17/12), fora de CONTRATOS (o G4 do mensal não muda).
+_CORTE_R = _c("data_corte", "date", descricao="data de corte da rodada (1º dia do mês)")
+UNIDADES = Contrato(
+    nome="unidades",
+    pre_consulta="v_als_unidades",
+    arquivo="reuniao_validacao/unidades.parquet",
+    colunas=(
+        _CORTE_R,
+        _c("entidade_id", "str", descricao="cliente do relatório (raiz do CNPJ ou s360:/protheus:)"),
+        _c("entidade_nome", "str", True, "nome do cliente no relatório"),
+        _c("segmento", "str", True, "segmento do cliente (resumo_cliente)"),
+        _c("unidade_id", "str", descricao="cliente do S360 (unidade dentro do grupo)"),
+        _c("unidade_nome", "str", descricao="nome da unidade no S360"),
+        _c("laboratorio_principal", "str", True, "laboratório com mais amostras da unidade em 12 meses"),
+        _c("pais", "str", True, "país do cliente"),
+        _c("amostras_12m", "float", descricao="amostras nos 12 meses antes do corte"),
+        _c("amostras_12m_anterior", "float", descricao="amostras nos 12 meses anteriores a esses"),
+        _c("variacao_12m", "float", True, "amostras_12m ÷ amostras_12m_anterior − 1"),
+        _c("participacao", "float", True, "parcela da unidade nas amostras de 12 meses do cliente"),
+        _c("prev_12m_p50_rateada", "float", True, "previsão de 12 meses do cliente × participação"),
+        _c("ultimo_mes", "date", descricao="último mês com coleta"),
+        _c("meses_sem_coleta", "int", descricao="meses entre o último mês com coleta e o mês anterior ao corte"),
+        _c("n_unidades", "int", descricao="unidades do cliente com coleta em 24 meses"),
+        _c("alerta", "str", dominio=("", "unidade parada", "queda > 20%"), descricao="alerta da unidade"),
+    ),
+    chave=("entidade_id", "unidade_id", "data_corte"),
+    granularidade="unidade (cliente S360) com coleta nos 24 meses antes do corte",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("amostras_12m", "amostras_12m_anterior", "participacao", "prev_12m_p50_rateada",
+                   "meses_sem_coleta", "n_unidades"),
+)
+MAQUINAS_REATIVAR = Contrato(
+    nome="maquinas_reativar",
+    pre_consulta="v_als_maquinas_reativar",
+    arquivo="reuniao_validacao/maquinas_reativar.parquet",
+    colunas=(
+        _CORTE_R,
+        _c("equipamento_id", "str", descricao="equipamento do S360"),
+        _c("entidade_id", "str", descricao="cliente do relatório"),
+        _c("cliente_nome", "str", True, "nome do cliente"),
+        _c("unidade_id", "str", descricao="cliente do S360 da última amostra"),
+        _c("unidade_nome", "str", True, "nome da unidade"),
+        _c("segmento", "str", True, "segmento do cliente"),
+        _c("familia", "str", True, "familia_equipamento_id"),
+        _c("modelo", "str", True, "modelo do equipamento"),
+        _c("tag_frota", "str", True, "tag de frota"),
+        _c("laboratorio", "str", True, "laboratório da última amostra"),
+        _c("amostras_vida", "int", descricao="amostras do equipamento em toda a história"),
+        _c("primeira_coleta", "date", descricao="primeira coleta"),
+        _c("ultima_coleta", "date", descricao="última coleta"),
+        _c("meses_sem_coleta", "int", descricao="meses sem coleta até o mês anterior ao corte"),
+        _c("janela_meses", "float", descricao="janela de silêncio da família (T154) ou 6"),
+        _c("amostras_ano_estimadas", "float", descricao="amostras por ano da família (Calculadora) ou 4"),
+        _c("cliente_revenda", "bool", descricao="cliente com perfil ou nome de revenda de máquinas"),
+    ),
+    chave=("equipamento_id", "data_corte"),
+    granularidade="equipamento com 1–2 amostras, começado nos últimos 36 meses, parado além da janela, cadastro ativo",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("amostras_vida", "meses_sem_coleta", "janela_meses", "amostras_ano_estimadas"),
+)
+PLANO_SEGMENTO = Contrato(
+    nome="plano_segmento",
+    pre_consulta="v_als_plano_segmento",
+    arquivo="reuniao_validacao/plano_segmento.parquet",
+    colunas=(
+        _CORTE_R,
+        _c("plano_id", "str", descricao="plano de análise do S360"),
+        _c("plano_nome", "str", True, "nome do plano"),
+        _c("aplicacao", "str", True, "aplicação do plano (tradução)"),
+        _c("amostras_base", "float", descricao="amostras (peso 1/nº de planos) de clientes com segmento confiável"),
+        _c("segmento_top", "str", True, "segmento com mais amostras do plano na base"),
+        _c("pureza", "float", True, "parcela do segmento_top nas amostras do plano"),
+        _c("segundo_segmento", "str", True, "segundo segmento do plano"),
+        _c("confianca", "str", dominio=("alta", "media", "baixa", "pouca_base", "sem_base"),
+           descricao="alta ≥ 0,9; média ≥ 0,6; pouca_base < 30 amostras; sem_base: só usado pelo alvo"),
+        _c("amostras_alvo", "float", descricao="amostras do plano em clientes Lubricants e sem segmento"),
+    ),
+    chave=("plano_id", "data_corte"),
+    granularidade="plano de análise com amostra nos 12 meses antes do corte",
+    corte="uma data_corte por arquivo",
+    nao_negativas=("amostras_base", "pureza", "amostras_alvo"),
+)
+KPIS_RESULTADO = Contrato(
+    nome="kpis_resultado",
+    pre_consulta="v_als_kpis_resultado",
+    arquivo="reuniao_validacao/kpis_resultado.parquet",
+    colunas=(
+        _CORTE_R,
+        _c("kpi", "str", descricao="código do KPI (src/serving/kpis_resultado.py)"),
+        _c("rotulo", "str", descricao="nome em português"),
+        _c("valor", "float", True, "valor no corte (vazio = sem dado ainda)"),
+        _c("unidade", "str", descricao="% ou contagem"),
+        _c("meta", "float", True, "meta, quando definida"),
+        _c("sentido", "str", dominio=("maior", "menor"), descricao="maior ou menor é melhor"),
+        _c("fonte", "str", descricao="saída de onde vem o número"),
+    ),
+    chave=("kpi", "data_corte"),
+    granularidade="um KPI por corte",
+    corte="uma data_corte por arquivo",
+)
+CONTRATOS_REUNIAO: dict[str, Contrato] = {c.nome: c for c in (UNIDADES, MAQUINAS_REATIVAR, PLANO_SEGMENTO,
+                                                               KPIS_RESULTADO)}
+
+
 # T81: saídas do caminho diário, fora de CONTRATOS (o G4 do pipeline mensal, o semântico e a conferência não mudam)
 CONTRATOS_ACOMPANHAMENTO: dict[str, Contrato] = {ACOMPANHAMENTO_DIARIO.nome: ACOMPANHAMENTO_DIARIO}
 
@@ -587,6 +692,8 @@ def contrato(nome: str) -> Contrato:
         return CONTRATOS_VENDAS[nome]
     if nome in CONTRATOS_MEDIDAS:
         return CONTRATOS_MEDIDAS[nome]
+    if nome in CONTRATOS_REUNIAO:
+        return CONTRATOS_REUNIAO[nome]
     from src.serving.contrato_backtest import CONTRATOS_BACKTEST
     return CONTRATOS_BACKTEST[nome]
 

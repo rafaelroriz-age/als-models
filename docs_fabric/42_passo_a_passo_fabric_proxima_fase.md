@@ -17,6 +17,11 @@
 - **SharePoint resolvido (D66):** a pipeline já copia os relatórios e atualiza o link oficial às 10:40; o Luiz já concede a permissão. Sem cópia à mão.
 - **Ainda falta:** mensagem à Bianca (§7) e conferência da virada (§6).
 
+## Reunião de validação: rodado em 17/12/2026 à tarde [F]
+
+- O `als_61_reuniao_validacao` rodou numa célula temporária no fim do `als_kpi_backtest`, depois apagada (o notebook voltou a 45 células). Os arquivos estão em `saida/reuniao_validacao/`, e a Gold `als_fc_unidades`, `als_fc_maquinas_reativar`, `als_fc_plano_segmento` e `als_fc_kpis_resultado` tem o corte 01/12. Resultados e decisões no [43](43_reuniao_validacao_2026-12-14.md).
+- **Na virada (§6):** os KPIs de resultado do corte 01/01 só aparecem se a célula rodar de novo com `data_corte=2027-01-01`, porque nenhum notebook agendado grava essas tabelas. A comparação "antes × depois" depende disso ou da recolagem ([43](43_reuniao_validacao_2026-12-14.md) §9).
+
 ## Balanço das tarefas do Raio X (reunião de 02/12, ata `Raio X.docx`) em 17/12/2026 [F]
 
 Todas viraram tarefa no BACKLOG e estão `done`, mas "done" quer dizer código testado; nem tudo rodou no Fabric ou foi validado.

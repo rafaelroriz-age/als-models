@@ -2280,10 +2280,110 @@ Tarefa T156 do BACKLOG.md. Leia AGENTS.md, docs_fabric/37 R3, docs_fabric/38 §3
 - **Depende:** —
 - **Ambiente:** offline
 - **Dificuldade:** média
-- **Toca:** notebooks/50_dev/als_56_diario.py, notebooks/50_dev/ (mensal), src/serving/totais_relatorio.py, scripts/conferir_saida.py, tests/test_arquivar_relatorios.py, docs_fabric/29 §D.4, docs_fabric/26, docs_fabric/39
+- **Toca:** notebooks/50_dev/als_56_diario.py, notebooks/50_dev/, src/serving/totais_relatorio.py, scripts/conferir_saida.py, tests/test_arquivar_relatorios.py, docs_fabric/29, docs_fabric/26, docs_fabric/39
 - **Doc:** docs_fabric/29 §D.4, docs_fabric/13 §2
 - **Pronto:** a cópia diária ao SharePoint é manual (29 §D.4), então cada arquivo precisa mostrar de quando é. (1) Função `arquivar_relatorios(pasta, agora)` em `src/serving/` que grava os 4 HTML de `saida/relatorios/` com carimbo no nome (`consumo_executivo_2026-12-09_0705.html`, hora de São Paulo) e, **só depois de gravar e conferir que os 4 novos existem e não estão vazios**, apaga os carimbados antigos da mesma família (mantém os de hoje). Se a geração falhar no meio, os antigos ficam. (2) Decidir e registrar no 29 §D.4 o que fazer com o link do SharePoint: o carimbo no nome quebra a regra de "mesmo nome para o link não mudar"; proposta: manter também os 4 nomes fixos (sem carimbo) como cópia estável para o link e usar os carimbados só para conferência, ou então carimbar só dentro do cabeçalho e do `<title>`. Escolher uma opção e justificar. (3) Colocar a data e a hora da geração no cabeçalho e no `<title>` de cada relatório, se já não estiver (a data de leitura já aparece no cabeçalho; conferir). (4) `conferir_saida.py` e `totais_relatorio.py` aceitam os nomes com carimbo (hoje esperam os 4 nomes fixos). (5) Atualizar o passo a passo manual do 29 §D.4 (passos 2 a 6) e o 39. Não publica nem executa no Fabric; o pacote vai por colagem (Fase 5c).
 - **Prompt:**
 ```text
 Tarefa T157 do BACKLOG.md. Leia AGENTS.md, docs_fabric/29 §D.4, notebooks/50_dev/als_56_diario.py (etapa D5, PASTA_4) e src/serving/totais_relatorio.py (ARQUIVOS). Com testes primeiro (pasta temporária), escreva a função que grava os 4 relatórios com carimbo de data e hora no nome e apaga os carimbados antigos só depois de confirmar que os 4 novos foram gravados. Resolva a tensão com o "mesmo nome para o link do SharePoint não mudar" (manter nome fixo também, ou carimbar só no conteúdo) e registre a escolha no 29 §D.4. Ajuste conferir_saida.py e totais_relatorio.py aos nomes com carimbo e o passo a passo manual. Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+## Bloco P — Reunião de validação (14/12) e follow-up (17/12)
+
+### T158 · Realizado out/26: 72.859 × 80.128 da planilha do Bahia (pergunta do Diego)
+- **Status:** done
+- **Papel:** @analista-dados
+- **Depende:** —
+- **Ambiente:** fabric
+- **Dificuldade:** baixa
+- **Toca:** scripts/celula_temporaria.py, data/saida/t158_realizado/, docs_fabric/43, docs_fabric/13
+- **Doc:** docs_fabric/43 §2, docs_fabric/13 §3
+- **Pronto:** consulta avulsa no `als_kpi_backtest` (D64): out/26 e abr–nov/25 e /26 por data de coleta, entrada, processamento e finalização × laboratório × país. Resultado: a planilha do Bahia é amostra **finalizada em laboratório do Brasil** (erro mensal 0,2% em 2025, 1,2% em 2026; out/26 80.128 × 80.447); o relatório conta pela **data de coleta**, todos os países (83.274) ou Brasil (73.717), só amostras ligadas a equipamento. Os 72.859 do print não foram reproduzidos (leitura anterior). Registrado no 43 §2 e no 13 §3.
+- **Prompt:**
+```text
+Tarefa T158 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md. Para refazer no Fabric: python scripts/celula_temporaria.py notebooks/50_dev/als_61_reuniao_validacao.py --clipboard, colar no fim do als_kpi_backtest, rodar só a célula e apagá-la (D64). Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T159 · Unidade dentro do cliente (desaglutinar)
+- **Status:** done
+- **Papel:** @especialista-dados
+- **Depende:** —
+- **Ambiente:** fabric
+- **Dificuldade:** média
+- **Toca:** src/pipeline/unidades.py, notebooks/50_dev/als_61_reuniao_validacao.py, src/serving/contrato.py, tests/test_unidades.py, docs_fabric/43
+- **Doc:** docs_fabric/43 §3
+- **Pronto:** uma linha por unidade S360 (cliente_id) dentro da entidade (raiz do CNPJ): amostras 12m, variação, participação, previsão rateada pela participação, meses sem coleta e alerta (unidade parada, queda > 20%). Gold `als_fc_unidades`. Seção do relatório (filtro Unidade) fica para a recolagem, com aprovação.
+- **Prompt:**
+```text
+Tarefa T159 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md. Para refazer no Fabric: python scripts/celula_temporaria.py notebooks/50_dev/als_61_reuniao_validacao.py --clipboard, colar no fim do als_kpi_backtest, rodar só a célula e apagá-la (D64). Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T160 · Por que erramos: causa do erro por segmento
+- **Status:** done
+- **Papel:** @cientista-dados
+- **Depende:** —
+- **Ambiente:** offline
+- **Dificuldade:** média
+- **Toca:** src/serving/diagnostico_erro.py, tests/test_diagnostico_erro.py, docs_fabric/43
+- **Doc:** docs_fabric/43 §4, docs_fabric/13 §3
+- **Pronto:** o gráfico citado na reunião é potencial atingido (realizado ÷ potencial), não erro da previsão. `diagnostico_erro.causas()` separa potencial mal calibrado, previsão plana em segmento sazonal e dado (segmento misto, poucos clientes). Teste 1 mês à frente dez/25–nov/26: índice sazonal só ganha em Sugar cane (42% → 25%) e Power Plants (25% → 14%); WAPE ponderado 22,2% → 18,2% ligando só nesses dois.
+- **Prompt:**
+```text
+Tarefa T160 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md. Para refazer no Fabric: python scripts/celula_temporaria.py notebooks/50_dev/als_61_reuniao_validacao.py --clipboard, colar no fim do als_kpi_backtest, rodar só a célula e apagá-la (D64). Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T161 · Segmento pelo plano de análise (terceirização)
+- **Status:** done
+- **Papel:** @especialista-dados
+- **Depende:** —
+- **Ambiente:** fabric
+- **Dificuldade:** média
+- **Toca:** src/pipeline/plano_segmento.py, notebooks/50_dev/als_61_reuniao_validacao.py, tests/test_reativar_plano.py, docs_fabric/43
+- **Doc:** docs_fabric/43 §5
+- **Pronto:** mapa plano de análise → segmento (pureza ≥ 0,9 alta, ≥ 0,6 média, ≥ 30 amostras) medido nos clientes com segmento confiável; aplicado a Lubricants e sem segmento como `segmento_inferido` (não muda o oficial). Gold `als_fc_plano_segmento`.
+- **Prompt:**
+```text
+Tarefa T161 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md. Para refazer no Fabric: python scripts/celula_temporaria.py notebooks/50_dev/als_61_reuniao_validacao.py --clipboard, colar no fim do als_kpi_backtest, rodar só a célula e apagá-la (D64). Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T162 · Máquinas a reativar
+- **Status:** done
+- **Papel:** @especialista-dados
+- **Depende:** —
+- **Ambiente:** fabric
+- **Dificuldade:** média
+- **Toca:** src/pipeline/reativar.py, notebooks/50_dev/als_61_reuniao_validacao.py, tests/test_reativar_plano.py, docs_fabric/43
+- **Doc:** docs_fabric/43 §6
+- **Pronto:** equipamento ativo com até 2 amostras na vida, primeira nos últimos 36 meses e sem coleta há mais que a janela da família (T154; 6 meses sem ela). Marca cliente revenda (≥ 20 máquinas e ≥ 60% de vida curta, ou nome de revenda). Oportunidade = 2 amostras/ano por máquina (conservador). Gold `als_fc_maquinas_reativar` + por cliente.
+- **Prompt:**
+```text
+Tarefa T162 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md. Para refazer no Fabric: python scripts/celula_temporaria.py notebooks/50_dev/als_61_reuniao_validacao.py --clipboard, colar no fim do als_kpi_backtest, rodar só a célula e apagá-la (D64). Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T163 · KPIs de resultado (antes × depois)
+- **Status:** done
+- **Papel:** @cientista-dados
+- **Depende:** T159, T162
+- **Ambiente:** fabric
+- **Dificuldade:** média
+- **Toca:** src/serving/kpis_resultado.py, src/serving/contrato.py, docs_fabric/43
+- **Doc:** docs_fabric/43 §7
+- **Pronto:** uma linha por indicador e corte: acerto da previsão, % de segmentos com erro ≤ 20%, potencial atingido, aderência de ativos (meta 85%), equipamentos em perda, clientes parados, máquinas a reativar e reativadas, unidades paradas. Linha de base = corte 01/12/2026. Gold `als_fc_kpis_resultado`.
+- **Prompt:**
+```text
+Tarefa T163 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md. Para refazer no Fabric: python scripts/celula_temporaria.py notebooks/50_dev/als_61_reuniao_validacao.py --clipboard, colar no fim do als_kpi_backtest, rodar só a célula e apagá-la (D64). Siga a "Regra de pronto" do BACKLOG.md.
+```
+
+### T164 · Envio pelo conector Microsoft 365
+- **Status:** blocked
+- **Papel:** @engenheiro-ia
+- **Depende:** —
+- **Ambiente:** humano
+- **Dificuldade:** baixa
+- **Toca:** docs_fabric/39, memória
+- **Doc:** docs_fabric/39, docs_fabric/43 §8
+- **Pronto:** conector lê Teams, e-mail e transcrições, mas não envia: falta a permissão ChatMessage.Send (consentimento do administrador do Microsoft 365 da ALS). Teste de envio ao próprio chat do usuário recusado (FORBIDDEN). Pendente: pedir o consentimento ao TI; até lá o agente deixa o texto pronto e o usuário envia.
+- **Prompt:**
+```text
+Tarefa T164 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md. Para refazer no Fabric: python scripts/celula_temporaria.py notebooks/50_dev/als_61_reuniao_validacao.py --clipboard, colar no fim do als_kpi_backtest, rodar só a célula e apagá-la (D64). Siga a "Regra de pronto" do BACKLOG.md.
 ```

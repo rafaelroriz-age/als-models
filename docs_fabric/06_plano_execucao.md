@@ -343,6 +343,13 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [x] **T155** Calculadora v8 × v9 por compartimento: corrigir o 38 §1 e travar o efeito sem a Escavadeira (−27,0%) (08/12; `specs/calculadora_diff_v8_v9.csv`, `diff_versoes()`, `tests/test_calculadora.py`; [38](38_calculadora_v9_bianca.md) §1 e §4).
 - [x] **T156** Sazonalidade por segmento no consumo real, cruzada com os meses de uso da Calculadora (insumo da T141) (09/12; só Cana é fortemente sazonal; não concordam em Grãos; `src/features/sazonalidade.py`, `specs/sazonalidade_*.csv`; [37](37_reuniao_churn_aderencia_2026-12-02.md) §12).
 - [x] **T157** Relatórios com data e hora no nome e limpeza dos antigos (cópia manual para o SharePoint) (09/12; 4 nomes fixos + 4 cópias `_AAAA-MM-DD_HHMM`, `src/serving/arquivar_relatorios.py`; [29](29_plano_vigente_entrega_03-12.md) §D.4). Falta ver rodando no diário do Fabric. **17/12:** visto no Fabric (saída de 16/12 07:04 com os 4 nomes fixos e as 4 cópias com data; [31](31_notebooks_sem_semantico_e_pipelines.md) §4).
+- [x] **T158** Realizado de out/26 × planilha do Bahia (17/12; a planilha conta amostras finalizadas no Brasil e bate com erro de 0,2–1,2%; o relatório conta pela data de coleta; [43](43_reuniao_validacao_2026-12-14.md) §2).
+- [x] **T159** Unidade dentro do cliente (17/12; 296 clientes com mais de uma unidade somam 54,8% das amostras; Gold `als_fc_unidades`; [43](43_reuniao_validacao_2026-12-14.md) §3). Falta o filtro no relatório (recolagem).
+- [x] **T160** Por que erramos (17/12; o gráfico era potencial atingido; índice sazonal só em Sugar cane e Power Plants baixa o erro de 22,2% para 18,2%; `src/serving/diagnostico_erro.py`; [43](43_reuniao_validacao_2026-12-14.md) §4).
+- [x] **T161** Segmento pelo plano de análise (17/12; cobre só 7,6% de Lubricants e sem segmento; Gold `als_fc_plano_segmento`; [43](43_reuniao_validacao_2026-12-14.md) §5).
+- [x] **T162** Máquinas a reativar (17/12; 95.709 máquinas em 2.382 clientes, ~191 mil amostras/ano; Gold `als_fc_maquinas_reativar`; [43](43_reuniao_validacao_2026-12-14.md) §6). Falta a página no relatório.
+- [x] **T163** KPIs de resultado (17/12; linha de base de 01/12 na Gold `als_fc_kpis_resultado`; [43](43_reuniao_validacao_2026-12-14.md) §7).
+- [ ] **T164** Envio pelo conector Microsoft 365 (17/12; lê mas não envia: falta consentimento do administrador para `ChatMessage.Send`; [43](43_reuniao_validacao_2026-12-14.md) §8).
 
 #### T33: pré-consultas, linha de base local (02/12/2026) — execução no Fabric pendente
 
