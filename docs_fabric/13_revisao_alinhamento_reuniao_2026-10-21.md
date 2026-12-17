@@ -504,6 +504,8 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 - 627 clientes antigos concentram 150,1 mil das 154,9 mil amostras sem segmento. Entre os 144 primeiros da ordem de prioridade, 24 estão sem segmento, com 98,6 mil amostras.
 - A cobertura depois do S360 e o número de conflitos saem da execução do `als_58` no Fabric (pendente).
 
+**Aderência 17/12: a base sem segmento puxa o número geral (conferido em `churn_progressivo.parquet`).** Dos 1.073.899 equipamentos do cadastro, 758.070 (71%) nunca coletaram e nenhum deles tem segmento. Só com equipamentos com segmento (248.674), a aderência é 26,2% (geral 10,4%), com 133.043 parados e 18.273 com compartimento cortado. Causa não verificada (pode ser a própria atribuição de segmento). Ao citar a aderência, dizer qual base.
+
 ## 4. Correções feitas na documentação
 
 | Problema | Correção |
