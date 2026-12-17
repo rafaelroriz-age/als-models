@@ -84,7 +84,7 @@ Testes (02/12, worktree, com `ALS_PASTA_DADOS`): `python -m pytest` deu 791 pass
 
 ### 6.1 Rodada no Fabric (17/12/2026, célula temporária no `als_kpi_backtest`, D64)
 
-87 s, só leitura. **378 clientes compraram sem nenhuma amostra ligada, R$ 26,19 mi** (compras desde o início das notas). Por observação: 165 sem conta no Zoho e sem cadastro no S360 (conferir se enviam por outro código), 135 faturaram análise (falha de ponte Protheus × S360, não é onboarding), **62 com cadastro completo e sem o primeiro envio** e 13 sem cadastro no S360 (os 75 são a lista do Max), 3 sem conta no Zoho. O HTML ficou em `saida/sem_primeiro_envio/relatorios/sem_primeiro_envio.html` (local: `data/saida/sem_primeiro_envio/`, fora do git), **fora de `saida/relatorios/`** para a pipeline não levá-lo ao SharePoint (D66): tem nome de cliente e não é um dos 4 relatórios.
+87 s, só leitura. **378 clientes compraram sem nenhuma amostra ligada, R$ 26,19 mi** (compras desde o início das notas). Pela coluna **Situação** do HTML: **39 onboarding (comprou kit e não enviou), R$ 2,39 mi**, que são a lista do Max (7 com cadastro completo, 4 sem cadastro no S360, 28 sem conta no Zoho e sem cadastro no S360); 135 faturaram análise (R$ 21,40 mi: falha de ponte Protheus × S360, não é onboarding); 204 só têm outras saídas (R$ 2,40 mi: conferir se é venda). O HTML ficou em `saida/sem_primeiro_envio/relatorios/sem_primeiro_envio.html` (local: `data/saida/sem_primeiro_envio/`, fora do git), **fora de `saida/relatorios/`** por precaução (D66): tem nome de cliente e não é um dos 4 relatórios.
 
 ## 7. T142: alinhamento de setor/segmento Zoho × S360 (02/12/2026)
 

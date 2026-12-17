@@ -29,7 +29,7 @@ Todas viraram tarefa no BACKLOG e estão `done`, mas "done" quer dizer código t
 | Segmento Zoho × S360 | Diego | T142 | Rodado em 17/12 (114 s): o Zoho cobre 91,1% das amostras (56% dos clientes); o S360 não acrescenta nada ([37](37_reuniao_churn_aderencia_2026-12-02.md) §7.1) |
 | Piloto de aderência | Icaro, Diego | T143 | Rodado (C01–C10); falta apresentar ao grupo |
 | Alertas automáticos | Icaro, Caio | T144 | Só desenho e código; não rodado em base real, não gravado, sem envio ao CRM (limites e canal: Caio/Icaro) |
-| Onboarding sem primeiro envio | Max | T145 | Rodado em 17/12 (87 s): 378 clientes, R$ 26,19 mi; 75 são onboarding de fato ([37](37_reuniao_churn_aderencia_2026-12-02.md) §6.1) |
+| Onboarding sem primeiro envio | Max | T145 | Rodado em 17/12 (87 s): 378 clientes, R$ 26,19 mi; 39 são onboarding (R$ 2,39 mi) ([37](37_reuniao_churn_aderencia_2026-12-02.md) §6.1) |
 
 Fora de qualquer tarefa: região na regra de churn (sem coluna na base), falha/intervenção/máquina parada (R7, depende de retorno sem digitação), ROI no relatório executivo (conta pronta em `alertas_crm.roi_estimado`, não exibida) e conteúdo para marketing/CS.
 

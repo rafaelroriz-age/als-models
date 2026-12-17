@@ -507,7 +507,7 @@ Auditoria externa dos 4 HTML e dos dados embutidos, mais a conferência das saí
 
 **Aderência 17/12: a base sem segmento puxa o número geral (conferido em `churn_progressivo.parquet`).** Dos 1.073.899 equipamentos do cadastro, 758.070 (71%) nunca coletaram e nenhum deles tem segmento. Só com equipamentos com segmento (248.674), a aderência é 26,2% (geral 10,4%), com 133.043 parados e 18.273 com compartimento cortado. Causa não verificada (pode ser a própria atribuição de segmento). Ao citar a aderência, dizer qual base.
 
-**Segmento e sem primeiro envio no Fabric (17/12/2026, `als_58` e `als_59`, [37](37_reuniao_churn_aderencia_2026-12-02.md) §6.1 e §7.1).** O S360 não tem segmento utilizável (o `setor` do equipamento é área da planta, texto livre); o Zoho cobre 91,1% das amostras e 56% dos clientes, e restam 878 clientes sem segmento (8,9% das amostras) para o Diego. Sem primeiro envio: 378 clientes e R$ 26,19 mi, dos quais só 75 são onboarding de fato; o HTML fica fora de `saida/relatorios/` para não ir ao SharePoint.
+**Segmento e sem primeiro envio no Fabric (17/12/2026, `als_58` e `als_59`, [37](37_reuniao_churn_aderencia_2026-12-02.md) §6.1 e §7.1).** O S360 não tem segmento utilizável (o `setor` do equipamento é área da planta, texto livre); o Zoho cobre 91,1% das amostras e 56% dos clientes, e restam 878 clientes sem segmento (8,9% das amostras) para o Diego. Sem primeiro envio: 378 clientes e R$ 26,19 mi, dos quais 39 são onboarding (R$ 2,39 mi), 135 faturaram análise (falha de ponte) e 204 só têm outras saídas; o HTML fica fora de `saida/relatorios/`.
 
 ## 4. Correções feitas na documentação
 
