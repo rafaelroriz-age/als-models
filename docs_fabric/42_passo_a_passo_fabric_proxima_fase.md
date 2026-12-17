@@ -8,6 +8,13 @@
 
 ---
 
+## Executado em 17/12/2026 (vale sobre o texto abaixo) [F]
+
+- **§3 feito:** frequência (2ª rodada, 99 s) e aderência com de-para (272 s, 36 ids com janela, G4 aprovado, Gold gravada) rodaram numa **célula temporária**, já apagada (D64). O backtest não foi sobrescrito: **§3.4 e §5.2 não são necessários**.
+- **§4 feito:** arquivos em `data/saida/`; resultados em [38](38_calculadora_v9_bianca.md) §4.1 e [13](13_revisao_alinhamento_reuniao_2026-10-21.md) D64. `nunca_coletado` subiu de 757.815 para 758.070 porque os dados mudaram.
+- **§5.1 feito:** não existe `als_pl_mensal`. Agendamentos por notebook (D65): backtest dia 1 às 03:00, mensal dia 1 às 05:00, diário 07:00. **A virada roda sozinha**; onde o texto diz `als_pl_mensal`, leia "os agendamentos dos notebooks". Decisão 9 do §8 encerrada.
+- **Ainda falta:** mensagem à Bianca (§7), conferência da virada (§6) e a cópia ao SharePoint.
+
 ## 0. Onde estamos hoje (16/12, conferido pela pasta do OneLake) [F]
 
 | O quê | Situação |
