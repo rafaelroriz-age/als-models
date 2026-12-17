@@ -36,6 +36,7 @@ NB_SPE = RAIZ / "notebooks/50_dev/als_59_sem_primeiro_envio.py"
 NB_SEGMENTO = RAIZ / "notebooks/50_dev/als_58_alinhamento_segmento.py"
 NB_ADERENCIA = RAIZ / "notebooks/50_dev/als_60_aderencia_hierarquica.py"
 NB_FREQ = RAIZ / "notebooks/50_dev/als_60_frequencia_real.py"
+NB_REUNIAO = RAIZ / "notebooks/50_dev/als_61_reuniao_validacao.py"   # T165: entra no mensal (Etapa 2b)
 PASTA = "/tmp/als_bundle"
 
 
@@ -280,19 +281,19 @@ def construir_mensal() -> dict:
     """Notebook `als_kpi_mensal` (T93, D38, docs_fabric/29 §A.2): KPI 1 (ex-als_kpi_completo) e depois KPI 2
     (ex-als_kpi_vendas) num notebook só, com uma célula de parâmetros e as fontes de src/ sem repetição.
     O bloco do KPI 2 não usa variável do KPI 1 (recomeça a sessão na V1); só lê `saida/resumo_cliente.parquet`."""
-    fontes = fecho(FONTES_KPI1 + FONTES_KPI2, (NB50, NB51, NB52, NB53, NB_VENDAS))
+    fontes = fecho(FONTES_KPI1 + FONTES_KPI2, (NB50, NB51, NB_REUNIAO, NB52, NB53, NB_VENDAS))
     for nome, txt in [*fontes.items(), *((py.name, py.read_text(encoding="utf-8"))
-                                         for py in (NB50, NB51, NB52, NB53, NB_VENDAS))]:
+                                         for py in (NB50, NB51, NB_REUNIAO, NB52, NB53, NB_VENDAS))]:
         achados = violacoes(txt)
         if achados:
             sys.exit(f"{nome} bloqueado pela barreira do Fabric ({', '.join(achados)})")
-    c50, c51, c52, c53, cv = (_codigo(py) for py in (NB50, NB51, NB52, NB53, NB_VENDAS))
+    c50, c51, c61, c52, c53, cv = (_codigo(py) for py in (NB50, NB51, NB_REUNIAO, NB52, NB53, NB_VENDAS))
     eh_param = lambda c: c["metadata"].get("tags") == ["parameters"]   # noqa: E731
-    param = _parametros_unicos([c for c in (*c50, *c51, *cv) if eh_param(c)])
+    param = _parametros_unicos([c for c in (*c50, *c51, *c61, *cv) if eh_param(c)])
     corpo = lambda cs: [c for c in cs if not eh_param(c)]   # noqa: E731
     doc = ("# als_kpi_mensal\n\nOperação **mensal** (dia 1), D38: KPI 1 (consumo de amostras: previsão, potencial, "
-           "% Achieved, alertas, resumo por cliente, cenários, mix de laboratório, dimensões, relatórios técnico e "
-           "executivo, auditoria) e depois KPI 2 (vendas: faturamento mensal, R$ por amostra, classes, previsão de "
+           "% Achieved, alertas, resumo por cliente, cenários, mix de laboratório, dimensões, unidades do cliente, "
+           "máquinas a reativar e KPIs de resultado, relatórios técnico e executivo, auditoria) e depois KPI 2 (vendas: faturamento mensal, R$ por amostra, classes, previsão de "
            "faturamento, relatórios de vendas). Saídas em `Files/als_oilmodel/saida/` e, com `gravar_gold` ligado e "
            "`schema_gold` informado, as tabelas `als_fc_*` da Gold, inclusive a camada de medidas `als_fc_medidas_consumo` e "
            "`als_fc_medidas_vendas` (D40: as medidas dos antigos semânticos, em Python). A última célula confere a "
@@ -304,10 +305,12 @@ def construir_mensal() -> dict:
     cels = [_celula("markdown", doc), param, *celulas_fontes(fontes),
             _celula("markdown", "## KPI 1 · Etapa 1: pré-consultas, previsão e saídas"), *corpo(c50),
             _celula("markdown", "## KPI 1 · Etapa 2: recarrega as saídas e revalida G4/G5"), *corpo(c51),
+            _celula("markdown", "## KPI 1 · Etapa 2b: unidades do cliente, máquinas a reativar e KPIs de resultado "
+                                "(T165; docs_fabric/43)"), *corpo(c61),
             _celula("markdown", "## KPI 1 · Etapa 3: relatórios técnico e executivo de consumo"), *c52,
             _celula("markdown", "## KPI 1 · Etapa 4: auditoria das saídas"), *c53,
             _celula("markdown", MARCA_KPI2 + " (se falhar, recomece daqui: a V1 reabre a sessão)"), *corpo(cv)]
-    return {"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels}
+    return _com_janelas_familia({"nbformat": 4, "nbformat_minor": 5, "metadata": meta, "cells": cels})
 
 
 def construir_registro_cenario() -> dict:
@@ -380,7 +383,7 @@ def _com_janelas_familia(nb: dict) -> dict:
         if c["metadata"].get("tags") == ["parameters"]:
             fonte = "".join(c["source"]) if isinstance(c["source"], list) else c["source"]
             if velho not in fonte:
-                sys.exit("als_60_aderencia_hierarquica: parâmetro janelas_familia não achado")
+                sys.exit("parâmetro janelas_familia não achado na célula de parâmetros")
             novo = fonte.replace(velho, f"janelas_familia = os.environ.get(\"ALS_JANELAS_FAMILIA\", {jf!r})")
             c["source"] = novo.splitlines(keepends=True) if isinstance(c["source"], list) else novo
     return nb

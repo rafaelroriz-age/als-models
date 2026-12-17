@@ -203,6 +203,10 @@ def test_mensal_junta_kpi1_e_kpi2_com_parametros_unicos():
     tudo = chr(10).join(cods)
     # KPI 1 inteiro antes do KPI 2; o KPI 2 recomeça a sessão e não reaproveita `res` do KPI 1
     assert tudo.index("dev.gerar(") < tudo.index("auditoria.auditar_saida(") < tudo.index("# Etapa V1")
+    # T165: unidades, máquinas a reativar e KPIs (Etapa 2b) depois da rodada e antes dos relatórios; janelas no padrão
+    assert tudo.index("dev.gerar(") < tudo.index("# Etapa R3 (T159)") < tudo.index("relatorio_executivo.gerar(")
+    assert {"segmentos_sazonais", "janelas_familia", "reativar_max_amostras"} <= set(nomes)
+    assert 'os.environ.get("ALS_JANELAS_FAMILIA", "")' not in "".join(param[0]["source"])
     assert "res_vendas = vendas.montar(" in tudo and "vendas.saidas_contrato(res_vendas" in tudo
     assert "src/pipeline/vendas.py" in tudo and "src/serving/auditoria.py" in tudo
     # fontes de src/ sem repetição: cada arquivo gravado uma vez (pedaços extras só com anexar=True)

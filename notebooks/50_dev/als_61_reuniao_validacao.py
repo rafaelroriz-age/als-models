@@ -18,7 +18,7 @@ gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")       # "1" grava as als_fc
 schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")
 janelas_familia = os.environ.get("ALS_JANELAS_FAMILIA", "")       # JSON {familia_equipamento_id: meses} (T154)
 amostras_ano_familia = os.environ.get("ALS_AMOSTRAS_ANO_FAMILIA", "")   # JSON {familia_equipamento_id: amostras/ano}
-max_amostras = os.environ.get("ALS_REATIVAR_MAX_AMOSTRAS", "2")
+reativar_max_amostras = os.environ.get("ALS_REATIVAR_MAX_AMOSTRAS", "2")   # regra das máquinas a reativar (T162)
 
 # %%
 # Etapa R1: sessão, código embutido e janela
@@ -51,12 +51,12 @@ spark = SparkSession.builder.getOrCreate()
 for _k in ("spark.sql.parquet.datetimeRebaseModeInRead", "spark.sql.parquet.int96RebaseModeInRead"):
     spark.conf.set(_k, "CORRECTED")
 LH = dev.resolver_lakehouse(lakehouse)
-DESDE, CORTE = dev.janela(data_corte or None, 24)
+DESDE_R, CORTE = dev.janela(data_corte or None, 24)
 SAIDA_BASE = pasta_dados(RAIZ) / "saida"
-SAIDA = SAIDA_BASE / "reuniao_validacao"
-SAIDA.mkdir(parents=True, exist_ok=True)
-T0 = time.perf_counter()
-print(f"lakehouse={LH} corte={CORTE.date()} desde={DESDE.date()} saída={SAIDA}")
+SAIDA_R = SAIDA_BASE / "reuniao_validacao"
+SAIDA_R.mkdir(parents=True, exist_ok=True)
+T0_R = time.perf_counter()
+print(f"lakehouse={LH} corte={CORTE.date()} desde={DESDE_R.date()} saída={SAIDA_R}")
 
 # %%
 # Etapa R2: leituras comuns (temp views, ponte cliente S360 → cliente do relatório, resumo_cliente da última rodada)
@@ -70,11 +70,11 @@ _rc = SAIDA_BASE / "resumo_cliente.parquet"
 rc = pd.read_parquet(_rc) if _rc.exists() else spark.sql(f"SELECT * FROM {schema_gold}.als_fc_resumo_cliente").toPandas()
 rc = rc[pd.to_datetime(rc["data_corte"]) == pd.to_datetime(rc["data_corte"]).max()].assign(
     cliente_id=lambda x: x["cliente_id"].astype(str))
-amostras = (spark.sql(dev.sql_amostras_mes(DESDE, CORTE))
+amostras = (spark.sql(dev.sql_amostras_mes(DESDE_R, CORTE))
             .groupBy("cliente_id", "ano", "mes", "laboratorio").sum("amostras")
             .withColumnRenamed("sum(amostras)", "amostras").toPandas())
 print({"clientes_s360": len(clientes), "linhas_amostras": len(amostras), "resumo_cliente": len(rc),
-       "corte_resumo": str(pd.to_datetime(rc["data_corte"]).max().date()), "tempo_s": round(time.perf_counter() - T0)})
+       "corte_resumo": str(pd.to_datetime(rc["data_corte"]).max().date()), "tempo_s": round(time.perf_counter() - T0_R)})
 
 # %%
 # Etapa R3 (T159): unidades dentro do cliente
@@ -96,11 +96,11 @@ eq["unidade_nome"] = eq["cliente_id"].map(_nm)
 eq = eq.merge(rc[["cliente_id", "cliente_nome", "segmento"]].rename(columns={"cliente_id": "entidade_id"}),
               on="entidade_id", how="left")
 eq["laboratorio"] = pd.to_numeric(eq["laboratorio_id"]).map(labs.set_index("id")["nome"])
-P = rv.ParametrosReativar(max_amostras=int(max_amostras))
-eq_c = rv.maquinas(eq, CORTE, JF, AF, P)
+P_R = rv.ParametrosReativar(max_amostras=int(reativar_max_amostras))
+eq_c = rv.maquinas(eq, CORTE, JF, AF, P_R)
 maq = rv.tabela(eq_c)
 painel = rv.por_cliente(maq, eq_c)
-res_maq = rv.resumo(maq, eq_c, P)
+res_maq = rv.resumo(maq, eq_c, P_R)
 print(f"máquinas: janela da família em {len(JF)} ids, amostras/ano em {len(AF)} ids")
 print("máquinas a reativar:", json.dumps(res_maq, ensure_ascii=False))
 
@@ -135,20 +135,20 @@ print(kr.texto(kpis))
 
 # %%
 # Etapa R7: contrato (G4), arquivos e Gold
-saidas = {"unidades": uni, "maquinas_reativar": maq, "plano_segmento": mapa_p[ps.COLUNAS_GOLD], "kpis_resultado": kpis}
-g4 = {n: validar(n, df) for n, df in saidas.items()}
-for n, r in g4.items():
+saidas_r = {"unidades": uni, "maquinas_reativar": maq, "plano_segmento": mapa_p[ps.COLUNAS_GOLD], "kpis_resultado": kpis}
+g4_r = {n: validar(n, df) for n, df in saidas_r.items()}
+for n, r in g4_r.items():
     print(f"contrato {n} (G4):", "aprovado" if aprovado(r) else [x for x in r if not x["ok"]][:3])
-for n, df in saidas.items():
-    df.to_parquet(SAIDA / f"{n}.parquet", index=False)
-painel.to_parquet(SAIDA / "maquinas_reativar_por_cliente.parquet", index=False)
-cli_alvo.to_parquet(SAIDA / "plano_segmento_clientes.parquet", index=False)
-resumo = {"data_corte": str(CORTE.date()), "unidades": res_uni, "maquinas_reativar": res_maq, "plano_segmento": res_pl,
-          "kpis": {r.kpi: r.valor for r in kpis.itertuples()}, "g4": {n: bool(aprovado(r)) for n, r in g4.items()}}
-(SAIDA / "resumo.json").write_text(json.dumps(resumo, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+for n, df in saidas_r.items():
+    df.to_parquet(SAIDA_R / f"{n}.parquet", index=False)
+painel.to_parquet(SAIDA_R / "maquinas_reativar_por_cliente.parquet", index=False)
+cli_alvo.to_parquet(SAIDA_R / "plano_segmento_clientes.parquet", index=False)
+resumo_r = {"data_corte": str(CORTE.date()), "unidades": res_uni, "maquinas_reativar": res_maq, "plano_segmento": res_pl,
+          "kpis": {r.kpi: r.valor for r in kpis.itertuples()}, "g4": {n: bool(aprovado(r)) for n, r in g4_r.items()}}
+(SAIDA_R / "resumo.json").write_text(json.dumps(resumo_r, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
 if str(gravar_gold).strip().lower() in ("1", "true", "sim"):
     from src.serving import gold  # noqa: E402
-    print("gold:", gold.gravar(spark, saidas, schema_gold, [n for n, r in g4.items() if aprovado(r)]))
+    print("gold:", gold.gravar(spark, saidas_r, schema_gold, [n for n, r in g4_r.items() if aprovado(r)]))
 else:
     print("gold: não gravado (gravar_gold desligado)")
-print("gravados:", sorted(p.name for p in SAIDA.iterdir()), f"tempo total {round(time.perf_counter() - T0)} s")
+print("gravados:", sorted(p.name for p in SAIDA_R.iterdir()), f"tempo total {round(time.perf_counter() - T0_R)} s")

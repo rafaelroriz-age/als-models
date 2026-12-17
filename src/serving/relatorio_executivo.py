@@ -36,7 +36,8 @@ import pandas as pd
 
 from src.models.calibracao import razoes_total
 from src.pipeline.laboratorio import ROTULO_SEM_LAB, unificar_rotulos_lab
-from src.serving import avisos, churn_segmento, glossario, layout_als, medidas, perda_progressiva, totais_relatorio, viz_als
+from src.serving import (avisos, churn_segmento, glossario, layout_als, medidas, perda_progressiva,
+                         resultado_relatorio, totais_relatorio, viz_als)
 from src.serving.contrato import contrato
 from src.serving.relatorio_executivo_js import JS
 from src.serving.relatorio_texto import nota_churn, nota_perda_progressiva
@@ -44,7 +45,8 @@ from src.serving.relatorio_texto import nota_churn, nota_perda_progressiva
 ARQUIVO_HTML = "relatorio_executivo.html"
 OBRIGATORIAS = ("forecast_consumo",)
 OPCIONAIS = ("resumo_cliente", "pct_achieved", "alertas", "acompanhamento_diario", "cenarios",
-             "churn_progressivo")   # T152: aderencia/churn_progressivo.parquet (als_60) ou als_fc_churn_progressivo
+             "churn_progressivo",   # T152: aderencia/churn_progressivo.parquet (als_60) ou als_fc_churn_progressivo
+             *resultado_relatorio.TABELAS)   # T165: unidades, máquinas a reativar e KPIs (Etapa 2b do mensal)
 COLUNAS_ENTRADA: dict[str, tuple[str, ...]] = {
     "forecast_consumo": ("nivel", "entidade_id", "entidade_nome", "segmento", "granularidade", "periodo", "realizado",
                          "prev_p10", "prev_p50", "prev_p90", "potencial", "data_corte", "versao_modelo"),
@@ -58,6 +60,7 @@ COLUNAS_ENTRADA: dict[str, tuple[str, ...]] = {
     "alertas": ("tipo", "nivel", "entidade_id", "cliente_id", "periodo"),
     "churn_progressivo": ("nivel", "segmento", "familia", "tipo_compartimento", *perda_progressiva.CAMPOS_JS.values(),
                           "base", "data_corte"),
+    **resultado_relatorio.COLUNAS_ENTRADA,   # T165
 }
 MESES_HIST = 36          # meses de histórico no payload (mais o horizonte da previsão)
 MANTER = "Manter acompanhamento"
@@ -80,6 +83,8 @@ class EntradaInvalida(ValueError):
 # ---------------------------------------------------------------- leitura (função única: Gold ou parquet)
 def sql_entrada(nome: str, tabela: str) -> str:
     """SQL que lê da Gold só o que o relatório usa (último corte; no forecast, níveis segmento e cliente, mensal)."""
+    if nome in resultado_relatorio.TABELAS:   # T165
+        return resultado_relatorio.sql_entrada(nome, tabela)
     if nome == "forecast_consumo":
         cols = ", ".join(COLUNAS_ENTRADA["forecast_consumo"] + ("cliente_id",))
         return (f"SELECT {cols} FROM {tabela} WHERE nivel IN ('segmento', 'cliente') AND granularidade = 'mes' "
@@ -93,6 +98,8 @@ def sql_entrada(nome: str, tabela: str) -> str:
 
 def _filtrar(nome: str, df: pd.DataFrame) -> pd.DataFrame:
     """Mesmo recorte de `sql_entrada`, em pandas (parquet local ou saídas já na memória)."""
+    if nome in resultado_relatorio.TABELAS:   # T165
+        return resultado_relatorio.filtrar(nome, df)
     if nome == "forecast_consumo":
         df = df[df["nivel"].isin(["segmento", "cliente"])]
         if "granularidade" in df:
@@ -378,6 +385,9 @@ def payload(t: dict[str, pd.DataFrame]) -> dict:
     cen = _cenarios(t.get("cenarios"))
     if cen:
         out["cen"] = cen
+    out.update(resultado_relatorio.payload(t, pos_cli, pos_seg))   # T165: kr, uni, mr
+    if "uni" in out:   # filtro Unidade logo depois do Cliente
+        out["filtros"].append({"key": "uni", "label": "Unidade (cliente do S360)"})
     pp = perda_progressiva.payload(t.get("churn_progressivo"), pos_seg)   # T152: só o filtro de segmento se aplica
     if pp:
         out["pp"] = {**pp, "nota": nota_perda_progressiva() + " Só o filtro de segmento muda esta tabela: ela vem "
@@ -501,6 +511,9 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
         + _bloco("g-serie", "Consumo mensal: realizado e previsão", "", _seg("serie", [("mes", "Mês"), ("tri", "Trimestre")]),
                  360) + "</section>",
     ]
+    if "kr" in p:   # T165: KPIs de resultado (não mudam com os filtros)
+        secoes.append("<section id='sec-kr' hidden><h2>Resultado: indicadores para acompanhar</h2>"
+                      "<p class='chart-sub' id='kr-nota'></p><div class='kpi-row' id='kpis-kr'></div></section>")
     if "dia" in p:
         secoes.append("<section id='sec-mes' hidden><h2>Mês corrente</h2><div class='kpi-row' id='kpis-dia'></div>"
                       + _bloco("g-dia", "Ritmo do mês por segmento", "", "", 320) + "</section>")
@@ -521,6 +534,17 @@ def html(tabelas: dict[str, pd.DataFrame], fonte: str = "") -> str:
                                                       ("todos", "Todos")])
         + "</div></div><p class='chart-sub' id='lista-nota'></p><div class='scroll' id='lista'></div></figure></section>",
     ]
+    if "uni" in p:   # T165
+        secoes.append("<section id='sec-uni' hidden><h2>Unidades do cliente</h2><div class='kpi-row' id='kpis-uni'></div>"
+                      "<figure class='chart-block'><div class='chart-head'><figcaption>Unidades</figcaption>"
+                      "<div class='head-controls'>" + _seg("uni", [("alerta", "Com alerta"), ("multi", "Clientes com várias unidades"),
+                                                              ("todas", "Todas")])
+                      + "</div></div><p class='chart-sub' id='uni-nota'></p><div class='scroll' id='uni-lista'></div></figure></section>")
+    if "mr" in p:   # T165
+        secoes.append("<section id='sec-mr' hidden><h2>Máquinas a reativar</h2><div class='kpi-row' id='kpis-mr'></div>"
+                      "<figure class='chart-block'><div class='chart-head'><figcaption>Onde estão</figcaption>"
+                      "<div class='head-controls'>" + _seg("mr", [("cli", "Cliente"), ("uni", "Unidade"), ("seg", "Segmento")])
+                      + "</div></div><p class='chart-sub' id='mr-nota'></p><div class='scroll' id='mr-lista'></div></figure></section>")
     if "pp" in p:   # T152
         secoes.append(f"<section id='sec-pp' hidden><h2>{glossario.PERDA_PROGRESSIVA.capitalize()}: família, "
                       "equipamento e compartimento</h2>"

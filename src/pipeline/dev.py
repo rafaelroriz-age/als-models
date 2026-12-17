@@ -252,7 +252,8 @@ def _com_origem(serie: pd.DataFrame) -> pd.DataFrame:
 def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, modelo: str = MODELO,
                      potencial: pd.DataFrame | None = None, modelos: dict[str, str] | None = None,
                      calibracao: pd.DataFrame | None = None,
-                     serie_modelo: pd.DataFrame | None = None, reconciliar: bool = True) -> pd.DataFrame:
+                     serie_modelo: pd.DataFrame | None = None, reconciliar: bool = True,
+                     segmentos_sazonais: tuple[str, ...] | list[str] | None = None) -> pd.DataFrame:
     """Histórico (realizado) + h meses a partir do corte. p50 = y(t−12) (série com < 12 meses repete o último);
     p10/p90 = p50 + quantis 10/90 dos resíduos sazonais y(t) − y(t−12) da entidade (sem resíduo: p10 = p90 = p50).
     `modelos` {nivel: nome} (vencedores do backtest, `backtest_fabric.ler_escolha`): o nível listado usa esse
@@ -262,7 +263,9 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
     `serie_modelo` (T63): série que alimenta os modelos (ex.: último mês completado pela defasagem); o realizado
     publicado continua vindo de `serie`.
     `reconciliar` (T65): com modelo no nível segmento, os clientes de cada segmento são escalados para somar o p50
-    do segmento (proporcional à previsão do cliente; p10/p90 pelo mesmo fator)."""
+    do segmento (proporcional à previsão do cliente; p10/p90 pelo mesmo fator).
+    `segmentos_sazonais` (T165, docs_fabric/43 §3): nesses segmentos, a previsão plana do nível segmento (média móvel)
+    é multiplicada pelo índice sazonal do mês (`indice_sazonal`), antes da reconciliação dos clientes."""
     if not 1 <= h <= 12:
         raise ValueError("h entre 1 e 12: o ingênuo sazonal só usa meses já observados")
     real = _com_origem(serie).sort_values(_CHAVE + ["periodo"])
@@ -296,6 +299,12 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
             f.loc[tem, f"prev_p{q}"] = f.loc[tem, f"n{q}"]
         f = f.drop(columns=["n10", "n50", "n90"])
 
+    sazonais = aplicados = []
+    if segmentos_sazonais:
+        sazonais = sorted({str(x).strip() for x in segmentos_sazonais if str(x).strip()})
+        if (modelos or {}).get("segmento", "") in MODELOS_PLANOS:
+            f, aplicados = indice_sazonal(f, s, sazonais, h)
+
     if reconciliar and "segmento" in (modelos or {}):
         f = hierarquia.reconciliar_clientes(f)
 
@@ -310,9 +319,37 @@ def forecast_consumo(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, mode
                           ("potencial_p90", "potencial_p90")):
             out[c] = pot[origem].reindex(idx).to_numpy(dtype=float) / 12
     rotulo = modelo if not modelos else ",".join(f"{k}={v}" for k, v in sorted(modelos.items()))
+    if aplicados:   # T165: marca na versão quais segmentos levaram o índice do mês ("segmento=" continua igual)
+        rotulo += ",indice_sazonal=" + ";".join(aplicados)
     vd = versao_dados(serie[["nivel", "entidade_id", "periodo", "y"]])
     out = out.assign(data_corte=corte, versao_modelo=f"{rotulo}+{vd}")
     return out[CONTRATOS["forecast_consumo"].nomes()]
+
+
+MODELOS_PLANOS = ("media_movel_12", "media_movel_3")   # T165: só modelo plano recebe o índice do mês
+ANOS_INDICE = 2   # anos completos no índice do mês (o teste da T160 usou 24 meses)
+
+
+def indice_sazonal(f: pd.DataFrame, s: pd.DataFrame, segmentos: list[str], h: int,
+                   anos: int = ANOS_INDICE) -> tuple[pd.DataFrame, list[str]]:
+    """T165: nos `segmentos` (rótulo do nível segmento), prev_p10/p50/p90 × índice do mês de `media12_indice`
+    (média do mês ÷ média dos últimos `anos` anos completos). Segmento sem 1 ano completo fica com índice 1.
+    Devolve (previsão, segmentos em que o índice foi aplicado)."""
+    from src.models import baselines
+    sn = s[(s["nivel"] == "segmento") & s["entidade_id"].astype(str).isin(segmentos)]
+    if sn.empty:
+        return f, []
+    tr = sn.rename(columns={"entidade_id": "id"})[["id", "periodo", "y"]]
+    com = baselines.media12_indice(tr, h, anos=anos).rename(columns={"yhat": "_saz"})
+    plano = backtest_fabric.media_movel(tr, h, 12).rename(columns={"yhat": "_pl"})
+    m = com.merge(plano, on=["id", "periodo"])
+    m["_fator"] = (m["_saz"] / m["_pl"].where(m["_pl"] > 0)).replace([np.inf, -np.inf], np.nan).fillna(1.0)
+    fat = m.rename(columns={"id": "entidade_id"})[["entidade_id", "periodo", "_fator"]].assign(nivel="segmento")
+    f = f.merge(fat, on=["nivel", "entidade_id", "periodo"], how="left")
+    x = f["_fator"].fillna(1.0)
+    for c in ("prev_p10", "prev_p50", "prev_p90"):
+        f[c] = f[c] * x
+    return f.drop(columns="_fator"), sorted(sn["entidade_id"].astype(str).unique())
 
 
 def pct_achieved(serie: pd.DataFrame, corte: pd.Timestamp, potencial: pd.DataFrame | None = None,
@@ -448,7 +485,8 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
           completude: pd.DataFrame | None = None, leitura: pd.Timestamp | None = None,
           mix_lab: pd.DataFrame | None = None, churn_modelo: str | None = churn.PADRAO,
           atributos: pd.DataFrame | None = None,
-          confirmar_alerta: int = CONFIRMAR_MESES) -> dict:
+          confirmar_alerta: int = CONFIRMAR_MESES,
+          segmentos_sazonais: tuple[str, ...] | list[str] | None = None) -> dict:
     """Saídas do contrato. `modelos`, `calibracao` e `backtest_metricas` vêm da última rodada do backtest (als_52,
     `backtest_fabric.ler_escolha`); sem elas, ingênuo sazonal e sem `backtest_metricas`.
     `completude` (curva de `acompanhamento.completude`, T63): completa os meses ainda chegando antes dos modelos e
@@ -463,7 +501,8 @@ def gerar(serie: pd.DataFrame, corte: pd.Timestamp, h: int = 12, base_alerta: st
     mes_al = acompanhamento.mes_alerta(corte, completude, leitura)   # T106: só mês ≥ 95% lançado
     pot = potencial(serie, corte, n_boot)
     out = {"forecast_consumo": forecast_consumo(serie, corte, h, potencial=pot, modelos=modelos,
-                                                calibracao=calibracao, serie_modelo=modelo_in),
+                                                calibracao=calibracao, serie_modelo=modelo_in,
+                                                segmentos_sazonais=segmentos_sazonais),   # T165
            "pct_achieved": pct_achieved(serie, corte, pot, completude, leitura),   # T128: 12 meses maduros
            "alertas": acompanhamento.alertas_observados(alertas(modelo_in, corte, base_alerta, base_min_alerta,
                                                                 confirmar_alerta, mes=mes_al),

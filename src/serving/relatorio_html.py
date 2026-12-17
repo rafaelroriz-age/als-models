@@ -240,6 +240,24 @@ def render(t: dict) -> str:
         corpo.append(_sec("6. Alertas de queda e sem envio", _tab_html(t["alertas_por_tipo"].head(TOP)) + _aviso_corte_html(f)
                           + f"<h3>As {glossario.maiores(TOP)} quedas (clientes de maior base)</h3>"
                           + _tab_html(t["maiores_quedas"])))
+    rr = t.get("resultado") or {}   # T165 (docs_fabric/43): KPIs de resultado, máquinas a reativar e unidades
+    if rr:
+        from src.serving.resultado_relatorio import NOTA_UNIDADE, REGRA_REATIVAR
+        b = ""
+        if "kpis" in rr:
+            b += ("<h3>Indicadores de resultado</h3><p>Números para comparar mês a mês; o primeiro corte é a linha de "
+                  "base.</p>" + _tab_html(rr["kpis"]))
+        if "maquinas_segmento" in rr:
+            b += (f"<h3>Máquinas a reativar por segmento</h3><p>{_h.escape(REGRA_REATIVAR)}</p>"
+                  + _tab_html(rr["maquinas_segmento"])
+                  + f"<h3>Clientes com mais máquinas a reativar ({glossario.maiores(TOP)})</h3>"
+                  + _tab_html(rr["maquinas_clientes"]))
+        if "unidades_resumo" in rr:
+            b += (f"<h3>Unidades do cliente</h3><p>{_h.escape(NOTA_UNIDADE.split(' O filtro')[0])}</p>"
+                  + _tab_html(rr["unidades_resumo"])
+                  + f"<h3>Unidades paradas ou em queda ({glossario.maiores(TOP)}, pela maior base)</h3>"
+                  + _tab_html(rr["unidades_alerta"]))
+        corpo.append(_sec("Resultado, máquinas a reativar e unidades", b, "sec-resultado"))
     corpo.append(_sec("7. Cuidados de leitura", li(cuidados(f))))
     if "pendencias_cadastro" in t:   # T114: o que corrigir no Zoho/S360, top 10 de cada lista
         from src.serving import pendencias_cadastro as pc

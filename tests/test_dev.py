@@ -523,3 +523,29 @@ def test_t50_fontes_segmento_dos_arquivos(tmp_path):
     c3 = s[(s["nivel"] == "cliente") & (s["entidade_id"] == "s360:3")]
     assert set(c3["segmento_origem"]) == {"planilha"}                  # planilha vale mais que o S360
     assert dev.ligado("1") and dev.ligado(" Sim ") and not dev.ligado("0")
+
+
+def test_indice_sazonal_so_nos_segmentos_escolhidos(serie):
+    """T165: o segmento escolhido sai do plano (p50 muda com o mês do ano, mesma média), os outros ficam planos, a
+    versão marca o índice e os clientes continuam somando o segmento."""
+    mods = {"cliente": "media_movel_3", "segmento": "media_movel_12"}
+    seg_alvo = serie.loc[serie["nivel"] == "segmento", "entidade_id"].value_counts().index[0]
+    base = dev.forecast_consumo(serie, CORTE, 12, modelos=mods)
+    saz = dev.forecast_consumo(serie, CORTE, 12, modelos=mods, segmentos_sazonais=[seg_alvo, "Inexistente"])
+    f = lambda d, e: d[(d["nivel"] == "segmento") & (d["entidade_id"] == e) & d["prev_p50"].notna()]["prev_p50"]  # noqa: E731
+    assert f(base, seg_alvo).nunique() == 1 and f(saz, seg_alvo).nunique() > 1
+    assert abs(f(saz, seg_alvo).mean() - f(base, seg_alvo).mean()) < 0.05 * f(base, seg_alvo).mean()
+    outros = set(serie.loc[serie["nivel"] == "segmento", "entidade_id"]) - {seg_alvo}
+    for e in outros:
+        assert np.allclose(f(saz, e).to_numpy(), f(base, e).to_numpy())
+    v = saz["versao_modelo"].iat[0]
+    assert f"segmento=media_movel_12,indice_sazonal={seg_alvo}" in v and "Inexistente" not in v
+    assert "indice_sazonal" not in base["versao_modelo"].iat[0]
+    fut = saz[saz["prev_p50"].notna()]
+    s = fut[fut["nivel"] == "segmento"].set_index(["entidade_id", "periodo"])["prev_p50"]
+    c = fut[fut["nivel"] == "cliente"].groupby(["segmento", "periodo"])["prev_p50"].sum()
+    c.index.names = s.index.names
+    assert np.allclose(c.sort_index(), s.reindex(c.index).sort_index())
+    # modelo que já tem forma (não plano) não recebe o índice
+    outro = dev.forecast_consumo(serie, CORTE, 12, modelos={"segmento": "ingenuo_sazonal"}, segmentos_sazonais=[seg_alvo])
+    assert "indice_sazonal" not in outro["versao_modelo"].iat[0]

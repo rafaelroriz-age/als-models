@@ -26,6 +26,7 @@ confirmar_alerta = os.environ.get("ALS_CONFIRMAR_ALERTA", "")   # meses seguidos
 gravar_gold = os.environ.get("ALS_GRAVAR_GOLD", "0")     # "1"/"true" grava as tabelas als_fc_* (T56, D27); padrão: não grava
 schema_gold = os.environ.get("ALS_SCHEMA_GOLD", "ds_forecast")   # schema da Gold no lakehouse (D38)
 segmento_extra = os.environ.get("ALS_SEGMENTO_EXTRA", "0")   # T50: "1" completa o segmento com entrada/segmento_fontes e o S360 do als_58 (padrão: só o Zoho)
+segmentos_sazonais = os.environ.get("ALS_SEGMENTOS_SAZONAIS", "Sugar cane,Power Plants")   # T165: índice do mês só onde ganhou no teste (43 §3); vazio = desliga
 
 # %%
 import sys  # noqa: E402
@@ -106,8 +107,10 @@ print("amostras 12m por país:", MIX_LAB.groupby(MIX_LAB["pais"].fillna("sem pa�
       .sort_values(ascending=False).round(0).to_dict())
 saidas = dev.gerar(serie, CORTE, H, base_alerta, modelos=MODELOS or None, calibracao=CALIB, backtest_metricas=BT,
                    completude=COMPLETUDE, mix_lab=MIX_LAB, atributos=ATRIB,   # resumo_cliente (T72) e mix (T53)
-                   confirmar_alerta=int(confirmar_alerta or dev.CONFIRMAR_MESES))   # T67
+                   confirmar_alerta=int(confirmar_alerta or dev.CONFIRMAR_MESES),   # T67
+                   segmentos_sazonais=[x for x in str(segmentos_sazonais).split(",") if x.strip()])   # T165
 rel = dev.gravar(saidas, SAIDA, COB_CAL)   # grava primeiro: a view é só conveniência
+print("versão do modelo:", saidas["forecast_consumo"]["versao_modelo"].iat[0])   # T165: indice_sazonal=...
 # snapshot desta previsão e erro das previsões dos meses anteriores (doc 05); completude do último mês
 acompanhamento.gravar_snapshot(saidas["forecast_consumo"], SAIDA / "snapshots")
 _err = acompanhamento.erro_snapshots(SAIDA / "snapshots", serie, CORTE)

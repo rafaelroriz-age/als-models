@@ -579,4 +579,6 @@ def html(saidas: dict[str, pd.DataFrame], resultados: list[dict] | None = None, 
     res = checagens(saidas) if resultados is None else resultados
     r = resumo(saidas, res, extras)
     r["totais"] = totais_relatorio.consumo(saidas.get("forecast_consumo"))   # T96: conferência com o executivo e a Gold
+    from src.serving import resultado_relatorio   # T165: KPIs de resultado, máquinas a reativar e unidades
+    r["resultado"] = resultado_relatorio.tabelas_tecnico({k: (extras or {}).get(k) for k in resultado_relatorio.TABELAS})
     return relatorio_html.render(r)

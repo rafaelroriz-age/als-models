@@ -599,6 +599,7 @@ def _regras_auditoria(h: str, arq: str = "auditoria.html") -> list[dict]:
 # ---------------------------------------------------------------- T136: linguagem (estrangeirismo e jargão)
 _SCRIPTS_FORA = ("plotly-embutido", "payload", "als-totais", "report-meta")   # biblioteca e dados (lidos à parte)
 _CHAVES_FORA = {"nome", "id", "versao", "corte", "meses", "periodo", "leitura", "key", "cli_nome", "type", "mode",
+                "nome_lab", "kpi", "sent", "un", "kr_corte",   # T165: dado (laboratório da unidade) e códigos internos
                 "fill", "fillcolor", "color", "hoverinfo", "textposition", "orientation", "xref", "yref", "barmode",
                 "tickformat", "hoverformat", "family", "dash", "yanchor", "xanchor", "rangemode", "x", "y", "z"}
 _NAO_TEXTO = r"\d[\d\-T:.]*|#[0-9A-Fa-f]{3,8}|rgba?\([^)]*\)"   # data, número ou cor

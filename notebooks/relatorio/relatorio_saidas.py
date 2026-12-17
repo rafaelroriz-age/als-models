@@ -27,7 +27,9 @@ _EXTRAS = {"vencedores": _PASTA_REL / "backtest" / "vencedores.parquet",
            "cobertura_calibrada": _PASTA_REL / "backtest" / "cobertura_calibrada.parquet",
            "calibracao": _PASTA_REL / "backtest" / "calibracao.parquet",
            "erro_snapshots": _PASTA_REL / "erro_snapshots.parquet", "completude": _PASTA_REL / "completude.parquet",
-           "churn_progressivo": _PASTA_REL / "aderencia" / "churn_progressivo.parquet"}   # T152 (als_60)
+           "churn_progressivo": _PASTA_REL / "aderencia" / "churn_progressivo.parquet",   # T152 (als_60)
+           **{_n: _PASTA_REL / "reuniao_validacao" / f"{_n}.parquet"   # T165: Etapa 2b do mensal
+              for _n in ("unidades", "maquinas_reativar", "kpis_resultado")}}
 extras_rel = {k: pd.read_parquet(v) for k, v in _EXTRAS.items() if v.exists()}
 extras_rel["fora_da_rodada"] = _fora_rel
 from src.serving import pendencias_cadastro as _pc  # noqa: E402
@@ -43,7 +45,8 @@ html_rel = relatorio.html(saidas_rel, res_rel, extras=extras_rel)
 _exec = relatorio_executivo.gerar(_PASTA_REL / relatorio_executivo.ARQUIVO_HTML, tabelas=relatorio_executivo.de_saidas(
     {**saidas_rel, "calibracao": extras_rel.get("calibracao"), "completude": extras_rel.get("completude"),
      "cobertura_calibrada": extras_rel.get("cobertura_calibrada"),
-     "churn_progressivo": extras_rel.get("churn_progressivo")}))   # T128: mesma janela e faixa do técnico; T152
+     "churn_progressivo": extras_rel.get("churn_progressivo"),
+     **{_n: extras_rel.get(_n) for _n in ("unidades", "maquinas_reativar", "kpis_resultado")}}))   # T128; T152; T165
 # os 4 relatórios da entrega (D35) ficam juntos em saida/relatorios/ (o diário regrava os executivos)
 _PASTA_4 = _PASTA_REL / "relatorios"
 _PASTA_4.mkdir(parents=True, exist_ok=True)

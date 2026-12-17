@@ -9,12 +9,15 @@ comuns aos 4 relatórios vêm de `window.ALS.G` (glossário único, src/serving/
 JS = r"""
 (function(){'use strict';
 const A=window.ALS,C=A.C,G=A.G,esc=A.esc,fi=A.fmtInt,fp=A.fmtPct,ok=A.ok;
-let D,N,M,LAST,I_MANTER,I_SEM_AL,I_ALTA,I_INAT,PRI_COM;
+let D,N,M,LAST,I_MANTER,I_SEM_AL,I_ALTA,I_INAT,PRI_COM,CU=[];
 const sel={};
-const modo={serie:'mes',seg:'amostras',lab:'amostras',heat:'seg',lista:'pri',cen:'12',pp:'fam'};
+const modo={serie:'mes',seg:'amostras',lab:'amostras',heat:'seg',lista:'pri',cen:'12',pp:'fam',uni:'alerta',mr:'cli'};
 let ordem={k:'ord',desc:false};
 const val=(k,i)=>k==='cli'?i:D.cli[k][i];
-const rot=(k,v)=>k==='cli'?D.cli.nome[v]:D.dims[k][v];
+const rot=(k,v)=>k==='cli'?D.cli.nome[v]:k==='uni'?D.uni.nome[v]+' · '+D.cli.nome[D.uni.c[v]]:D.dims[k][v];
+// T165: filtro Unidade = clientes que têm alguma das unidades escolhidas (CU[i]: unidades do cliente i)
+const passa=(k,i)=>k==='uni'?CU[i].some(u=>sel.uni.has(u)):sel[k].has(val(k,i));
+const marca=(av,k,i)=>{if(k==='uni'){for(const u of CU[i])av.uni.add(u);}else av[k].add(val(k,i));};
 const curto=(s,n)=>(s.length>n?s.slice(0,n-1)+'…':s);
 const soma=(a,lo,hi)=>{let t=0;for(let m=Math.max(0,lo);m<Math.min(M,hi);m++)t+=a[m];return t;};
 const LIM_SEM_FAIXA=0.01;   // T118: mês em que mais de 1% do p50 do recorte não tem p10/p90 fica sem faixa
@@ -27,9 +30,9 @@ function compute(){
   const keys=D.filtros.map(f=>f.key),act=keys.filter(k=>sel[k].size);
   const mask=new Uint8Array(N),av={};keys.forEach(k=>av[k]=new Set());
   for(let i=0;i<N;i++){let falhas=0,fk=null;
-    for(const k of act){if(!sel[k].has(val(k,i))){falhas++;fk=k;if(falhas>1)break;}}
+    for(const k of act){if(!passa(k,i)){falhas++;fk=k;if(falhas>1)break;}}
     if(falhas>1)continue;
-    if(!falhas){mask[i]=1;for(const k of keys)av[k].add(val(k,i));}else av[fk].add(val(fk,i));}
+    if(!falhas){mask[i]=1;for(const k of keys)marca(av,k,i);}else marca(av,fk,i);}
   return {mask,av,porCliente:act.some(k=>k!=='seg')};
 }
 const widgets={};
@@ -47,7 +50,7 @@ const LIM_LISTA=200;
 function makeFilter(root,k){
   const trig=root.querySelector('.cbx-trigger'),panel=root.querySelector('.cbx-panel');
   const busca=root.querySelector('.cbx-search'),list=root.querySelector('.cbx-list'),st=sel[k];
-  const todos=()=>k==='cli'?[...Array(N).keys()]:D.dims[k].map((_,i)=>i);
+  const todos=()=>k==='cli'?[...Array(N).keys()]:k==='uni'?D.uni.id.map((_,i)=>i):D.dims[k].map((_,i)=>i);
   const opcoes=()=>todos().filter(v=>LAST.av[k].has(v)||st.has(v));
   const achar=q=>opcoes().filter(v=>!q||rot(k,v).toLowerCase().includes(q));
   function renderList(){const q=busca.value.toLowerCase().trim(),it=achar(q),vis=it.slice(0,LIM_LISTA);
@@ -343,6 +346,56 @@ function renderPerdaProg(st){
   document.getElementById('g-pp-nota').textContent=(md!=='seg'&&lin.length>P.top?`Os ${P.top} com mais equipamentos parados ou com compartimento cortado. `:'')+P.nota;
 }
 
+// ── T165: resultado (KPIs fixos), unidades do cliente e máquinas a reativar ──
+const fKr=(v,un)=>v==null?'sem dado ainda':un==='%'?fp(v):fi(v);
+function renderKr(){
+  if(!D.kr)return;
+  document.getElementById('kpis-kr').innerHTML=D.kr.map(k=>{
+    const sub=[k.meta!=null?'meta '+fKr(k.meta,k.un):'',k.base!=null?'linha de base '+fKr(k.base,k.un):'',k.sent==='maior'?'quanto maior, melhor':'quanto menor, melhor'].filter(Boolean).join(' · ');
+    const cls=k.meta!=null&&k.v!=null?((k.sent==='maior'?k.v>=k.meta:k.v<=k.meta)?'ok':'warn'):'';
+    return tile(k.rot,fKr(k.v,k.un)+(k.un!=='%'&&k.v!=null?' '+k.un:''),sub,cls);}).join('');
+  document.getElementById('kr-nota').textContent=`Números do corte de ${A.fmtData(D.kr_corte)} para comparar mês a mês (o primeiro corte é a linha de base). Não mudam com os filtros.`;
+}
+function uniVisivel(u){return LAST.mask[D.uni.c[u]]&&(!sel.uni||!sel.uni.size||sel.uni.has(u));}
+function renderUni(st){
+  if(!D.uni)return;const U=D.uni,nU=new Map();
+  for(let u=0;u<U.id.length;u++)if(U.tab[u])nU.set(U.c[u],(nU.get(U.c[u])||0)+1);
+  const lin=[];let par=0,que=0,multi=new Set();
+  for(let u=0;u<U.id.length;u++){if(!U.tab[u]||!uniVisivel(u))continue;const c=U.c[u],n=nU.get(c)||0;
+    if(U.al[u]===1)par++;if(U.al[u]===2)que++;if(n>1)multi.add(c);
+    const esc_u=sel.uni&&sel.uni.size;if(!esc_u&&modo.uni==='alerta'&&!U.al[u])continue;if(!esc_u&&modo.uni==='multi'&&n<2)continue;
+    lin.push({u,cli:D.cli.nome[c],uni:U.nome[u],lab:U.nome_lab[u],a12:U.a12[u],var:div(U.a12[u],U.a12a[u])!=null?U.a12[u]/U.a12a[u]-1:null,
+      part:U.part[u],prev:U.prev[u],msc:U.msc[u],al:U.rot_al[U.al[u]],o:U.al[u]?0:1});}
+  lin.sort((a,b)=>a.o-b.o||(b.a12||0)-(a.a12||0));
+  const tot=[...Array(U.id.length).keys()].filter(u=>U.tab[u]&&uniVisivel(u)).length;
+  document.getElementById('kpis-uni').innerHTML=[tile('Unidades',fi(tot),'com coleta nos últimos 24 meses'),
+    tile('Clientes com mais de uma unidade',fi(multi.size),''),tile('Unidades paradas',fi(par),'cliente segue coletando',par?'warn':''),
+    tile('Unidades com queda acima de 20%',fi(que),'12 meses contra os 12 anteriores',que?'warn':'')].join('');
+  const vis=lin.slice(0,150),cols=[['cli','Cliente'],['uni','Unidade'],['lab','Laboratório'],['a12','Amostras 12 meses',1],['var','Variação',1],['part','Parte do cliente',1],['prev','Previsão 12 meses',1],['msc','Meses sem coleta',1],['al','Alerta']];
+  const fmt=(c,v)=>c==='var'?fp(v,true):c==='part'?fp(v):(c==='a12'||c==='prev'||c==='msc')?(v==null?'':fi(v)):esc(v||'');
+  document.getElementById('uni-lista').innerHTML=vis.length?'<table><thead><tr>'+cols.map(([,t,n])=>`<th class="${n?'r':''}">${esc(t)}</th>`).join('')+'</tr></thead><tbody>'
+    +vis.map(l=>'<tr>'+cols.map(([c,,n])=>`<td class="${n?'r':''}">${fmt(c,l[c])}</td>`).join('')+'</tr>').join('')+'</tbody></table>':'<div class="empty-msg">Nenhuma unidade para os filtros selecionados.</div>';
+  document.getElementById('uni-nota').textContent=`${fi(lin.length)} unidades`+(lin.length>vis.length?` (mostrando ${vis.length}, primeiro as com alerta e as de maior volume)`:'')+'. '+U.nota;
+}
+function renderMr(st){
+  if(!D.mr)return;const R=D.mr,md=modo.mr,ag=new Map();let n=0,aa=0,rev=0;const cl=new Set();
+  for(let i=0;i<R.c.length;i++){const c=R.c[i],u=R.u[i];if(!st.mask[c])continue;if(sel.uni&&sel.uni.size&&!(u>=0&&sel.uni.has(u)))continue;
+    n+=R.n[i];aa+=R.aa[i]||0;if(R.rev[i])rev+=R.n[i];cl.add(c);
+    const k=md==='seg'?'s'+D.cli.seg[c]:md==='uni'?'u'+i:'c'+c;let a=ag.get(k);
+    if(!a){a={k:md==='seg'?D.dims.seg[D.cli.seg[c]]:D.cli.nome[c],uni:md==='uni'?(u>=0?D.uni.nome[u]:''):'',seg:D.dims.seg[D.cli.seg[c]],n:0,aa:0,rev:0,cli:new Set(),ult:''};ag.set(k,a);}
+    a.n+=R.n[i];a.aa+=R.aa[i]||0;a.rev=a.rev||R.rev[i];a.cli.add(c);if(R.ult[i]>a.ult)a.ult=R.ult[i];}
+  document.getElementById('kpis-mr').innerHTML=[tile('Máquinas a reativar',fi(n),`em ${fi(cl.size)} clientes`),
+    tile('Amostras por ano em jogo',fi(aa),'estimativa: 2 por máquina'),tile('Em clientes revenda',fi(rev),n?fp(rev/n)+' das máquinas':'')].join('');
+  const lin=[...ag.values()].sort((a,b)=>b.n-a.n||a.k.localeCompare(b.k,'pt-BR')),vis=lin.slice(0,100);
+  const mes=v=>v?v.slice(5,7)+'/'+v.slice(0,4):'';
+  const cols=md==='seg'?[['k','Segmento'],['cli','Clientes',1],['n','Máquinas',1],['aa','Amostras/ano',1],['ult','Última coleta']]
+    :[['k','Cliente'],...(md==='uni'?[['uni','Unidade']]:[]),['seg','Segmento'],['rev','Revenda'],['n','Máquinas',1],['aa','Amostras/ano',1],['ult','Última coleta']];
+  const fmt=(c,a)=>c==='cli'?fi(a.cli.size):c==='n'||c==='aa'?fi(a[c]):c==='rev'?(a.rev?'sim':'não'):c==='ult'?mes(a.ult):esc(a[c]||'');
+  document.getElementById('mr-lista').innerHTML=vis.length?'<table><thead><tr>'+cols.map(([,t,x])=>`<th class="${x?'r':''}">${esc(t)}</th>`).join('')+'</tr></thead><tbody>'
+    +vis.map(a=>'<tr>'+cols.map(([c,,x])=>`<td class="${x?'r':''}">${fmt(c,a)}</td>`).join('')+'</tr>').join('')+'</tbody></table>':'<div class="empty-msg">Nenhuma máquina a reativar para os filtros selecionados.</div>';
+  document.getElementById('mr-nota').textContent=(lin.length>vis.length?`Os ${vis.length} maiores de ${fi(lin.length)}. `:'')+R.regra+' A lista máquina a máquina fica na base de dados do projeto.';
+}
+
 // ── ciclo de atualização ──
 function renderCharts(){const st=LAST,o=serie(st);
   renderKpis(st,o);renderSerie(st,o);renderDia(st);
@@ -350,6 +403,7 @@ function renderCharts(){const st=LAST,o=serie(st);
   document.getElementById('g-seg-nota').textContent='Realizado nos últimos 12 meses e previsão para os próximos 12, por segmento. Em "'+G.pct_pot+'": realizado ÷ potencial dos clientes do segmento (linha tracejada = 100%).';
   document.getElementById('g-lab-nota').textContent='Mesmo gráfico por laboratório principal do cliente (o laboratório que mais processou amostras dele em 12 meses).';
   renderChurn(st);renderPerdaProg(st);renderHeat(st);renderPotencial(st);renderClientes(st);renderCen();
+  renderKr();renderUni(st);renderMr(st);   // T165
   document.querySelectorAll('.seg[data-seg]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.v===modo[s.dataset.seg])));}
 function renderPrint(){
   document.getElementById('pc-date').textContent=new Intl.DateTimeFormat('pt-BR',{dateStyle:'long'}).format(new Date());
@@ -358,6 +412,7 @@ function renderPrint(){
 function refresh(){LAST=compute();for(const w of Object.values(widgets)){w.renderTrigger();if(w.aberto())w.renderList();}renderCharts();renderPrint();}
 async function init(){
   D=await A.gunzipJson('payload');N=D.cli.id.length;M=D.meses.length;
+  CU=Array.from({length:N},()=>[]);if(D.uni)D.uni.c.forEach((c,u)=>CU[c].push(u));   // T165
   I_MANTER=D.dims.acao.indexOf(D.manter);I_SEM_AL=D.dims.alerta.indexOf(D.sem_alerta);
   I_ALTA=D.dims.pri.indexOf(D.pri_alta);I_INAT=D.dims.pri.indexOf(D.inativo);PRI_COM=new Set(D.pri_com.map(p=>D.dims.pri.indexOf(p)).filter(i=>i>=0));
   for(const f of D.filtros)sel[f.key]=new Set();for(const k of ['seg'])sel[k]=sel[k]||new Set();
