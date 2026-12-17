@@ -2387,3 +2387,17 @@ Tarefa T163 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_202
 ```text
 Tarefa T164 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md. Para refazer no Fabric: python scripts/celula_temporaria.py notebooks/50_dev/als_61_reuniao_validacao.py --clipboard, colar no fim do als_kpi_backtest, rodar só a célula e apagá-la (D64). Siga a "Regra de pronto" do BACKLOG.md.
 ```
+
+### T165 · Recolar relatórios com unidade, máquinas a reativar e KPIs; sazonalidade seletiva; reativar no mensal
+- **Status:** done
+- **Papel:** @engenheiro-software
+- **Depende:** T159, T161, T162, T163
+- **Ambiente:** fabric
+- **Dificuldade:** média
+- **Toca:** src/pipeline/dev.py, src/serving/resultado_relatorio.py, src/serving/relatorio_executivo*.py, src/serving/relatorio*.py, notebooks/50_dev/als_50_pre_consultas.py, notebooks/50_dev/als_61_reuniao_validacao.py, scripts/fabric_bundle.py
+- **Doc:** docs_fabric/43 §9–§10, docs_fabric/13 D68
+- **Pronto:** `als_kpi_mensal` recolado em 17/12 (73 → 84 células: etapa 2b com unidades, máquinas a reativar, plano × segmento e KPIs de resultado gravando a Gold todo mês; índice sazonal só em Sugar cane e Power Plants; seção "Resultado, máquinas a reativar e unidades" no técnico). `als_kpi_diario` recolado (56 → 57 células): o executivo regerado da Gold ganha o filtro Unidade, o bloco de KPIs, a seção de unidades e a de máquinas a reativar. A regra de máquinas a reativar entra em produção antes da validação com Icaro e Diego (pedido do Rafael, 17/12).
+- **Prompt:**
+```text
+Tarefa T165 do BACKLOG.md. Leia AGENTS.md e docs_fabric/43_reuniao_validacao_2026-12-14.md §10. Para recolar: python scripts/fabric_colar.py --producao e aplicar só as células alteradas no als_kpi_mensal e no als_kpi_diario. Siga a "Regra de pronto" do BACKLOG.md.
+```

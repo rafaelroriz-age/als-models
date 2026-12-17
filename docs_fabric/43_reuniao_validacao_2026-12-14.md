@@ -115,10 +115,21 @@ O conector Microsoft 365 desta conta **lê** conversas do Teams, e-mail e transc
 
 Até lá, o agente deixa o texto pronto e o Rafael envia. Detalhes no [39](39_comandos_e_mapa_da_documentacao.md).
 
-## 9. Decisões que ficam com o Rafael
+## 9. Decisões do Rafael (17/12)
 
-1. **Recolar os relatórios** com o filtro Unidade, a página de máquinas a reativar e o bloco de KPIs. O código fica testado no repositório e muda `als_kpi_mensal`/`als_kpi_diario`. Recolar só com aprovação.
-2. **Índice sazonal só em Sugar cane e Power Plants** na virada de 01/01. Erro ponderado de 22,2% para 18,2% no teste.
-3. **Regra de máquinas a reativar:** até 2 amostras, 36 meses, janela da família e 2 amostras por ano. Validar com Icaro e Diego antes de virar meta.
-4. **Terceirização:** perguntar ao Diego se o S360 guarda o cliente final das amostras dos distribuidores (o plano de análise cobre só 7,6%).
-5. **Consentimento do administrador** para o conector enviar mensagens no Teams.
+1. **Recolar os relatórios:** feito em 17/12 (§10).
+2. **Índice sazonal só em Sugar cane e Power Plants:** ligado no `als_kpi_mensal` (parâmetro `segmentos_sazonais`, padrão "Sugar cane,Power Plants"). Vale a partir da próxima rodada mensal (01/01/2027); a previsão de dezembro não foi refeita. Erro ponderado de 22,2% para 18,2% no teste.
+3. **Regra de máquinas a reativar** (até 2 amostras, 36 meses, janela da família, 2 amostras por ano): **em produção antes da validação**, por pedido do Rafael. A validação com Icaro e Diego continua pendente; se a regra mudar, basta trocar `reativar_max_amostras` (ou a regra no código) e a próxima rodada regrava a Gold.
+4. **Terceirização:** perguntar ao Diego se o S360 guarda o cliente final das amostras dos distribuidores (o plano de análise cobre só 7,6%). Pendente.
+5. **Consentimento do administrador** para o conector enviar mensagens no Teams: com o Rafael (pedido ao TI). Pendente.
+
+## 10. O que foi para produção (T165, 17/12)
+
+| Notebook | Antes → depois | O que mudou |
+|---|---|---|
+| `als_kpi_mensal` | 73 → 84 células | Etapa 2b (`als_61`, células R1–R7) depois da etapa 2: grava todo mês `saida/reuniao_validacao/*` e as tabelas `als_fc_unidades`, `als_fc_maquinas_reativar`, `als_fc_plano_segmento`, `als_fc_kpis_resultado`. Índice sazonal seletivo no `als_50`. Relatório técnico com a seção "Resultado, máquinas a reativar e unidades". Novos parâmetros: `segmentos_sazonais`, `reativar_max_amostras` |
+| `als_kpi_diario` | 56 → 57 células | Executivo regerado da Gold com o filtro "Unidade (cliente do S360)", o bloco "Resultado: indicadores para acompanhar", a seção "Unidades do cliente" e a seção "Máquinas a reativar" |
+
+Como foi feito: colagem célula a célula pelo Claude in Chrome, de baixo para cima, conferindo o número de linhas de cada célula. O executivo novo já sai na próxima execução do diário, porque a Gold de 01/12 já tem as quatro tabelas (D67). O técnico só ganha a seção nova na rodada mensal de 01/01. Os KPIs de 01/01 serão o primeiro "depois" contra a linha de base de 01/12.
+
+Cuidado na colagem: a área de transferência é compartilhada com o computador do usuário. Uma vez ela foi trocada no meio da colagem e o texto errado entrou numa célula; a célula foi refeita na hora. Por isso cada célula colada é conferida pelo número de linhas.

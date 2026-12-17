@@ -350,6 +350,7 @@ Tarefas que o plano das §1–§9 acrescentou (D24). Prompts no [BACKLOG](../BAC
 - [x] **T162** Máquinas a reativar (17/12; 95.709 máquinas em 2.382 clientes, ~191 mil amostras/ano; Gold `als_fc_maquinas_reativar`; [43](43_reuniao_validacao_2026-12-14.md) §6). Falta a página no relatório.
 - [x] **T163** KPIs de resultado (17/12; linha de base de 01/12 na Gold `als_fc_kpis_resultado`; [43](43_reuniao_validacao_2026-12-14.md) §7).
 - [ ] **T164** Envio pelo conector Microsoft 365 (17/12; lê mas não envia: falta consentimento do administrador para `ChatMessage.Send`; [43](43_reuniao_validacao_2026-12-14.md) §8).
+- [x] **T165** Recolagem do `als_kpi_mensal` (84 células) e do `als_kpi_diario` (57) com unidade, máquinas a reativar e KPIs; sazonalidade só em Sugar cane e Power Plants a partir de 01/01; regra de reativar em produção antes da validação (17/12; [43](43_reuniao_validacao_2026-12-14.md) §10, D68)
 
 #### T33: pré-consultas, linha de base local (02/12/2026) — execução no Fabric pendente
 

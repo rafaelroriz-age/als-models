@@ -21,6 +21,7 @@
 
 - O `als_61_reuniao_validacao` rodou numa célula temporária no fim do `als_kpi_backtest`, depois apagada (o notebook voltou a 45 células). Os arquivos estão em `saida/reuniao_validacao/`, e a Gold `als_fc_unidades`, `als_fc_maquinas_reativar`, `als_fc_plano_segmento` e `als_fc_kpis_resultado` tem o corte 01/12. Resultados e decisões no [43](43_reuniao_validacao_2026-12-14.md).
 - **Na virada (§6):** os KPIs de resultado do corte 01/01 só aparecem se a célula rodar de novo com `data_corte=2027-01-01`, porque nenhum notebook agendado grava essas tabelas. A comparação "antes × depois" depende disso ou da recolagem ([43](43_reuniao_validacao_2026-12-14.md) §9).
+- **Atualização 17/12 à noite (T165, D68):** o `als_kpi_mensal` foi recolado e grava essas tabelas todo mês (etapa 2b); na virada de 01/01 os KPIs, as unidades e as máquinas a reativar saem sozinhos, junto com o índice sazonal só em Sugar cane e Power Plants. Na conferência da virada, ver no log do mensal as linhas "unidades:", "máquinas a reativar", "KPIs" e "versão do modelo: …indice_sazonal=Power Plants;Sugar cane".
 
 ## Balanço das tarefas do Raio X (reunião de 02/12, ata `Raio X.docx`) em 17/12/2026 [F]
 
