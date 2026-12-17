@@ -1251,7 +1251,7 @@ Tarefa T82 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e src/serving/relat
 ```
 
 ### T83 · Entrega do HTML no SharePoint (a confirmar com o Caio)
-- **Status:** blocked
+- **Status:** done
 - **Papel:** @gestor-projetos
 - **Depende:** T82
 - **Ambiente:** humano
@@ -1259,6 +1259,7 @@ Tarefa T82 do BACKLOG.md. Leia AGENTS.md, docs_fabric/25 §3 e src/serving/relat
 - **Toca:** docs_fabric/18_passo_a_passo_rafael.md, docs_fabric/17_plano_operacao_sem_licenca.md, docs_fabric/13_revisao_alinhamento_reuniao_2026-10-21.md
 - **Doc:** docs_fabric/25 §5, docs_fabric/13 D34
 - **Pronto:** caminho de publicação escolhido com o Caio registrado no 13. Desde 26/11 ([29](docs_fabric/29_plano_vigente_entrega_03-12.md) §D), as opções são pipeline do Fabric com cópia para o conector SharePoint Online File (preview), ou cópia manual; o Power Automate não tem ação documentada para ler o OneLake. Biblioteca com os 4 nomes fixos e link permanente; permissões só para grupos internos; uma publicação de teste feita pelo Caio. O SharePoint Online baixa HTML em vez de abrir (strict), então a forma de leitura é "baixar e abrir", salvo outra decisão. Não trava o aceite (usuário, 02/12): é tarefa final. Destino: produção; depois volta-se a desenvolver em dev e o usuário avisa a cada nova ida à produção.
+- **Desfecho (17/12, D66):** a pipeline já copia para o SharePoint (link oficial às 10:40), com permissão concedida pelo Luiz.
 - **Prompt:**
 ```text
 Tarefa T83 do BACKLOG.md. Pergunta ao Caio sobre o caminho de publicação do HTML no SharePoint (Power Automate ou Data Factory) e registre a resposta no 13 §5. Não publique por API. Siga a "Regra de pronto" do BACKLOG.md.

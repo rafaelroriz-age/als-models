@@ -1,5 +1,7 @@
 # 40 · Pedido para o Claude in Chrome: copiar os relatórios para o SharePoint pela pipeline existente
 
+> **Superado em 17/12 (D66):** a pipeline já automatiza a cópia para o SharePoint e o Luiz concede a permissão. O pedido abaixo fica só como referência.
+>
 > Escrito em 10/12/2026. **Ainda não aplicado nem testado no Fabric.**
 > Fato informado pelo Rafael em 10/12: o `als_kpi_diario` **já tem agendamento diário** no próprio notebook. Por isso a pipeline só copia os HTML; não roda notebook nenhum (substitui o [31](31_notebooks_sem_semantico_e_pipelines.md) §3.5d).
 > D59: os 4 arquivos mantêm **sempre o mesmo nome** (o link de cada um não se perde) e são sobrescritos; a data e a hora ficam no título do relatório e na coluna "Modificado". Nada é apagado. Que o conector sobrescreve o mesmo item, sem duplicar, ainda não foi testado [S].

@@ -14,7 +14,8 @@
 - **§4 feito:** arquivos em `data/saida/`; resultados em [38](38_calculadora_v9_bianca.md) §4.1 e [13](13_revisao_alinhamento_reuniao_2026-10-21.md) D64. `nunca_coletado` subiu de 757.815 para 758.070 porque os dados mudaram.
 - **§5.1 feito:** não existe `als_pl_mensal`. Agendamentos por notebook (D65): backtest dia 1 às 03:00, mensal dia 1 às 05:00, diário 07:00. **A virada roda sozinha**; onde o texto diz `als_pl_mensal`, leia "os agendamentos dos notebooks". Decisão 9 do §8 encerrada.
 - **Relatórios (conferido em 17/12, 07:05):** o executivo de consumo já traz a perda progressiva nova (equipamento parado 166.026, corte 19.495). O **técnico de consumo não tem essa seção**: o diário só copia o `relatorio_tecnico.html` da rodada mensal de 09/12. Conferir na virada (§6) se ela aparece.
-- **Ainda falta:** mensagem à Bianca (§7), conferência da virada (§6) e a cópia ao SharePoint.
+- **SharePoint resolvido (D66):** a pipeline já copia os relatórios e atualiza o link oficial às 10:40; o Luiz já concede a permissão. Sem cópia à mão.
+- **Ainda falta:** mensagem à Bianca (§7) e conferência da virada (§6).
 
 ## 0. Onde estamos hoje (16/12, conferido pela pasta do OneLake) [F]
 
@@ -40,12 +41,12 @@
 | **qui 17/12**, logo depois | terminal | Trazer os arquivos e conferir (§4) | Rafael; o agente analisa | `resumo.json` com os campos novos |
 | **sex 18/12**, de manhã | navegador | Ver o relatório de consumo do diário das 07:00 com a perda progressiva nova (§4.4) | Rafael | seção de perda progressiva com janela por família |
 | **sex 18/12** | Fabric (só olhar) | Conferir o agendamento do dia 1 (§5.1) | Rafael | sabe se 01/01 roda sozinho |
-| **até qua 23/12** | Teams | Combinar com o Luiz a cópia para o SharePoint (T83) para depois de 04/01, ou decidir ficar com a cópia à mão (§8, decisão 5) | Rafael [C: Luiz] | resposta do Luiz |
+| ~~até qua 23/12~~ | — | SharePoint automático pela pipeline, permissão concedida pelo Luiz (D66) | — | feito |
 | 24/12, 25/12 | — | Feriado. Nada a fazer; o diário roda sozinho às 07:00 | — | — |
 | **qua 30/12** | Fabric (só olhar) | Confirmação de segurança: o item `als_kpi_backtest` é o backtest (§5.2) | Rafael | 1ª célula de texto diz `# als_kpi_backtest` |
 | **sex 01/01, 05:00** | Fabric (sozinho) | A `als_pl_mensal` roda backtest → mensal → diário (corte 01/01/2027) | ninguém | — |
 | **sáb 02/01 ou seg 04/01** | terminal + navegador | Conferir a virada (§6) | Rafael | `conferir_saida.py` sai com 0 e os 4 relatórios com corte 01/01 |
-| **seg 04/01** | SharePoint | Levar os 4 relatórios ao SharePoint, se a cópia ainda for à mão (§6.4) | Rafael ou Caio | "Modificado" de 04/01 nos 4 arquivos |
+| **seg 04/01**, depois das 10:40 | SharePoint (só olhar) | Conferir que o link oficial mostra os relatórios com corte 01/01 (§6.4) | Rafael | "Modificado" de 04/01 nos arquivos |
 
 ---
 
@@ -226,11 +227,10 @@ python scripts/conferir_saida.py --fabric data/saida
 - Os 4 relatórios: nomes fixos e cópias com carimbo `_2027-01-0X_HHMM`; o executivo traz a data de leitura.
 - Dezembro fecha com lançamento incompleto em 31/12 (em 30/11 novembro estava ~57% lançado). Comparações com dezembro não são para divulgar até o mês amadurecer (D42, D43).
 
-### 6.4 SharePoint (seg 04/01, 5 min, se a cópia ainda for à mão)
-- Os 4 arquivos têm **sempre o mesmo nome** e são sobrescritos (D59): `consumo_executivo.html`, `consumo_tecnico.html`, `vendas_executivo.html`, `vendas_tecnico.html`.
-- Caminho sem licença: copie os 4 de nome fixo de `OneLake - Microsoft\...\saida\relatorios\` para uma pasta sua (copiar **de** lá é só leitura), depois suba no SharePoint em **Carregar → Arquivos** e escolha **Substituir** (não "Manter os dois") [S: o link se mantém, 29 §D.4].
-- Confira a coluna **Modificado** e abra um deles: "gerado em" no título da aba.
-- A cópia automática pela `Pipeline_O&L` (doc [40](40_prompt_claude_chrome_pipeline.md), T83 bloqueada) **não** é para esta virada (decisão 5 do §8).
+### 6.4 SharePoint (seg 04/01, depois das 10:40, só conferir)
+- A pipeline copia os relatórios e atualiza o link oficial às 10:40 (D66). Não há nada para subir à mão.
+- Confira a coluna **Modificado** e abra um dos arquivos: "gerado em" no título da aba.
+- Precisando da versão nova antes das 10:40: `python scripts/onelake_copiar.py relatorios` (saem em `data/saida/relatorios/`).
 
 ### 6.5 Se a virada não rodou sozinha
 Na seg 04/01, à mão, nesta ordem e sem mudar parâmetros (vazio = corte 01/01/2027): `als_kpi_backtest` → **Executar tudo** → `als_kpi_mensal` → **Executar tudo** (`GOLD PRONTA`) → `als_kpi_diario` → **Executar tudo** (`CHECAGEM OK`). Depois, §6.3. Nunca fixe data na célula de parâmetros do item que a pipeline usa (31 §3.0).
@@ -264,7 +264,7 @@ Depois de enviar: avise o agente para registrar "enviada em dd/mm" na T150 e no 
 | 2b | Trator de pneu com janela de 12 meses e caminhões com 8 (regra do "bloco mais sazonal da família define a janela") | (a) aceitar; (b) usar o bloco principal (motor) ou a média | **(a) para esta rodada.** O trator tem 3 meses de uso no bloco mais sazonal, o que leva a 12 meses e tira quase todos os 19.292 tratores do id 4576 do "equipamento parado" por um ano. É conservador (marca menos perda). Rever com a resposta da Bianca e com a frequência real por família da 2ª rodada |
 | 3 | Régua da perda (churn) e janela | (a) família da Calculadora, senão 6 meses (hoje); (b) somar a janela por segmento da T141 (cana: pausa dez–mar) | **(a) agora**; (b) só depois de o Caio e o Icaro aceitarem a janela por segmento e a pausa sazonal (13 §5, D54) e de um teste no histórico. Não ligar `pausa_sazonal` no M4 antes disso |
 | 4 | Limites dos alertas por exceção (D57) | 30% de queda, 3 meses, mínimo de 12 amostras, 3 equipamentos, teto de 70 | **Levar ao Icaro e ao Caio com números de uma rodada real** (a aderência desta sessão dá o "compartimento não monitorado"). Não gravar `als_fc_alertas` nem enviar ao CRM antes. A probabilidade de 2% do retorno sobre o investimento é suposição: sempre com o rótulo de estimativa |
-| 5 | Cópia para o SharePoint (T83, D59) | (a) automática na `Pipeline_O&L` pelo doc 40 (Claude in Chrome); (b) à mão, pela pasta do OneLake (§6.4) | **(b) até a 2ª semana de janeiro**; (a) só com o Luiz acompanhando, num dia útil, depois de 04/01: salvar a `Pipeline_O&L` muda a identidade com que a carga da Silver roda (31 §3.7) e o fim de ano tem pouca gente para socorrer |
+| 5 | ~~Cópia para o SharePoint (T83, D59)~~ | — | **Encerrada (D66):** automática pela pipeline, link oficial atualizado às 10:40 |
 | 6 | A aderência geral de 10,4% (base "cadastro") vai para relatório? | (a) publicar 10,4%; (b) manter interna e publicar só a perda progressiva; (c) trocar o denominador | **(b) agora e (c) para decidir com o Icaro e o Diego.** O 10,4% conta 3,6 mi compartimentos cadastrados, incluindo 757.815 equipamentos **nunca coletados** (70% dos 1,07 mi). Sem eles sobram cerca de 316 mil equipamentos, perto dos 313 mil do proxy de 51,6% (D55) [S: a aderência sem os nunca coletados não foi calculada; pedir ao agente]. A pergunta em aberto do 37 §9 item 3 é exatamente esta: "cadastrado" é todo compartimento ativo ou só de equipamento ativo? Até decidir, não citar 10,4% nem 51,6% como número oficial |
 | 7 | Itens bloqueados do BACKLOG | ver ao lado | **T31 e T35:** encerrar como substituídas (a T31 virou T37–T40; a T35 é do semântico, fora desde a D40). **T54** (laboratório): fase futura, depende da T53. **T64** (viés do modelo por cliente): pode ser feita offline sem o Fabric; prioridade baixa. **T80** (tabela de "ordem de compra"): barata; uma célula só de leitura, rodada dentro do item do backtest como a frequência (D60), destrava a **T77** (frascos). **T83:** decisão 5 |
 | 8 | Gravar a aderência na Gold (`gravar_gold = 1` no pacote) | (a) sim; (b) só arquivo | **(a)**: são tabelas `als_fc_*` autorizadas (D27), regravadas por corte. Os relatórios já leem a perda progressiva do arquivo; a Gold deixa consultável pelo endpoint SQL |
@@ -279,7 +279,7 @@ Depois de enviar: avise o agente para registrar "enviada em dd/mm" na T150 e no 
 2. **Fechar o ciclo da frequência e da família:** 2ª rodada da frequência registrada no 38 §4.1; de-para da T154 com a lista de baixa confiança para a Bianca; aderência com janela por família. Ler a frequência real contra a v9 por família (`salto_horimetro_tipo_familia.csv`): o motor tem salto mediano de 422 h e não separa 250 h de 500 h no agregado (38 §4.1).
 3. **Conciliar as duas medidas de perda.** A classe do modelo diz **1.330 de 3.023 clientes (44%) em "churn"**; a perda progressiva conta etapas de equipamento (24.574 equipamentos em "cliente parado"). São unidades diferentes. Sugestão: o agente compara os **clientes parados** da linha total do `churn_progressivo.parquet` com os 1.330 e explica a diferença (janela de 6 meses × janela da família; clientes que pararam há anos). Se 44% for, na maior parte, cliente parado há mais de 12 meses, vale separar nos relatórios "perda recente" de "perda antiga" (hipótese, a testar).
 4. **Decidir o denominador da aderência** (decisão 6) com o Icaro e o Diego, e confirmar o grupo-piloto C01..C10 (37 §9). Fica pendente a exceção da família 4706 e do cliente C01, que depende do `aderencia_hierarquica.parquet` da nova rodada.
-5. **SharePoint automático** (T83) com o Luiz em janeiro (doc 40), testando primeiro se a sobrescrita mantém o link (D59 [S]).
+5. **SharePoint:** já automático (D66). Falta só conferir que a sobrescrita mantém o link (D59).
 6. **Alertas por exceção numa rodada real** e reunião de validação dos limites (decisão 4).
 7. **T80 e T77** (ordem de compra e frascos): baratas e destravam o M6.
 8. **Item próprio para análises** (decisão 10), para tirar o risco de esquecer de recolar o backtest.

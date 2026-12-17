@@ -98,7 +98,7 @@ Files/als_oilmodel/saida/*.parquet   (+ saida/backtest/, saida/snapshots/)
 - [ ] **T80** Descobrir no S360 a tabela de "ordem de compra" (M6).
 - [x] **T56** Gold Delta `als_fc_*` (local, 19/11; só grava com `schema_gold`) · [x] **T72** `als_fc_resumo_cliente` (24/11) · [x] **T73** semântico DirectLake para IA (24/11) · [x] **T74** pacote do Data Agent (24/11) · [x] **T75** perguntas-ouro e G6 (24/11).
 - [x] **T76** churn (M4, 24/11: AUC 0,893 local) · [ ] **T77** frascos (M6, espera a T80 no Fabric) · [x] **T78** cenários (24/11) · [x] **T79** função `prever_cenario` (24/11).
-- [x] **T81** notebook diário `als_kpi_diario` (24/11) · [x] **T82** relatório HTML a partir da Gold (24/11) · [ ] **T83** publicação no SharePoint (Caio).
+- [x] **T81** notebook diário `als_kpi_diario` (24/11) · [x] **T82** relatório HTML a partir da Gold (24/11) · [x] **T83** publicação no SharePoint (17/12, D66: automática pela pipeline).
 - [x] **T67** alerta de queda confirmado em 3 meses (24/11, falso positivo 35% → 18,8% local) · [x] **T68** benchmark do potencial (18/11, integrada 24/11) · [ ] **T64** (código integrado; resultado real pendente).
 
 ### Rodada 2: KPI 1 com modelo de verdade (executada em 16–17/11; resultado em [23](23_resultados_rodada_2.md))
