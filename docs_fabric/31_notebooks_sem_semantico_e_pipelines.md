@@ -185,6 +185,12 @@ Um notebook chamado por pipeline roda com a identidade de **quem modificou a pip
 
 ---
 
+**Conferência de 17/12 pelo Claude in Chrome e pela pasta do OneLake (só leitura no Fabric) [F]:**
+- Agendamentos ativos direto nos notebooks, fuso de Brasília: diário todo dia 07:00 (execuções agendadas com êxito de 13 a 16/12, ~5 min), backtest dia 1 03:00 e mensal dia 1 05:00. Nenhuma pipeline nossa; a conta do Rafael não tem a opção de criar pipeline nem notebook ("New item").
+- Aviso de falha por e-mail: só o diário tem destinatário; backtest e mensal estão sem.
+- Saída de 16/12 07:04: 4 HTML de nome fixo e 4 cópias com data e hora (T157 rodando no Fabric).
+- `conferir_saida.py --fabric`: G4 345/345, cortes (01/12), medidas e HTML x parquet OK; **código de saída 1** por 2 termos fora do glossário (T136): "backtest" no `consumo_tecnico.html` (`src/serving/relatorio_backtest.py`, parágrafo da régua) e "sem_segmento" no `consumo_executivo.html` (origem não localizada). `alertas` sai REVISAR só contra o `data/serving` local, que é de outra rodada.
+
 ## 5. Mensagem para o Caio (pronta)
 
 > Caio, mudança de rota: como nenhum de nós tem licença para editar os modelos semânticos, eles saíram da entrega. As medidas agora são calculadas nos próprios notebooks e gravadas em 3 tabelas novas, todas com o prefixo autorizado e no `ds_forecast`: `als_fc_medidas_consumo`, `als_fc_medidas_vendas` e `als_fc_medidas_diario`. Os 4 relatórios continuam iguais.
